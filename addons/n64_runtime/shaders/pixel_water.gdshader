@@ -69,6 +69,20 @@ void fragment() {
 			}
 		}
 	}
+	// the shore: the bank rising out of the water within a texel or two
+	float shore = 0.0;
+	if (room_rect.z > 0.0) {
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.785398;
+			for (int k = 1; k <= 2; k++) {
+				vec2 o = vec2(cos(a), sin(a)) * texel * float(k);
+				vec4 h3 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
+				// (no water above that cell: its top is the bank, above the water)
+				float bank = abs(h3.r - water_y) > 0.004 && h3.r < water_y + 0.12 && h3.r > water_y - 0.02 ? 1.0 : 0.0;
+				shore = max(shore, bank * (k == 1 ? 1.0 : 0.6));
+			}
+		}
+	}
 	vec3 sd = normalize(sun);
 	vec3 light = ambient * sky_tint * 1.2 + sun_tint * (1.0 - ambient) * sd.y * mix(0.45, 1.0, sh);
 	vec3 col = mix(deep_color, water_color, 0.6 + 0.4 * sh) * light;
@@ -94,6 +108,12 @@ void fragment() {
 	float within = mod(tx.x + floor(t * 0.8), 6.0);
 	if (glints > 0.0 && gh < 0.035 * glints && within < 2.0 + floor(gh * 120.0)) {
 		col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
+	}
+	// the shore line: a thin light rim where the water meets the bank
+	if (shore > 0.9) {
+		col = mix(col, vec3(0.9, 0.95, 0.92) * light, 0.6);
+	} else if (shore > 0.5) {
+		col = mix(col, water_color * light * 1.15, 0.5);  // (shallows, a touch lighter)
 	}
 	// foam round what stands in it
 	if (near_obj > 0.5) {

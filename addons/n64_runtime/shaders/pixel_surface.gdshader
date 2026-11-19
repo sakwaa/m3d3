@@ -88,6 +88,11 @@ uniform vec3 brush_origin = vec3(0.0);
 uniform float water_line = -1e9;
 uniform vec4 water_rects[4];
 uniform int water_rect_count = 0;
+// The shore: ground just above the water turns to mud (wet, at the waterline) then dirt, a
+// ragged band (shore_height metres above the water at its widest).
+uniform vec3 mud_color : source_color = vec3(0.36, 0.27, 0.18);
+uniform vec3 dirt_color : source_color = vec3(0.55, 0.43, 0.29);
+uniform float shore_height = 0.04;
 // Render pixels per pixel-art pixel (PixelArt.resolve).
 uniform float resolve = 2.0;
 
@@ -251,6 +256,28 @@ void fragment() {
 			col = use_moss_tex ? image_at(moss_tex, tx) : moss_color;
 			float h = hash(tx + 31.0);
 			s = use_moss_tex ? 0.0 : (h < 0.12 ? 1.0 : (h < 0.22 ? -1.0 : 0.0));
+		}
+	}
+	// the shore band (ground, inside a water footprint, just above the water)
+	if (!wall && water_rect_count > 0 && wp.y > water_line - 0.02 && wp.y < water_line + shore_height * 1.6) {
+		bool in_w = false;
+		for (int i = 0; i < 4; i++) {
+			if (i >= water_rect_count) {
+				break;
+			}
+			vec4 r = water_rects[i];
+			in_w = in_w || (wp.x > r.x - 1.0 && wp.x < r.z + 1.0 && wp.z > r.y - 1.0 && wp.z < r.w + 1.0);
+		}
+		if (in_w) {
+			float above = wp.y - water_line;
+			float rag = (vnoise(mc / 0.18) - 0.5) * shore_height * 0.9;
+			if (above + rag < shore_height * 0.4) {
+				col = mud_color * (0.9 + 0.2 * hash(tx));
+				s = 0.0;
+			} else if (above + rag < shore_height) {
+				col = dirt_color * (0.88 + 0.24 * hash(tx + 7.0));
+				s = 0.0;
+			}
 		}
 	}
 	float below = top_y - mc.y;  // (walls: metres under the brush's top, on the texel grid)

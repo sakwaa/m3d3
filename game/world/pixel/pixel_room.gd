@@ -288,7 +288,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				continue  # (covered: a wall, a block stands here)
 			# where grass gathers: against something standing (a wall, a rock, a step up) or
 			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
-			if _in_water(p):
+			if _in_water(p) or _on_shore(p):
 				continue
 			if _near_drop(hm, cx, cz, p.y, 2):
 				continue  # (a front rim: the rows pulled into the ground would hang over the face)
@@ -350,6 +350,20 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.layers = GRASS_LAYER
 	add_child(mmi)
 	_grass_count += roots.size()
+
+
+## Ground just above the water near a pond (the mud / dirt band): no grass.
+func _on_shore(p: Vector3) -> bool:
+	if _water.is_empty():
+		return false
+	var wy: float = _water[0][1]
+	if p.y > wy + 0.07:
+		return false
+	var q := Vector2(p.x, p.z)
+	for r in _water_rects:
+		if r.grow(1.0).has_point(q):
+			return true
+	return false
 
 
 func _in_water(p: Vector3) -> bool:
