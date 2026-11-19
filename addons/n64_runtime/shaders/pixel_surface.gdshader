@@ -76,6 +76,15 @@ global uniform vec4 n64_pixel_caster0;
 global uniform vec4 n64_pixel_caster1;
 global uniform vec4 n64_pixel_caster2;
 global uniform vec4 n64_pixel_caster3;
+// The sun on upright faces, baked (PixelLightBaker.BakeWallGrid): a 3D grid, x / z across,
+// y the layers; wall_grid_min.xyz its corner, .w the cell (metres); wall_grid_dims cells.
+uniform sampler3D wall_light : filter_linear, repeat_disable;
+uniform vec4 wall_grid_min = vec4(0.0);
+uniform vec3 wall_grid_dims = vec3(1.0);
+// Variants (PixelRoom builds the code with the defines a brush needs): PX_PATTERN procedural
+// pattern, PX_SIGN sign card, PX_MOSS moss (amount / painted spots), PX_WATERSIDE shore band
+// and waterline foam, PX_CAP grass cap, PX_WALLGRID sun on upright faces from the baked grid
+// (else marched live).
 // 0 normal, 1 sun only (white lit, black shadowed), 2 ambient occlusion only.
 uniform int debug_view = 0;
 // The brush's rotation (its basis, inverted) and origin: patterns are projected in its turned
@@ -222,8 +231,13 @@ void fragment() {
 	vec2 tx = floor(uv / texel + 0.013);
 	vec2 mc = (tx + 0.5) * texel;
 
+#ifdef PX_PATTERN
 	float s = pattern_steps(tx);
+#else
+	float s = 0.0;
+#endif
 	vec3 col = base;
+#ifdef PX_SIGN
 	if (sign_card) {
 		ivec2 sz = textureSize(pix_tex, 0);
 		ivec2 q = ivec2(tx - tex_origin);
@@ -236,10 +250,13 @@ void fragment() {
 		}
 		col = sc.rgb * tint;
 		s = 0.0;
-	} else if (use_tex) {
+	} else
+#endif
+	if (use_tex) {
 		col = image_at(pix_tex, tx) * tint;
 		s = 0.0;
 	}
+#ifdef PX_MOSS
 	float painted = 0.0;
 	for (int i = 0; i < 32; i++) {
 		if (i >= moss_spot_count) {
@@ -258,6 +275,8 @@ void fragment() {
 			s = use_moss_tex ? 0.0 : (h < 0.12 ? 1.0 : (h < 0.22 ? -1.0 : 0.0));
 		}
 	}
+#endif
+#ifdef PX_WATERSIDE
 	// the shore band (ground, inside a water footprint, just above the water)
 	if (!wall && water_rect_count > 0 && wp.y > water_line - 0.02 && wp.y < water_line + shore_height * 1.6) {
 		bool in_w = false;
@@ -280,7 +299,9 @@ void fragment() {
 			}
 		}
 	}
+#endif
 	float below = top_y - mc.y;  // (walls: metres under the brush's top, on the texel grid)
+#ifdef PX_CAP
 	if (cap > 0.0) {
 		float jag = (vnoise(vec2(mc.x / 0.35, 3.0)) * 0.7 + hash(vec2(tx.x, 5.0)) * 0.3) * cap_depth * 1.6;
 		if (!wall && wn.y > cap_slope) {
@@ -301,6 +322,7 @@ void fragment() {
 			}
 		}
 	}
+#endif
 
 	// Sun (sh) and ambient occlusion (ao): baked for floors, worked out here for the rest.
 	vec3 sd = normalize(sun);
@@ -339,6 +361,11 @@ void fragment() {
 			}
 		}
 		if (!baked) {
+#ifdef PX_WALLGRID
+			// the sun from the baked grid, half a cell out from the face
+			vec3 gp = (wp + wn * wall_grid_min.w * 0.5 - wall_grid_min.xyz) / wall_grid_min.w;
+			sh = texture(wall_light, vec3(gp.x, gp.z, gp.y) / vec3(wall_grid_dims.x, wall_grid_dims.z, wall_grid_dims.y)).r;
+#else
 			vec3 ax = wall ? normalize(vec3(-wn.z, 0.0, wn.x)) : vec3(1.0, 0.0, 0.0);
 			vec3 ay = wall ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
 			// (16 rays in a fixed spiral - the same for every pixel: a per-pixel turn of the
@@ -350,6 +377,7 @@ void fragment() {
 				lit_sum += hard_shadow(wp + wn * 0.08 + ax * (cos(a) * r) + ay * (sin(a) * r), sd, 0.5);
 			}
 			sh = clamp(1.0 - (1.0 - lit_sum / 16.0) * shadow_expand, 0.0, 1.0);
+#endif
 			vec3 p = wp + wn * 0.08;
 			float occ = 0.0;
 			float cnt = 0.0;
@@ -411,6 +439,7 @@ void fragment() {
 	}
 	// (emitted, not lit: no engine light reaches it - and unlike unshaded it still writes the
 	// normals the pixel stage's edges read)
+#ifdef PX_WATERSIDE
 	// foam where the face meets the water (it stands in it): a ragged white band
 	if (wall && water_rect_count > 0 && mc.y > water_line - 0.01 && mc.y < water_line + 0.1) {
 		bool in_w = false;
@@ -426,6 +455,7 @@ void fragment() {
 			c = mix(c, vec3(0.9, 0.96, 0.98) * (sky_tint * ambient * 1.3 + sun_tint * (1.0 - ambient) * 0.8), 0.85);
 		}
 	}
+#endif
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 	N64_COVERAGE_BRUSH(brush_id);

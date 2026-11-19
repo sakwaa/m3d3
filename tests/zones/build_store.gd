@@ -40,6 +40,18 @@ func _ready() -> void:
 			tris += m.get_faces().size() / 3
 		data.bake_summary = "build: %d tris in %d chunks" % [tris, maxi(built.baked_chunks.size(), 1)]
 		data.rain_cover_built()  # (else rebuilt on every load)
+		if data.pixel_mode:
+			# (a pixel-art room's light baked now, kept with the level: no bake at load)
+			var holder := LevelRoot.new()
+			holder.data = data
+			OS.set_environment("PIXEL_STORE_BAKE", "1")
+			add_child(holder)
+			var room: Node = holder.get(&"_pixel_room")
+			if room == null:
+				room = load("res://game/world/pixel/pixel_room.gd").attach(holder)
+			print("pixel bake stored: ", not (data.get(&"pixel_bake") as Dictionary).is_empty())
+			remove_child(holder)
+			holder.free()
 		var file := copy_to if copy_to != "" else data.resource_path
 		var uid := ResourceLoader.get_resource_uid(data.resource_path)
 		var err := ResourceSaver.save(data, file, ResourceSaver.FLAG_COMPRESS)

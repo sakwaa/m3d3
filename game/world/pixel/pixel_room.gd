@@ -45,6 +45,14 @@ var _materials: Array[ShaderMaterial] = []
 var _sun := Vector3.ZERO  # the sun the light was baked for
 var _baking := -1  # WorkerThreadPool task (sun following)
 var _bake_result: Dictionary
+var _wall_tex: ImageTexture3D
+var _grid_min := Vector4.ZERO  # xyz corner, w cell
+var _grid_dims := Vector3.ONE
+## Bump when the bake's output changes (a stored bake with another version is redone).
+const BAKE_VERSION := 2
+## The wall grid's cell (metres).
+const WALL_CELL := 0.25
+static var _variants := {}
 var _bake_sun := Vector3.ZERO
 var _grass_count := 0
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
@@ -139,9 +147,16 @@ func build() -> void:
 	box = box.grow(2.0)
 	rect = Vector4(box.position.x, box.position.z, box.size.x, box.size.z)
 	_sun = _sun_now()
-	light = _bake(_all, rect, _sun, data)
-	_height_tex = ImageTexture.create_from_image(light.height)
-	_light_tex = ImageTexture.create_from_image(light.light)
+	var key := bake_key(_all, rect, _sun, data)
+	var stored: Dictionary = data.get(&"pixel_bake") if data.get(&"pixel_bake") is Dictionary else {}
+	if stored.get("key", -1) == key:
+		light = stored
+	else:
+		light = _bake(_all, rect, _sun, data)
+		light["key"] = key
+		if Engine.is_editor_hint() or OS.get_environment("PIXEL_STORE_BAKE") != "":
+			data.set(&"pixel_bake", light)  # (kept with the level: saved by the build)
+	_apply_light()
 	var cap_img := PixelSurface.load_image(data.pixel_cap_image)
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
 	for sh in shapes:
@@ -174,6 +189,7 @@ func build() -> void:
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
 		mat.set_shader_parameter(&"brush_id", code)
+		mat.shader = shader_variant(_features(spec, tris))
 		_add_mesh("Brush%d" % sh[2], tris, mat)
 		if data.pixel_grass and spec and (spec.cap or spec.image.begins_with("grass/")):
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
@@ -187,18 +203,89 @@ func build() -> void:
 		while rects.size() < 4:
 			rects.append(Vector4.ZERO)
 		for m in _materials:
-			if m.shader == SHADER:
+			if m.shader == SHADER or _variants.values().has(m.shader):
 				m.set_shader_parameter(&"water_line", _water[0][1])
 				m.set_shader_parameter(&"water_rects", rects)
 				m.set_shader_parameter(&"water_rect_count", mini(_water_rects.size(), 4))
 	_publish()
-	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d baked in %d ms" % [root.name, shapes.size(),
-		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
+	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d %s, built in %d ms" % [root.name, shapes.size(),
+		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(),
+		"stored" if stored.get("key", -1) == key else "baked", Time.get_ticks_msec() - t0])
 
 
+## What a bake depends on: a stored bake with the same key is used as it is.
+static func bake_key(tris: PackedVector3Array, r: Vector4, sun: Vector3, data: LevelData) -> int:
+	return hash([BAKE_VERSION, tris, r, sun.snapped(Vector3.ONE * 0.001), data.pixel_shadow_blur, data.pixel_shadow_expand, data.pixel_ao])
+
+
+## The floor maps and the upright faces' grid (a dictionary of Images, storable).
 func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3, data: LevelData) -> Dictionary:
 	var baker = load("res://game/world/pixel/PixelLightBaker.cs").new()
-	return baker.Bake(tris, r, CELL, sun, data.pixel_shadow_blur, data.pixel_shadow_expand, 1.6, data.pixel_ao)
+	var out: Dictionary = baker.Bake(tris, r, CELL, sun, data.pixel_shadow_blur, data.pixel_shadow_expand, 1.6, data.pixel_ao)
+	var lo := INF
+	var hi := -INF
+	for v in tris:
+		lo = minf(lo, v.y)
+		hi = maxf(hi, v.y)
+	var gmin := Vector3(r.x, lo - WALL_CELL, r.y)
+	var dims := Vector3i(int(ceil(r.z / WALL_CELL)), int(ceil((hi - lo) / WALL_CELL)) + 3, int(ceil(r.w / WALL_CELL)))
+	out["wall"] = baker.BakeWallGrid(tris, gmin, WALL_CELL, dims, sun, data.pixel_shadow_blur, data.pixel_shadow_expand)
+	out["grid_min"] = Vector4(gmin.x, gmin.y, gmin.z, WALL_CELL)
+	out["grid_dims"] = Vector3(dims.x, dims.y, dims.z)
+	return out
+
+
+## The bake's images on the GPU and on every material.
+func _apply_light() -> void:
+	_height_tex = ImageTexture.create_from_image(light.height)
+	_light_tex = ImageTexture.create_from_image(light.light)
+	var layers: Array[Image] = []
+	layers.assign(light.get("wall", []))
+	if not layers.is_empty():
+		_wall_tex = ImageTexture3D.new()
+		_wall_tex.create(Image.FORMAT_RF, layers[0].get_width(), layers[0].get_height(), layers.size(), false, layers)
+		_grid_min = light.grid_min
+		_grid_dims = light.grid_dims
+	for m in _materials:
+		_set_light(m)
+
+
+## The shader with these defines (PX_*: the features a brush uses), compiled once.
+static func shader_variant(defines: PackedStringArray) -> Shader:
+	var key := ",".join(defines)
+	if not _variants.has(key):
+		var sh := Shader.new()
+		var head := "".join(Array(defines).map(func(d): return "#define %s\n" % d))
+		sh.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n" + head)
+		_variants[key] = sh
+	return _variants[key]
+
+
+## The features a brush's material needs (its look, the water and moss near it).
+func _features(spec: PixelSurface, tris: PackedVector3Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	if spec == null or (spec.image == "" and spec.pattern != PixelSurface.Pattern.NONE):
+		out.append("PX_PATTERN")
+	if spec and spec.cap:
+		out.append("PX_CAP")
+	var box := AABB(tris[0], Vector3.ZERO) if not tris.is_empty() else AABB()
+	for v in tris:
+		box = box.expand(v)
+	var moss := spec != null and spec.moss > 0.0
+	for sp in root.data.pixel_moss_spots:
+		if box.grow(sp.w).has_point(Vector3(sp.x, sp.y, sp.z)):
+			moss = true
+	if moss:
+		out.append("PX_MOSS")
+	if not _water_rects.is_empty():
+		var r2 := Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z))
+		for wr in _water_rects:
+			if wr.grow(1.2).intersects(r2, true):
+				out.append("PX_WATERSIDE")
+				break
+	if _wall_tex:
+		out.append("PX_WALLGRID")
+	return out
 
 
 func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, moss_img: Texture2D) -> ShaderMaterial:
@@ -245,6 +332,10 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 
 ## The room's maps and sun on a material (after each bake).
 func _set_light(mat: ShaderMaterial) -> void:
+	if _wall_tex:
+		mat.set_shader_parameter(&"wall_light", _wall_tex)
+		mat.set_shader_parameter(&"wall_grid_min", _grid_min)
+		mat.set_shader_parameter(&"wall_grid_dims", _grid_dims)
 	mat.set_shader_parameter(&"room_height", _height_tex)
 	mat.set_shader_parameter(&"room_light", _light_tex)
 	mat.set_shader_parameter(&"room_rect", rect)
@@ -687,6 +778,7 @@ func _add_sign(sign: PixelSign, i: int) -> void:
 	var d := xf * Vector3(-w * 0.5, h, 0)
 	var spec := PixelSurface.new()
 	var mat := _material(spec, a.y, c.y, null, null)
+	mat.shader = shader_variant(PackedStringArray(["PX_SIGN"] + (["PX_WALLGRID"] if _wall_tex else [])))
 	mat.set_shader_parameter(&"pix_tex", sign.image)
 	mat.set_shader_parameter(&"sign_card", true)
 	mat.set_shader_parameter(&"texel", sign.texel_size)
@@ -815,10 +907,7 @@ func _follow_sun() -> void:
 			if not _bake_result.is_empty():
 				light = _bake_result
 				_sun = _bake_sun
-				_height_tex = ImageTexture.create_from_image(light.height)
-				_light_tex = ImageTexture.create_from_image(light.light)
-				for m in _materials:
-					_set_light(m)
+				_apply_light()
 				_publish()
 		return
 	var s := _sun_now()

@@ -18,6 +18,11 @@ using System.Collections.Generic;
 public partial class PixelLightBaker : RefCounted
 {
 	const float None = -1e9f;
+	// (the last Bake's two-layer height map, for BakeWallGrid)
+	float[] _R, _G, _B;
+	int _w, _h;
+	Vector4 _rect;
+	float _cell;
 
 	public Godot.Collections.Dictionary Bake(Vector3[] tris, Vector4 rect, float cell, Vector3 sun, float blur,
 		float expand, float aoRadius, float aoStrength)
@@ -126,6 +131,7 @@ public partial class PixelLightBaker : RefCounted
 			if (bestU < bestD - 0.3f) { G[k] = bestU; B[k] = bestD; }
 		}
 
+		_R = R; _G = G; _B = B; _w = w; _h = h; _rect = rect; _cell = cell;
 		bool Solid(int k, float y) => R[k] > None && (y < G[k] || (y >= B[k] && y <= R[k]));
 		int CellAt(float x, float z)
 		{
@@ -213,6 +219,104 @@ public partial class PixelLightBaker : RefCounted
 		var hmImg = Image.CreateFromData(w, h, false, Image.Format.Rgbaf, ToBytes(hm));
 		var lightImg = Image.CreateFromData(w, h, false, Image.Format.Rgbaf, ToBytes(light));
 		return new Godot.Collections.Dictionary { { "height", hmImg }, { "light", lightImg } };
+	}
+
+	bool SolidAt(Vector3 q)
+	{
+		int cx = (int)Math.Floor((q.X - _rect.X) / _cell), cz = (int)Math.Floor((q.Z - _rect.Y) / _cell);
+		if (cx < 0 || cz < 0 || cx >= _w || cz >= _h) return false;
+		int k = cz * _w + cx;
+		return _R[k] > None && (q.Y < _G[k] || (q.Y >= _B[k] && q.Y <= _R[k]));
+	}
+
+	// The sun on the room's upright faces (walls, sides, slopes): a 3D grid (cells of `cell`
+	// metres from `min`, `dims` cells) holding the blurred, expanded sun shadow - 16 rays over
+	// a disc across the sun's direction - in the cells round those faces; 1 elsewhere. Cells
+	// inside solid take their open neighbours' best (a face's own cells read light, not its
+	// inside). Call after Bake (it marches the same height map). One RF image per layer.
+	public Godot.Collections.Array<Image> BakeWallGrid(Vector3[] tris, Vector3 min, float cell, Vector3I dims, Vector3 sun,
+		float blur, float expand)
+	{
+		int nx = dims.X, ny = dims.Y, nz = dims.Z;
+		var val = new float[nx * ny * nz];
+		Array.Fill(val, 1f);
+		var want = new bool[nx * ny * nz];
+		int Idx(int x, int y, int z) => (y * nz + z) * nx + x;
+		// cells touched by upright faces, grown by one
+		for (int t = 0; t + 2 < tris.Length; t += 3)
+		{
+			Vector3 a = tris[t], b = tris[t + 1], c = tris[t + 2];
+			var n = (b - a).Cross(c - a);
+			if (n.LengthSquared() < 1e-12f || Math.Abs(n.Normalized().Y) > 0.7f) continue;
+			float len = Math.Max((b - a).Length(), Math.Max((c - b).Length(), (a - c).Length()));
+			int steps = Math.Max((int)Math.Ceiling(len / (cell * 0.5f)), 1);
+			for (int i = 0; i <= steps; i++)
+			for (int j = 0; j <= steps - i; j++)
+			{
+				var p = a + (b - a) * (i / (float)steps) + (c - a) * (j / (float)steps);
+				int cx = (int)Math.Floor((p.X - min.X) / cell), cy = (int)Math.Floor((p.Y - min.Y) / cell), cz = (int)Math.Floor((p.Z - min.Z) / cell);
+				for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+				{
+					int x = cx + dx, y = cy + dy, z = cz + dz;
+					if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) want[Idx(x, y, z)] = true;
+				}
+			}
+		}
+		Vector3 sd = sun.Normalized();
+		Vector3 ax = sd.Cross(Math.Abs(sd.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized();
+		Vector3 ay = sd.Cross(ax).Normalized();
+		float top = min.Y + ny * cell + 0.5f;
+		var inside = new bool[nx * ny * nz];
+		for (int y = 0; y < ny; y++)
+		for (int z = 0; z < nz; z++)
+		for (int x = 0; x < nx; x++)
+		{
+			int k = Idx(x, y, z);
+			if (!want[k]) continue;
+			var p = min + new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell;
+			if (SolidAt(p)) { inside[k] = true; continue; }
+			float lit = 0f;
+			for (int i = 0; i < 16; i++)
+			{
+				float r = blur * MathF.Sqrt((i + 0.5f) / 16f), ang = i * 2.3999632f;
+				var o = p + ax * (MathF.Cos(ang) * r) + ay * (MathF.Sin(ang) * r);
+				float l = 1f, tt = 0.05f;
+				for (int st = 0; st < 120; st++)
+				{
+					var q = o + sd * tt;
+					if (q.Y > top) break;
+					if (SolidAt(q)) { l = 0f; break; }
+					tt += Math.Max(0.06f, tt * 0.05f);
+				}
+				lit += l;
+			}
+			val[k] = Math.Clamp(1f - (1f - lit / 16f) * expand, 0f, 1f);
+		}
+		// inside cells: the best open neighbour (trilinear reads at a face mix them in)
+		for (int y = 0; y < ny; y++)
+		for (int z = 0; z < nz; z++)
+		for (int x = 0; x < nx; x++)
+		{
+			int k = Idx(x, y, z);
+			if (!inside[k]) continue;
+			float best = -1f;
+			for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+			{
+				int xx = x + dx, yy = y + dy, zz = z + dz;
+				if (xx < 0 || yy < 0 || zz < 0 || xx >= nx || yy >= ny || zz >= nz) continue;
+				int kk = Idx(xx, yy, zz);
+				if (want[kk] && !inside[kk]) best = Math.Max(best, val[kk]);
+			}
+			val[k] = best >= 0f ? best : 1f;
+		}
+		var layers = new Godot.Collections.Array<Image>();
+		for (int y = 0; y < ny; y++)
+		{
+			var f = new float[nx * nz];
+			Array.Copy(val, y * nz * nx, f, 0, nx * nz);
+			layers.Add(Image.CreateFromData(nx, nz, false, Image.Format.Rf, ToBytes(f)));
+		}
+		return layers;
 	}
 
 	static byte[] ToBytes(float[] f)
