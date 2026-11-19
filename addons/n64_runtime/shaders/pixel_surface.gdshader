@@ -32,7 +32,7 @@ uniform vec3 moss_color : source_color = vec3(0.30, 0.45, 0.16);
 uniform sampler2D moss_tex : source_color, filter_nearest, repeat_enable;
 uniform bool use_moss_tex = false;
 uniform float moss_height = 1.2;
-uniform float moss_fringe = 0.12;
+uniform float moss_fringe = 0.0;
 // The brush's base and top (world y): walls darken toward the base, catch light along the
 // top edge; a grass cap covers every upward face and spills a ragged lip down the sides.
 uniform float base_y = 0.0;
@@ -281,14 +281,15 @@ void fragment() {
 		if (!baked) {
 			vec3 ax = wall ? normalize(vec3(-wn.z, 0.0, wn.x)) : vec3(1.0, 0.0, 0.0);
 			vec3 ay = wall ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-			float rot = bayer(tx) * 6.2831853;
+			// (16 rays in a fixed spiral - the same for every pixel: a per-pixel turn of the
+			// pattern showed through the palette as a checker grain)
 			float lit_sum = 0.0;
-			for (int i = 0; i < 8; i++) {
-				float r = blur_radius * sqrt((float(i) + 0.5) / 8.0);
-				float a = float(i) * 2.3999632 + rot;
-				lit_sum += hard_shadow(wp + wn * 0.08 + ax * (cos(a) * r) + ay * (sin(a) * r), sd, fract(bayer(tx) + float(i) * 0.37));
+			for (int i = 0; i < 16; i++) {
+				float r = blur_radius * sqrt((float(i) + 0.5) / 16.0);
+				float a = float(i) * 2.3999632;
+				lit_sum += hard_shadow(wp + wn * 0.08 + ax * (cos(a) * r) + ay * (sin(a) * r), sd, 0.5);
 			}
-			sh = clamp(1.0 - (1.0 - lit_sum / 8.0) * shadow_expand, 0.0, 1.0);
+			sh = clamp(1.0 - (1.0 - lit_sum / 16.0) * shadow_expand, 0.0, 1.0);
 			vec3 p = wp + wn * 0.08;
 			float occ = 0.0;
 			float cnt = 0.0;
