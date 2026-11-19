@@ -1,7 +1,7 @@
 # Pixel-art surface tools (pixel-art branch)
 
-Offline helpers for the textureless pixel-art look (surface prototype:
-`addons/n64_runtime/shaders/pixel_surface.gdshader`, `tests/pixel/surface_proto.gd`).
+Offline helpers for pixel-art rooms (LevelData.pixel_mode: PixelRoom,
+`addons/n64_runtime/shaders/pixel_surface.gdshader`).
 
 - `export_textures.gd` - writes N64 library textures (`.res`) as PNGs:
   `OUT=/abs/dir TEX=res://textures/brick/brick_2.res,... godot --headless --path . -s tools/pixel/export_textures.gd`

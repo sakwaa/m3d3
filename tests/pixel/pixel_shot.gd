@@ -54,10 +54,6 @@ func _ready() -> void:
 	ZoneManager._adopt_current_scene(&"")
 	GameState.set_time(float(OS.get_environment("HOUR")) if OS.get_environment("HOUR") != "" else 14.0)
 	GameState.set_weather(StringName(OS.get_environment("WEATHER")) if OS.get_environment("WEATHER") != "" else &"sunny", 0.0)
-	if OS.get_environment("SURFACES") != "":
-		# SURFACES=1: the level drawn with the pixel-art surface prototype (flat colour +
-		# patterns, no textures: tests/pixel/surface_proto.gd).
-		preload("res://tests/pixel/surface_proto.gd").apply(zone)
 	var vo := RenderScale.video_out()
 	var px = vo.get(&"pixel_art") if vo else null
 	if px and OS.get_environment("PALETTE") != "":
