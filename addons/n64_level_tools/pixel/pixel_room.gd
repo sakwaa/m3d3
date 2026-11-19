@@ -57,6 +57,11 @@ func build() -> void:
 		if b == null or b.vertices.is_empty() or b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY \
 				or b.prop != null or b.rope_style != null or root.is_brush_hidden(b):
 			continue
+		if b.pixel and b.pixel.tree:
+			var parts := _tree_parts(b, i)
+			shapes.append([parts[0], b, i, parts[2]])
+			shapes.append([parts[1], b, i, parts[3]])
+			continue
 		var bt := _brush_triangles(b, false)
 		if b.pixel and b.pixel.no_top:
 			var hi := -INF
@@ -94,7 +99,7 @@ func build() -> void:
 	_drop_touching(shapes)
 	for sh in shapes:
 		var b: LevelBrush = sh[1]
-		var rough := b.pixel.rough if b.pixel else 0.0
+		var rough := b.pixel.rough if b.pixel and sh.size() < 4 else 0.0
 		if rough > 0.0:
 			sh[0] = _roughen(sh[0], rough, b.pixel.chip)
 		_all.append_array(sh[0])
@@ -133,7 +138,7 @@ func build() -> void:
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
-		var spec: PixelSurface = b.pixel
+		var spec: PixelSurface = sh[3] if sh.size() > 3 else b.pixel
 		var lo := INF
 		var hi := -INF
 		for v in tris:
@@ -143,6 +148,12 @@ func build() -> void:
 			_add_water(tris, spec, hi, sh[2], cap_img, moss_img, lo)
 			continue
 		var mat := _material(spec, lo, hi, cap_img, moss_img)
+		if spec and spec.tree:
+			# (leaves: no wall soft factors; their own light steps in the shader)
+			mat.set_shader_parameter(&"soft", 0.0)
+			mat.set_shader_parameter(&"edge_light", 0.0)
+			mat.set_shader_parameter(&"base", Color(0.36, 0.55, 0.22) * spec.color)
+			mat.set_shader_parameter(&"use_tex", false)
 		mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
 		mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
@@ -151,8 +162,8 @@ func build() -> void:
 		var code := float(absi(hash(look_key)) % 7)
 		mat.set_shader_parameter(&"brush_id", code)
 		mat.shader = shader_variant(_features(spec, tris))
-		_add_mesh("Brush%d" % sh[2], tris, mat)
-		if data.pixel_grass and spec and (spec.cap or spec.image.begins_with("grass/")):
+		_add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % sh[2], tris, mat, spec != null and spec.tree)
+		if data.pixel_grass and spec and not spec.tree and (spec.cap or spec.image.begins_with("grass/")):
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
@@ -186,6 +197,8 @@ func _features(spec: PixelSurface, tris: PackedVector3Array) -> PackedStringArra
 		out.append("PX_PATTERN")
 	if spec and spec.cap:
 		out.append("PX_CAP")
+	if spec and spec.tree:
+		out.append("PX_LEAVES")
 	var box := AABB(tris[0], Vector3.ZERO) if not tris.is_empty() else AABB()
 	for v in tris:
 		box = box.expand(v)
@@ -248,10 +261,10 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	return mat
 
 
-func _add_mesh(n: String, tris: PackedVector3Array, mat: Material) -> MeshInstance3D:
+func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := false) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0 if smooth else -1)
 	for v in tris:
 		st.add_vertex(v)
 	st.generate_normals()
@@ -563,6 +576,75 @@ func _grass_paint(p: Vector3) -> float:
 		if s.w > 0.0 and d < s.w:
 			out = maxf(out, 1.0 - smoothstep(s.w * 0.6, s.w, d))
 	return out
+
+
+## A tree from a brush's box: [trunk triangles, canopy triangles, bark look, leaf look]. The
+## trunk an 8-sided tapered prism up to 55% of the height (a slight lean by the seed); the
+## canopy 7-9 lumpy blobs (spheres pushed by noise) filling the box above, widest a little
+## over half way up.
+func _tree_parts(b: LevelBrush, index: int) -> Array:
+	var box := AABB(b.transform * b.vertices[0], Vector3.ZERO)
+	for v in b.vertices:
+		box = box.expand(b.transform * v)
+	var base := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var h := box.size.y
+	var wid := minf(box.size.x, box.size.z)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = index * 7349 + 11
+	# trunk
+	var trunk := PackedVector3Array()
+	var top_h := h * 0.55
+	var r0 := wid * 0.09
+	var r1 := r0 * 0.7
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * wid * 0.05
+	for k in 8:
+		var a0 := TAU * k / 8.0
+		var a1 := TAU * (k + 1) / 8.0
+		var p0 := base + Vector3(cos(a0), 0, sin(a0)) * r0
+		var p1 := base + Vector3(cos(a1), 0, sin(a1)) * r0
+		var q0 := base + lean + Vector3(cos(a0) * r1, top_h, sin(a0) * r1)
+		var q1 := base + lean + Vector3(cos(a1) * r1, top_h, sin(a1) * r1)
+		# (Godot's front faces, outward)
+		trunk.append_array([p0, q1, p1, p0, q0, q1])
+		# (a cap: the trunk's footprint solid in the height map - an open tube left ground
+		# inside it, baked fully shadowed and occluded: a dark patch at its foot)
+		trunk.append_array([base + lean + Vector3(0, top_h, 0), q1, q0])
+	# canopy
+	var canopy := PackedVector3Array()
+	var c := base + lean + Vector3(0, h * 0.68, 0)
+	var noise := FastNoiseLite.new()
+	noise.frequency = 1.4
+	noise.seed = index
+	var blobs := [[c, wid * 0.4]]
+	var n := rng.randi_range(8, 11)
+	for k in n:
+		var a := TAU * k / n + rng.randf_range(-0.3, 0.3)
+		var rr := wid * rng.randf_range(0.22, 0.3)
+		var off := Vector3(cos(a), rng.randf_range(-0.3, 0.4), sin(a)) * wid * rng.randf_range(0.26, 0.34)
+		blobs.append([c + off, rr])
+	blobs.append([c + Vector3(0, h * 0.17, 0), wid * 0.3])
+	blobs.append([c + Vector3(wid * 0.1, h * 0.24, -wid * 0.08), wid * 0.2])
+	var sm := SphereMesh.new()
+	sm.radial_segments = 12
+	sm.rings = 7
+	var arr := sm.get_mesh_arrays()
+	var sv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var si: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for bl in blobs:
+		var bc: Vector3 = bl[0]
+		var br: float = bl[1]
+		for t in range(0, si.size() - 2, 3):
+			for k in [0, 1, 2]:
+				var u: Vector3 = sv[si[t + k]] * 2.0  # (unit sphere: SphereMesh is radius 0.5)
+				var p := bc + u * br
+				p += u * noise.get_noise_3dv(p) * br * 0.35
+				canopy.append(p)
+	var bark := PixelSurface.new()
+	bark.image = "wood/tree_bark"
+	var leaves := PixelSurface.new()
+	leaves.tree = true
+	leaves.color = b.pixel.color
+	return [trunk, canopy, bark, leaves]
 
 
 ## A drop within `r` cells (no surface at height y there, or a different level).

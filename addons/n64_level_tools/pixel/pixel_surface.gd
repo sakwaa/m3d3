@@ -49,6 +49,13 @@ const LIBRARY := "res://game/pixel/textures"
 	set(v):
 		no_top = v
 		emit_changed()
+## Tree: the brush's box becomes a tree - a bark trunk up to about half its height and a
+## canopy of lumpy leaf blobs filling the rest (leaf clusters, stepped light, a ragged leafy
+## silhouette); `color` tints the leaves. The canopy shadows the room like any geometry.
+@export var tree := false:
+	set(v):
+		tree = v
+		emit_changed()
 ## Water: the top face is a water surface (reflections, glints, foam, rain ripples); `color`
 ## its tint. The brush's sides draw as usual (its banks).
 @export var water := false:

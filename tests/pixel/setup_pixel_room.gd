@@ -87,6 +87,23 @@ func _ready() -> void:
 			b.transform.origin = Vector3(0.0, -1.015, 0.0) - eb.get_center()
 			b.pixel.no_top = true  # (the sculpted ground dips below its top)
 			b.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY  # (seen, never stood on: its top blocked the pond's bowl)
+	# trees: a brush's box each (PixelSurface.tree)
+	for t in [[Vector3(-10.0, 0.0, 8.0), Vector3(3.2, 4.6, 3.2), Color(1, 1, 1)], [Vector3(12.0, 0.0, -6.0), Vector3(3.8, 5.4, 3.8), Color(0.92, 1.05, 0.9)],
+			[Vector3(13.5, 0.0, 11.0), Vector3(2.6, 3.8, 2.6), Color(1.08, 1.04, 0.85)]]:
+		var tb := LevelBrush.new()
+		tb.shape = BrushShapes.Shape.CYLINDER
+		tb.size = t[1]
+		tb.tag = &"pixel_tree"
+		tb.ensure_geometry()
+		var tbox := AABB(tb.vertices[0], Vector3.ZERO)
+		for v in tb.vertices:
+			tbox = tbox.expand(v)
+		tb.transform.origin = t[0] - Vector3(tbox.get_center().x, tbox.position.y, tbox.get_center().z)
+		var ts := PixelSurface.new()
+		ts.tree = true
+		ts.color = t[2]
+		tb.pixel = ts
+		data.brushes.append(tb)
 	# a natural pond (PixelEdit: the bowl sculpted, the water brush)
 	PixelEdit.add_pond(data, ground, Vector2(9.0, 5.0), 6.2)
 	# the cylinder down into the bowl (it stands in the water)

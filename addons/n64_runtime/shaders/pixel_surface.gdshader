@@ -256,6 +256,40 @@ void fragment() {
 		col = image_at(pix_tex, tx) * tint;
 		s = 0.0;
 	}
+#ifdef PX_LEAVES
+	// leaves: clusters a few texels across, each a tone step; a ragged leafy silhouette where
+	// the canopy turns away from the camera
+	vec3 vdir = normalize(INV_VIEW_MATRIX[2].xyz);
+	float facing = dot(wn, vdir);
+	vec3 lq = floor(wp / texel) * texel;
+	float lnz = vnoise(lq.xz * 3.2 + vec2(lq.y * 2.7, -lq.y * 1.9));
+	if (facing < 0.3 && lnz < 0.5 + facing) {
+		discard;
+	}
+	// clusters: blobs ~0.25 m (cellular), lit on their sun-facing side, dark under
+	vec3 cp = lq / 0.26;
+	vec3 ci = floor(cp);
+	float best = 9.0;
+	vec3 bc = vec3(0.0);
+	for (int z = -1; z <= 1; z++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec3 g = ci + vec3(float(x), float(y), float(z));
+				vec3 o = g + vec3(hash(g.xy + g.z * 7.0), hash(g.yz + g.x * 3.0), hash(g.zx + g.y * 5.0));
+				float dd = distance(cp, o);
+				if (dd < best) {
+					best = dd;
+					bc = cp - o;
+				}
+			}
+		}
+	}
+	float side = dot(normalize(bc + vec3(1e-4)), normalize(sun));
+	s = side > 0.35 ? 1.0 : (side < -0.35 ? -1.0 : 0.0);
+	if (best > 0.62) {
+		s = -1.5;  // (the gaps between clusters)
+	}
+#endif
 #ifdef PX_MOSS
 	float painted = 0.0;
 	for (int i = 0; i < 32; i++) {
@@ -354,6 +388,19 @@ void fragment() {
 					wsum += w;
 				}
 			}
+			if (wsum < 1e-4) {
+				// (beside something narrow standing here - a trunk - the nearest cells are its
+				// own: the floor's from two cells out)
+				for (int j = 0; j < 8; j++) {
+					float a = float(j) * 0.785398;
+					ivec2 c = clamp(c0 + ivec2(round(vec2(cos(a), sin(a)) * 7.0)), ivec2(0), sz - 1);
+					vec4 hm = texelFetch(room_height, c, 0);
+					if (abs(hm.g - wp.y) < 0.15) {
+						acc += texelFetch(room_light, c, 0).rg;
+						wsum += 1.0;
+					}
+				}
+			}
 			if (wsum > 1e-4) {
 				sh = acc.x / wsum;
 				ao = acc.y / wsum;
@@ -429,6 +476,9 @@ void fragment() {
 		f *= 1.0 + edge_light;
 	}
 	float ndl = max(dot(wn, sd), 0.0);
+#ifdef PX_LEAVES
+	ndl = ndl > 0.55 ? 1.0 : (ndl > 0.2 ? 0.55 : 0.18);  // (leaves: three light steps)
+#endif
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct);
