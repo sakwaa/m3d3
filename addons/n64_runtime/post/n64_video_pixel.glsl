@@ -318,7 +318,7 @@ void mark_edges(ivec2 xy) {
 				continue;  // (grass in front or behind: no edge against it)
 			}
 			float gap = dist(n.z) - d;
-			bool other_obj = OUTLINE_OBJECTS > 0.5 && n.y != code && (is_object(code) || is_object(n.y));
+			bool other_obj = OUTLINE_OBJECTS > 0.0 && n.y != code && (is_object(code) || is_object(n.y));
 			if (gap > tol || n.y < 0.0 || (other_obj && gap > tol * 0.25)) {
 				t = 1.0;  // (we're the nearer surface: the outline is ours)
 				break;
@@ -625,7 +625,10 @@ void shade_block(ivec2 xy) {
 			}
 			vec2 l2 = normalize(vec2(LIGHT.x, -LIGHT.y) + vec2(1e-4));
 			float facing = length(outward) > 0.0 ? dot(normalize(outward), l2) : 0.0;  // (+: this edge faces the light)
-			float k = OUTLINE * mix(1.0, 0.45, clamp(facing, 0.0, 1.0)) * mix(1.0, 1.3, clamp(-facing, 0.0, 1.0));
+			// (objects - actors, props - their own strength: outline_objects; the room's surfaces
+			// the room's outline)
+			float ol = is_object(code) ? max(OUTLINE_OBJECTS, OUTLINE) : OUTLINE;
+			float k = ol * mix(1.0, 0.45, clamp(facing, 0.0, 1.0)) * mix(1.0, 1.3, clamp(-facing, 0.0, 1.0));
 			lab.x *= 1.0 - k;
 			lab.yz *= 1.0 + 0.25 * k;  // (a darker shade keeps - deepens - its hue)
 			// (no longer clamped below what's behind: that made one straight edge two tones -

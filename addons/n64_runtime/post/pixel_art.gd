@@ -21,6 +21,9 @@ extends Resource
 @export_range(0.05, 5.0, 0.05, "suffix:m") var outline_depth := 0.6
 ## Outline between different objects (trees, actors) even at small depth steps.
 @export var outline_objects := true
+## Outline strength on objects (actors, props): stronger than the room's own outline, so a
+## character reads against any ground.
+@export_range(0.0, 1.0, 0.05) var object_outline := 0.55
 ## Bright line on convex creases (the face turned towards the light; 0 off).
 @export_range(0.0, 1.0, 0.05) var highlight := 0.8
 ## Dark line on concave creases (the less lit face; 0 off).
@@ -127,7 +130,7 @@ static func active() -> bool:
 ## direction in view space; `has_depth`: the resolved depth is bound.
 func ubo(light_view: Vector3, has_depth: bool, view_up := Vector3.UP) -> PackedFloat32Array:
 	var t := shadow_tint.srgb_to_linear()
-	return PackedFloat32Array([outline, outline_depth, 1.0 if outline_objects else 0.0, highlight,
+	return PackedFloat32Array([outline, outline_depth, maxf(object_outline, 0.01) if outline_objects else 0.0, highlight,
 		float(bands), band_soft, shadow_amount, saturation,
 		t.r, t.g, t.b, 1.0 if show_edges else 0.0,
 		flatten, float(flatten_radius), exposure, float(resolve),

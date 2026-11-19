@@ -60,7 +60,7 @@ global uniform vec4 n64_actor_rim;
 global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
 global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
-uniform float room_shadow = 0.55;
+global uniform vec3 n64_pixel_sun;
 
 void vertex() {
 	VERTEX = n64_reflect_flatten(VERTEX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
@@ -104,17 +104,31 @@ void fragment() {
 	EMISSION += albedo * (n64_actor_lift.rgb * n64_actor_lift.a + n64_actor_rim.rgb * n64_actor_rim.a * edge * edge * edge);
 	ALBEDO = albedo;
 	if (n64_pixel_room_rect.z > 0.0) {
+		// In a pixel-art room: lit as the room is - its sun (n64_pixel_sun), warm sun / cool
+		// sky - in three steps per material (light, mid, shade: hand-pixelled ramps), a light
+		// rim on the upward edges in sun, the room's shadow from the floor under each part,
+		// darker near the feet. No engine light, no night lift / rim glow (they washed it out).
 		vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
 		vec2 ruv = (wpos.xz - n64_pixel_room_rect.xy) / n64_pixel_room_rect.zw;
+		float lit = 1.0;
+		float floor_y = wpos.y - 10.0;
 		if (ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0) {
-			// (the level under the actor: the floor, or a top over an overhang - a roof)
+			// (the level under this part: the floor, or a top over an overhang - a roof)
 			vec4 hm = texture(n64_pixel_room_height, ruv);
 			vec4 lm = texture(n64_pixel_room_light, ruv);
-			float lit = (abs(hm.r - wpos.y) < abs(hm.g - wpos.y) && wpos.y > hm.b) ? lm.b : lm.r;
-			float k = mix(1.0 - room_shadow, 1.0, lit);
-			ALBEDO *= k;
-			EMISSION *= k;
+			bool on_top = abs(hm.r - wpos.y) < abs(hm.g - wpos.y) && wpos.y > hm.b;
+			lit = on_top ? lm.b : lm.r;
+			floor_y = on_top ? hm.r : hm.g;
 		}
+		vec3 sd = normalize(n64_pixel_sun);
+		float ndl = max(dot(wn, sd), 0.0) * lit;
+		float tone = ndl > 0.5 ? 1.0 : (ndl > 0.18 ? 0.62 : 0.34);
+		float rim = (wn.y > 0.55 && lit > 0.6) ? 0.14 : 0.0;
+		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
+		vec3 light = vec3(0.78, 0.86, 1.0) * 0.36 * 1.15 + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
+		ALBEDO = vec3(0.0);
+		EMISSION = albedo * light * contact * (1.0 + rim);
 	}
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	if (prim_fog >= 0.0) {

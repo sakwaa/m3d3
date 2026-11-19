@@ -242,6 +242,10 @@ func _update_casters() -> void:
 			if n and n.is_visible_in_tree():
 				list.append(n)
 		list.sort_custom(func(x, y): return x.global_position.distance_squared_to(cam.global_position) < y.global_position.distance_squared_to(cam.global_position))
+	for a in list:
+		if not (a as Node).has_meta(&"pixel_face"):
+			(a as Node).set_meta(&"pixel_face", true)
+			_add_face(a)
 	for i in 4:
 		var v := Vector4.ZERO
 		if i < list.size():
@@ -292,6 +296,7 @@ func _follow_sun() -> void:
 ## The room's light for others (actors): global shader parameters.
 func _publish() -> void:
 	_set_global(&"n64_pixel_room_light", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _light_tex)
+	_set_global(&"n64_pixel_sun", RenderingServer.GLOBAL_VAR_TYPE_VEC3, _sun.normalized())
 	_set_global(&"n64_pixel_room_height", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _height_tex)
 	var xf := global_transform if is_inside_tree() else transform
 	_set_global(&"n64_pixel_room_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4,
@@ -349,3 +354,65 @@ func _restore() -> void:
 				_water.append([m, float(n.get_meta(&"water_y"))])
 	_apply_light()
 	_publish()
+
+
+
+const EYE_COLOR := Color(0.13, 0.09, 0.08)
+
+
+## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
+## each, so the head reads its direction. Placed from the skinned mesh's rest shape: the
+## front of the head (models face -Z) a third of the way down from its top.
+func _add_face(actor: Node) -> void:
+	for sk in actor.find_children("*", "Skeleton3D", true, false):
+		var skel := sk as Skeleton3D
+		var hb := skel.find_bone("head")
+		if hb < 0:
+			continue
+		var head := skel.get_bone_global_rest(hb)
+		var top := -INF
+		var front := INF
+		var verts := PackedVector3Array()
+		for mi in skel.find_children("*", "MeshInstance3D", false, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m and m.get_surface_count() > 0:
+				verts.append_array(m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		for v in verts:
+			if v.y > head.origin.y:
+				top = maxf(top, v.y)
+		if top == -INF:
+			return
+		var eye_y := head.origin.y + (top - head.origin.y) * 0.55
+		for v in verts:
+			if v.y > head.origin.y + 0.02:  # (the head's own vertices: its front, -Z)
+				front = minf(front, v.z)
+		if front == INF:
+			return
+		# (one object id for the body and the eyes: one surface to the pixel stage - else the
+		# eyes are another object and get their own outline, a dark blob)
+		var oid := 1 + absi(actor.get_instance_id()) % 62
+		for g in actor.find_children("*", "GeometryInstance3D", true, false):
+			var gm = (g as GeometryInstance3D).material_override
+			if gm == null and g is MeshInstance3D and (g as MeshInstance3D).mesh and (g as MeshInstance3D).mesh.get_surface_count() > 0:
+				gm = (g as MeshInstance3D).mesh.surface_get_material(0)
+			if gm is ShaderMaterial and (gm as ShaderMaterial).shader and (gm as ShaderMaterial).shader.resource_path.ends_with("n64_actor.gdshader"):
+				(g as GeometryInstance3D).set_instance_shader_parameter(&"object_id", oid)
+		var att := BoneAttachment3D.new()
+		att.bone_name = "head"
+		att.name = "PixelFace"
+		skel.add_child(att)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://addons/n64_runtime/shaders/n64_actor.gdshader")
+		mat.set_shader_parameter(&"albedo_color", EYE_COLOR)
+		var box := BoxMesh.new()
+		box.size = Vector3(0.05, 0.06, 0.02)
+		for sx in [-1.0, 1.0]:
+			var eye := MeshInstance3D.new()
+			eye.mesh = box
+			eye.material_override = mat
+			eye.set_instance_shader_parameter(&"object_id", oid)
+			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (bone space: the rest pose's offset from the head bone)
+			eye.position = head.basis.inverse() * (Vector3(sx * 0.045, eye_y, front - 0.004) - head.origin)
+			att.add_child(eye)
+		return

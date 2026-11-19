@@ -213,6 +213,13 @@ func _ready() -> void:
 			d.pixel_turn(int(v[2]) - d._px_step)
 		for i in 90:
 			await get_tree().process_frame
+		if OS.get_environment("FACE_CAM") != "":
+			# FACE_CAM=1: the player's model turned to face the camera (models face -Z)
+			var body := (p as Node).get_node_or_null(^"Body") as Node3D
+			if body:
+				body.global_rotation.y = d._px_yaw + PI + float(OS.get_environment("FACE_CAM")) * 0.0
+			for i in 6:
+				await get_tree().process_frame
 		if OS.get_environment("HIDE_PLAYER") != "":
 			# HIDE_PLAYER=1: the player's model hidden (the camera still follows it).
 			# (every visual under it, the top-level ones too - a part drawn in world space stayed

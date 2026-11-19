@@ -162,8 +162,8 @@ void fragment() {
 		if (cs[i].w <= 0.0 || abs(root.y - cs[i].y) > 0.6) {
 			continue;
 		}
-		vec2 o = root.xz - (cs[i].xz + away * cs[i].w * 0.6);
-		sh = min(sh, mix(0.15, 1.0, smoothstep(0.55, 1.0, length(o / vec2(cs[i].w * 1.15, cs[i].w)))));
+		vec2 o = root.xz - (cs[i].xz + away * cs[i].w * 0.35);
+		sh = min(sh, mix(0.12, 1.0, smoothstep(0.72, 0.95, length(o / vec2(cs[i].w * 1.15, cs[i].w)))));
 	}
 	float ndl = max(dot(ground_n, sd), 0.0);
 	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao;

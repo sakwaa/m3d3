@@ -412,9 +412,9 @@ void fragment() {
 			if (cs[i].w <= 0.0 || abs(wp.y - cs[i].y) > 0.6) {
 				continue;
 			}
-			vec2 o = (floor(wp.xz / texel) + 0.5) * texel - (cs[i].xz + away * cs[i].w * 0.6);
+			vec2 o = (floor(wp.xz / texel) + 0.5) * texel - (cs[i].xz + away * cs[i].w * 0.35);
 			float r = length(o / vec2(cs[i].w * 1.15, cs[i].w));
-			sh = min(sh, mix(0.15, 1.0, smoothstep(0.55, 1.0, r)));
+			sh = min(sh, mix(0.12, 1.0, smoothstep(0.72, 0.95, r)));
 		}
 	}
 	sh = mix(1.0, sh, shadow_alpha);

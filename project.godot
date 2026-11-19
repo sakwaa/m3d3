@@ -336,6 +336,10 @@ n64_water_clip={
 "type": "float",
 "value": -1e+09
 }
+n64_pixel_sun={
+"type": "vec3",
+"value": Vector3(-0.5, 0.95, 0.42)
+}
 level_grid_size={
 "type": "float",
 "value": 0.5
