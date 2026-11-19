@@ -422,7 +422,7 @@ func _add_face(actor: Node) -> void:
 		mat.set_shader_parameter(&"albedo_color", eye_col)
 		mat.set_shader_parameter(&"glow_part", true)
 		var box := BoxMesh.new()
-		box.size = Vector3(0.04, 0.06, 0.02)
+		box.size = Vector3(0.03, 0.035, 0.01)  # (a dot under a pixel - over the 2 x 2 resolve samples' spacing, so always seen: the pixel stage makes it exactly one pixel)
 		for sx in [-1.0, 1.0]:
 			var eye := MeshInstance3D.new()
 			eye.mesh = box

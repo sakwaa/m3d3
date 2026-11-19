@@ -236,6 +236,35 @@ void resolve_block(ivec2 b) {
 			best = k;
 		}
 	}
+	// A glowing dot (an eye: GLOW_CODE) is exactly one pixel: the block holding most of it takes
+	// it outright - the dot is far smaller than a block, so it never wins a majority - and the
+	// neighbouring blocks it spills into don't (ties go left / up).
+	for (int k = 0; k < n; k++) {
+		if (codes[k] != GLOW_CODE) {
+			continue;
+		}
+		float mine = weight[k];
+		bool take = true;
+		const ivec2 N4[4] = ivec2[4](ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1));
+		for (int m = 0; m < 4 && take; m++) {
+			float theirs = 0.0;
+			for (int j = 0; j < f; j++) {
+				for (int i = 0; i < f; i++) {
+					ivec2 q = clamp((b + N4[m]) * f + ivec2(i, j), ivec2(0), ivec2(p.size) - 1);
+					if (imageLoad(info, q).y == GLOW_CODE) {
+						theirs += 1.0;
+					}
+				}
+			}
+			take = m < 2 ? mine > theirs : mine >= theirs;
+		}
+		if (take) {
+			imageStore(bnrm, b, vec4(0.0, 0.0, 1.0, p.temporal2.w));
+			imageStore(bcol, b, vec4(sums[k] / max(wsum[k], 1e-6), 1.0));
+			imageStore(binfo, b, vec4(1.0, GLOW_CODE, raws[k], 0.0));
+			return;
+		}
+	}
 	// Thin-feature rescue (the rope shader's 1-pixel minimum, for every shape): a surface in
 	// front of the winner that is thin around here - a pole, a rail, a wire: it fills only a
 	// narrow strip of the 3 x 3 blocks round this one - takes the block, so it never breaks
