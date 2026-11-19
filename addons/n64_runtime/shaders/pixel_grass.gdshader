@@ -19,6 +19,7 @@ uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
 uniform float texel = 0.0416667;
 uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
 uniform float sway_fps = 3.0;
+uniform float sink_px = 3.0;
 // Where sprite texel columns fall against the game pixels (fractions of a pixel): half a
 // pixel across puts each texel column on one block of the resolve - on the block lines, a
 // 1-texel blade covered half of two blocks, lost both ties to the sky behind and broke into
@@ -76,6 +77,10 @@ void vertex() {
 	rv.xy = (round(rv.xy / px - snap_phase) + snap_phase) * px;
 	tex = vec2((UV.x - 0.5) * spr.x, UV.y * spr.y);
 	vec3 v = rv + vec3(tex.x * px, tex.y * px, 0.0);
+	// (pushed back by sink_px game pixels' worth of ground: the ground in front hides the
+	// bottom rows - blades grow out of it - and at a front rim the side face covers them;
+	// at the 30 degree pitch a pixel up the screen is 1.73 pixels further along the view)
+	v.z -= sink_px * px * 1.73;
 	// the quad's vertices straight into view space (MODELVIEW bypassed)
 	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
 	// sway: stepped at sway_fps, gusts from scrolling noise, a little phase per tuft
