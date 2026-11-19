@@ -25,7 +25,7 @@ red=(~back) & (chroma > 0.06) & (hue > -0.6) & (hue < 0.75)
 cb,_=km(x[back],3)
 nr=4 if red.sum() >= 200 else 0  # (no reds in the scene: their slots go to surfaces)
 cred=km(x[red],nr)[0] if nr else np.zeros((0,3))
-r=x[~back & ~red]; r=r[np.hypot(r[:,1],r[:,2]) < np.quantile(np.hypot(r[:,1],r[:,2]),0.97)]
+r=x[~back & ~red]; r=r[np.hypot(r[:,1],r[:,2]) < np.quantile(np.hypot(r[:,1],r[:,2]),0.995)]
 g,gi=km(r,8); w=1.0/np.sqrt(np.bincount(gi,minlength=8)[gi])
 cr,_=km(r,29-nr,w)
 c=np.concatenate([cr,cred]); c[:,1:]*=1.08

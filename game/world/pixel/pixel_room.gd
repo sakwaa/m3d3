@@ -213,7 +213,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		var on_top := absf(maxf(a.y, maxf(b.y, c.y)) - top) < 0.05
 		if spec.cap and not spec.image.begins_with("grass/") and not on_top:
 			continue
-		var count := int(area * data.pixel_grass_density + rng.randf())
+		# (placed by context below: the area's candidates, most dropped on the open lawn)
+		var count := int(area * data.pixel_grass_density * 4.0 + rng.randf())
 		for k in count:
 			var u := rng.randf()
 			var v := rng.randf()
@@ -228,6 +229,10 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			var m := hm.get_pixel(cx, cz)
 			if m.r > p.y + 0.05 and absf(m.g - p.y) > 0.05:
 				continue  # (covered: a wall, a block stands here)
+			# where grass gathers: against something standing (a wall, a rock, a step up) or
+			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
+			if rng.randf() > _grass_affinity(hm, cx, cz, p.y):
+				continue
 			roots.append(p)
 			normals.append(n if n.y > 0.0 else -n)
 			lifted.append(spec.cap and on_top)
@@ -274,6 +279,33 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	_grass_count += roots.size()
+
+
+## How much grass gathers at a cell of the height map at floor height y: 1 within ~0.6 m of
+## something standing higher (a wall, a block, a rock, a step up) or of a drop-off (a rim
+## with nothing under it at this height), falling off further out; the open lawn 0.03.
+static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> float:
+	var w := hm.get_width()
+	var h := hm.get_height()
+	var best := 99.0
+	const R := 8  # (cells: 8 / 12 m)
+	for dz in range(-R, R + 1, 2):
+		for dx in range(-R, R + 1, 2):
+			var x := cx + dx
+			var z := cz + dz
+			var d := sqrt(float(dx * dx + dz * dz))
+			if d > R or d >= best:
+				continue
+			if x < 0 or z < 0 or x >= w or z >= h:
+				best = d  # (the room's own edge)
+				continue
+			var m := hm.get_pixel(x, z)
+			var top := m.r if m.r < y + 0.05 or absf(m.g - y) > 0.05 else m.g
+			if m.r < -9.0 or top < y - 0.3 or (m.r > y + 0.3 and absf(m.g - y) > 0.05):
+				best = d
+	if best > R:
+		return 0.03
+	return lerpf(1.0, 0.15, best / R)
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image

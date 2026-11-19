@@ -18,6 +18,11 @@ uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
 uniform float texel = 0.0416667;
 uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
 uniform float sway_fps = 3.0;
+// Where sprite texel columns fall against the game pixels (fractions of a pixel): half a
+// pixel across puts each texel column on one block of the resolve - on the block lines, a
+// 1-texel blade covered half of two blocks, lost both ties to the sky behind and broke into
+// floating dots.
+uniform vec2 snap_phase = vec2(0.5, 0.0);
 uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform sampler2D room_height : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
@@ -65,7 +70,7 @@ void vertex() {
 	// billboard: the root in view space, snapped to the pixel grid; the quad in the camera's
 	// plane, one sprite texel per game pixel
 	vec3 rv = (VIEW_MATRIX * vec4(root, 1.0)).xyz;
-	rv.xy = round(rv.xy / px) * px;
+	rv.xy = (round(rv.xy / px - snap_phase) + snap_phase) * px;
 	tex = vec2((UV.x - 0.5) * spr.x, UV.y * spr.y);
 	vec3 v = rv + vec3(tex.x * px, tex.y * px, 0.0);
 	// the quad's vertices straight into view space (MODELVIEW bypassed)

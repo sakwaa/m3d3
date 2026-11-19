@@ -5,8 +5,8 @@ using System.Collections.Generic;
 // A pixel-art room's palette from renders of it (tools/pixel/make_palette.py, ported): every
 // game pixel in OKLab; up to 3 colours for the backdrop (dark blue-grey), up to 4 for reds
 // (brick / wood), the rest for surfaces, k-means weighted so each of 8 material groups counts
-// (sqrt-balanced: grass can't take most slots), the most vivid 3% left out (they map to their
-// neighbours), saturation +8%, near-neutrals warmed. One image, `count` x 1.
+// (sqrt-balanced: grass can't take most slots), the most vivid 0.5% left out (they map to
+// their neighbours), saturation +8%, near-neutrals warmed. One image, `count` x 1.
 [GlobalClass, Tool]
 public partial class PixelPalette : RefCounted
 {
@@ -42,7 +42,9 @@ public partial class PixelPalette : RefCounted
 		var chr = new List<float>();
 		foreach (var p in rest) chr.Add(MathF.Sqrt(p.Y * p.Y + p.Z * p.Z));
 		var sorted = new List<float>(chr); sorted.Sort();
-		float cut = sorted.Count > 0 ? sorted[(int)(sorted.Count * 0.97f)] : 1f;
+		// (only the most vivid 0.5%: dropping 3% took the light greens with it, and grass tips
+		// fell onto tan stone highlights)
+		float cut = sorted.Count > 0 ? sorted[Math.Min((int)(sorted.Count * 0.995f), sorted.Count - 1)] : 1f;
 		var r2 = new List<Vector3>();
 		for (int i = 0; i < rest.Count; i++) if (chr[i] < cut) r2.Add(rest[i]);
 		var ra = r2.ToArray();

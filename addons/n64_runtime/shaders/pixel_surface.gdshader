@@ -244,6 +244,13 @@ void fragment() {
 			if (below > jag * cap - texel * 1.5) {
 				col *= 0.72;  // (the lip's shaded underside)
 			}
+		} else if (wall && below >= 0.0) {
+			// the grass's own shadow on the face below its lip: a scalloped, leafy band
+			float leaf = vnoise(vec2(mc.x / 0.16, 9.0)) * 0.6 + vnoise(vec2(mc.x / 0.06, 4.0)) * 0.4;
+			float band = jag * cap + (0.12 + 0.28 * leaf) * cap_depth / 0.3;
+			if (below < band) {
+				col *= 0.62;
+			}
 		}
 	}
 
