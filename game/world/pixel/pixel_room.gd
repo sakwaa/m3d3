@@ -49,11 +49,17 @@ func build() -> void:
 		if b == null or b.vertices.is_empty() or b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY \
 				or b.prop != null or b.rope_style != null or root.is_brush_hidden(b):
 			continue
-		var tris := _brush_triangles(b)
-		if tris.is_empty():
-			continue
-		shapes.append([tris, b, i])
-		all.append_array(tris)
+		shapes.append([_brush_triangles(b, false), b, i])
+	# (faces pressed against another brush's face - where blocks touch - dropped: hidden, and
+	# their top-edge light caught through the hairline gap at the join)
+	_drop_touching(shapes)
+	for sh in shapes:
+		var b: LevelBrush = sh[1]
+		var rough := b.pixel.rough if b.pixel else 0.0
+		if rough > 0.0:
+			sh[0] = _roughen(sh[0], rough)
+		all.append_array(sh[0])
+	shapes = shapes.filter(func(sh): return not (sh[0] as PackedVector3Array).is_empty())
 	if all.is_empty():
 		return
 	# the room's maps: the brushes' bounds and a margin
@@ -108,7 +114,10 @@ func build() -> void:
 			mat.set_shader_parameter(&"use_cap_tex", true)
 		mat.set_shader_parameter(&"base_y", lo)
 		mat.set_shader_parameter(&"top_y", hi)
-		mat.set_shader_parameter(&"brush_id", float(int(sh[2]) % 7))
+		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
+		# from several blocks - are one surface to the pixel stage, no outline between them)
+		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
+		mat.set_shader_parameter(&"brush_id", float(absi(hash(look_key)) % 7))
 		mat.set_shader_parameter(&"resolve", resolve)
 		mat.set_shader_parameter(&"room_height", _height_tex)
 		mat.set_shader_parameter(&"room_light", _light_tex)
@@ -131,14 +140,54 @@ func build() -> void:
 
 ## The brush's triangles in the LevelRoot's space, front faces Godot's way round; rough
 ## brushes subdivided and displaced.
-func _brush_triangles(b: LevelBrush) -> PackedVector3Array:
+func _brush_triangles(b: LevelBrush, roughen := true) -> PackedVector3Array:
 	var src := b.get_triangle_positions()
 	var out := PackedVector3Array()
 	for t in range(0, src.size() - 2, 3):
-		# (the brush's winding is the other way round from Godot's front faces)
-		out.append_array([b.transform * src[t], b.transform * src[t + 2], b.transform * src[t + 1]])
+		# (the brush's winding is the other way round from Godot's front faces; corners on a
+		# 1/1024 m grid - exact in floats - so edges two brushes share are bit-identical and
+		# rasterise without hairline cracks between them)
+		for k in [0, 2, 1]:
+			out.append(((b.transform * src[t + k]) * 1024.0).round() / 1024.0)
 	var rough := b.pixel.rough if b.pixel else 0.0
-	return _roughen(out, rough) if rough > 0.0 else out
+	return _roughen(out, rough) if roughen and rough > 0.0 else out
+
+
+## Drops every triangle whose centre lies on another brush's triangle facing the other way
+## (two blocks touching: both faces hidden).
+static func _drop_touching(shapes: Array) -> void:
+	var faces: Array = []  # [shape index, a, b, c, normal]
+	for si in shapes.size():
+		var t: PackedVector3Array = shapes[si][0]
+		for i in range(0, t.size() - 2, 3):
+			var n := (t[i + 1] - t[i]).cross(t[i + 2] - t[i])
+			if n.length_squared() > 1e-12:
+				faces.append([si, t[i], t[i + 1], t[i + 2], n.normalized()])
+	var keep := {}
+	for f in faces:
+		var c: Vector3 = (f[1] + f[2] + f[3]) / 3.0
+		var n: Vector3 = f[4]
+		var hidden := false
+		for g in faces:
+			if g[0] == f[0] or n.dot(g[4]) > -0.999 or absf((c - g[1]).dot(g[4])) > 0.01:
+				continue
+			# (all of it covered: corners and centre inside the other face)
+			if _in_triangle(c, g[1], g[2], g[3], g[4]) and _in_triangle(f[1], g[1], g[2], g[3], g[4]) \
+					and _in_triangle(f[2], g[1], g[2], g[3], g[4]) and _in_triangle(f[3], g[1], g[2], g[3], g[4]):
+				hidden = true
+				break
+		if not hidden:
+			# (packed arrays are values: take it out, add, put it back)
+			var arr: PackedVector3Array = keep.get(f[0], PackedVector3Array())
+			arr.append_array([f[1], f[2], f[3]])
+			keep[f[0]] = arr
+	for si in shapes.size():
+		shapes[si][0] = keep.get(si, PackedVector3Array())
+
+
+static func _in_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> bool:
+	const E := -1e-4
+	return (b - a).cross(p - a).dot(n) >= E and (c - b).cross(p - b).dot(n) >= E and (a - c).cross(p - c).dot(n) >= E
 
 
 ## Triangles split 1 -> 4 (at their edge midpoints) the same number of times across the

@@ -48,7 +48,7 @@ uniform bool use_cap_tex = false;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
 uniform sampler2D room_height : filter_nearest, repeat_disable;
-uniform sampler2D room_light : filter_linear, repeat_disable;
+uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
 uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
@@ -221,11 +221,29 @@ void fragment() {
 	bool baked = false;
 	if (room_rect.z > 0.0) {
 		vec2 ruv = room_uv(wp.xz);
-		if (!wall && wn.y > 0.7 && in_room(ruv) && abs(wp.y - texture(room_height, ruv).g) < 0.15) {
-			vec2 l = texture(room_light, ruv).rg;
-			sh = l.r;
-			ao = l.g;
-			baked = true;
+		if (!wall && wn.y > 0.7 && in_room(ruv)) {
+			// bilinear over the four nearest cells, each counted only where its floor is
+			// this one (a roof's cells beside the dark floor under it don't bleed into it)
+			ivec2 sz = textureSize(room_light, 0);
+			vec2 cpos = ruv * vec2(sz) - 0.5;
+			ivec2 c0 = ivec2(floor(cpos));
+			vec2 fr = cpos - vec2(c0);
+			vec2 acc = vec2(0.0);
+			float wsum = 0.0;
+			for (int j = 0; j < 4; j++) {
+				ivec2 o = ivec2(j & 1, j >> 1);
+				ivec2 c = clamp(c0 + o, ivec2(0), sz - 1);
+				float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);
+				if (abs(texelFetch(room_height, c, 0).g - wp.y) < 0.15) {
+					acc += texelFetch(room_light, c, 0).rg * w;
+					wsum += w;
+				}
+			}
+			if (wsum > 1e-4) {
+				sh = acc.x / wsum;
+				ao = acc.y / wsum;
+				baked = true;
+			}
 		}
 		if (!baked) {
 			vec3 ax = wall ? normalize(vec3(-wn.z, 0.0, wn.x)) : vec3(1.0, 0.0, 0.0);
