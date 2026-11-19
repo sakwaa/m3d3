@@ -267,8 +267,13 @@ void fragment() {
 				ivec2 o = ivec2(j & 1, j >> 1);
 				ivec2 c = clamp(c0 + o, ivec2(0), sz - 1);
 				float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);
-				if (abs(texelFetch(room_height, c, 0).g - wp.y) < 0.15) {
-					acc += texelFetch(room_light, c, 0).rg * w;
+				vec4 hm = texelFetch(room_height, c, 0);
+				vec4 lm = texelFetch(room_light, c, 0);
+				if (abs(hm.g - wp.y) < 0.15) {
+					acc += lm.rg * w;  // (the floor)
+					wsum += w;
+				} else if (abs(hm.r - wp.y) < 0.15) {
+					acc += lm.ba * w;  // (the top over an overhang)
 					wsum += w;
 				}
 			}

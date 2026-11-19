@@ -19,6 +19,7 @@ uniform float texel = 0.0416667;
 uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
 uniform float sway_fps = 3.0;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
+uniform sampler2D room_height : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
 uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
@@ -113,7 +114,10 @@ void fragment() {
 	if (room_rect.z > 0.0) {
 		vec2 ruv = (root.xz - room_rect.xy) / room_rect.zw;
 		if (ruv.x >= 0.0 && ruv.y >= 0.0 && ruv.x <= 1.0 && ruv.y <= 1.0) {
-			vec2 l = texture(room_light, ruv).rg;
+			// (the level the root stands on: the floor, or the top over an overhang - a roof)
+			vec4 lm = texture(room_light, ruv);
+			vec4 hm = texture(room_height, ruv);
+			vec2 l = abs(hm.g - root.y) <= abs(hm.r - root.y) ? lm.rg : lm.ba;
 			sh = l.r;
 			ao = mix(l.g, 1.0, 0.35);
 		}

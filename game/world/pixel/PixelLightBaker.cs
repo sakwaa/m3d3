@@ -9,9 +9,11 @@ using System.Collections.Generic;
 //   R = the highest surface; G = the floor under an overhang (else R); B = the overhang's
 //   underside (else R). Solid at height y: y < G, or B <= y <= R - so a ray passing under an
 //   arch or a roof is open, and a ray through it is blocked.
-// Light map (RGF): R = the floor's sun (1 lit .. 0 shadowed: the hard shadow at the floor
+// Light map (RGBAF): R = the floor's sun (1 lit .. 0 shadowed: the hard shadow at the floor
 //   height G, averaged over a disc of `blur` metres among cells of the same floor height,
-//   then pushed darker by `expand`), G = the floor's ambient occlusion (1 open .. dark).
+//   then pushed darker by `expand`), G = the floor's ambient occlusion (1 open .. dark);
+//   B, A = the same for the top (R) where there's an overhang (a roof's top over the dark
+//   floor under it), else copies of R, G.
 [GlobalClass, Tool]
 public partial class PixelLightBaker : RefCounted
 {
@@ -131,71 +133,71 @@ public partial class PixelLightBaker : RefCounted
 		}
 		float Height(int k, float y) => R[k] <= None ? -10f : (y >= G[k] && y < B[k] ? G[k] : R[k]);
 
-		// hard shadow at each floor (G), marched towards the sun
+		// sun and occlusion at a level of each cell: the floor (G) or the top (R)
 		Vector3 sd = sun.Normalized();
-		var hard = new float[n];
-		for (int z = 0; z < h; z++)
-		for (int x = 0; x < w; x++)
-		{
-			int k = z * w + x;
-			if (R[k] <= None) { hard[k] = 1f; continue; }
-			var p = new Vector3(rect.X + (x + 0.5f) * cell, G[k] + 0.08f, rect.Y + (z + 0.5f) * cell);
-			float lit = 1f, t = 0.05f;
-			for (int i = 0; i < 160; i++)
-			{
-				Vector3 q = p + sd * t;
-				if (q.Y > 12f) break;
-				int c = CellAt(q.X, q.Z);
-				if (c < 0) break;
-				if (Solid(c, q.Y)) { lit = 0f; break; }
-				t += Math.Max(cell * 0.6f, t * 0.03f);
-			}
-			hard[k] = lit;
-		}
-		// blurred: a disc of cells on the same floor level, then expanded
 		int rc = Math.Max((int)Math.Ceiling(blur / cell), 0);
 		var offs = new List<(int dx, int dz)>();
 		for (int dz = -rc; dz <= rc; dz++)
 		for (int dx = -rc; dx <= rc; dx++)
 			if (dx * dx + dz * dz <= rc * rc) offs.Add((dx, dz));
-		var light = new float[n * 2];
-		for (int z = 0; z < h; z++)
-		for (int x = 0; x < w; x++)
+		var light = new float[n * 4];
+		for (int level = 0; level < 2; level++)
 		{
-			int k = z * w + x;
-			float sum = 0f, cnt = 0f;
-			foreach (var (dx, dz) in offs)
+			float[] Y = level == 0 ? G : R;
+			var hard = new float[n];
+			for (int z = 0; z < h; z++)
+			for (int x = 0; x < w; x++)
 			{
-				int xx = x + dx, zz = z + dz;
-				if (xx < 0 || zz < 0 || xx >= w || zz >= h) continue;
-				int kk = zz * w + xx;
-				if (R[kk] <= None || Math.Abs(G[kk] - G[k]) > 0.25f) continue;
-				sum += hard[kk]; cnt += 1f;
-			}
-			float avg = cnt > 0f ? sum / cnt : hard[k];
-			light[k * 2] = Math.Clamp(1f - (1f - avg) * expand, 0f, 1f);
-		}
-		// ambient occlusion at each floor: horizon over 8 directions
-		for (int z = 0; z < h; z++)
-		for (int x = 0; x < w; x++)
-		{
-			int k = z * w + x;
-			if (R[k] <= None) { light[k * 2 + 1] = 1f; continue; }
-			float px = rect.X + (x + 0.5f) * cell, pz = rect.Y + (z + 0.5f) * cell, py = G[k] + 0.08f;
-			float occ = 0f;
-			for (int i = 0; i < 8; i++)
-			{
-				float a = i * 0.785398f, dx = MathF.Cos(a), dz = MathF.Sin(a), hz = 0f;
-				for (int s = 1; s <= 7; s++)
+				int k = z * w + x;
+				if (R[k] <= None) { hard[k] = 1f; continue; }
+				var p = new Vector3(rect.X + (x + 0.5f) * cell, Y[k] + 0.08f, rect.Y + (z + 0.5f) * cell);
+				float lit = 1f, t = 0.05f;
+				for (int i = 0; i < 160; i++)
 				{
-					float r = aoRadius * s * s / 49f + 0.06f;
-					int c = CellAt(px + dx * r, pz + dz * r);
-					if (c < 0) continue;
-					hz = Math.Max(hz, (Height(c, py) - py) / r);
+					Vector3 q = p + sd * t;
+					if (q.Y > 12f) break;
+					int c = CellAt(q.X, q.Z);
+					if (c < 0) break;
+					if (Solid(c, q.Y)) { lit = 0f; break; }
+					t += Math.Max(cell * 0.6f, t * 0.03f);
 				}
-				occ += hz / MathF.Sqrt(1f + hz * hz);
+				hard[k] = lit;
 			}
-			light[k * 2 + 1] = 1f - aoStrength * occ / 8f;
+			for (int z = 0; z < h; z++)
+			for (int x = 0; x < w; x++)
+			{
+				int k = z * w + x;
+				// blurred: a disc of cells whose surface (either level) is at this height
+				float sum = 0f, cnt = 0f;
+				foreach (var (dx, dz) in offs)
+				{
+					int xx = x + dx, zz = z + dz;
+					if (xx < 0 || zz < 0 || xx >= w || zz >= h) continue;
+					int kk = zz * w + xx;
+					if (R[kk] <= None) continue;
+					if (Math.Abs(Y[kk] - Y[k]) > 0.25f) continue;
+					sum += hard[kk]; cnt += 1f;
+				}
+				float avg = cnt > 0f ? sum / cnt : hard[k];
+				light[k * 4 + level * 2] = Math.Clamp(1f - (1f - avg) * expand, 0f, 1f);
+				// occlusion: horizon over 8 directions
+				if (R[k] <= None) { light[k * 4 + level * 2 + 1] = 1f; continue; }
+				float px = rect.X + (x + 0.5f) * cell, pz = rect.Y + (z + 0.5f) * cell, py = Y[k] + 0.08f;
+				float occ = 0f;
+				for (int i = 0; i < 8; i++)
+				{
+					float a = i * 0.785398f, dx2 = MathF.Cos(a), dz2 = MathF.Sin(a), hz = 0f;
+					for (int s2 = 1; s2 <= 7; s2++)
+					{
+						float r = aoRadius * s2 * s2 / 49f + 0.06f;
+						int c = CellAt(px + dx2 * r, pz + dz2 * r);
+						if (c < 0) continue;
+						hz = Math.Max(hz, (Height(c, py) - py) / r);
+					}
+					occ += hz / MathF.Sqrt(1f + hz * hz);
+				}
+				light[k * 4 + level * 2 + 1] = 1f - aoStrength * occ / 8f;
+			}
 		}
 
 		var hm = new float[n * 4];
@@ -207,7 +209,7 @@ public partial class PixelLightBaker : RefCounted
 			hm[k * 4 + 3] = 1f;
 		}
 		var hmImg = Image.CreateFromData(w, h, false, Image.Format.Rgbaf, ToBytes(hm));
-		var lightImg = Image.CreateFromData(w, h, false, Image.Format.Rgf, ToBytes(light));
+		var lightImg = Image.CreateFromData(w, h, false, Image.Format.Rgbaf, ToBytes(light));
 		return new Godot.Collections.Dictionary { { "height", hmImg }, { "light", lightImg } };
 	}
 

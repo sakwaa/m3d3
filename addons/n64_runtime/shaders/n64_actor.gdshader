@@ -58,6 +58,7 @@ global uniform vec4 n64_actor_rim;
 // over n64_pixel_room_rect (world x, z, width, depth; width 0 = none) - an actor standing
 // in a shadow darkens with it (no engine shadow reaches pixel-room floors).
 global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
+global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 uniform float room_shadow = 0.55;
 
@@ -106,7 +107,11 @@ void fragment() {
 		vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		vec2 ruv = (wpos.xz - n64_pixel_room_rect.xy) / n64_pixel_room_rect.zw;
 		if (ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0) {
-			float k = mix(1.0 - room_shadow, 1.0, texture(n64_pixel_room_light, ruv).r);
+			// (the level under the actor: the floor, or a top over an overhang - a roof)
+			vec4 hm = texture(n64_pixel_room_height, ruv);
+			vec4 lm = texture(n64_pixel_room_light, ruv);
+			float lit = (abs(hm.r - wpos.y) < abs(hm.g - wpos.y) && wpos.y > hm.b) ? lm.b : lm.r;
+			float k = mix(1.0 - room_shadow, 1.0, lit);
 			ALBEDO *= k;
 			EMISSION *= k;
 		}
