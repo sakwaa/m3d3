@@ -48,7 +48,7 @@ func _ready() -> void:
 			add_child(holder)
 			var room: Node = holder.get(&"_pixel_room")
 			if room == null:
-				room = load("res://game/world/pixel/pixel_room.gd").attach(holder)
+				room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(holder)
 			print("pixel bake stored: ", not (data.get(&"pixel_bake") as Dictionary).is_empty())
 			remove_child(holder)
 			holder.free()

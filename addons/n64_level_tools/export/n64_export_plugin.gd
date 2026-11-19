@@ -154,7 +154,15 @@ func _replace_level_root(root: LevelRoot, scene: Node, scene_path: String) -> No
 	for group in root.get_groups():
 		if not str(group).begins_with("_"):
 			out.add_to_group(group, true)
-	if data:
+	if data and data.pixel_mode:
+		# a pixel-art room ships as its built room (a PixelRoomView: meshes, baked light,
+		# runtime) instead of the N64 meshes; collision below as usual
+		var room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(root)
+		var view = room.to_view()
+		root.remove_child(room)
+		room.free()
+		out.add_child(view)
+	if data and not data.pixel_mode:
 		var meshes := data.baked_meshes()
 		for i in meshes.size():
 			var mi := MeshInstance3D.new()
@@ -195,9 +203,10 @@ func _replace_level_root(root: LevelRoot, scene: Node, scene_path: String) -> No
 			for k in nodes.size():
 				nodes[k].name = "Scatter%d" % i if nodes.size() == 1 else "Scatter%d_%d" % [i, k]
 				out.add_child(nodes[k])
-		# Grass (mat tiles and tufts) as plain nodes.
-		for g in root.build_grass_for_export():
-			out.add_child(g)
+		# Grass (mat tiles and tufts) as plain nodes (pixel rooms: their own tufts).
+		if not data.pixel_mode:
+			for g in root.build_grass_for_export():
+				out.add_child(g)
 
 	# Passage brushes' gameplay nodes (exit, fade, spawn) ship as children of the bake.
 	root.make_passage_nodes_for_export(scene)

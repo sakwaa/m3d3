@@ -47,6 +47,35 @@ func _ready() -> void:
 					var two := kv.split("=")
 					if two.size() == 2:
 						lr.data.set(StringName(two[0]), str_to_var(two[1]))
+	if OS.get_environment("SHIPPED") != "":
+		# SHIPPED=1: pixel-room LevelRoots replaced as the export does (n64_export_plugin:
+		# a plain Node3D holding the room's PixelRoomView and the build's collision) - the
+		# shipped game's level, run here (the export plugin can't be made outside the editor).
+		for r in zone.find_children("*", "Node3D", true, false):
+			if not (r is LevelRoot and r.data and r.data.pixel_mode):
+				continue
+			var out := Node3D.new()
+			out.name = r.name
+			out.transform = r.transform
+			var room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(r)
+			var view = room.call(&"to_view")
+			r.remove_child(room)
+			room.free()
+			out.add_child(view)
+			var c: Array = r.data.baked_collision_set()
+			for body in Surface.build_bodies(c[0].map(func(shape): return shape.duplicate()), c[1]):
+				out.add_child(body)
+			for child in r.get_children():
+				r.remove_child(child)
+				out.add_child(child)
+			var parent: Node = r.get_parent()
+			var at := r.get_index()
+			parent.remove_child(r)
+			parent.add_child(out)
+			parent.move_child(out, at)
+			r.free()
+		print("PIXEL shipped views: ", zone.find_children("*", "PixelRoomView", true, false).size(),
+			" builders: ", zone.find_children("*", "PixelRoom", true, false).size())
 	get_tree().root.add_child.call_deferred(zone)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -111,7 +140,7 @@ func _ready() -> void:
 			(we as Node).set_process(false)
 		for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 			var lr = n
-			while lr and not lr is LevelRoot:
+			while lr and not (lr is LevelRoot or lr is PixelRoomView):
 				lr = lr.get_parent()
 			var pl = ZoneManager.player
 			if lr == null and not (pl and (pl == n or (pl as Node).is_ancestor_of(n))):
@@ -140,7 +169,7 @@ func _ready() -> void:
 		for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 			if not (n.get_parent() is LevelRoot or n.get_parent().get_parent() is LevelRoot) and not n.is_in_group(&"player"):
 				var lr = n
-				while lr and not lr is LevelRoot:
+				while lr and not (lr is LevelRoot or lr is PixelRoomView):
 					lr = lr.get_parent()
 				if lr == null:
 					(n as GeometryInstance3D).visible = false

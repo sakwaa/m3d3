@@ -298,7 +298,7 @@ func _sync_pixel_room() -> void:
 		if _pixel_room and is_instance_valid(_pixel_room):
 			_pixel_room.call(&"build")
 		else:
-			_pixel_room = load("res://game/world/pixel/pixel_room.gd").attach(self)
+			_pixel_room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(self)
 	elif _pixel_room and is_instance_valid(_pixel_room):
 		_pixel_room.queue_free()
 		_pixel_room = null

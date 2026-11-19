@@ -1,0 +1,351 @@
+class_name PixelRoomView
+extends Node3D
+## A pixel-art room's runtime (shipped): the meshes PixelRoom built (its children), the room's
+## baked light on them, and what moves each frame - actor shadows, light shafts and rain on
+## the screen layer, the water's reflection camera, the sun following the time of day
+## (rebaking in the background). Its state is stored (export_storage) so an exported level
+## carries it as a plain node; in the editor and editor runs PixelRoom (the builder,
+## editor-only) extends it. `cfg`: the room's settings (sun, follows, shafts, actor_shadows,
+## palette, outline, blur, expand, ao).
+
+## The room's settings, copied from its LevelData by the builder.
+@export_storage var cfg := {}
+const SHADER := preload("res://addons/n64_runtime/shaders/pixel_surface.gdshader")
+const WATER_SHADER := preload("res://addons/n64_runtime/shaders/pixel_water.gdshader")
+## Water surfaces' render layer: left out of the reflection camera (no water in the water).
+const WATER_LAYER := 1 << 18
+## Grass tufts' layer: left out of reflections too (seen from below, a block's top tufts show
+## through its open bottom).
+const GRASS_LAYER := 1 << 17
+## The room's meshes, and those of them that can reflect in its water (near it): the
+## reflection camera draws only the second (plus actors and anything not the room's).
+const ROOM_LAYER := 1 << 15
+const REFLECT_LAYER := 1 << 16
+## Reflections re-rendered this many times a second (the water's own 12 fps wobble).
+const REFLECT_FPS := 12.0
+## Height / light map texels per metre.
+const CELL := 1.0 / 12.0
+## Following the time of day: rebake when the sun has turned this far (degrees).
+var sun_step := 4.0
+
+@export_storage var light: Dictionary  # PixelLightBaker's {height, light} (Images)
+@export_storage var rect := Vector4.ZERO
+var _height_tex: ImageTexture
+var _light_tex: ImageTexture
+@export_storage var _all := PackedVector3Array()  # the room's triangles (the light bake's input)
+var _materials: Array[ShaderMaterial] = []
+@export_storage var _sun := Vector3.ZERO  # the sun the light was baked for
+var _baking := -1  # WorkerThreadPool task (sun following)
+var _bake_result: Dictionary
+var _wall_tex: ImageTexture3D
+var _grid_min := Vector4.ZERO  # xyz corner, w cell
+var _grid_dims := Vector3.ONE
+## The wall grid's cell (metres).
+const WALL_CELL := 0.25
+static var _variants := {}
+var _bake_sun := Vector3.ZERO
+var _clock := 0.0  # (game time for the screen layer's shafts and rain)
+var _water: Array = []  # [ShaderMaterial, water y]
+@export_storage var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
+var _refl_vp: SubViewport
+var _refl_next := 0.0  # (_clock time of the next reflection render)
+var _refl_cam: Camera3D
+
+
+## The floor maps and the upright faces' grid (a dictionary of Images, storable).
+func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3) -> Dictionary:
+	var baker = load("res://game/world/pixel/PixelLightBaker.cs").new()
+	var out: Dictionary = baker.Bake(tris, r, CELL, sun, float(cfg.blur), float(cfg.expand), 1.6, float(cfg.ao))
+	var lo := INF
+	var hi := -INF
+	for v in tris:
+		lo = minf(lo, v.y)
+		hi = maxf(hi, v.y)
+	var gmin := Vector3(r.x, lo - WALL_CELL, r.y)
+	var dims := Vector3i(int(ceil(r.z / WALL_CELL)), int(ceil((hi - lo) / WALL_CELL)) + 3, int(ceil(r.w / WALL_CELL)))
+	out["wall"] = baker.BakeWallGrid(tris, gmin, WALL_CELL, dims, sun, float(cfg.blur), float(cfg.expand))
+	out["grid_min"] = Vector4(gmin.x, gmin.y, gmin.z, WALL_CELL)
+	out["grid_dims"] = Vector3(dims.x, dims.y, dims.z)
+	return out
+
+
+## The bake's images on the GPU and on every material.
+func _apply_light() -> void:
+	_height_tex = ImageTexture.create_from_image(light.height)
+	_light_tex = ImageTexture.create_from_image(light.light)
+	var layers: Array[Image] = []
+	layers.assign(light.get("wall", []))
+	if not layers.is_empty():
+		_wall_tex = ImageTexture3D.new()
+		_wall_tex.create(Image.FORMAT_RF, layers[0].get_width(), layers[0].get_height(), layers.size(), false, layers)
+		_grid_min = light.grid_min
+		_grid_dims = light.grid_dims
+	for m in _materials:
+		_set_light(m)
+
+
+## The shader with these defines (PX_*: the features a brush uses), compiled once.
+static func shader_variant(defines: PackedStringArray) -> Shader:
+	var key := ",".join(defines)
+	if not _variants.has(key):
+		var sh := Shader.new()
+		var head := "".join(Array(defines).map(func(d): return "#define %s\n" % d))
+		sh.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n" + head)
+		_variants[key] = sh
+	return _variants[key]
+
+
+## The room's maps and sun on a material (after each bake).
+func _set_light(mat: ShaderMaterial) -> void:
+	if _wall_tex:
+		mat.set_shader_parameter(&"wall_light", _wall_tex)
+		mat.set_shader_parameter(&"wall_grid_min", _grid_min)
+		mat.set_shader_parameter(&"wall_grid_dims", _grid_dims)
+	mat.set_shader_parameter(&"room_height", _height_tex)
+	mat.set_shader_parameter(&"room_light", _light_tex)
+	mat.set_shader_parameter(&"room_rect", rect)
+	mat.set_shader_parameter(&"sun", _sun)
+
+
+## The mirrored camera for the first water height: a SubViewport at the game's resolution
+## sharing the world, its camera the main one reflected across the water plane, clipped to
+## what stands above it, water layer left out. Updated every frame (_process).
+func _update_reflection() -> void:
+	if _water.is_empty() or Engine.is_editor_hint():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var h: float = _water[0][1] + global_position.y
+	if _refl_vp == null:
+		_refl_vp = SubViewport.new()
+		_refl_vp.name = "Reflection"
+		_refl_vp.transparent_bg = true
+		_refl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_refl_vp.msaa_3d = Viewport.MSAA_DISABLED
+		_refl_cam = Camera3D.new()
+		_refl_vp.add_child(_refl_cam)
+		add_child(_refl_vp)
+	# (re-rendered at REFLECT_FPS: the camera and the shaders' matrix move only with it, so
+	# the picture and its projection always match)
+	if _clock < _refl_next:
+		return
+	_refl_next = _clock + 1.0 / REFLECT_FPS
+	_refl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var px = _pixel_art()
+	var res := float(px.resolve) if px else 2.0
+	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
+	var want := Vector2i(maxi(int(vs.x), 16), maxi(int(vs.y), 16))
+	if _refl_vp.size != want:
+		_refl_vp.size = want
+	# the main camera mirrored across y = h (kept right-handed: x flipped too - the shader
+	# projects through this camera, so the picture's handedness doesn't matter)
+	var xf := cam.global_transform
+	var m := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
+	var o: Vector3 = xf.origin
+	o.y = 2.0 * h - o.y
+	var z: Vector3 = m.call(xf.basis.z)
+	var y: Vector3 = m.call(xf.basis.y)
+	var x := y.cross(z)
+	_refl_cam.global_transform = Transform3D(Basis(x, y, z).orthonormalized(), o)
+	_refl_cam.projection = cam.projection
+	_refl_cam.size = cam.size
+	_refl_cam.near = cam.near
+	_refl_cam.far = cam.far
+	_refl_cam.keep_aspect = cam.keep_aspect
+	_refl_cam.cull_mask = (cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER & ~ROOM_LAYER) | REFLECT_LAYER
+	# (what lies below the water is dropped by the surface shaders themselves when the camera
+	# is mirrored - the engine's oblique clip plane is for perspective cameras)
+	_set_global(&"n64_water_clip", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, h - 0.005)
+	_refl_cam.current = true
+	var vp: Projection = _refl_cam.get_camera_projection() * Projection(_refl_cam.global_transform.affine_inverse())
+	if OS.get_environment("REFL_CHECK") != "" and Engine.get_process_frames() % 60 == 59:
+		var P := Vector3(5.9, 1.0, 4.0)
+		var Pm := Vector3(P.x, 2.0 * h - P.y, P.z)
+		# the main camera's ray through Pm's screen point, hit with the water plane
+		var sp := cam.unproject_position(Pm)
+		var o2 := cam.project_ray_origin(sp)
+		var d2 := cam.project_ray_normal(sp)
+		var W := o2 + d2 * ((h - o2.y) / d2.y)
+		var a4: Vector4 = vp * Vector4(W.x, W.y, W.z, 1.0)
+		var b4: Vector4 = vp * Vector4(P.x, P.y, P.z, 1.0)
+		print("REFL W ", W, " uvW ", Vector2(a4.x, a4.y) / a4.w, " uvP ", Vector2(b4.x, b4.y) / b4.w,
+			" refl cam unproject P ", _refl_cam.unproject_position(P), " size ", _refl_vp.size, " cam size ", cam.size, " vis ", get_viewport().get_visible_rect().size)
+	if OS.get_environment("REFL_DUMP") != "" and Engine.get_process_frames() > 60:
+		_refl_vp.get_texture().get_image().save_png(OS.get_environment("REFL_DUMP"))
+	for w in _water:
+		var mat: ShaderMaterial = w[0]
+		mat.set_shader_parameter(&"reflection", _refl_vp.get_texture())
+		mat.set_shader_parameter(&"refl_view_proj", vp)
+		mat.set_shader_parameter(&"has_reflection", true)
+
+
+func _exit_tree() -> void:
+	if not Engine.is_editor_hint():
+		_exit_shafts()
+	if _baking >= 0:
+		WorkerThreadPool.wait_for_task_completion(_baking)
+		_baking = -1
+
+
+func _process(delta: float) -> void:
+	if cfg.is_empty():
+		return
+	_clock += delta
+	if not Engine.is_editor_hint():
+		_update_casters()
+		_update_shafts()
+		_update_reflection()
+	if cfg.get("follows", false) and not _all.is_empty():
+		_follow_sun()
+
+
+## Light shafts on the screen layer: along the sun's direction on screen.
+func _update_shafts() -> void:
+	var rs := get_tree().root.get_node_or_null(^"RenderScale")
+	var cam := get_viewport().get_camera_3d()
+	if rs == null or cam == null:
+		return
+	var v := cam.global_basis.inverse() * (-_sun if _sun != Vector3.ZERO else -(cfg.get("sun", Vector3(-0.5, 0.95, 0.42)) as Vector3))
+	# (light travels away from the sun: on screen, x right, y down)
+	var ang := atan2(-v.y, v.x)
+	var gs := get_tree().root.get_node_or_null(^"GameState")
+	var t: float = _clock
+	var rain := 0.0
+	var wind := 0.0
+	if gs:
+		var w: Dictionary = gs.get(&"weather_now")
+		rain = float(w.get("rain", 0.0))
+		wind = float(w.get("wind", 0.0))
+	# (no sun shafts through rain cloud)
+	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * (1.0 - clampf(rain * 1.5, 0.0, 1.0)), ang, t, 1.0))
+	rs.set(&"screen_rain", Vector4(rain, -0.18 - wind * 0.2, t, 0.0))
+	for w in _water:
+		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
+
+
+func _exit_shafts() -> void:
+	var rs := get_tree().root.get_node_or_null(^"RenderScale") if is_inside_tree() else null
+	if rs:
+		rs.set(&"screen_shafts", Vector4.ZERO)
+		rs.set(&"screen_rain", Vector4.ZERO)
+
+
+## Up to 4 actors nearest the camera: blobs on the floors (n64_pixel_caster0..3).
+func _update_casters() -> void:
+	var on: bool = cfg.get("actor_shadows", true)
+	var cam := get_viewport().get_camera_3d()
+	var list: Array = []
+	if on and cam:
+		for a in get_tree().get_nodes_in_group(&"actors"):
+			var n := a as Node3D
+			if n and n.is_visible_in_tree():
+				list.append(n)
+		list.sort_custom(func(x, y): return x.global_position.distance_squared_to(cam.global_position) < y.global_position.distance_squared_to(cam.global_position))
+	for i in 4:
+		var v := Vector4.ZERO
+		if i < list.size():
+			var p: Vector3 = (list[i] as Node3D).global_position
+			v = Vector4(p.x, p.y, p.z, 0.35)
+		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
+
+
+## The sun to bake for. Following the time of day: LevelData.pixel_sun's direction swung
+## round over the day (±70 degrees from 6:00 to 18:00), lower in the morning and evening
+## (never under 20 degrees) - the scene's own sun stays at noon in pixel art (the stage tints
+## the hour), so it can't be read back. Fixed: pixel_sun.
+func _sun_now() -> Vector3:
+	var base := (cfg.get("sun", Vector3(-0.5, 0.95, 0.42)) as Vector3).normalized()
+	if not cfg.get("follows", false):
+		return base
+	var gs := get_tree().root.get_node_or_null(^"GameState") if is_inside_tree() else null
+	var hour: float = gs.get(&"time_of_day") if gs else 12.0
+	var f := clampf((hour - 12.0) / 6.0, -1.0, 1.0)
+	var elev := maxf(asin(base.y) * (1.0 - 0.45 * f * f), deg_to_rad(20.0))
+	var az := atan2(base.z, base.x) + f * deg_to_rad(70.0)
+	return Vector3(cos(elev) * cos(az), sin(elev), cos(elev) * sin(az))
+
+
+## Rebakes in the background when the sun has moved sun_step degrees; swaps the maps in once
+## done (the room keeps its last light meanwhile).
+func _follow_sun() -> void:
+	if _baking >= 0:
+		if WorkerThreadPool.is_task_completed(_baking):
+			WorkerThreadPool.wait_for_task_completion(_baking)
+			_baking = -1
+			if not _bake_result.is_empty():
+				light = _bake_result
+				_sun = _bake_sun
+				_apply_light()
+				_publish()
+		return
+	var s := _sun_now()
+	if rad_to_deg(s.angle_to(_sun)) < sun_step:
+		return
+	_bake_sun = s
+	_bake_result = {}
+	var tris := _all
+	var r := rect
+	_baking = WorkerThreadPool.add_task(func(): _bake_result = _bake(tris, r, s))
+
+
+## The room's light for others (actors): global shader parameters.
+func _publish() -> void:
+	_set_global(&"n64_pixel_room_light", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _light_tex)
+	_set_global(&"n64_pixel_room_height", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _height_tex)
+	var xf := global_transform if is_inside_tree() else transform
+	_set_global(&"n64_pixel_room_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4,
+		Vector4(rect.x + xf.origin.x, rect.y + xf.origin.z, rect.z, rect.w))
+	var pal: Texture2D = cfg.get("palette")
+	var px = _pixel_art()
+	if px:
+		# (the look this room is made for: no lightness bands over its tones, its own outline
+		# strength, no face relight over its own light)
+		px.bands = 0
+		px.outline = float(cfg.get("outline", 0.3))
+		px.facet = 0.0
+		if pal:
+			ProjectSettings.set_setting("n64/pixel_art/use_palette", true)
+			px.palette = pal
+
+
+static var _globals := {}
+
+
+static func _set_global(name: StringName, type: int, value: Variant) -> void:
+	# (listing the globals is editor-only: remember the ones added here)
+	if ProjectSettings.has_setting("shader_globals/" + name) or _globals.has(name):
+		RenderingServer.global_shader_parameter_set(name, value)
+	else:
+		RenderingServer.global_shader_parameter_add(name, type, value)
+		_globals[name] = true
+
+
+## The pixel stage's settings (RenderScale's video output), if running.
+func _pixel_art() -> Resource:
+	var rs := get_tree().root.get_node_or_null(^"RenderScale") if is_inside_tree() else null
+	var vo = rs.call(&"video_out") if rs else null
+	return vo.get(&"pixel_art") if vo else null
+
+
+
+## Exported (no builder): the stored state back on the GPU and the materials.
+func _ready() -> void:
+	if cfg.is_empty() or light.is_empty():
+		return
+	_restore()
+
+
+## Materials and water gathered from the children (as the builder left them), the light
+## re-applied, the room published.
+func _restore() -> void:
+	_materials.clear()
+	_water.clear()
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var m = (n as GeometryInstance3D).material_override
+		if m is ShaderMaterial:
+			_materials.append(m)
+			if n.has_meta(&"water_y"):
+				_water.append([m, float(n.get_meta(&"water_y"))])
+	_apply_light()
+	_publish()
