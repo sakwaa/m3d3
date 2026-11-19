@@ -28,6 +28,42 @@ float shaft_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Rain (pixel-art rooms, mode 3): x amount (0 off), y slant (pixels across per pixel down),
+// z time (s). Thin streaks a pixel wide falling at 24 fps steps, a splash where each lands.
+uniform vec4 rain = vec4(0.0);
+
+vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
+	if (rain.x <= 0.01) {
+		return c;
+	}
+	float t = floor(rain.z * 24.0) / 24.0;
+	// shear so slanted streaks stay in one column of their own space
+	float sx = q.x - q.y * rain.y;
+	float col = floor(sx / 2.0);  // (a streak lane every 2 pixels)
+	if (mod(sx, 2.0) >= 1.0) {
+		return c;
+	}
+	float h = shaft_hash(vec2(col, 17.0));
+	if (h > min(rain.x * 1.6, 0.95)) {
+		return c;  // (lanes in use: more as it rains harder)
+	}
+	float speed = 260.0 + 140.0 * h;   // pixels per second
+	float span = bsz.y + 60.0;
+	float head = mod(t * speed + h * span * 7.0, span) - 30.0;
+	float len = 6.0 + floor(h * 6.0);
+	float dy = head - q.y;
+	if (dy >= 0.0 && dy < len) {
+		return mix(c, vec3(0.86, 0.92, 1.0), 0.5 * (1.0 - dy / len) + 0.2);
+	}
+	// a splash: a few frames where the streak's head would end (its lane's landing row)
+	float land = floor(bsz.y * (0.45 + 0.5 * shaft_hash(vec2(col, floor((t * speed + h * span * 7.0) / span)))));
+	float since = head - land;
+	if (since > 0.0 && since < speed / 12.0 && abs(q.y - land) < 0.5 && abs(sx - col * 3.0 - 0.5) < 2.0) {
+		return mix(c, vec3(0.9, 0.94, 1.0), 0.5);
+	}
+	return c;
+}
+
 vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	if (shafts.x <= 0.0) {
 		return c;
@@ -98,7 +134,7 @@ void fragment() {
 		vec2 win = floor(UV * src_size * factor) + 0.5;  // (this window pixel's centre, window px)
 		vec2 bp = (win / max(factor, 1e-3) + off) / block;
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
-		COLOR = vec4(add_shafts(texelFetch(TEXTURE, q * int(block), 0).rgb, vec2(q), bsz), 1.0);
+		COLOR = vec4(add_rain(add_shafts(texelFetch(TEXTURE, q * int(block), 0).rgb, vec2(q), bsz), vec2(q), bsz), 1.0);
 	} else if (mode == 2) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks

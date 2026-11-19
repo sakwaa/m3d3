@@ -72,6 +72,21 @@ func _ready() -> void:
 	# painted moss round the cylinder's foot and along the wall's base
 	data.pixel_moss_spots = PackedVector4Array([Vector4(4.3, 0.2, 3.3, 0.7), Vector4(5.6, 0.3, 4.9, 0.6),
 		Vector4(2.0, 0.3, -6.6, 0.8), Vector4(2.8, 0.2, -6.4, 0.6)])
+	# a pond round the cylinder (water a hair above the ground)
+	var pond := LevelBrush.new()
+	pond.shape = BrushShapes.Shape.BLOCK
+	pond.size = Vector3(5.0, 0.03, 4.5)
+	pond.tag = &"pixel_pond"
+	pond.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY
+	pond.ensure_geometry()
+	var pbox := AABB(pond.vertices[0], Vector3.ZERO)
+	for v in pond.vertices:
+		pbox = pbox.expand(v)
+	pond.transform.origin = Vector3(4.6, 0.015, 3.6) - pbox.get_center()
+	var ws := PixelSurface.new()
+	ws.water = true
+	pond.pixel = ws
+	data.brushes.append(pond)
 	data.pixel_mode = true
 	# (the room's palette: tools/pixel/make_palette.py from its renders)
 	if ResourceLoader.exists("res://game/pixel/overworld_palette.png"):

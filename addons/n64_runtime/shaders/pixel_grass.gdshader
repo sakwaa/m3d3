@@ -11,6 +11,8 @@ render_mode specular_disabled, cull_disabled, depth_prepass_alpha, depth_draw_op
 // a noise field scrolling across the room. Same surface code as the ground: no outlines.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
+global uniform float n64_water_clip;
+
 uniform sampler2D tuft_sheet : filter_nearest, repeat_disable;
 uniform int frames = 12;
 uniform sampler2D ground_tex : source_color, filter_nearest, repeat_enable;
@@ -18,7 +20,7 @@ uniform vec3 ground_tint : source_color = vec3(1.0);
 uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
 uniform float texel = 0.0416667;
 uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
-uniform float sway_fps = 3.0;
+uniform float sway_fps = 12.0;
 uniform float sink_px = 2.0;
 // Where sprite texel columns fall against the game pixels (fractions of a pixel): half a
 // pixel across puts each texel column on one block of the resolve - on the block lines, a
@@ -103,6 +105,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (INV_VIEW_MATRIX[1].y < 0.0 && root.y < n64_water_clip) {
+		discard;
+	}
 	ivec2 sz = textureSize(tuft_sheet, 0);
 	int fw = sz.x / frames;
 	float rowf = clamp(tex.y / float(sz.y), 0.0, 1.0);

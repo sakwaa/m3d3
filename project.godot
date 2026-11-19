@@ -332,6 +332,10 @@ n64_pixel_caster3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+n64_water_clip={
+"type": "float",
+"value": -1e+09
+}
 level_grid_size={
 "type": "float",
 "value": 0.5

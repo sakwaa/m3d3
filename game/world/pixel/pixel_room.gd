@@ -14,6 +14,12 @@ extends Node3D
 const SHADER := preload("res://addons/n64_runtime/shaders/pixel_surface.gdshader")
 const GRASS_SHADER := preload("res://addons/n64_runtime/shaders/pixel_grass.gdshader")
 const TUFTS := preload("res://game/pixel/grass/tufts.png")
+const WATER_SHADER := preload("res://addons/n64_runtime/shaders/pixel_water.gdshader")
+## Water surfaces' render layer: left out of the reflection camera (no water in the water).
+const WATER_LAYER := 1 << 18
+## Grass tufts' layer: left out of reflections too (seen from below, a block's top tufts show
+## through its open bottom).
+const GRASS_LAYER := 1 << 17
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Rough faces: the longest edge before a triangle is split.
@@ -35,6 +41,10 @@ var _baking := -1  # WorkerThreadPool task (sun following)
 var _bake_result: Dictionary
 var _bake_sun := Vector3.ZERO
 var _grass_count := 0
+var _water: Array = []  # [ShaderMaterial, water y]
+var _water_rects: Array[Rect2] = []  # water brushes' footprints (no grass inside)
+var _refl_vp: SubViewport
+var _refl_cam: Camera3D
 
 
 static func attach(level: LevelRoot) -> PixelRoom:
@@ -52,6 +62,10 @@ func build() -> void:
 		c.queue_free()
 	_materials.clear()
 	_grass_count = 0
+	_water.clear()
+	_water_rects.clear()
+	_refl_vp = null
+	_refl_cam = null
 	var data := root.data
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
@@ -88,6 +102,14 @@ func build() -> void:
 	var cap_img := PixelSurface.load_image(data.pixel_cap_image)
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
 	for sh in shapes:
+		var wb: LevelBrush = sh[1]
+		if wb.pixel and wb.pixel.water:
+			var tr: PackedVector3Array = sh[0]
+			var r := Rect2(Vector2(tr[0].x, tr[0].z), Vector2.ZERO)
+			for v in tr:
+				r = r.expand(Vector2(v.x, v.z))
+			_water_rects.append(r.grow(0.1))
+	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
 		var spec: PixelSurface = b.pixel
@@ -96,6 +118,9 @@ func build() -> void:
 		for v in tris:
 			lo = minf(lo, v.y)
 			hi = maxf(hi, v.y)
+		if spec and spec.water:
+			_add_water(tris, spec, hi, sh[2], cap_img, moss_img, lo)
+			continue
 		var mat := _material(spec, lo, hi, cap_img, moss_img)
 		mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
 		mat.set_shader_parameter(&"brush_origin", b.transform.origin)
@@ -234,6 +259,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				continue  # (covered: a wall, a block stands here)
 			# where grass gathers: against something standing (a wall, a rock, a step up) or
 			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
+			if _in_water(p):
+				continue
 			if _near_drop(hm, cx, cz, p.y, 2):
 				continue  # (a front rim: the rows pulled into the ground would hang over the face)
 			var aff := _grass_affinity(hm, cx, cz, p.y)
@@ -291,8 +318,120 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.layers = GRASS_LAYER
 	add_child(mmi)
 	_grass_count += roots.size()
+
+
+func _in_water(p: Vector3) -> bool:
+	for r in _water_rects:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## A water brush: its top faces the water surface (pixel_water.gdshader, on WATER_LAYER), its
+## sides drawn as banks; the reflection camera set up for the water's height.
+func _add_water(tris: PackedVector3Array, spec: PixelSurface, top: float, index: int, cap_img: Texture2D, moss_img: Texture2D, lo: float) -> void:
+	var surf := PackedVector3Array()
+	var sides := PackedVector3Array()
+	for t in range(0, tris.size() - 2, 3):
+		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
+		var is_top := absf(n.normalized().y) > 0.9 and absf(tris[t].y - top) < 0.005 \
+			and absf(tris[t + 1].y - top) < 0.005 and absf(tris[t + 2].y - top) < 0.005
+		(surf if is_top else sides).append_array([tris[t], tris[t + 1], tris[t + 2]])
+	if not sides.is_empty():
+		var bank := PixelSurface.new()
+		bank.image = "rock/stone_blocks_granite"
+		var bm := _material(bank, lo, top, cap_img, moss_img)
+		bm.set_shader_parameter(&"brush_id", 5.0)
+		_add_mesh("Bank%d" % index, sides, bm)
+	if surf.is_empty():
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = WATER_SHADER
+	if spec.color != Color.WHITE:
+		mat.set_shader_parameter(&"water_color", spec.color)
+	mat.set_shader_parameter(&"water_y", top)
+	if OS.get_environment("WATER_DEBUG") != "":
+		mat.set_shader_parameter(&"reflect_strength", 1.0)
+		mat.set_shader_parameter(&"wobble", 0.0)
+		mat.set_shader_parameter(&"glints", 0.0)
+		mat.set_shader_parameter(&"reflect_tint", Color.WHITE)
+	var px = _pixel_art()
+	mat.set_shader_parameter(&"resolve", float(px.resolve) if px else 2.0)
+	_materials.append(mat)
+	_set_light(mat)
+	var mi := _add_mesh("Water%d" % index, surf, mat)
+	mi.layers = WATER_LAYER
+	_water.append([mat, top])
+
+
+## The mirrored camera for the first water height: a SubViewport at the game's resolution
+## sharing the world, its camera the main one reflected across the water plane, clipped to
+## what stands above it, water layer left out. Updated every frame (_process).
+func _update_reflection() -> void:
+	if _water.is_empty() or Engine.is_editor_hint():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var h: float = _water[0][1] + root.global_position.y
+	if _refl_vp == null:
+		_refl_vp = SubViewport.new()
+		_refl_vp.name = "Reflection"
+		_refl_vp.transparent_bg = true
+		_refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_refl_vp.msaa_3d = Viewport.MSAA_DISABLED
+		_refl_cam = Camera3D.new()
+		_refl_vp.add_child(_refl_cam)
+		add_child(_refl_vp)
+	var px = _pixel_art()
+	var res := float(px.resolve) if px else 2.0
+	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
+	var want := Vector2i(maxi(int(vs.x), 16), maxi(int(vs.y), 16))
+	if _refl_vp.size != want:
+		_refl_vp.size = want
+	# the main camera mirrored across y = h (kept right-handed: x flipped too - the shader
+	# projects through this camera, so the picture's handedness doesn't matter)
+	var xf := cam.global_transform
+	var m := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
+	var o: Vector3 = xf.origin
+	o.y = 2.0 * h - o.y
+	var z: Vector3 = m.call(xf.basis.z)
+	var y: Vector3 = m.call(xf.basis.y)
+	var x := y.cross(z)
+	_refl_cam.global_transform = Transform3D(Basis(x, y, z).orthonormalized(), o)
+	_refl_cam.projection = cam.projection
+	_refl_cam.size = cam.size
+	_refl_cam.near = cam.near
+	_refl_cam.far = cam.far
+	_refl_cam.keep_aspect = cam.keep_aspect
+	_refl_cam.cull_mask = cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER
+	# (what lies below the water is dropped by the surface shaders themselves when the camera
+	# is mirrored - the engine's oblique clip plane is for perspective cameras)
+	_set_global(&"n64_water_clip", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, h - 0.005)
+	_refl_cam.current = true
+	var vp: Projection = _refl_cam.get_camera_projection() * Projection(_refl_cam.global_transform.affine_inverse())
+	if OS.get_environment("REFL_CHECK") != "" and Engine.get_process_frames() % 60 == 59:
+		var P := Vector3(5.9, 1.0, 4.0)
+		var Pm := Vector3(P.x, 2.0 * h - P.y, P.z)
+		# the main camera's ray through Pm's screen point, hit with the water plane
+		var sp := cam.unproject_position(Pm)
+		var o2 := cam.project_ray_origin(sp)
+		var d2 := cam.project_ray_normal(sp)
+		var W := o2 + d2 * ((h - o2.y) / d2.y)
+		var a4: Vector4 = vp * Vector4(W.x, W.y, W.z, 1.0)
+		var b4: Vector4 = vp * Vector4(P.x, P.y, P.z, 1.0)
+		print("REFL W ", W, " uvW ", Vector2(a4.x, a4.y) / a4.w, " uvP ", Vector2(b4.x, b4.y) / b4.w,
+			" refl cam unproject P ", _refl_cam.unproject_position(P), " size ", _refl_vp.size, " cam size ", cam.size, " vis ", get_viewport().get_visible_rect().size)
+	if OS.get_environment("REFL_DUMP") != "" and Engine.get_process_frames() % 60 == 59:
+		_refl_vp.get_texture().get_image().save_png(OS.get_environment("REFL_DUMP"))
+	for w in _water:
+		var mat: ShaderMaterial = w[0]
+		mat.set_shader_parameter(&"reflection", _refl_vp.get_texture())
+		mat.set_shader_parameter(&"refl_view_proj", vp)
+		mat.set_shader_parameter(&"has_reflection", true)
 
 
 ## A drop within `r` cells (no surface at height y there, or a different level).
@@ -405,6 +544,7 @@ func _process(_delta: float) -> void:
 	if not Engine.is_editor_hint():
 		_update_casters()
 		_update_shafts()
+		_update_reflection()
 	if root.data.pixel_sun_follows_time and not _all.is_empty():
 		_follow_sun()
 
@@ -420,13 +560,24 @@ func _update_shafts() -> void:
 	var ang := atan2(-v.y, v.x)
 	var gs := get_tree().root.get_node_or_null(^"GameState")
 	var t: float = Time.get_ticks_msec() / 1000.0
-	rs.set(&"screen_shafts", Vector4(root.data.pixel_light_shafts, ang, t, 1.0))
+	var rain := 0.0
+	var wind := 0.0
+	if gs:
+		var w: Dictionary = gs.get(&"weather_now")
+		rain = float(w.get("rain", 0.0))
+		wind = float(w.get("wind", 0.0))
+	# (no sun shafts through rain cloud)
+	rs.set(&"screen_shafts", Vector4(root.data.pixel_light_shafts * (1.0 - clampf(rain * 1.5, 0.0, 1.0)), ang, t, 1.0))
+	rs.set(&"screen_rain", Vector4(rain, -0.18 - wind * 0.2, t, 0.0))
+	for w in _water:
+		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
 
 
 func _exit_shafts() -> void:
 	var rs := get_tree().root.get_node_or_null(^"RenderScale") if is_inside_tree() else null
 	if rs:
 		rs.set(&"screen_shafts", Vector4.ZERO)
+		rs.set(&"screen_rain", Vector4.ZERO)
 
 
 ## Up to 4 actors nearest the camera: blobs on the floors (n64_pixel_caster0..3).

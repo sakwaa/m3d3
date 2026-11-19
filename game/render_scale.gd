@@ -34,6 +34,8 @@ var _override_left := 0.0
 ## Light shafts over the picture (pixel art's screen layer): strength, angle, time, dust -
 ## set each frame by a pixel-art room (PixelRoom), 0 strength off.
 var screen_shafts := Vector4.ZERO
+## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
+var screen_rain := Vector4.ZERO
 var hud_through_video := true:
 	set(v):
 		hud_through_video = v
@@ -464,6 +466,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
+		_up_mat.set_shader_parameter(&"rain", screen_rain)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

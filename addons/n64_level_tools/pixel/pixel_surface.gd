@@ -43,6 +43,12 @@ const LIBRARY := "res://game/pixel/textures"
 		emit_changed()
 ## Broken top edges (metres): the rim of the top chipped down by noise - crumbling ledges,
 ## worn wall tops, uneven grass edges. Needs `rough` > 0 (the subdivision it chips).
+## Water: the top face is a water surface (reflections, glints, foam, rain ripples); `color`
+## its tint. The brush's sides draw as usual (its banks).
+@export var water := false:
+	set(v):
+		water = v
+		emit_changed()
 @export_range(0.0, 0.5, 0.01, "suffix:m") var chip := 0.0:
 	set(v):
 		chip = v

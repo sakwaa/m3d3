@@ -12,6 +12,8 @@ render_mode specular_disabled, cull_back;
 // overhang, B its underside). No engine lights.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
+global uniform float n64_water_clip;
+
 uniform vec3 base : source_color = vec3(0.6);
 // 0 none, 1 brick, 2 planks, 3 shingles, 4 cobbles, 5 speckle, 6 stone blocks
 uniform int pattern = 0;
@@ -195,6 +197,11 @@ void fragment() {
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
+	// (the water's reflection camera - mirrored, its up axis pointing down - draws only what
+	// stands above the water)
+	if (INV_VIEW_MATRIX[1].y < 0.0 && wp.y < n64_water_clip) {
+		discard;
+	}
 	bool wall = abs(wn.y) <= 0.7;
 	// (the pattern's frame: the brush's own, turned back)
 	vec3 lp = brush_inv * (wp - brush_origin) + brush_origin;
