@@ -90,6 +90,27 @@ func _ready() -> void:
 		vo.set(&"pixel_art", null)
 		await _measure("no pixel stage (raw 3D)", vp)
 		vo.set(&"pixel_art", px)
+	# inside the pixel stage
+	if px:
+		var pal = px.palette
+		px.palette = null
+		await _measure("stage: no palette", vp)
+		px.palette = pal
+		var st: int = px.stabilise_frames
+		px.stabilise_frames = 0
+		await _measure("stage: no stabiliser", vp)
+		px.stabilise_frames = st
+		var cu: bool = px.cleanup
+		px.cleanup = false
+		await _measure("stage: no clean-up", vp)
+		px.cleanup = cu
+		var ol: float = px.outline
+		var hl: float = px.highlight
+		px.outline = 0.0
+		px.highlight = 0.0
+		await _measure("stage: no outline / highlight", vp)
+		px.outline = ol
+		px.highlight = hl
 	# baselines: the room hidden; then the room hidden and the stage off; then an empty view
 	room.visible = false
 	await _measure("room hidden", vp)
