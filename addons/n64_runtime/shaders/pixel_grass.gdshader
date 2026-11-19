@@ -50,6 +50,7 @@ varying flat float own;      // 1: the sprite's own colour (sprigs, flowers), 0:
 varying flat float sway_px;   // the top row's shift (pixels; rows below shift less)
 varying flat float push;      // an actor's push (pixels, signed along the screen's x)
 varying vec2 tex;             // sprite texel coords (x across, y up from the root)
+varying flat vec3 right_w;    // the screen's right, in the world (metres per sprite texel)
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -80,6 +81,7 @@ void vertex() {
 	// its bottom rows fall below the root - behind the nearer ground in front of it, or a
 	// rim's top and side face - and the blades meet the surface with no flat base showing)
 	vec3 v = rv + vec3(tex.x * px, (tex.y - sink_px) * px, 0.0);
+	right_w = normalize(INV_VIEW_MATRIX[0].xyz) * px;
 	// the quad's vertices straight into view space (MODELVIEW bypassed)
 	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
 	// sway: stepped at sway_fps, gusts from scrolling noise, a little phase per tuft
@@ -114,6 +116,17 @@ void fragment() {
 	vec4 s = texelFetch(tuft_sheet, ivec2(int(frame) * fw + x, y), 0);
 	if (s.a < 0.5) {
 		discard;
+	}
+	// contained in the surface: this column's base (where it stands, across the screen from
+	// the root) must be on the same surface - past the geometry's left / right edge, no grass
+	if (room_rect.z > 0.0) {
+		vec3 base = root + right_w * (floor(tex.x) + 0.5);
+		vec2 buv = (base.xz - room_rect.xy) / room_rect.zw;
+		vec4 bh = texture(room_height, buv);
+		if (buv.x < 0.0 || buv.y < 0.0 || buv.x > 1.0 || buv.y > 1.0
+				|| (abs(bh.g - root.y) > 0.12 && abs(bh.r - root.y) > 0.12)) {
+			discard;
+		}
 	}
 	// per quad: the ground at the root
 	vec2 tx = floor(root.xz / texel + 0.013);

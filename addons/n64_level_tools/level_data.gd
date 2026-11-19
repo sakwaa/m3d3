@@ -279,7 +279,7 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## sun's direction on screen (0 off).
 @export_range(0.0, 1.0, 0.05) var pixel_light_shafts := 0.6
 @export var pixel_grass := true
-@export_range(0.0, 20.0, 0.1) var pixel_grass_density := 2.0
+@export_range(0.0, 20.0, 0.1) var pixel_grass_density := 3.2
 @export_range(0.0, 6.0, 0.5, "suffix:px") var pixel_grass_sway := 2.0
 ## Painted moss (Pixel Tools' moss brush): x, y, z (level space), radius.
 @export var pixel_moss_spots := PackedVector4Array()

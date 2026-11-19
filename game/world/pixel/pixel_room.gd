@@ -234,6 +234,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				continue  # (covered: a wall, a block stands here)
 			# where grass gathers: against something standing (a wall, a rock, a step up) or
 			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
+			if _near_drop(hm, cx, cz, p.y, 2):
+				continue  # (a front rim: the rows pulled into the ground would hang over the face)
 			var aff := _grass_affinity(hm, cx, cz, p.y)
 			if rng.randf() > aff.x:
 				continue
@@ -291,6 +293,20 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	_grass_count += roots.size()
+
+
+## A drop within `r` cells (no surface at height y there, or a different level).
+static func _near_drop(hm: Image, cx: int, cz: int, y: float, r: int) -> bool:
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var x := cx + dx
+			var z := cz + dz
+			if x < 0 or z < 0 or x >= hm.get_width() or z >= hm.get_height():
+				return true
+			var m := hm.get_pixel(x, z)
+			if absf(m.g - y) > 0.12 and absf(m.r - y) > 0.12:
+				return true
+	return false
 
 
 ## Where grass gathers, at a cell of the height map at floor height y: (chance, kind). Near
