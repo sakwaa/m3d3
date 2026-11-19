@@ -54,6 +54,12 @@ varying N64_SHADE vec3 n64_fog_tintv;
 // actor's colour so it reads as light, not a glow.
 global uniform vec4 n64_actor_lift;
 global uniform vec4 n64_actor_rim;
+// Pixel-art rooms (PixelRoom): the room's baked floor light (r: sun 1 lit .. 0 shadowed)
+// over n64_pixel_room_rect (world x, z, width, depth; width 0 = none) - an actor standing
+// in a shadow darkens with it (no engine shadow reaches pixel-room floors).
+global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
+global uniform vec4 n64_pixel_room_rect;
+uniform float room_shadow = 0.55;
 
 void vertex() {
 	VERTEX = n64_reflect_flatten(VERTEX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
@@ -96,6 +102,15 @@ void fragment() {
 	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	EMISSION += albedo * (n64_actor_lift.rgb * n64_actor_lift.a + n64_actor_rim.rgb * n64_actor_rim.a * edge * edge * edge);
 	ALBEDO = albedo;
+	if (n64_pixel_room_rect.z > 0.0) {
+		vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec2 ruv = (wpos.xz - n64_pixel_room_rect.xy) / n64_pixel_room_rect.zw;
+		if (ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0) {
+			float k = mix(1.0 - room_shadow, 1.0, texture(n64_pixel_room_light, ruv).r);
+			ALBEDO *= k;
+			EMISSION *= k;
+		}
+	}
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	if (prim_fog >= 0.0) {
 		FOG = vec4(n64_fog_color.rgb, clamp(prim_fog, 0.0, 1.0));

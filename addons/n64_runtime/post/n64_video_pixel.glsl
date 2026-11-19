@@ -640,9 +640,10 @@ void shade_block(ivec2 xy) {
 		lab.yz = mix(lab.yz, tint.yz, 0.25 * CREASE);
 	}
 	// Palette: the nearest of the palette's colours (OKLab, lightness weighted up so tones
-	// keep their order).
+	// keep their order). The room's surfaces only: objects (actors, props) keep their own
+	// colours - the palette is made from the room and has none of theirs.
 	int pn = int(PALETTE_N);
-	if (pn > 0) {
+	if (pn > 0 && !is_object(code)) {
 		float best = 1e9;
 		vec3 pick = lab;
 		for (int i = 0; i < 32; i++) {

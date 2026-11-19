@@ -109,7 +109,8 @@ func _ready() -> void:
 			var lr = n
 			while lr and not lr is LevelRoot:
 				lr = lr.get_parent()
-			if lr == null and not n.is_in_group(&"player"):
+			var pl = ZoneManager.player
+			if lr == null and not (pl and (pl == n or (pl as Node).is_ancestor_of(n))):
 				(n as GeometryInstance3D).visible = false
 		var vig := CanvasLayer.new()
 		vig.layer = 5

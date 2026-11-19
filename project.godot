@@ -304,6 +304,18 @@ n64_distort={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 1)
 }
+n64_pixel_room_light={
+"type": "sampler2D",
+"value": ""
+}
+n64_pixel_room_height={
+"type": "sampler2D",
+"value": ""
+}
+n64_pixel_room_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 level_grid_size={
 "type": "float",
 "value": 0.5
