@@ -279,6 +279,14 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## sun's direction on screen (0 off).
 @export_range(0.0, 1.0, 0.05) var pixel_light_shafts := 0.6
 @export var pixel_grass := true
+## The tufts' sprite sheet (12 cells: 0-3 against things, 4-7 along rims, 8-11 the open
+## ground's odd one); none: game/pixel/grass/tufts.png. tufts_dry.png: straw and pebbles.
+@export var pixel_grass_sheet: Texture2D
+## Where tufts grow: 0 gathered against walls, objects and rims (a kept lawn); 1 in big
+## patches over the open ground (wild grassland, dry scrub).
+@export_enum("Edges", "Patches") var pixel_grass_mode := 0
+## Tufts in the sheet's own colours (straw, pebbles) instead of the ground's.
+@export var pixel_grass_own_colour := false
 @export_range(0.0, 20.0, 0.1) var pixel_grass_density := 3.2
 @export_range(0.0, 6.0, 0.5, "suffix:px") var pixel_grass_sway := 2.0
 ## The pixel room's light, baked at build time (PixelRoom: height / light maps and the wall

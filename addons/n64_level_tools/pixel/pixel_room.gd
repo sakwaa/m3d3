@@ -21,6 +21,7 @@ var root: LevelRoot
 ## Bump when the bake's output changes (a stored bake with another version is redone).
 const BAKE_VERSION := 2
 var _grass_count := 0
+var _patch_noise: FastNoiseLite
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
 var _reflect_zone := Rect2()  # water footprints grown by how far a reflection can come from
 static func attach(level: LevelRoot) -> PixelRoom:
@@ -163,7 +164,9 @@ func build() -> void:
 		mat.set_shader_parameter(&"brush_id", code)
 		mat.shader = shader_variant(_features(spec, tris))
 		_add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % sh[2], tris, mat, spec != null and spec.tree)
-		if data.pixel_grass and spec and not spec.tree and (spec.cap or spec.image.begins_with("grass/")):
+		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
+			or (data.pixel_grass_mode == 1 and b.shape == BrushShapes.Shape.GRID))
+		if data.pixel_grass and grows:
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
@@ -295,6 +298,10 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var lifted: Array[bool] = []
 	var normals: Array[Vector3] = []
 	var kinds: Array[int] = []  # 0 open lawn (sprigs), 1 against something (blades), 2 a rim (leafy clumps)
+	if _patch_noise == null:
+		_patch_noise = FastNoiseLite.new()
+		_patch_noise.frequency = 0.12
+		_patch_noise.seed = 21
 	for t in range(0, tris.size() - 2, 3):
 		var a := tris[t]
 		var b := tris[t + 1]
@@ -335,6 +342,10 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			if paint < 0.0:
 				continue  # (painted out)
 			var aff := _grass_affinity(hm, cx, cz, p.y)
+			if data.pixel_grass_mode == 1:
+				# patches: big drifts of grass over the open ground, pebbles between
+				var pn := _patch_noise.get_noise_2d(p.x, p.z)
+				aff = Vector3(0.95, 1.0, 9.0) if pn > 0.05 else (Vector3(0.05, 0.0, 9.0) if pn < -0.1 else Vector3(0.35, 2.0, 9.0))
 			if paint > 0.0:
 				aff = Vector3(maxf(aff.x, paint), maxf(aff.y, 1.0), aff.z)
 			if rng.randf() > aff.x:
@@ -342,7 +353,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			# (mostly blades; a leafy clump now and then where a rim leaves it room - one at the
 			# very edge hung over it and floated)
 			var kind := int(aff.y)
-			if kind == 2 and (aff.z < 0.4 or rng.randf() > 0.25):
+			if kind == 2 and data.pixel_grass_mode == 0 and (aff.z < 0.4 or rng.randf() > 0.25):
 				kind = 1
 			roots.append(p)
 			kinds.append(kind)
@@ -374,7 +385,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		mm.set_instance_transform(i, Transform3D(Basis(side, up, side.cross(up)), roots[i]))
 		# (cells: 0-3 blades, 4-7 leafy clumps, 8-11 sprigs in their own colour)
 		var cell := (rng.randi_range(0, 3) + (8 if kinds[i] == 0 else (4 if kinds[i] == 2 else 0)))
-		mm.set_instance_custom_data(i, Color(0.0, 1.0 if kinds[i] == 0 else 0.0, 1.0 if lifted[i] else 0.0, float(cell)))
+		var own := kinds[i] == 0 or data.pixel_grass_own_colour
+		mm.set_instance_custom_data(i, Color(0.0, 1.0 if own else 0.0, 1.0 if lifted[i] else 0.0, float(cell)))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"ground_tex", img)
@@ -382,7 +394,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var lift := data.pixel_cap_lift
 	mat.set_shader_parameter(&"top_tint", Vector3(lift, lift * 0.98, lift * 0.9))
 	mat.set_shader_parameter(&"brush_id", code)
-	mat.set_shader_parameter(&"tuft_sheet", TUFTS)
+	mat.set_shader_parameter(&"tuft_sheet", data.pixel_grass_sheet if data.pixel_grass_sheet else TUFTS)
 	mat.set_shader_parameter(&"wind", Vector4(0.7, 0.4, 0.35, data.pixel_grass_sway))
 	_materials.append(mat)
 	_set_light(mat)

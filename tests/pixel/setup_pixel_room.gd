@@ -118,6 +118,40 @@ func _ready() -> void:
 		for v in cyl.vertices:
 			cb2 = cb2.expand(v)
 		cyl.transform.origin = Vector3(cb.get_center().x, 0.7, cb.get_center().z) - cb2.get_center()
+	if OS.get_environment("DESERT") != "":
+		# the desert room: warm earth, cream sandstone, a teal building, gravel, straw in
+		# patches and pebbles, dry olive trees; saved as zones/desert/desert_level.res
+		var looks2 := {0: "ground/brown_earth_1", 3: "ground/gravel_path", 4: "wood/wood_2", 7: "roof/red_shingles_1"}
+		for i in looks2:
+			data.brushes[i].pixel.image = looks2[i]
+		for i in [5, 6, 8, 9, 10, 11, 12, 13]:
+			data.brushes[i].pixel.image = "ground/stone_blocks_sandstone"
+			data.brushes[i].pixel.moss = 0.0
+			data.brushes[i].pixel.cap = false
+		for i in [1, 2]:
+			data.brushes[i].pixel.image = "ground/stone_blocks_sandstone"
+			data.brushes[i].pixel.color = Color(0.55, 0.82, 0.74)  # (a teal-green plastered building)
+			data.brushes[i].pixel.moss = 0.0
+			data.brushes[i].pixel.cap = false
+		for b in data.brushes:
+			if String(b.tag) == "pixel_earth" or String(b.tag).begins_with("pixel_outcrop"):
+				b.pixel.image = "rock/sandstone_2"
+				b.pixel.moss = 0.0
+				b.pixel.cap = String(b.tag).begins_with("pixel_outcrop")
+			elif String(b.tag) == "pixel_tree":
+				b.pixel.color = Color(0.95, 0.9, 0.55)  # (dry olive leaves)
+		data.pixel_cap_image = "ground/brown_earth_1"
+		data.pixel_moss_spots = PackedVector4Array()
+		data.pixel_grass_sheet = load("res://game/pixel/grass/tufts_dry.png")
+		data.pixel_grass_mode = 1
+		data.pixel_grass_own_colour = true
+		data.pixel_grass_density = 2.2
+		data.pixel_palette = load("res://zones/desert/desert_palette.png") if ResourceLoader.exists("res://zones/desert/desert_palette.png") else null
+		data.pixel_bake = {}
+		data.pixel_mode = true
+		print("pixel room (desert): ", ResourceSaver.save(data, "res://zones/desert/desert_level.res"), " brushes ", data.brushes.size())
+		get_tree().quit()
+		return
 	data.pixel_mode = true
 	# (the room's palette: tools/pixel/make_palette.py from its renders)
 	if ResourceLoader.exists("res://game/pixel/overworld_palette.png"):
