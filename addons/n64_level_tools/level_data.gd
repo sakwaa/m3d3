@@ -284,6 +284,9 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## The pixel room's light, baked at build time (PixelRoom: height / light maps and the wall
 ## grid, with the key they were made for); used as it is while the key matches.
 @export_storage var pixel_bake := {}
+## Painted grass (Pixel Tools' grass brush): x, y, z, radius - positive: tufts gather there;
+## negative: none there.
+@export var pixel_grass_spots := PackedVector4Array()
 ## Painted moss (Pixel Tools' moss brush): x, y, z (level space), radius.
 @export var pixel_moss_spots := PackedVector4Array()
 @export_group("")

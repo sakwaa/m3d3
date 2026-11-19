@@ -87,58 +87,8 @@ func _ready() -> void:
 			b.transform.origin = Vector3(0.0, -1.015, 0.0) - eb.get_center()
 			b.pixel.no_top = true  # (the sculpted ground dips below its top)
 			b.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY  # (seen, never stood on: its top blocked the pond's bowl)
-	# a natural pond: a rounded outline with noise in its radius, the ground sunk into a bowl
-	# under it, the water just under ground level and a little past the shoreline (the bank
-	# hides the water's edge)
-	var centre := Vector2(9.0, 5.0)
-	var radius := 6.2
-	var water_y := -0.06
-	var depth := 0.55
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.9
-	noise.seed = 3
-	var shore := func(ang: float) -> float:
-		return radius * (1.0 + 0.16 * noise.get_noise_2d(cos(ang) * 1.3, sin(ang) * 1.3) + 0.06 * sin(ang * 3.0 + 1.0))
-	var gxf := ground.transform
-	var gv := ground.vertices
-	for i in gv.size():
-		var w: Vector3 = gxf * gv[i]
-		var o := Vector2(w.x, w.z) - centre
-		var r_edge: float = shore.call(atan2(o.y, o.x))
-		var k := o.length() / r_edge
-		if k < 1.12:
-			# a bowl: deepest in the middle, rising to cross the water level just inside the
-			# shoreline and meet the ground level 12% past it
-			var y := -depth * (1.0 - smoothstep(0.0, 1.12, k)) * (1.0 - smoothstep(0.9, 1.12, k) * 0.0)
-			y = lerpf(-depth, 0.0, smoothstep(0.0, 1.12, k))
-			w.y = minf(w.y, y)
-			gv[i] = gxf.affine_inverse() * w
-	ground.vertices = gv
-	var pond := LevelBrush.new()
-	pond.shape = BrushShapes.Shape.CYLINDER
-	pond.segments = 48
-	pond.size = Vector3(2.0, 0.04, 2.0)
-	pond.tag = &"pixel_pond"
-	pond.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY
-	pond.ensure_geometry()
-	# (the unit cylinder's rim pushed out to the shoreline + 6%: under the bank)
-	var pv := pond.vertices
-	var pc := AABB(pv[0], Vector3.ZERO)
-	for v in pv:
-		pc = pc.expand(v)
-	var c0 := pc.get_center()
-	for i in pv.size():
-		var d := Vector2(pv[i].x - c0.x, pv[i].z - c0.z)
-		if d.length() > 0.01:
-			var ang := atan2(d.y, d.x)
-			var r: float = shore.call(ang) * 1.06
-			pv[i] = Vector3(c0.x + cos(ang) * r, pv[i].y, c0.z + sin(ang) * r)
-	pond.vertices = pv
-	pond.transform.origin = Vector3(centre.x, water_y - 0.02, centre.y) - c0
-	var ws := PixelSurface.new()
-	ws.water = true
-	pond.pixel = ws
-	data.brushes.append(pond)
+	# a natural pond (PixelEdit: the bowl sculpted, the water brush)
+	PixelEdit.add_pond(data, ground, Vector2(9.0, 5.0), 6.2)
 	# the cylinder down into the bowl (it stands in the water)
 	var cyl: LevelBrush = data.brushes[6]
 	var cb := AABB(cyl.transform * cyl.vertices[0], Vector3.ZERO)

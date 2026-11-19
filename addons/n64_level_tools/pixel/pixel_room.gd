@@ -318,7 +318,12 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				continue
 			if _near_drop(hm, cx, cz, p.y, 2):
 				continue  # (a front rim: the rows pulled into the ground would hang over the face)
+			var paint := _grass_paint(p)
+			if paint < 0.0:
+				continue  # (painted out)
 			var aff := _grass_affinity(hm, cx, cz, p.y)
+			if paint > 0.0:
+				aff = Vector3(maxf(aff.x, paint), maxf(aff.y, 1.0), aff.z)
 			if rng.randf() > aff.x:
 				continue
 			# (mostly blades; a leafy clump now and then where a rim leaves it room - one at the
@@ -546,6 +551,18 @@ static func _merge_flat(tris: PackedVector3Array) -> PackedVector3Array:
 		else:
 			keep.append_array([a, b, c2, a, c2, d])
 	return keep
+
+
+## Painted grass at `p`: > 0 painted in (the chance), < 0 painted out, 0 neither.
+func _grass_paint(p: Vector3) -> float:
+	var out := 0.0
+	for s in root.data.pixel_grass_spots:
+		var d := Vector3(s.x, s.y, s.z).distance_to(p)
+		if s.w < 0.0 and d < -s.w:
+			return -1.0
+		if s.w > 0.0 and d < s.w:
+			out = maxf(out, 1.0 - smoothstep(s.w * 0.6, s.w, d))
+	return out
 
 
 ## A drop within `r` cells (no surface at height y there, or a different level).

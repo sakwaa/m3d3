@@ -4,8 +4,9 @@ extends EditorPlugin
 ## - Inspector: a thumbnail picker for PixelSurface.image (the converted library); a "Build
 ##   palette" button on LevelData (renders the saved zone in a child process -
 ##   room_palette.tscn - and assigns the result).
-## - Moss brush (toolbar toggle in the 3D view): with a pixel-room LevelRoot selected, click /
-##   drag paints moss spots (LevelData.pixel_moss_spots); Shift erases. Undoable.
+## - Pixel brushes (a menu in the 3D view's toolbar), with a pixel-room LevelRoot selected:
+##   moss (Shift erases), raise / lower / smooth / flatten the ground grid, grass in / out,
+##   pond (a click places one: water brush + the bowl sculpted). [ / ] radius. Undoable.
 ## - Library upkeep: N64 surface textures under res://textures (SURFACE_DIRS) converted into
 ##   the pixel library (game/pixel/textures/<folder>/<name>.png, PixelTextureConvert) when
 ##   new or newer than their converted copy - on enable and whenever the file system changes.
@@ -17,8 +18,13 @@ const SOURCES := "res://textures"
 const SURFACE_DIRS := ["brick", "concrete", "grass", "ground", "rock", "roof", "stairs", "tiles", "wood", "metal", "fabric"]
 
 var _inspector: EditorInspectorPlugin
-var _moss_button: Button
+var _moss_button: OptionButton
 var _moss_radius := 0.6
+## Brush modes (the 3D view's toolbar menu).
+enum Mode { OFF, MOSS, RAISE, LOWER, SMOOTH, FLATTEN, GRASS, ERASE_GRASS, POND }
+var _radius := {Mode.MOSS: 0.6, Mode.RAISE: 1.5, Mode.LOWER: 1.5, Mode.SMOOTH: 1.5, Mode.FLATTEN: 1.5, Mode.GRASS: 1.0, Mode.ERASE_GRASS: 1.0, Mode.POND: 4.0}
+var _flatten_at := Vector3.ZERO
+var _before := {}  # (stroke undo: property -> value before)
 var _painting := false
 var _stroke_before := PackedVector4Array()
 var _root: LevelRoot
@@ -29,10 +35,11 @@ func _enter_tree() -> void:
 	_inspector = preload("res://addons/n64_pixel_tools/pixel_inspector.gd").new()
 	_inspector.plugin = self
 	add_inspector_plugin(_inspector)
-	_moss_button = Button.new()
-	_moss_button.text = "Moss brush"
-	_moss_button.toggle_mode = true
-	_moss_button.tooltip_text = "Paint moss on a pixel-art room (LevelRoot selected): drag to paint, Shift to erase."
+	_moss_button = OptionButton.new()
+	for label in ["Pixel brush: off", "Moss (Shift erases)", "Raise ground", "Lower ground", "Smooth ground", "Flatten ground",
+			"Grass in", "Grass out", "Pond (click)"]:
+		_moss_button.add_item(label)
+	_moss_button.tooltip_text = "Pixel-art room brushes (LevelRoot selected). Drag to paint / sculpt; the ground is the grid brush under the cursor. Pond: click to place one. [ / ] change the radius."
 	_moss_button.flat = true
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _moss_button)
 	EditorInterface.get_inspector().property_edited.connect(_on_property_edited)
@@ -78,37 +85,116 @@ func refresh_rooms() -> void:
 
 # --- moss brush ---------------------------------------------------------------------------
 
+func _mode() -> Mode:
+	return _moss_button.selected as Mode
+
+
 func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
-	if not _moss_button.button_pressed or _root == null or _root.data == null or not _root.data.pixel_mode:
+	var mode := _mode()
+	if mode == Mode.OFF or _root == null or _root.data == null or not _root.data.pixel_mode:
 		return AFTER_GUI_INPUT_PASS
+	if event is InputEventKey and (event as InputEventKey).pressed and ((event as InputEventKey).keycode in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT]):
+		_radius[mode] = maxf(0.2, _radius[mode] * (0.8 if (event as InputEventKey).keycode == KEY_BRACKETLEFT else 1.25))
+		print("Pixel Tools: radius %.2f m" % _radius[mode])
+		return AFTER_GUI_INPUT_STOP
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
 			_painting = true
-			_stroke_before = _root.data.pixel_moss_spots.duplicate()
-			_paint(camera, mb.position, mb.shift_pressed)
+			_begin_stroke(mode)
+			var hit := _hit(camera, mb.position)
+			if not hit.is_empty():
+				_flatten_at = hit.p
+				_apply(mode, hit, mb.shift_pressed)
 		else:
 			_painting = false
-			var after := _root.data.pixel_moss_spots.duplicate()
-			var ur := get_undo_redo()
-			ur.create_action("Paint moss")
-			ur.add_do_property(_root.data, &"pixel_moss_spots", after)
-			ur.add_undo_property(_root.data, &"pixel_moss_spots", _stroke_before)
-			ur.add_do_method(_root, &"queue_pixel_room")
-			ur.add_undo_method(_root, &"queue_pixel_room")
-			ur.commit_action(false)
+			_end_stroke(mode)
 		return AFTER_GUI_INPUT_STOP
-	if event is InputEventMouseMotion and _painting:
-		_paint(camera, (event as InputEventMouseMotion).position, (event as InputEventMouseMotion).shift_pressed)
+	if event is InputEventMouseMotion and _painting and mode != Mode.POND:
+		var hit := _hit(camera, (event as InputEventMouseMotion).position)
+		if not hit.is_empty():
+			_apply(mode, hit, (event as InputEventMouseMotion).shift_pressed)
 		return AFTER_GUI_INPUT_STOP
 	return AFTER_GUI_INPUT_PASS
 
 
-func _paint(camera: Camera3D, at: Vector2, erase: bool) -> void:
+## The level under the cursor: point (level space) and brush.
+func _hit(camera: Camera3D, at: Vector2) -> Dictionary:
 	var hit := _root.raycast(camera.project_ray_origin(at), camera.project_ray_normal(at))
 	if hit.is_empty():
+		return {}
+	return {p = _root.global_transform.affine_inverse() * (hit.position as Vector3), brush = hit.brush}
+
+
+## The ground grid under a point: the hit brush if it's a grid, else the first grid brush.
+func _ground(hit: Dictionary) -> LevelBrush:
+	var b: LevelBrush = hit.brush
+	if b and b.shape == BrushShapes.Shape.GRID:
+		return b
+	for gb in _root.data.brushes:
+		if gb and gb.shape == BrushShapes.Shape.GRID and gb.segments > 8:
+			return gb
+	return null
+
+
+func _begin_stroke(mode: Mode) -> void:
+	_before.clear()
+	match mode:
+		Mode.MOSS:
+			_before[[_root.data, &"pixel_moss_spots"]] = _root.data.pixel_moss_spots.duplicate()
+		Mode.GRASS, Mode.ERASE_GRASS:
+			_before[[_root.data, &"pixel_grass_spots"]] = _root.data.pixel_grass_spots.duplicate()
+		Mode.POND:
+			_before[[_root.data, &"brushes"]] = _root.data.brushes.duplicate()
+	if mode in [Mode.RAISE, Mode.LOWER, Mode.SMOOTH, Mode.FLATTEN, Mode.POND]:
+		for b in _root.data.brushes:
+			if b and b.shape == BrushShapes.Shape.GRID:
+				_before[[b, &"vertices"]] = b.vertices.duplicate()
+
+
+func _apply(mode: Mode, hit: Dictionary, shift: bool) -> void:
+	var p: Vector3 = hit.p
+	var r: float = _radius.get(mode, 1.0)
+	match mode:
+		Mode.MOSS:
+			_paint_moss(p, shift)
+		Mode.GRASS:
+			PixelEdit.paint_grass(_root.data, p, r, shift)
+		Mode.ERASE_GRASS:
+			PixelEdit.paint_grass(_root.data, p, r, true)
+		Mode.RAISE, Mode.LOWER, Mode.SMOOTH, Mode.FLATTEN:
+			var g := _ground(hit)
+			var kind: PixelEdit.Sculpt = {Mode.RAISE: PixelEdit.Sculpt.RAISE, Mode.LOWER: PixelEdit.Sculpt.LOWER,
+				Mode.SMOOTH: PixelEdit.Sculpt.SMOOTH, Mode.FLATTEN: PixelEdit.Sculpt.FLATTEN}[mode]
+			var at := Vector3(p.x, _flatten_at.y, p.z) if mode == Mode.FLATTEN else p
+			if g and PixelEdit.sculpt(g, at, r, 0.05, kind):
+				_root.call(&"_mark_dirty", g) if _root.has_method(&"_mark_dirty") else null
+		Mode.POND:
+			var g := _ground(hit)
+			if g:
+				PixelEdit.add_pond(_root.data, g, Vector2(p.x, p.z), r)
+				_root.call(&"_mark_dirty", g) if _root.has_method(&"_mark_dirty") else null
+	_root.queue_pixel_room()
+
+
+func _end_stroke(mode: Mode) -> void:
+	if _before.is_empty():
 		return
-	var p: Vector3 = _root.global_transform.affine_inverse() * (hit.position as Vector3)
+	var ur := get_undo_redo()
+	ur.create_action("Pixel brush: %s" % _moss_button.get_item_text(mode))
+	for key in _before:
+		var obj: Object = key[0]
+		var prop: StringName = key[1]
+		var now = obj.get(prop)
+		ur.add_do_property(obj, prop, now.duplicate() if now is Array or now is PackedVector3Array or now is PackedVector4Array else now)
+		ur.add_undo_property(obj, prop, _before[key])
+	ur.add_do_method(_root, &"queue_pixel_room")
+	ur.add_undo_method(_root, &"queue_pixel_room")
+	ur.commit_action(false)
+	_before.clear()
+
+
+func _paint_moss(p: Vector3, erase: bool) -> void:
 	var spots := _root.data.pixel_moss_spots
 	if erase:
 		var kept := PackedVector4Array()
@@ -122,7 +208,6 @@ func _paint(camera: Camera3D, at: Vector2, erase: bool) -> void:
 				return  # (close to one already: a drag doesn't pile spots up)
 		spots.append(Vector4(p.x, p.y, p.z, _moss_radius))
 		_root.data.pixel_moss_spots = spots
-	_root.queue_pixel_room()
 
 
 # --- palette ------------------------------------------------------------------------------
