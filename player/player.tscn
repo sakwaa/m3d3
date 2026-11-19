@@ -4,3 +4,5 @@
 
 [node name="Player" type="CharacterBody3D" unique_id=855534125]
 script = ExtResource("1_oul6g")
+metadata/pixel_proportions = Vector3(1.15, 1.2, 1.25)
+metadata/pixel_hair = Color(0.29, 0.18, 0.11, 1)

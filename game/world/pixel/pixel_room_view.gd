@@ -372,6 +372,7 @@ func _add_face(actor: Node) -> void:
 		var hb := skel.find_bone("head")
 		if hb < 0:
 			continue
+		_apply_proportions(actor, skel)
 		var head := skel.get_bone_global_rest(hb)
 		var top := -INF
 		var front := INF
@@ -453,3 +454,24 @@ func _add_face(actor: Node) -> void:
 				hm.set_instance_shader_parameter(&"object_id", oid)
 				att.add_child(hm)
 		return
+
+
+
+const LIMB_BONES := ["upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R"]
+
+
+## The actor's pixel-art proportions (meta "pixel_proportions": overall scale, head scale,
+## limb thickness): the model scaled from its feet, the head bone scaled, the limb bones
+## thickened across (their length kept) - shapes that read at this pixel size.
+func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
+	if not actor.has_meta(&"pixel_proportions"):
+		return
+	var pr: Vector3 = actor.get_meta(&"pixel_proportions")
+	var model := skel.get_parent() as Node3D
+	if model:
+		model.scale = Vector3.ONE * pr.x
+	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3.ONE * pr.y)
+	for bn in LIMB_BONES:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			skel.set_bone_pose_scale(bi, Vector3(pr.z, 1.0, pr.z))
