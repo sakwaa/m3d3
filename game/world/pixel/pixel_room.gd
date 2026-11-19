@@ -12,6 +12,7 @@ extends Node3D
 ## the light map is a global (n64_pixel_room_light / _height / _rect) for actors in it.
 
 const SHADER := preload("res://addons/n64_runtime/shaders/pixel_surface.gdshader")
+const GRASS_SHADER := preload("res://addons/n64_runtime/shaders/pixel_grass.gdshader")
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Rough faces: the longest edge before a triangle is split.
@@ -96,8 +97,11 @@ func build() -> void:
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
-		mat.set_shader_parameter(&"brush_id", float(absi(hash(look_key)) % 7))
+		var code := float(absi(hash(look_key)) % 7)
+		mat.set_shader_parameter(&"brush_id", code)
 		_add_mesh("Brush%d" % sh[2], tris, mat)
+		if data.pixel_grass and spec and (spec.cap or spec.image.begins_with("grass/")):
+			_add_grass(tris, spec, code, hi, cap_img, sh[2])
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
 	_publish()
@@ -174,6 +178,93 @@ func _add_mesh(n: String, tris: PackedVector3Array, mat: Material) -> MeshInstan
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
+
+
+## Grass blades over the brush's grass faces: its upward faces (a grass image: all of them;
+## a cap: those of the top) - scattered by area at pixel_grass_density, none where something
+## stands on them (the room's height map is higher there). One MultiMesh per brush.
+func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: float, cap_img: Texture2D, index: int) -> void:
+	var data := root.data
+	var img: Texture2D = cap_img if spec.cap else PixelSurface.load_image(spec.image)
+	if img == null:
+		return
+	var hm: Image = light.height
+	var w := hm.get_width()
+	var h := hm.get_height()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = index * 7919 + 17
+	var roots: Array[Vector3] = []
+	var lifted: Array[bool] = []
+	for t in range(0, tris.size() - 2, 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		var n := (b - a).cross(c - a)
+		var area := n.length() * 0.5
+		if area < 1e-6:
+			continue
+		n = n.normalized()
+		if absf(n.y) < 0.55:
+			continue  # (sides: no grass)
+		var on_top := absf(maxf(a.y, maxf(b.y, c.y)) - top) < 0.05
+		if spec.cap and not spec.image.begins_with("grass/") and not on_top:
+			continue
+		var count := int(area * data.pixel_grass_density + rng.randf())
+		for k in count:
+			var u := rng.randf()
+			var v := rng.randf()
+			if u + v > 1.0:
+				u = 1.0 - u
+				v = 1.0 - v
+			var p := a + (b - a) * u + (c - a) * v
+			var cx := int((p.x - rect.x) / CELL)
+			var cz := int((p.z - rect.y) / CELL)
+			if cx < 0 or cz < 0 or cx >= w or cz >= h:
+				continue
+			var m := hm.get_pixel(cx, cz)
+			if m.r > p.y + 0.05 and absf(m.g - p.y) > 0.05:
+				continue  # (covered: a wall, a block stands here)
+			roots.append(p)
+			lifted.append(spec.cap and on_top)
+	if roots.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	quad.center_offset = Vector3(0, 0.5, 0)
+	# (a 1 x 1 card, 0..1 UVs; the shader sizes and turns it per blade)
+	var arr := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for vtx in [[Vector2(0, 0), Vector3(0, 0, 0)], [Vector2(1, 0), Vector3(1, 0, 0)], [Vector2(1, 1), Vector3(1, 1, 0)],
+			[Vector2(0, 0), Vector3(0, 0, 0)], [Vector2(1, 1), Vector3(1, 1, 0)], [Vector2(0, 1), Vector3(0, 1, 0)]]:
+		st.set_uv(vtx[0])
+		st.add_vertex(vtx[1])
+	arr = st.commit()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = arr
+	mm.instance_count = roots.size()
+	var hgt := data.pixel_grass_height
+	for i in roots.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, roots[i]))
+		mm.set_instance_custom_data(i, Color(hgt * rng.randf_range(0.55, 1.25), CELL * rng.randf_range(1.6, 2.4), 1.0 if lifted[i] else 0.0, 0.0))
+	var mat := ShaderMaterial.new()
+	mat.shader = GRASS_SHADER
+	mat.set_shader_parameter(&"ground_tex", img)
+	mat.set_shader_parameter(&"ground_tint", spec.color if not spec.cap else Color.WHITE)
+	var lift := data.pixel_cap_lift
+	mat.set_shader_parameter(&"top_tint", Vector3(lift, lift * 0.98, lift * 0.9))
+	mat.set_shader_parameter(&"brush_id", code)
+	mat.set_shader_parameter(&"wind", Vector4(0.7, 0.4, 1.6, data.pixel_grass_sway))
+	_materials.append(mat)
+	_set_light(mat)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Grass%d" % index
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image
