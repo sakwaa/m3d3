@@ -31,6 +31,9 @@ var _override_left := 0.0
 ## The HUD through the N64 video output (video_hud()): drawn at the 3D render's size into the
 ## framebuffer, so it's dithered and VI-softened with the picture, as on the N64. Off (or
 ## with the video output off) layers draw normally, sharp at full resolution.
+## Light shafts over the picture (pixel art's screen layer): strength, angle, time, dust -
+## set each frame by a pixel-art room (PixelRoom), 0 strength off.
+var screen_shafts := Vector4.ZERO
 var hud_through_video := true:
 	set(v):
 		hud_through_video = v
@@ -460,6 +463,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
+		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

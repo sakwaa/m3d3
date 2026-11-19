@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled, depth_prepass_alpha, depth_draw_opaque;
-// Pixel-art grass (PixelRoom): tuft sprites (tuft_sheet: `frames` variants side by side; alpha
-// the shape, grey the brightness against the ground, 0.5 = 1.0) multimeshed over a room's
+// Pixel-art grass (PixelRoom): tuft sprites (tuft_sheet: `frames` cells side by side - blades,
+// leafy clumps, sprigs; alpha the shape, grey the brightness against the ground, 0.5 = 1.0;
+// sprigs (INSTANCE_CUSTOM.g) their own colour) multimeshed over a room's
 // grass. Each quad is billboarded in the camera's plane at exactly one sprite texel per game
 // pixel (n64_pixel_metres), its root snapped to the pixel grid - the sprite lands pixel for
 // pixel. Shaded per quad, not per fragment: the ground's colour and light at the root (the
@@ -11,7 +12,7 @@ render_mode specular_disabled, cull_disabled, depth_prepass_alpha, depth_draw_op
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
 uniform sampler2D tuft_sheet : filter_nearest, repeat_disable;
-uniform int frames = 4;
+uniform int frames = 12;
 uniform sampler2D ground_tex : source_color, filter_nearest, repeat_enable;
 uniform vec3 ground_tint : source_color = vec3(1.0);
 uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
@@ -44,6 +45,7 @@ varying flat vec3 root;
 varying flat vec3 ground_n;
 varying flat float frame;
 varying flat float lift;
+varying flat float own;      // 1: the sprite's own colour (sprigs, flowers), 0: the ground's
 varying flat float sway_px;   // the top row's shift (pixels; rows below shift less)
 varying flat float push;      // an actor's push (pixels, signed along the screen's x)
 varying vec2 tex;             // sprite texel coords (x across, y up from the root)
@@ -64,6 +66,7 @@ void vertex() {
 	ground_n = normalize(mat3(MODEL_MATRIX) * vec3(0.0, 1.0, 0.0));
 	frame = INSTANCE_CUSTOM.a;
 	lift = INSTANCE_CUSTOM.b;
+	own = INSTANCE_CUSTOM.g;
 	ivec2 sz = textureSize(tuft_sheet, 0);
 	vec2 spr = vec2(float(sz.x) / float(frames), float(sz.y));
 	float px = max(n64_pixel_metres, 0.01);
@@ -114,6 +117,9 @@ void fragment() {
 	vec3 col = texelFetch(ground_tex, ivec2(int(mod(tx.x, float(gs.x))), int(mod(-tx.y - 1.0, float(gs.y)))), 0).rgb * ground_tint;
 	col *= mix(vec3(1.0), top_tint, lift);
 	col *= s.r * 2.0;
+	if (own > 0.5) {
+		col = pow(s.rgb, vec3(2.2));  // (sprigs: their own pale colours, sRGB in the sheet)
+	}
 	float sh = 1.0;
 	float ao = 1.0;
 	if (room_rect.z > 0.0) {

@@ -19,6 +19,44 @@ uniform vec2 pixel_offset = vec2(0.0);
 // blocks under it, quadratic window (t3ssel8r's sharp filter) - whole-number scales sharp,
 // fractional scales and the snapped camera's sub-pixel shift without uneven pixel widths.
 uniform float block = 1.0;
+// Light shafts (pixel-art rooms, mode 3): x strength (0 off), y the shafts' screen angle
+// (radians, the sun's direction on screen), z time (s), w dust (0..1). Soft diagonal bands of
+// warm light and drifting dust over the picture, worked out per game pixel in a few steps.
+uniform vec4 shafts = vec4(0.0);
+
+float shaft_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
+	if (shafts.x <= 0.0) {
+		return c;
+	}
+	vec2 dir = vec2(cos(shafts.y), sin(shafts.y));
+	vec2 perp = vec2(-dir.y, dir.x);
+	float across = dot(q, perp) / bsz.y;   // (screen heights across the bands)
+	float along = dot(q, dir) / bsz.y;
+	float t = shafts.z;
+	// a few bands of different widths drifting slowly sideways
+	float b = 0.0;
+	b += smoothstep(0.55, 0.95, sin(across * 9.0 + t * 0.05) * 0.5 + 0.5) * 0.55;
+	b += smoothstep(0.6, 0.98, sin(across * 23.0 - t * 0.08 + 1.3) * 0.5 + 0.5) * 0.35;
+	b += smoothstep(0.7, 1.0, sin(across * 4.0 + t * 0.03 + 2.1) * 0.5 + 0.5) * 0.45;
+	// (stronger near where the light comes in: the beam's first half of the screen)
+	vec2 corner = vec2(dir.x > 0.0 ? 0.0 : bsz.x, dir.y > 0.0 ? 0.0 : bsz.y);
+	float down = dot(q - corner, dir) / length(bsz);
+	b *= clamp(1.15 - down * 0.8, 0.25, 1.0);
+	b = floor(b * 4.0 + 0.5) / 4.0;  // (a few steps: pixel-art bands, no smooth gradient)
+	vec3 warm = vec3(1.0, 0.95, 0.72);
+	// light added (screen-like): it shows on lit grass as well as on the dark backdrop
+	c = c + (vec3(1.0) - c) * warm * b * shafts.x * 0.38;
+	// dust: sparse single pixels drifting down, only in the brighter bands
+	vec2 g = floor(q + dir * t * 3.0);
+	if (shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
+		c = mix(c, vec3(1.0, 0.98, 0.88), 0.6);
+	}
+	return c;
+}
 
 vec3 dec(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -60,7 +98,7 @@ void fragment() {
 		vec2 win = floor(UV * src_size * factor) + 0.5;  // (this window pixel's centre, window px)
 		vec2 bp = (win / max(factor, 1e-3) + off) / block;
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
-		COLOR = vec4(texelFetch(TEXTURE, q * int(block), 0).rgb, 1.0);
+		COLOR = vec4(add_shafts(texelFetch(TEXTURE, q * int(block), 0).rgb, vec2(q), bsz), 1.0);
 	} else if (mode == 2) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks

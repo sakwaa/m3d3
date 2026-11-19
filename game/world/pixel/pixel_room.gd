@@ -21,7 +21,7 @@ const ROUGH_EDGE := 0.3
 ## The plain look for brushes without a PixelSurface.
 const PLAIN := Color(0.62, 0.6, 0.56)
 ## Following the time of day: rebake when the sun has turned this far (degrees).
-const SUN_STEP := 4.0
+var sun_step := 4.0
 
 var root: LevelRoot
 var light: Dictionary  # PixelLightBaker's {height, light} (Images)
@@ -199,6 +199,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var roots: Array[Vector3] = []
 	var lifted: Array[bool] = []
 	var normals: Array[Vector3] = []
+	var kinds: Array[int] = []  # 0 open lawn (sprigs), 1 against something (blades), 2 a rim (leafy clumps)
 	for t in range(0, tris.size() - 2, 3):
 		var a := tris[t]
 		var b := tris[t + 1]
@@ -231,9 +232,11 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				continue  # (covered: a wall, a block stands here)
 			# where grass gathers: against something standing (a wall, a rock, a step up) or
 			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
-			if rng.randf() > _grass_affinity(hm, cx, cz, p.y):
+			var aff := _grass_affinity(hm, cx, cz, p.y)
+			if rng.randf() > aff.x:
 				continue
 			roots.append(p)
+			kinds.append(int(aff.y))
 			normals.append(n if n.y > 0.0 else -n)
 			lifted.append(spec.cap and on_top)
 	if roots.is_empty():
@@ -260,7 +263,9 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		var up := normals[i]
 		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 		mm.set_instance_transform(i, Transform3D(Basis(side, up, side.cross(up)), roots[i]))
-		mm.set_instance_custom_data(i, Color(0.0, 0.0, 1.0 if lifted[i] else 0.0, float(rng.randi_range(0, 3))))
+		# (cells: 0-3 blades, 4-7 leafy clumps, 8-11 sprigs in their own colour)
+		var cell := (rng.randi_range(0, 3) + (8 if kinds[i] == 0 else (4 if kinds[i] == 2 else 0)))
+		mm.set_instance_custom_data(i, Color(0.0, 1.0 if kinds[i] == 0 else 0.0, 1.0 if lifted[i] else 0.0, float(cell)))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"ground_tex", img)
@@ -281,13 +286,15 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	_grass_count += roots.size()
 
 
-## How much grass gathers at a cell of the height map at floor height y: 1 within ~0.6 m of
-## something standing higher (a wall, a block, a rock, a step up) or of a drop-off (a rim
-## with nothing under it at this height), falling off further out; the open lawn 0.03.
-static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> float:
+## Where grass gathers, at a cell of the height map at floor height y: (chance, kind). Near
+## something standing higher (a wall, a block, a rock, a step up) - blades (kind 1); near a
+## drop-off (a rim with nothing under it at this height, the room's edge) - leafy clumps
+## (kind 2); within ~0.6 m, falling off further out. The open lawn: the odd sprig (kind 0).
+static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector2:
 	var w := hm.get_width()
 	var h := hm.get_height()
 	var best := 99.0
+	var kind := 0
 	const R := 8  # (cells: 8 / 12 m)
 	for dz in range(-R, R + 1, 2):
 		for dx in range(-R, R + 1, 2):
@@ -298,14 +305,19 @@ static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> float:
 				continue
 			if x < 0 or z < 0 or x >= w or z >= h:
 				best = d  # (the room's own edge)
+				kind = 2
 				continue
 			var m := hm.get_pixel(x, z)
 			var top := m.r if m.r < y + 0.05 or absf(m.g - y) > 0.05 else m.g
-			if m.r < -9.0 or top < y - 0.3 or (m.r > y + 0.3 and absf(m.g - y) > 0.05):
+			if m.r < -9.0 or top < y - 0.3:
 				best = d
+				kind = 2
+			elif m.r > y + 0.3 and absf(m.g - y) > 0.05:
+				best = d
+				kind = 1
 	if best > R:
-		return 0.03
-	return lerpf(1.0, 0.15, best / R)
+		return Vector2(0.03, 0.0)
+	return Vector2(lerpf(1.0, 0.15, best / R), float(kind))
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image
@@ -354,6 +366,8 @@ func _hide_level_meshes(hide: bool) -> void:
 
 
 func _exit_tree() -> void:
+	if not Engine.is_editor_hint():
+		_exit_shafts()
 	if root and is_instance_valid(root):
 		_hide_level_meshes(false)
 	if _baking >= 0:
@@ -366,8 +380,29 @@ func _process(_delta: float) -> void:
 		return
 	if not Engine.is_editor_hint():
 		_update_casters()
+		_update_shafts()
 	if root.data.pixel_sun_follows_time and not _all.is_empty():
 		_follow_sun()
+
+
+## Light shafts on the screen layer: along the sun's direction on screen.
+func _update_shafts() -> void:
+	var rs := get_tree().root.get_node_or_null(^"RenderScale")
+	var cam := get_viewport().get_camera_3d()
+	if rs == null or cam == null:
+		return
+	var v := cam.global_basis.inverse() * (-_sun if _sun != Vector3.ZERO else -root.data.pixel_sun)
+	# (light travels away from the sun: on screen, x right, y down)
+	var ang := atan2(-v.y, v.x)
+	var gs := get_tree().root.get_node_or_null(^"GameState")
+	var t: float = Time.get_ticks_msec() / 1000.0
+	rs.set(&"screen_shafts", Vector4(root.data.pixel_light_shafts, ang, t, 1.0))
+
+
+func _exit_shafts() -> void:
+	var rs := get_tree().root.get_node_or_null(^"RenderScale") if is_inside_tree() else null
+	if rs:
+		rs.set(&"screen_shafts", Vector4.ZERO)
 
 
 ## Up to 4 actors nearest the camera: blobs on the floors (n64_pixel_caster0..3).
@@ -405,7 +440,7 @@ func _sun_now() -> Vector3:
 	return Vector3(cos(elev) * cos(az), sin(elev), cos(elev) * sin(az))
 
 
-## Rebakes in the background when the sun has moved SUN_STEP degrees; swaps the maps in once
+## Rebakes in the background when the sun has moved sun_step degrees; swaps the maps in once
 ## done (the room keeps its last light meanwhile).
 func _follow_sun() -> void:
 	if _baking >= 0:
@@ -422,7 +457,7 @@ func _follow_sun() -> void:
 				_publish()
 		return
 	var s := _sun_now()
-	if rad_to_deg(s.angle_to(_sun)) < SUN_STEP:
+	if rad_to_deg(s.angle_to(_sun)) < sun_step:
 		return
 	_bake_sun = s
 	_bake_result = {}

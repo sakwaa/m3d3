@@ -163,6 +163,10 @@ func _ready() -> void:
 		PixelArt.audit_unlocked = true
 	if OS.get_environment("SHARP") == "0":
 		ProjectSettings.set_setting("n64/pixel_art/sharp_filter", false)
+	if OS.get_environment("TIMELAPSE") != "" or OS.get_environment("SPIN") != "":
+		await _video(p, out)
+		get_tree().quit()
+		return
 	if OS.get_environment("MOTION") != "":
 		await _motion(p, space, out)
 		get_tree().quit()
@@ -315,3 +319,65 @@ func _auto_spots(space: PhysicsDirectSpaceState3D, n: int, player: RID, origin: 
 		out.append("%.1f,%.1f,%d" % [picked[i].x, picked[i].z, (i * 3) % 8])
 	print("PIXEL reachable ground cells %d of %d" % [reach.size(), cells.size()])
 	return out
+
+
+
+## Video frames (OUT/v_####.png) from the first spot:
+## TIMELAPSE="h0,h1,frames": the hour from h0 to h1 (the room's sun following it, rebaked
+##   every frame before it's captured);
+## SPIN="brush,frames,degrees": that brush turned about its centre a step a frame (the room
+##   rebuilt - light, shadows, grass - each frame).
+func _video(p: Actor, out: String) -> void:
+	var v := OS.get_environment("SPOTS").split(";", false)[0].split_floats(",")
+	p.teleport(Transform3D(Basis.IDENTITY, Vector3(v[0], 0.3, v[1])))
+	var d: CameraDirector = p.director
+	if v.size() > 2:
+		d.pixel_turn(int(v[2]) - d._px_step)
+	for i in 90:
+		await get_tree().process_frame
+	for g in (p as Node).find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).visible = false
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not String(n.name).contains("Upscale") and n.layer != 5:
+			n.visible = false
+	var level: LevelRoot = null
+	for lr in get_tree().root.find_children("*", "Node3D", true, false):
+		if lr is LevelRoot:
+			level = lr
+			break
+	var room: Node = level.get(&"_pixel_room")
+	if OS.get_environment("TIMELAPSE") != "":
+		var t := OS.get_environment("TIMELAPSE").split_floats(",")
+		room.set(&"sun_step", 0.05)
+		for f in int(t[2]):
+			var hour := lerpf(t[0], t[1], float(f) / maxf(t[2] - 1.0, 1.0))
+			GameState.set_time(hour)
+			# (until the room's light is baked for this hour's sun)
+			for guard in 300:
+				await get_tree().process_frame
+				if int(room.get(&"_baking")) < 0 and rad_to_deg((room.get(&"_sun") as Vector3).angle_to(room.call(&"_sun_now"))) < 0.05:
+					break
+			for i in 3:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % f))
+			print("PIXEL video frame %d hour %.2f" % [f, hour])
+	else:
+		var sp := OS.get_environment("SPIN").split_floats(",")
+		var b: LevelBrush = level.data.brushes[int(sp[0])]
+		var xf0 := b.transform
+		var box := AABB(b.vertices[0], Vector3.ZERO)
+		for vv in b.vertices:
+			box = box.expand(vv)
+		var c := xf0 * box.get_center()
+		for f in int(sp[1]):
+			var ang := deg_to_rad(sp[2] * float(f) / sp[1])
+			var rot := Transform3D(Basis(Vector3.UP, ang), Vector3.ZERO)
+			b.transform = Transform3D(Basis.IDENTITY, c) * rot * Transform3D(Basis.IDENTITY, -c) * xf0
+			room.call(&"build")
+			for i in 4:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % f))
+			print("PIXEL video frame %d angle %.1f" % [f, rad_to_deg(ang)])
+		b.transform = xf0

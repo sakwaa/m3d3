@@ -275,6 +275,9 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export var pixel_signs: Array[PixelSign] = []
 ## Grass tufts on the room's grass (brushes with a grass image, and grass caps): tufts per
 ## square metre (pixel sprites, game/pixel/grass/tufts.png), sway (pixels at the top).
+## Light shafts: soft bands of warm light and drifting dust over the picture, along the
+## sun's direction on screen (0 off).
+@export_range(0.0, 1.0, 0.05) var pixel_light_shafts := 0.6
 @export var pixel_grass := true
 @export_range(0.0, 20.0, 0.1) var pixel_grass_density := 2.0
 @export_range(0.0, 6.0, 0.5, "suffix:px") var pixel_grass_sway := 2.0
