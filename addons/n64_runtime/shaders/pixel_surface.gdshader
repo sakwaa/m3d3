@@ -61,6 +61,18 @@ uniform float ao_radius = 1.6;
 uniform float blur_radius = 0.6;
 uniform float shadow_expand = 1.6;
 uniform float shadow_alpha = 1.0;
+// Painted moss: spots (x, y, z, radius; room space = world here) add to the moss mask.
+uniform vec4 moss_spots[32];
+uniform int moss_spot_count = 0;
+// Signs (PixelSign): the image placed once (no wrap) from tex_origin (texels), alpha cut.
+uniform bool sign_card = false;
+uniform vec2 tex_origin = vec2(0.0);
+// Actor shadows (PixelRoom): x, y, z (feet), radius (0 none) - blurred blobs on floors,
+// cast a little along the sun.
+global uniform vec4 n64_pixel_caster0;
+global uniform vec4 n64_pixel_caster1;
+global uniform vec4 n64_pixel_caster2;
+global uniform vec4 n64_pixel_caster3;
 // 0 normal, 1 sun only (white lit, black shadowed), 2 ambient occlusion only.
 uniform int debug_view = 0;
 // Render pixels per pixel-art pixel (PixelArt.resolve).
@@ -186,14 +198,35 @@ void fragment() {
 
 	float s = pattern_steps(tx);
 	vec3 col = base;
-	if (use_tex) {
+	if (sign_card) {
+		ivec2 sz = textureSize(pix_tex, 0);
+		ivec2 q = ivec2(tx - tex_origin);
+		if (q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) {
+			discard;
+		}
+		vec4 sc = texelFetch(pix_tex, ivec2(q.x, sz.y - 1 - q.y), 0);
+		if (sc.a < 0.5) {
+			discard;
+		}
+		col = sc.rgb * tint;
+		s = 0.0;
+	} else if (use_tex) {
 		col = image_at(pix_tex, tx) * tint;
 		s = 0.0;
 	}
-	if (moss > 0.0) {
+	float painted = 0.0;
+	for (int i = 0; i < 32; i++) {
+		if (i >= moss_spot_count) {
+			break;
+		}
+		vec4 sp = moss_spots[i];
+		painted = max(painted, 1.0 - smoothstep(sp.w * 0.5, sp.w, distance((floor(wp / texel) + 0.5) * texel, sp.xyz)));
+	}
+	if ((moss > 0.0 || painted > 0.0) && !sign_card) {
 		float n = vnoise(mc / 0.7) * 0.6 + vnoise(mc / 0.23 + 17.0) * 0.4;
 		float where = max(clamp(wn.y, 0.0, 1.0) * 0.85, 1.0 - clamp((wp.y - base_y) / max(moss_height, 0.01), 0.0, 1.0));
-		if (moss * where * (0.25 + 1.1 * n) + (bayer(tx) - 0.5) * 2.0 * moss_fringe > 0.5) {
+		float cov = max(moss * where, painted * 1.1) * (0.25 + 1.1 * n);
+		if (cov + (bayer(tx) - 0.5) * 2.0 * moss_fringe > 0.5) {
 			col = use_moss_tex ? image_at(moss_tex, tx) : moss_color;
 			float h = hash(tx + 31.0);
 			s = use_moss_tex ? 0.0 : (h < 0.12 ? 1.0 : (h < 0.22 ? -1.0 : 0.0));
@@ -280,6 +313,19 @@ void fragment() {
 				cnt += 1.0;
 			}
 			ao = 1.0 - ao_strength * occ / max(cnt, 1.0);
+		}
+	}
+	if (!wall && wn.y > 0.7) {
+		// actors' blobs: an ellipse under each, pushed a little along the sun, soft-edged
+		vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
+		vec2 away = -sd.xz / max(sd.y, 0.3);
+		for (int i = 0; i < 4; i++) {
+			if (cs[i].w <= 0.0 || abs(wp.y - cs[i].y) > 0.6) {
+				continue;
+			}
+			vec2 o = (floor(wp.xz / texel) + 0.5) * texel - (cs[i].xz + away * cs[i].w * 0.6);
+			float r = length(o / vec2(cs[i].w * 1.15, cs[i].w));
+			sh = min(sh, mix(0.15, 1.0, smoothstep(0.55, 1.0, r)));
 		}
 	}
 	sh = mix(1.0, sh, shadow_alpha);

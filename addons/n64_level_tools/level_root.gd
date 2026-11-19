@@ -112,9 +112,9 @@ func _ready() -> void:
 	_sync_windows()
 	_sync_props()
 	_sync_ropes()
-	if data.pixel_mode and not Engine.is_editor_hint():
-		# (a pixel-art room: its brushes redrawn by PixelRoom, light baked once)
-		load("res://game/world/pixel/pixel_room.gd").attach.call_deferred(self)
+	# (a pixel-art room: its brushes redrawn by PixelRoom - in the editor too, as a preview
+	# kept in step with edits)
+	_sync_pixel_room.call_deferred()
 
 
 static func set_debug_view(enabled: bool, tree: SceneTree) -> void:
@@ -285,7 +285,37 @@ var _scatter_queued := false
 var _stair_sources := {}
 
 
+var _pixel_room: Node3D
+var _pixel_room_queued := false
+
+
+## Adds / rebuilds / removes the PixelRoom to match data.pixel_mode.
+func _sync_pixel_room() -> void:
+	_pixel_room_queued = false
+	if not is_inside_tree() or data == null:
+		return
+	if data.pixel_mode:
+		if _pixel_room and is_instance_valid(_pixel_room):
+			_pixel_room.call(&"build")
+		else:
+			_pixel_room = load("res://game/world/pixel/pixel_room.gd").attach(self)
+	elif _pixel_room and is_instance_valid(_pixel_room):
+		_pixel_room.queue_free()
+		_pixel_room = null
+
+
+## Editor: the pixel room rebuilt a moment after edits settle (one rebuild per burst).
+func queue_pixel_room() -> void:
+	if _pixel_room_queued or not Engine.is_editor_hint() or not is_inside_tree():
+		return
+	if not data.pixel_mode and _pixel_room == null:
+		return
+	_pixel_room_queued = true
+	get_tree().create_timer(0.35).timeout.connect(_sync_pixel_room)
+
+
 func _flush() -> void:
+	queue_pixel_room()
 	var batch := _dirty
 	_dirty = {}
 	_flush_queued = false

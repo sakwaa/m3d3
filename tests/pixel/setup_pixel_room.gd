@@ -56,6 +56,22 @@ func _ready() -> void:
 		b.transform.origin = extra[1] - box.get_center()  # (centred where asked)
 		b.pixel = extra[3]
 		data.brushes.append(b)
+	# broken edges: the stone wall's top and the outcrops' rims chipped (rough needed for it)
+	for i in [5]:
+		data.brushes[i].pixel.rough = 0.02
+		data.brushes[i].pixel.chip = 0.18
+	for b in data.brushes:
+		if String(b.tag).begins_with("pixel_outcrop"):
+			b.pixel.chip = 0.25
+	# a sign on the stone wall's front (faces +z, wall front at z -6.75)
+	var sign := PixelSign.new()
+	sign.image = load("res://game/pixel/signs/inn.png")
+	sign.transform = Transform3D(Basis.IDENTITY, Vector3(-1.6, 1.5, -6.75))
+	var signs: Array[PixelSign] = [sign]
+	data.pixel_signs = signs
+	# painted moss round the cylinder's foot and along the wall's base
+	data.pixel_moss_spots = PackedVector4Array([Vector4(4.3, 0.2, 3.3, 0.7), Vector4(5.6, 0.3, 4.9, 0.6),
+		Vector4(2.0, 0.3, -6.6, 0.8), Vector4(2.8, 0.2, -6.4, 0.6)])
 	data.pixel_mode = true
 	# (the room's palette: tools/pixel/make_palette.py from its renders)
 	if ResourceLoader.exists("res://game/pixel/overworld_palette.png"):

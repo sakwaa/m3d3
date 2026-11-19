@@ -264,9 +264,17 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## Grass caps' and moss's images (library ids, PixelSurface.image).
 @export var pixel_cap_image := "grass/157_green_grass"
 @export var pixel_moss_image := "grass/moss_patch"
-## The room's palette on the pixel stage (tools/pixel/make_palette.py from its renders);
-## none: the stage's own.
+## The room's palette on the pixel stage (Pixel Tools: Build palette); none: the stage's own.
 @export var pixel_palette: Texture2D
+## The sun follows the time of day (the room's light rebaked in the background when the
+## sun has moved a few degrees); off: pixel_sun, fixed.
+@export var pixel_sun_follows_time := false
+## Blurred shadows under actors on the room's floors (up to 4 nearest the camera).
+@export var pixel_actor_shadows := true
+## Signs and decals (PixelSign).
+@export var pixel_signs: Array[PixelSign] = []
+## Painted moss (Pixel Tools' moss brush): x, y, z (level space), radius.
+@export var pixel_moss_spots := PackedVector4Array()
 @export_group("")
 
 @export_group("Lighting")

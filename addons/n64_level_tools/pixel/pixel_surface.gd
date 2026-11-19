@@ -41,6 +41,12 @@ const LIBRARY := "res://game/pixel/textures"
 	set(v):
 		rough = v
 		emit_changed()
+## Broken top edges (metres): the rim of the top chipped down by noise - crumbling ledges,
+## worn wall tops, uneven grass edges. Needs `rough` > 0 (the subdivision it chips).
+@export_range(0.0, 0.5, 0.01, "suffix:m") var chip := 0.0:
+	set(v):
+		chip = v
+		emit_changed()
 
 
 static func image_path(id: String) -> String:

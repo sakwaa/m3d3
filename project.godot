@@ -38,7 +38,7 @@ project/assembly_name="m3d3"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/n64_actor_tools/plugin.cfg", "res://addons/n64_audio_tools/plugin.cfg", "res://addons/n64_grade/plugin.cfg", "res://addons/n64_level_tools/plugin.cfg", "res://addons/n64_script_builder/plugin.cfg", "res://addons/n64_story_tools/plugin.cfg", "res://addons/zz_view_debug/plugin.cfg")
+enabled=PackedStringArray("res://addons/n64_actor_tools/plugin.cfg", "res://addons/n64_audio_tools/plugin.cfg", "res://addons/n64_grade/plugin.cfg", "res://addons/n64_level_tools/plugin.cfg", "res://addons/n64_pixel_tools/plugin.cfg", "res://addons/n64_script_builder/plugin.cfg", "res://addons/n64_story_tools/plugin.cfg", "res://addons/zz_view_debug/plugin.cfg")
 
 [n64]
 
@@ -313,6 +313,22 @@ n64_pixel_room_height={
 "value": ""
 }
 n64_pixel_room_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_caster0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_caster1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_caster2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_caster3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

@@ -1,12 +1,15 @@
+@tool
 class_name PixelRoom
 extends Node3D
-## A level drawn as a pixel-art room (LevelData.pixel_mode): LevelRoot adds one at runtime.
-## Each brush becomes a mesh with pixel_surface.gdshader set from its PixelSurface (image or
-## pattern, tint, moss, grass cap; rough faces subdivided and pushed by noise), the level's
-## baked visual meshes, grass and decals are hidden (its collision stays), and the room's
-## light is baked once (PixelLightBaker: a two-layer height map, the floors' blurred sun and
-## ambient occlusion). The room's palette goes on the pixel stage; the light map is a global
-## (n64_pixel_room_light / _height / _rect) for actors standing in it.
+## A level drawn as a pixel-art room (LevelData.pixel_mode): LevelRoot adds one (in game and,
+## as a live preview, in the editor). Each brush becomes a mesh with pixel_surface.gdshader set
+## from its PixelSurface (image or pattern, tint, moss, grass cap; rough faces subdivided and
+## pushed by noise, top rims chipped), the level's own meshes are hidden (its collision stays),
+## and the room's light is baked (PixelLightBaker: a two-layer height map, the floors' blurred
+## sun and ambient occlusion) - once, or again in the background as the sun moves when it
+## follows the time of day. Signs (PixelSign) are cut-out cards; painted moss spots go to every
+## surface; actors get blurred blobs under them. The room's palette goes on the pixel stage;
+## the light map is a global (n64_pixel_room_light / _height / _rect) for actors in it.
 
 const SHADER := preload("res://addons/n64_runtime/shaders/pixel_surface.gdshader")
 ## Height / light map texels per metre.
@@ -15,12 +18,20 @@ const CELL := 1.0 / 12.0
 const ROUGH_EDGE := 0.3
 ## The plain look for brushes without a PixelSurface.
 const PLAIN := Color(0.62, 0.6, 0.56)
+## Following the time of day: rebake when the sun has turned this far (degrees).
+const SUN_STEP := 4.0
 
 var root: LevelRoot
 var light: Dictionary  # PixelLightBaker's {height, light} (Images)
 var rect := Vector4.ZERO
 var _height_tex: ImageTexture
 var _light_tex: ImageTexture
+var _all := PackedVector3Array()  # the room's triangles (the light bake's input)
+var _materials: Array[ShaderMaterial] = []
+var _sun := Vector3.ZERO  # the sun the light was baked for
+var _baking := -1  # WorkerThreadPool task (sun following)
+var _bake_result: Dictionary
+var _bake_sun := Vector3.ZERO
 
 
 static func attach(level: LevelRoot) -> PixelRoom:
@@ -32,18 +43,16 @@ static func attach(level: LevelRoot) -> PixelRoom:
 	return room
 
 
+## (Re)builds everything from the level's brushes.
 func build() -> void:
+	for c in get_children():
+		c.queue_free()
+	_materials.clear()
 	var data := root.data
-	for mi in root.get("_baked_meshes"):
-		(mi as MeshInstance3D).visible = false
-	for n in root.get("_grass_nodes"):
-		(n as Node3D).visible = false
-	var decals = root.get("_decal_node")
-	if decals:
-		(decals as Node3D).visible = false
+	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
 	var shapes: Array = []  # [world triangles (root space), brush, index]
-	var all := PackedVector3Array()
+	_all = PackedVector3Array()
 	for i in data.brushes.size():
 		var b: LevelBrush = data.brushes[i]
 		if b == null or b.vertices.is_empty() or b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY \
@@ -57,27 +66,23 @@ func build() -> void:
 		var b: LevelBrush = sh[1]
 		var rough := b.pixel.rough if b.pixel else 0.0
 		if rough > 0.0:
-			sh[0] = _roughen(sh[0], rough)
-		all.append_array(sh[0])
+			sh[0] = _roughen(sh[0], rough, b.pixel.chip)
+		_all.append_array(sh[0])
 	shapes = shapes.filter(func(sh): return not (sh[0] as PackedVector3Array).is_empty())
-	if all.is_empty():
+	if _all.is_empty():
 		return
 	# the room's maps: the brushes' bounds and a margin
-	var box := AABB(all[0], Vector3.ZERO)
-	for v in all:
+	var box := AABB(_all[0], Vector3.ZERO)
+	for v in _all:
 		box = box.expand(v)
 	box = box.grow(2.0)
 	rect = Vector4(box.position.x, box.position.z, box.size.x, box.size.z)
-	var baker = load("res://game/world/pixel/PixelLightBaker.cs").new()
-	light = baker.Bake(all, rect, CELL, data.pixel_sun, data.pixel_shadow_blur, data.pixel_shadow_expand, 1.6, data.pixel_ao)
+	_sun = _sun_now()
+	light = _bake(_all, rect, _sun, data)
 	_height_tex = ImageTexture.create_from_image(light.height)
 	_light_tex = ImageTexture.create_from_image(light.light)
 	var cap_img := PixelSurface.load_image(data.pixel_cap_image)
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
-	var resolve := 2.0
-	var px = _pixel_art()
-	if px:
-		resolve = float(px.resolve)
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
@@ -87,55 +92,212 @@ func build() -> void:
 		for v in tris:
 			lo = minf(lo, v.y)
 			hi = maxf(hi, v.y)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_smooth_group(-1)
-		for v in tris:
-			st.add_vertex(v)
-		st.generate_normals()
-		var mat := ShaderMaterial.new()
-		mat.shader = SHADER
-		var img := PixelSurface.load_image(spec.image) if spec else null
-		mat.set_shader_parameter(&"use_tex", img != null)
-		if img:
-			mat.set_shader_parameter(&"pix_tex", img)
-			mat.set_shader_parameter(&"tint", spec.color)
-		mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
-		mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
-		mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)
-		mat.set_shader_parameter(&"cap", 1.0 if spec and spec.cap else 0.0)
-		var lift := data.pixel_cap_lift
-		mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * 1.0, lift * 0.98, lift * 0.9))
-		if moss_img:
-			mat.set_shader_parameter(&"moss_tex", moss_img)
-			mat.set_shader_parameter(&"use_moss_tex", true)
-		if cap_img:
-			mat.set_shader_parameter(&"cap_tex", cap_img)
-			mat.set_shader_parameter(&"use_cap_tex", true)
-		mat.set_shader_parameter(&"base_y", lo)
-		mat.set_shader_parameter(&"top_y", hi)
+		var mat := _material(spec, lo, hi, cap_img, moss_img)
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
 		mat.set_shader_parameter(&"brush_id", float(absi(hash(look_key)) % 7))
-		mat.set_shader_parameter(&"resolve", resolve)
-		mat.set_shader_parameter(&"room_height", _height_tex)
-		mat.set_shader_parameter(&"room_light", _light_tex)
-		mat.set_shader_parameter(&"room_rect", rect)
-		mat.set_shader_parameter(&"sun", data.pixel_sun)
-		mat.set_shader_parameter(&"blur_radius", data.pixel_shadow_blur)
-		mat.set_shader_parameter(&"shadow_expand", data.pixel_shadow_expand)
-		mat.set_shader_parameter(&"shadow_alpha", data.pixel_shadow_strength)
-		mat.set_shader_parameter(&"ao_strength", data.pixel_ao)
-		var mi := MeshInstance3D.new()
-		mi.name = "Brush%d" % sh[2]
-		mi.mesh = st.commit()
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		_add_mesh("Brush%d" % sh[2], tris, mat)
+	for i in data.pixel_signs.size():
+		_add_sign(data.pixel_signs[i], i)
 	_publish()
 	print("PixelRoom '%s': %d brushes, %d triangles, light %dx%d baked in %d ms" % [root.name, shapes.size(),
-		all.size() / 3, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
+		_all.size() / 3, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
+
+
+func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3, data: LevelData) -> Dictionary:
+	var baker = load("res://game/world/pixel/PixelLightBaker.cs").new()
+	return baker.Bake(tris, r, CELL, sun, data.pixel_shadow_blur, data.pixel_shadow_expand, 1.6, data.pixel_ao)
+
+
+func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, moss_img: Texture2D) -> ShaderMaterial:
+	var data := root.data
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER
+	var img := PixelSurface.load_image(spec.image) if spec else null
+	mat.set_shader_parameter(&"use_tex", img != null)
+	if img:
+		mat.set_shader_parameter(&"pix_tex", img)
+		mat.set_shader_parameter(&"tint", spec.color)
+	mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
+	mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
+	mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)
+	mat.set_shader_parameter(&"cap", 1.0 if spec and spec.cap else 0.0)
+	var lift := data.pixel_cap_lift
+	mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * 1.0, lift * 0.98, lift * 0.9))
+	if moss_img:
+		mat.set_shader_parameter(&"moss_tex", moss_img)
+		mat.set_shader_parameter(&"use_moss_tex", true)
+	if cap_img:
+		mat.set_shader_parameter(&"cap_tex", cap_img)
+		mat.set_shader_parameter(&"use_cap_tex", true)
+	mat.set_shader_parameter(&"base_y", lo)
+	mat.set_shader_parameter(&"top_y", hi)
+	var px = _pixel_art()
+	mat.set_shader_parameter(&"resolve", float(px.resolve) if px else 2.0)
+	mat.set_shader_parameter(&"blur_radius", data.pixel_shadow_blur)
+	mat.set_shader_parameter(&"shadow_expand", data.pixel_shadow_expand)
+	mat.set_shader_parameter(&"shadow_alpha", data.pixel_shadow_strength)
+	mat.set_shader_parameter(&"ao_strength", data.pixel_ao)
+	var spots := data.pixel_moss_spots
+	var arr: Array[Vector4] = []
+	for i in mini(spots.size(), 32):
+		arr.append(spots[i])
+	while arr.size() < 32:
+		arr.append(Vector4.ZERO)
+	mat.set_shader_parameter(&"moss_spots", arr)
+	mat.set_shader_parameter(&"moss_spot_count", mini(spots.size(), 32))
+	_materials.append(mat)
+	_set_light(mat)
+	return mat
+
+
+## The room's maps and sun on a material (after each bake).
+func _set_light(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter(&"room_height", _height_tex)
+	mat.set_shader_parameter(&"room_light", _light_tex)
+	mat.set_shader_parameter(&"room_rect", rect)
+	mat.set_shader_parameter(&"sun", _sun)
+
+
+func _add_mesh(n: String, tris: PackedVector3Array, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for v in tris:
+		st.add_vertex(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = n
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image
+## placed once from its bottom-left corner.
+func _add_sign(sign: PixelSign, i: int) -> void:
+	if sign == null or sign.image == null:
+		return
+	var w := sign.image.get_width() * sign.texel_size
+	var h := sign.image.get_height() * sign.texel_size
+	var xf := sign.transform
+	xf.origin += xf.basis.z.normalized() * 0.01
+	var a := xf * Vector3(-w * 0.5, 0, 0)
+	var b := xf * Vector3(w * 0.5, 0, 0)
+	var c := xf * Vector3(w * 0.5, h, 0)
+	var d := xf * Vector3(-w * 0.5, h, 0)
+	var spec := PixelSurface.new()
+	var mat := _material(spec, a.y, c.y, null, null)
+	mat.set_shader_parameter(&"pix_tex", sign.image)
+	mat.set_shader_parameter(&"sign_card", true)
+	mat.set_shader_parameter(&"texel", sign.texel_size)
+	mat.set_shader_parameter(&"soft", 0.0)
+	mat.set_shader_parameter(&"edge_light", 0.0)
+	mat.set_shader_parameter(&"moss_spot_count", 0)
+	# (the shader's wall projection: u along (-n.z, 0, n.x), v up; the card's corner a in it)
+	var n := xf.basis.z.normalized()
+	var t := Vector3(-n.z, 0.0, n.x).normalized()
+	var u0 := minf(a.dot(t), b.dot(t))
+	mat.set_shader_parameter(&"tex_origin", Vector2(floor(u0 / sign.texel_size + 0.013), floor(a.y / sign.texel_size + 0.013)))
+	mat.set_shader_parameter(&"brush_id", 6.0)
+	_add_mesh("Sign%d" % i, PackedVector3Array([a, c, b, a, d, c]), mat)
+
+
+func _hide_level_meshes(hide: bool) -> void:
+	for mi in root.get("_baked_meshes"):
+		(mi as MeshInstance3D).visible = not hide
+	for n in root.get("_grass_nodes"):
+		(n as Node3D).visible = not hide
+	var decals = root.get("_decal_node")
+	if decals:
+		(decals as Node3D).visible = not hide
+	if Engine.is_editor_hint():
+		# (the editor's per-brush meshes: the room's preview draws instead)
+		for mi in (root.get("_instances") as Dictionary).values():
+			if is_instance_valid(mi):
+				(mi as Node3D).visible = not hide
+
+
+func _exit_tree() -> void:
+	if root and is_instance_valid(root):
+		_hide_level_meshes(false)
+	if _baking >= 0:
+		WorkerThreadPool.wait_for_task_completion(_baking)
+		_baking = -1
+
+
+func _process(_delta: float) -> void:
+	if root == null or root.data == null:
+		return
+	if not Engine.is_editor_hint():
+		_update_casters()
+	if root.data.pixel_sun_follows_time and not _all.is_empty():
+		_follow_sun()
+
+
+## Up to 4 actors nearest the camera: blobs on the floors (n64_pixel_caster0..3).
+func _update_casters() -> void:
+	var on := root.data.pixel_actor_shadows
+	var cam := get_viewport().get_camera_3d()
+	var list: Array = []
+	if on and cam:
+		for a in get_tree().get_nodes_in_group(&"actors"):
+			var n := a as Node3D
+			if n and n.is_visible_in_tree():
+				list.append(n)
+		list.sort_custom(func(x, y): return x.global_position.distance_squared_to(cam.global_position) < y.global_position.distance_squared_to(cam.global_position))
+	for i in 4:
+		var v := Vector4.ZERO
+		if i < list.size():
+			var p: Vector3 = (list[i] as Node3D).global_position
+			v = Vector4(p.x, p.y, p.z, 0.35)
+		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
+
+
+## The sun to bake for. Following the time of day: LevelData.pixel_sun's direction swung
+## round over the day (±70 degrees from 6:00 to 18:00), lower in the morning and evening
+## (never under 20 degrees) - the scene's own sun stays at noon in pixel art (the stage tints
+## the hour), so it can't be read back. Fixed: pixel_sun.
+func _sun_now() -> Vector3:
+	var base := root.data.pixel_sun.normalized()
+	if not root.data.pixel_sun_follows_time:
+		return base
+	var gs := get_tree().root.get_node_or_null(^"GameState") if is_inside_tree() else null
+	var hour: float = gs.get(&"time_of_day") if gs else 12.0
+	var f := clampf((hour - 12.0) / 6.0, -1.0, 1.0)
+	var elev := maxf(asin(base.y) * (1.0 - 0.45 * f * f), deg_to_rad(20.0))
+	var az := atan2(base.z, base.x) + f * deg_to_rad(70.0)
+	return Vector3(cos(elev) * cos(az), sin(elev), cos(elev) * sin(az))
+
+
+## Rebakes in the background when the sun has moved SUN_STEP degrees; swaps the maps in once
+## done (the room keeps its last light meanwhile).
+func _follow_sun() -> void:
+	if _baking >= 0:
+		if WorkerThreadPool.is_task_completed(_baking):
+			WorkerThreadPool.wait_for_task_completion(_baking)
+			_baking = -1
+			if not _bake_result.is_empty():
+				light = _bake_result
+				_sun = _bake_sun
+				_height_tex = ImageTexture.create_from_image(light.height)
+				_light_tex = ImageTexture.create_from_image(light.light)
+				for m in _materials:
+					_set_light(m)
+				_publish()
+		return
+	var s := _sun_now()
+	if rad_to_deg(s.angle_to(_sun)) < SUN_STEP:
+		return
+	_bake_sun = s
+	_bake_result = {}
+	var tris := _all
+	var r := rect
+	var data := root.data
+	_baking = WorkerThreadPool.add_task(func(): _bake_result = _bake(tris, r, s, data))
 
 
 ## The brush's triangles in the LevelRoot's space, front faces Godot's way round; rough
@@ -150,11 +312,11 @@ func _brush_triangles(b: LevelBrush, roughen := true) -> PackedVector3Array:
 		for k in [0, 2, 1]:
 			out.append(((b.transform * src[t + k]) * 1024.0).round() / 1024.0)
 	var rough := b.pixel.rough if b.pixel else 0.0
-	return _roughen(out, rough) if roughen and rough > 0.0 else out
+	return _roughen(out, rough, b.pixel.chip) if roughen and rough > 0.0 else out
 
 
-## Drops every triangle whose centre lies on another brush's triangle facing the other way
-## (two blocks touching: both faces hidden).
+## Drops every triangle wholly pressed against another brush's triangle facing the other
+## way (two blocks touching: both faces hidden).
 static func _drop_touching(shapes: Array) -> void:
 	var faces: Array = []  # [shape index, a, b, c, normal]
 	for si in shapes.size():
@@ -194,8 +356,9 @@ static func _in_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3, n: Vect
 ## brush until its longest edge is under ROUGH_EDGE - neighbours split their shared edge at
 ## the same points, so no cracks - then every vertex pushed by 3D noise of its position
 ## (shared vertices move alike); the base and the top only move sideways (their heights
-## stay: flat tops with ragged edges, nothing pokes through what sits on them).
-static func _roughen(tris: PackedVector3Array, amount: float) -> PackedVector3Array:
+## stay: flat tops with ragged edges, nothing pokes through what sits on them). `chip`: the
+## top's rim (top vertices also on a side face) pushed down by noise - broken edges.
+static func _roughen(tris: PackedVector3Array, amount: float, chip := 0.0) -> PackedVector3Array:
 	var lo := INF
 	var hi := -INF
 	var longest := 0.0
@@ -204,7 +367,11 @@ static func _roughen(tris: PackedVector3Array, amount: float) -> PackedVector3Ar
 	for v in tris:
 		lo = minf(lo, v.y)
 		hi = maxf(hi, v.y)
-	var levels := clampi(int(ceil(log(maxf(longest / ROUGH_EDGE, 1.0)) / log(2.0))), 0, 6)
+	# (how fine: real roughness (>= 5 cm) down to ROUGH_EDGE within ~16k triangles a brush;
+	# a hint of it (chipped rims on a plain wall) 3 halvings at most)
+	var needed := int(ceil(log(maxf(longest / ROUGH_EDGE, 1.0)) / log(2.0)))
+	var budget := int(floor(log(16000.0 / maxf(tris.size() / 3.0, 1.0)) / log(4.0)))
+	var levels := clampi(mini(needed, budget if amount >= 0.05 else 3), 0, 6)
 	var cur := tris
 	for l in levels:
 		var nxt := PackedVector3Array()
@@ -217,14 +384,30 @@ static func _roughen(tris: PackedVector3Array, amount: float) -> PackedVector3Ar
 			var ca := (c + a) * 0.5
 			nxt.append_array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca])
 		cur = nxt
+	# the top's rim: top-height vertices of side (not facing up) triangles
+	var rim := {}
+	if chip > 0.0:
+		for t in range(0, cur.size() - 2, 3):
+			var nrm := (cur[t + 1] - cur[t]).cross(cur[t + 2] - cur[t]).normalized()
+			if absf(nrm.y) < 0.7:  # (either winding: side faces only)
+				for k in 3:
+					if absf(cur[t + k].y - hi) < 0.001:
+						rim[cur[t + k]] = true
 	var noise := FastNoiseLite.new()
 	noise.frequency = 1.6
+	var chips := FastNoiseLite.new()
+	chips.frequency = 2.3
+	chips.seed = 7
 	for i in cur.size():
 		var p := cur[i]
 		var d := Vector3(noise.get_noise_3dv(p), noise.get_noise_3dv(p + Vector3(31, 7, 13)), noise.get_noise_3dv(p + Vector3(5, 41, 23)))
+		var q := p
 		if absf(p.y - lo) < 0.001 or absf(p.y - hi) < 0.001:
 			d.y = 0.0  # (base and top keep their heights: flat tops, ragged edges)
-		cur[i] = p + d * amount * 2.0
+		q += d * amount * 2.0
+		if rim.has(p):
+			q.y -= maxf(chips.get_noise_3dv(p) * 1.6 + 0.35, 0.0) * chip  # (broken rim: chips down)
+		cur[i] = q
 	return cur
 
 
