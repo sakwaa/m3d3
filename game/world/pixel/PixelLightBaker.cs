@@ -60,7 +60,9 @@ public partial class PixelLightBaker : RefCounted
 			var a2 = new Vector2(a.X, a.Z); var b2 = new Vector2(b.X, b.Z); var c2 = new Vector2(c.X, c.Z);
 			float area = (b2 - a2).Cross(c2 - a2);
 			float longest = Math.Max((b2 - a2).LengthSquared(), Math.Max((c2 - b2).LengthSquared(), (a2 - c2).LengthSquared()));
-			bool upright = Math.Abs(area) < 0.02f * Math.Max(longest, 1e-4f);
+			// (by the face's normal: a long thin flat strip - merged ground - has a small area for
+			// its length, and the old area test took it for a wall: a phantom ridge across the map)
+			bool upright = Math.Abs(nrm.Y) < 0.08f;
 			int x0 = Math.Clamp((int)Math.Floor((Math.Min(a.X, Math.Min(b.X, c.X)) - rect.X) / cell), 0, w - 1);
 			int x1 = Math.Clamp((int)Math.Ceiling((Math.Max(a.X, Math.Max(b.X, c.X)) - rect.X) / cell), 0, w - 1);
 			int z0 = Math.Clamp((int)Math.Floor((Math.Min(a.Z, Math.Min(b.Z, c.Z)) - rect.Y) / cell), 0, h - 1);

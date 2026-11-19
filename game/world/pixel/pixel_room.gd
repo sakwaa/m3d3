@@ -20,6 +20,12 @@ const WATER_LAYER := 1 << 18
 ## Grass tufts' layer: left out of reflections too (seen from below, a block's top tufts show
 ## through its open bottom).
 const GRASS_LAYER := 1 << 17
+## The room's meshes, and those of them that can reflect in its water (near it): the
+## reflection camera draws only the second (plus actors and anything not the room's).
+const ROOM_LAYER := 1 << 15
+const REFLECT_LAYER := 1 << 16
+## Reflections re-rendered this many times a second (the water's own 12 fps wobble).
+const REFLECT_FPS := 12.0
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Rough faces: the longest edge before a triangle is split.
@@ -46,6 +52,8 @@ var _water: Array = []  # [ShaderMaterial, water y]
 var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
 var _refl_vp: SubViewport
+var _refl_next := 0.0  # (_clock time of the next reflection render)
+var _reflect_zone := Rect2()  # water footprints grown by how far a reflection can come from
 var _refl_cam: Camera3D
 
 
@@ -69,6 +77,7 @@ func build() -> void:
 	_water_tris = PackedVector2Array()
 	_refl_vp = null
 	_refl_cam = null
+	_refl_next = 0.0
 	var data := root.data
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
@@ -91,7 +100,26 @@ func build() -> void:
 					continue
 				kept.append_array([bt[t], bt[t + 1], bt[t + 2]])
 			bt = kept
+		if b.shape == BrushShapes.Shape.GRID and b.segments > 8:
+			bt = _merge_flat(bt)
 		shapes.append([bt, b, i])
+	# the water's reach: brushes within it reflect (and keep their undersides for it)
+	_reflect_zone = Rect2()
+	for sh in shapes:
+		var wb: LevelBrush = sh[1]
+		if wb.pixel and wb.pixel.water and not (sh[0] as PackedVector3Array).is_empty():
+			var tr: PackedVector3Array = sh[0]
+			var r := Rect2(Vector2(tr[0].x, tr[0].z), Vector2.ZERO)
+			for v in tr:
+				r = r.expand(Vector2(v.x, v.z))
+			_reflect_zone = r if _reflect_zone.size == Vector2.ZERO else _reflect_zone.merge(r)
+	if _reflect_zone.size != Vector2.ZERO:
+		_reflect_zone = _reflect_zone.grow(6.0)
+	for sh in shapes:
+		# (faces pointing down are never seen from above - the camera's pitch - unless the brush
+		# can show in the water's reflection)
+		if not _near_water(sh[0]):
+			sh[0] = _drop_down_faces(sh[0])
 	# (faces pressed against another brush's face - where blocks touch - dropped: hidden, and
 	# their top-edge light caught through the hairline gap at the join)
 	_drop_touching(shapes)
@@ -235,6 +263,7 @@ func _add_mesh(n: String, tris: PackedVector3Array, mat: Material) -> MeshInstan
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = ROOM_LAYER | (REFLECT_LAYER if _near_water(tris) else 0)
 	add_child(mi)
 	return mi
 
@@ -435,11 +464,17 @@ func _update_reflection() -> void:
 		_refl_vp = SubViewport.new()
 		_refl_vp.name = "Reflection"
 		_refl_vp.transparent_bg = true
-		_refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_refl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_refl_vp.msaa_3d = Viewport.MSAA_DISABLED
 		_refl_cam = Camera3D.new()
 		_refl_vp.add_child(_refl_cam)
 		add_child(_refl_vp)
+	# (re-rendered at REFLECT_FPS: the camera and the shaders' matrix move only with it, so
+	# the picture and its projection always match)
+	if _clock < _refl_next:
+		return
+	_refl_next = _clock + 1.0 / REFLECT_FPS
+	_refl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var px = _pixel_art()
 	var res := float(px.resolve) if px else 2.0
 	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
@@ -461,7 +496,7 @@ func _update_reflection() -> void:
 	_refl_cam.near = cam.near
 	_refl_cam.far = cam.far
 	_refl_cam.keep_aspect = cam.keep_aspect
-	_refl_cam.cull_mask = cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER
+	_refl_cam.cull_mask = (cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER & ~ROOM_LAYER) | REFLECT_LAYER
 	# (what lies below the water is dropped by the surface shaders themselves when the camera
 	# is mirrored - the engine's oblique clip plane is for perspective cameras)
 	_set_global(&"n64_water_clip", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, h - 0.005)
@@ -479,13 +514,113 @@ func _update_reflection() -> void:
 		var b4: Vector4 = vp * Vector4(P.x, P.y, P.z, 1.0)
 		print("REFL W ", W, " uvW ", Vector2(a4.x, a4.y) / a4.w, " uvP ", Vector2(b4.x, b4.y) / b4.w,
 			" refl cam unproject P ", _refl_cam.unproject_position(P), " size ", _refl_vp.size, " cam size ", cam.size, " vis ", get_viewport().get_visible_rect().size)
-	if OS.get_environment("REFL_DUMP") != "" and Engine.get_process_frames() % 60 == 59:
+	if OS.get_environment("REFL_DUMP") != "" and Engine.get_process_frames() > 60:
 		_refl_vp.get_texture().get_image().save_png(OS.get_environment("REFL_DUMP"))
 	for w in _water:
 		var mat: ShaderMaterial = w[0]
 		mat.set_shader_parameter(&"reflection", _refl_vp.get_texture())
 		mat.set_shader_parameter(&"refl_view_proj", vp)
 		mat.set_shader_parameter(&"has_reflection", true)
+
+
+## Within reach of the water (its reflection can show it).
+func _near_water(tris: PackedVector3Array) -> bool:
+	if _reflect_zone.size == Vector2.ZERO or tris.is_empty():
+		return false
+	var r := Rect2(Vector2(tris[0].x, tris[0].z), Vector2.ZERO)
+	for v in tris:
+		r = r.expand(Vector2(v.x, v.z))
+	return _reflect_zone.intersects(r, true)
+
+
+## Faces at the brush's lowest level lying flat (its underside): dropped.
+static func _drop_down_faces(tris: PackedVector3Array) -> PackedVector3Array:
+	var lo := INF
+	for v in tris:
+		lo = minf(lo, v.y)
+	var out := PackedVector3Array()
+	for t in range(0, tris.size() - 2, 3):
+		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
+		if n.length_squared() > 1e-12 and absf(n.normalized().y) > 0.9 \
+				and absf(tris[t].y - lo) < 0.01 and absf(tris[t + 1].y - lo) < 0.01 and absf(tris[t + 2].y - lo) < 0.01:
+			continue
+		out.append_array([tris[t], tris[t + 1], tris[t + 2]])
+	return out
+
+
+## A sculptable grid's flat cells merged: axis-aligned cells (two triangles) lying flat at one
+## height join their flat neighbours at that height in greedy rectangles; sloped cells stay.
+static func _merge_flat(tris: PackedVector3Array) -> PackedVector3Array:
+	var size := INF
+	var origin := Vector2(INF, INF)
+	for t in range(0, tris.size() - 2, 3):
+		var mn := Vector2(minf(tris[t].x, minf(tris[t + 1].x, tris[t + 2].x)), minf(tris[t].z, minf(tris[t + 1].z, tris[t + 2].z)))
+		var mx := Vector2(maxf(tris[t].x, maxf(tris[t + 1].x, tris[t + 2].x)), maxf(tris[t].z, maxf(tris[t + 1].z, tris[t + 2].z)))
+		size = minf(size, maxf(mx.x - mn.x, mx.y - mn.y))
+		origin = Vector2(minf(origin.x, mn.x), minf(origin.y, mn.y))
+	if size == INF or size < 1e-4:
+		return tris
+	var cells := {}  # cell -> [y (NAN: not flat), triangle starts]
+	for t in range(0, tris.size() - 2, 3):
+		var c := (Vector2(tris[t].x + tris[t + 1].x + tris[t + 2].x, tris[t].z + tris[t + 1].z + tris[t + 2].z) / 3.0 - origin) / size
+		var k := Vector2i(int(floor(c.x)), int(floor(c.y)))
+		var flat := absf(tris[t].y - tris[t + 1].y) < 1e-4 and absf(tris[t].y - tris[t + 2].y) < 1e-4
+		if not cells.has(k):
+			cells[k] = [tris[t].y if flat else NAN, [t]]
+		else:
+			var e: Array = cells[k]
+			if not flat or is_nan(e[0]) or absf(e[0] - tris[t].y) > 1e-4:
+				e[0] = NAN
+			e[1].append(t)
+	var keep := PackedVector3Array()
+	var flat_cells := {}
+	for k in cells:
+		var e: Array = cells[k]
+		if is_nan(e[0]) or e[1].size() != 2:
+			for t in e[1]:
+				keep.append_array([tris[t], tris[t + 1], tris[t + 2]])
+		else:
+			flat_cells[k] = e[0]
+	# (the grid's own winding, for the merged quads)
+	var sample: Array = cells.values()[0][1]
+	var t0: int = sample[0]
+	var up_n := (tris[t0 + 1] - tris[t0]).cross(tris[t0 + 2] - tris[t0]).y
+	var used := {}
+	var ks: Array = flat_cells.keys()
+	ks.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	for kk in ks:
+		var k: Vector2i = kk
+		if used.has(k):
+			continue
+		var y: float = flat_cells[k]
+		var w := 1
+		while flat_cells.has(k + Vector2i(w, 0)) and not used.has(k + Vector2i(w, 0)) and absf(flat_cells[k + Vector2i(w, 0)] - y) < 1e-4:
+			w += 1
+		var h := 1
+		var grow := true
+		while grow:
+			for i in w:
+				var q: Vector2i = k + Vector2i(i, h)
+				if not flat_cells.has(q) or used.has(q) or absf(flat_cells[q] - y) > 1e-4:
+					grow = false
+					break
+			if grow:
+				h += 1
+		for j in h:
+			for i in w:
+				used[k + Vector2i(i, j)] = true
+		var x0 := origin.x + k.x * size
+		var z0 := origin.y + k.y * size
+		var a := Vector3(x0, y, z0)
+		var b := Vector3(x0 + w * size, y, z0)
+		var c2 := Vector3(x0 + w * size, y, z0 + h * size)
+		var d := Vector3(x0, y, z0 + h * size)
+		# (a-b-c's normal y is negative; match the grid's own winding)
+		if up_n > 0.0:
+			keep.append_array([a, c2, b, a, d, c2])
+		else:
+			keep.append_array([a, b, c2, a, c2, d])
+	return keep
 
 
 ## A drop within `r` cells (no surface at height y there, or a different level).
@@ -780,7 +915,7 @@ static func _roughen(tris: PackedVector3Array, amount: float, chip := 0.0) -> Pa
 	# (how fine: real roughness (>= 5 cm) down to ROUGH_EDGE within ~16k triangles a brush;
 	# a hint of it (chipped rims on a plain wall) 3 halvings at most)
 	var needed := int(ceil(log(maxf(longest / ROUGH_EDGE, 1.0)) / log(2.0)))
-	var budget := int(floor(log(16000.0 / maxf(tris.size() / 3.0, 1.0)) / log(4.0)))
+	var budget := int(floor(log(3000.0 / maxf(tris.size() / 3.0, 1.0)) / log(4.0)))
 	var levels := clampi(mini(needed, budget if amount >= 0.05 else 3), 0, 6)
 	var cur := tris
 	for l in levels:
