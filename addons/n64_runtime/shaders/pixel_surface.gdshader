@@ -394,7 +394,7 @@ void fragment() {
 			vec4 r = water_rects[i];
 			in_w = in_w || (wp.x > r.x && wp.x < r.z && wp.z > r.y && wp.z < r.w);
 		}
-		float fh = 0.035 + 0.05 * hash(vec2(tx.x, floor(n64_time * 6.0)));
+		float fh = 0.05 + 0.03 * sin(tx.x * 0.7 + floor(n64_time * 12.0) * 0.5);  // (a band that breathes, never broken)
 		if (in_w && mc.y < water_line + fh) {
 			c = mix(c, vec3(0.9, 0.96, 0.98) * (sky_tint * ambient * 1.3 + sun_tint * (1.0 - ambient) * 0.8), 0.85);
 		}

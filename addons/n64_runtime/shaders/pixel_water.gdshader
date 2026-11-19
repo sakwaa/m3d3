@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, cull_back;
+render_mode specular_disabled, cull_disabled;
 // Pixel-art water (PixelRoom, PixelSurface.water): the top face of a water brush. Its colour
 // under the room's light (shadows fall on it), over a reflection: the room drawn by a
 // camera mirrored across the water plane (exact for the orthographic camera - actors, grass,
@@ -55,13 +55,17 @@ void fragment() {
 		vec4 lm = texture(room_light, ruv);
 		vec4 hm = texture(room_height, ruv);
 		sh = abs(hm.g - wp.y) <= abs(hm.r - wp.y) ? lm.r : lm.b;
-		// foam: something standing out of the water within a couple of texels
-		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.785398;
-			vec2 o = vec2(cos(a), sin(a)) * texel * 2.0;
-			vec4 h2 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
-			if (h2.r > water_y + 0.12) {
-				near_obj = 1.0;
+		// foam: a solid ring round anything standing out of the water - its width (1 to 2
+		// texels) breathing at 12 fps, never broken
+		float reach = texel * (1.6 + 0.6 * sin(t * 2.0 + hash(floor(wp.xz / 0.5)) * 6.28));
+		for (int i = 0; i < 12; i++) {
+			float a = float(i) * 0.5236;
+			for (int k = 1; k <= 2; k++) {
+				vec2 o = vec2(cos(a), sin(a)) * reach * float(k) * 0.5;
+				vec4 h2 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
+				if (h2.r > water_y + 0.12) {
+					near_obj = 1.0;
+				}
 			}
 		}
 	}
@@ -92,7 +96,7 @@ void fragment() {
 		col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
 	}
 	// foam round what stands in it
-	if (near_obj > 0.5 && hash(tx + floor(t * 2.0)) < 0.7) {
+	if (near_obj > 0.5) {
 		col = mix(col, vec3(0.92, 0.97, 0.98), 0.7);
 	}
 	// rain: ripple rings in 0.8 m cells, each its own phase

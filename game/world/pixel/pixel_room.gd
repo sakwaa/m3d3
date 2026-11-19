@@ -43,7 +43,8 @@ var _bake_sun := Vector3.ZERO
 var _grass_count := 0
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
-var _water_rects: Array[Rect2] = []  # water brushes' footprints (no grass inside)
+var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
+var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
 var _refl_vp: SubViewport
 var _refl_cam: Camera3D
 
@@ -65,6 +66,7 @@ func build() -> void:
 	_grass_count = 0
 	_water.clear()
 	_water_rects.clear()
+	_water_tris = PackedVector2Array()
 	_refl_vp = null
 	_refl_cam = null
 	var data := root.data
@@ -77,7 +79,19 @@ func build() -> void:
 		if b == null or b.vertices.is_empty() or b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY \
 				or b.prop != null or b.rope_style != null or root.is_brush_hidden(b):
 			continue
-		shapes.append([_brush_triangles(b, false), b, i])
+		var bt := _brush_triangles(b, false)
+		if b.pixel and b.pixel.no_top:
+			var hi := -INF
+			for v in bt:
+				hi = maxf(hi, v.y)
+			var kept := PackedVector3Array()
+			for t in range(0, bt.size() - 2, 3):
+				var n := (bt[t + 1] - bt[t]).cross(bt[t + 2] - bt[t]).normalized()
+				if absf(n.y) > 0.9 and absf(bt[t].y - hi) < 0.01:
+					continue
+				kept.append_array([bt[t], bt[t + 1], bt[t + 2]])
+			bt = kept
+		shapes.append([bt, b, i])
 	# (faces pressed against another brush's face - where blocks touch - dropped: hidden, and
 	# their top-edge light caught through the hairline gap at the join)
 	_drop_touching(shapes)
@@ -110,6 +124,8 @@ func build() -> void:
 			for v in tr:
 				r = r.expand(Vector2(v.x, v.z))
 			_water_rects.append(r.grow(0.1))
+			for v in tr:
+				_water_tris.append(Vector2(v.x, v.z))
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
@@ -337,9 +353,12 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 
 
 func _in_water(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
 	for r in _water_rects:
-		if r.has_point(Vector2(p.x, p.z)):
-			return true
+		if r.has_point(q):
+			for i in range(0, _water_tris.size() - 2, 3):
+				if Geometry2D.point_is_inside_triangle(q, _water_tris[i], _water_tris[i + 1], _water_tris[i + 2]):
+					return true
 	return false
 
 
@@ -352,7 +371,15 @@ func _add_water(tris: PackedVector3Array, spec: PixelSurface, top: float, index:
 		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
 		var is_top := absf(n.normalized().y) > 0.9 and absf(tris[t].y - top) < 0.005 \
 			and absf(tris[t + 1].y - top) < 0.005 and absf(tris[t + 2].y - top) < 0.005
-		(surf if is_top else sides).append_array([tris[t], tris[t + 1], tris[t + 2]])
+		if is_top:
+			surf.append_array([tris[t], tris[t + 1], tris[t + 2]])
+		elif absf(n.normalized().y) < 0.9:
+			sides.append_array([tris[t], tris[t + 1], tris[t + 2]])  # (the bottom: never seen)
+	if OS.get_environment("WATER_INFO") != "":
+		var ys := {}
+		for v in tris:
+			ys[snappedf(v.y, 0.001)] = true
+		print("WATER brush %d: %d tris, top %.4f, surface %d, sides %d, ys %s" % [index, tris.size() / 3, top, surf.size() / 3, sides.size() / 3, ys.keys()])
 	if not sides.is_empty():
 		var bank := PixelSurface.new()
 		bank.image = "rock/stone_blocks_granite"
@@ -672,21 +699,30 @@ func _brush_triangles(b: LevelBrush, roughen := true) -> PackedVector3Array:
 
 
 ## Drops every triangle wholly pressed against another brush's triangle facing the other
-## way (two blocks touching: both faces hidden).
+## way (two blocks touching: both faces hidden). Faces bucketed by plane, so only faces on
+## the same plane (opposite normals) are compared.
 static func _drop_touching(shapes: Array) -> void:
 	var faces: Array = []  # [shape index, a, b, c, normal]
+	var buckets := {}  # plane key -> [face indices]
 	for si in shapes.size():
 		var t: PackedVector3Array = shapes[si][0]
 		for i in range(0, t.size() - 2, 3):
 			var n := (t[i + 1] - t[i]).cross(t[i + 2] - t[i])
 			if n.length_squared() > 1e-12:
-				faces.append([si, t[i], t[i + 1], t[i + 2], n.normalized()])
+				n = n.normalized()
+				var fi := faces.size()
+				faces.append([si, t[i], t[i + 1], t[i + 2], n])
+				var key := _plane_key(n, n.dot(t[i]))
+				if not buckets.has(key):
+					buckets[key] = []
+				buckets[key].append(fi)
 	var keep := {}
 	for f in faces:
 		var c: Vector3 = (f[1] + f[2] + f[3]) / 3.0
 		var n: Vector3 = f[4]
 		var hidden := false
-		for g in faces:
+		for gi in buckets.get(_plane_key(-n, -n.dot(f[1])), []):
+			var g: Array = faces[gi]
 			if g[0] == f[0] or n.dot(g[4]) > -0.999 or absf((c - g[1]).dot(g[4])) > 0.01:
 				continue
 			# (all of it covered: corners and centre inside the other face)
@@ -701,6 +737,10 @@ static func _drop_touching(shapes: Array) -> void:
 			keep[f[0]] = arr
 	for si in shapes.size():
 		shapes[si][0] = keep.get(si, PackedVector3Array())
+
+
+static func _plane_key(n: Vector3, d: float) -> Vector4i:
+	return Vector4i(roundi(n.x * 50.0), roundi(n.y * 50.0), roundi(n.z * 50.0), roundi(d * 50.0))
 
 
 static func _in_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> bool:
