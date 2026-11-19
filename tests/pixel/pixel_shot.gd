@@ -213,6 +213,41 @@ func _ready() -> void:
 			d.pixel_turn(int(v[2]) - d._px_step)
 		for i in 90:
 			await get_tree().process_frame
+		if OS.get_environment("CHAR") != "":
+			# CHAR="scale,head,limbs,skin,trousers,hair": the player's proportions (overall,
+			# head, limb thickness) and colours (hex) - variations to choose from
+			var cv := OS.get_environment("CHAR").split(",")
+			var body := (p as Node).get_node_or_null(^"Body") as Node3D
+			body.scale = Vector3.ONE * float(cv[0])
+			var skel := (p as Node).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+			var hb := skel.find_bone("head")
+			skel.set_bone_pose_scale(hb, Vector3.ONE * float(cv[1]))
+			for bn in ["upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R"]:
+				var bi := skel.find_bone(bn)
+				if bi >= 0:
+					skel.set_bone_pose_scale(bi, Vector3(float(cv[2]), 1.0, float(cv[2])))
+			var mi: MeshInstance3D = skel.get_node(^"Mesh")
+			var arrays: Array = mi.mesh.surface_get_arrays(0)
+			var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var remap := {"edbc99": cv[3], "e5dbbf": cv[4]}
+			for i in cols.size():
+				var key: String = cols[i].to_html(false)
+				if remap.has(key):
+					cols[i] = Color(remap[key])
+			arrays[Mesh.ARRAY_COLOR] = cols
+			var mat: Material = mi.mesh.surface_get_material(0)
+			var nm := ArrayMesh.new()
+			var fmt: int = (mi.mesh as ArrayMesh).surface_get_format(0) if mi.mesh is ArrayMesh else 0
+			nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, fmt)
+			nm.surface_set_material(0, mat)
+			mi.mesh = nm
+			# the face again, with this hair
+			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
+				f.free()
+			(p as Node).set_meta(&"pixel_hair", Color(cv[5]) if cv[5] != "none" else Color(0, 0, 0, 0))
+			(p as Node).remove_meta(&"pixel_face")
+			for i in 4:
+				await get_tree().process_frame
 		if OS.get_environment("FACE_CAM") != "":
 			# FACE_CAM=1: the player's model turned to face the camera (models face -Z)
 			var body := (p as Node).get_node_or_null(^"Body") as Node3D

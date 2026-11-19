@@ -358,6 +358,9 @@ func _restore() -> void:
 
 
 const EYE_COLOR := Color(0.13, 0.09, 0.08)
+## Hair (a cap over the top and back of the head): the actor's meta "pixel_hair" (a Color;
+## alpha 0 none), else this.
+const HAIR_COLOR := Color(0.33, 0.2, 0.12)
 
 
 ## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
@@ -397,6 +400,13 @@ func _add_face(actor: Node) -> void:
 				gm = (g as MeshInstance3D).mesh.surface_get_material(0)
 			if gm is ShaderMaterial and (gm as ShaderMaterial).shader and (gm as ShaderMaterial).shader.resource_path.ends_with("n64_actor.gdshader"):
 				(g as GeometryInstance3D).set_instance_shader_parameter(&"object_id", oid)
+		# the head's extent (its vertices above the bone)
+		var hmin := Vector3(INF, INF, INF)
+		var hmax := Vector3(-INF, -INF, -INF)
+		for v in verts:
+			if v.y > head.origin.y + 0.02:
+				hmin = hmin.min(v)
+				hmax = hmax.max(v)
 		var att := BoneAttachment3D.new()
 		att.bone_name = "head"
 		att.name = "PixelFace"
@@ -415,4 +425,31 @@ func _add_face(actor: Node) -> void:
 			# (bone space: the rest pose's offset from the head bone)
 			eye.position = head.basis.inverse() * (Vector3(sx * 0.045, eye_y, front - 0.004) - head.origin)
 			att.add_child(eye)
+		var hair_col: Color = actor.get_meta(&"pixel_hair", HAIR_COLOR)
+		if hair_col.a > 0.0:
+			var hmat := ShaderMaterial.new()
+			hmat.shader = mat.shader
+			hmat.set_shader_parameter(&"albedo_color", hair_col)
+			var size := hmax - hmin
+			var pad := 0.006
+			# fitted to the head: a thin crown, the back of the head, and short sides down to
+			# the temples (a fringe strip read as a hat band)
+			var cx := (hmin.x + hmax.x) * 0.5
+			var cz := (hmin.z + hmax.z) * 0.5
+			var parts := [
+				[Vector3(size.x + pad * 2.0, 0.04, size.z + pad * 2.0), Vector3(cx, hmax.y + 0.0, cz)],
+				[Vector3(size.x + pad * 2.0, size.y * 0.7, 0.04), Vector3(cx, hmax.y - size.y * 0.33, hmax.z + 0.004)],
+				[Vector3(0.035, size.y * 0.42, size.z * 0.8), Vector3(hmin.x - 0.004, hmax.y - size.y * 0.2, cz + size.z * 0.1)],
+				[Vector3(0.035, size.y * 0.42, size.z * 0.8), Vector3(hmax.x + 0.004, hmax.y - size.y * 0.2, cz + size.z * 0.1)],
+			]
+			for part in parts:
+				var hb2 := BoxMesh.new()
+				hb2.size = part[0]
+				var hm := MeshInstance3D.new()
+				hm.mesh = hb2
+				hm.material_override = hmat
+				hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				hm.position = head.basis.inverse() * (part[1] - head.origin)
+				hm.set_instance_shader_parameter(&"object_id", oid)
+				att.add_child(hm)
 		return
