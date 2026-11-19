@@ -83,6 +83,9 @@ layout(push_constant, std430) uniform Params {
 #define FORM_RULES px.v[10].w
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
+// Surface code of pixel-art grass (pixel_grass.gdshader): unused by levels (0..47) and
+// objects (64..127).
+#define GRASS_CODE 56.0
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
 #define GRAZING 0.17
@@ -296,7 +299,9 @@ void mark_edges(ivec2 xy) {
 	vec4 here = binfo_at(xy);
 	float code = here.y;
 	float t = 0.0;
-	if (code >= 0.0) {
+	// (GRASS_CODE: pixel-art grass sprites - no edges of their own; a tuft standing in front
+	// of the ground isn't a silhouette to outline or a step to highlight)
+	if (code >= 0.0 && code != GRASS_CODE) {
 		const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 		vec3 L = normalize(LIGHT);
 		float d = dist(here.z);
@@ -307,6 +312,9 @@ void mark_edges(ivec2 xy) {
 		for (int k = 0; k < 4; k++) {
 			ivec2 q = xy + N4[k];
 			vec4 n = binfo_at(q);
+			if (n.y == GRASS_CODE) {
+				continue;  // (grass in front or behind: no edge against it)
+			}
 			float gap = dist(n.z) - d;
 			bool other_obj = OUTLINE_OBJECTS > 0.5 && n.y != code && (is_object(code) || is_object(n.y));
 			if (gap > tol || n.y < 0.0 || (other_obj && gap > tol * 0.25)) {

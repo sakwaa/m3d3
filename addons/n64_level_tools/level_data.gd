@@ -274,11 +274,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## Signs and decals (PixelSign).
 @export var pixel_signs: Array[PixelSign] = []
 ## Grass tufts on the room's grass (brushes with a grass image, and grass caps): tufts per
-## square metre (each a clump of 5-7 blades), height (metres), sway (metres at the tip).
+## square metre (pixel sprites, game/pixel/grass/tufts.png), sway (pixels at the top).
 @export var pixel_grass := true
 @export_range(0.0, 20.0, 0.1) var pixel_grass_density := 2.0
-@export_range(0.05, 0.6, 0.01, "suffix:m") var pixel_grass_height := 0.34
-@export_range(0.0, 0.3, 0.01, "suffix:m") var pixel_grass_sway := 0.08
+@export_range(0.0, 6.0, 0.5, "suffix:px") var pixel_grass_sway := 2.0
 ## Painted moss (Pixel Tools' moss brush): x, y, z (level space), radius.
 @export var pixel_moss_spots := PackedVector4Array()
 @export_group("")

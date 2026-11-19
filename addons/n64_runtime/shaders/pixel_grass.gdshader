@@ -1,21 +1,23 @@
 shader_type spatial;
-render_mode specular_disabled, cull_disabled;
-// Pixel-art grass (PixelRoom): tuft cards scattered over a room's grass (a few hundred a
-// room), each turned to face the camera round its own upright axis and cut into a clump of
-// tapered blades of varied height (INSTANCE_CUSTOM.a: blades in the tuft). A blade is coloured
-// and lit as the ground at its root (the room's grass image there, the up-facing light, the
-// floor's baked sun and ambient occlusion), lighter towards the tip - so the grass grows out
-// of the ground's own colours instead of sitting on it. Wind sways the tips in whole
-// pattern texels (crisp single-pixel steps, no smear). Same surface code as the ground: no
-// outlines between blades.
+render_mode specular_disabled, cull_disabled, depth_prepass_alpha, depth_draw_opaque;
+// Pixel-art grass (PixelRoom): tuft sprites (tuft_sheet: `frames` variants side by side; alpha
+// the shape, grey the brightness against the ground, 0.5 = 1.0) multimeshed over a room's
+// grass. Each quad is billboarded in the camera's plane at exactly one sprite texel per game
+// pixel (n64_pixel_metres), its root snapped to the pixel grid - the sprite lands pixel for
+// pixel. Shaded per quad, not per fragment: the ground's colour and light at the root (the
+// grass image's texel there, the floor's baked sun and occlusion, the terrain normal kept in
+// the instance basis). Sway: whole-pixel row shifts that step ~3 times a second, gusts from
+// a noise field scrolling across the room. Same surface code as the ground: no outlines.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
+uniform sampler2D tuft_sheet : filter_nearest, repeat_disable;
+uniform int frames = 4;
 uniform sampler2D ground_tex : source_color, filter_nearest, repeat_enable;
 uniform vec3 ground_tint : source_color = vec3(1.0);
-uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);  // (capped tops' lift: matches pixel_surface)
+uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
 uniform float texel = 0.0416667;
-uniform float tip_light = 0.45;
-uniform vec4 wind = vec4(0.7, 0.4, 1.6, 0.12);  // x, z direction, speed, sway (metres at the tip)
+uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
+uniform float sway_fps = 3.0;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
 uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
@@ -26,72 +28,86 @@ uniform float ambient = 0.36;
 uniform float top_sky = 1.35;
 uniform float brush_id = 7.0;
 global uniform float n64_time;
-// Actor shadows (as on the floors) and bending: grass round an actor's feet leans away.
+global uniform float n64_pixel_metres;
 global uniform vec4 n64_pixel_caster0;
 global uniform vec4 n64_pixel_caster1;
 global uniform vec4 n64_pixel_caster2;
 global uniform vec4 n64_pixel_caster3;
 
-varying vec3 root;      // the blade's root (world)
-varying float along;    // 0 root .. 1 tip
-varying float across;   // -1 .. 1 across the blade
-varying float lift;     // 1 on a capped top, else 0 (INSTANCE_CUSTOM.b)
-varying float blades;   // blades in the tuft
-varying float seed;
+varying flat vec3 root;
+varying flat vec3 ground_n;
+varying flat float frame;
+varying flat float lift;
+varying flat float sway_px;   // the top row's shift (pixels; rows below shift less)
+varying flat float push;      // an actor's push (pixels, signed along the screen's x)
+varying vec2 tex;             // sprite texel coords (x across, y up from the root)
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+}
 
 void vertex() {
 	root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	along = UV.y;
-	across = UV.x * 2.0 - 1.0;
+	ground_n = normalize(mat3(MODEL_MATRIX) * vec3(0.0, 1.0, 0.0));
+	frame = INSTANCE_CUSTOM.a;
 	lift = INSTANCE_CUSTOM.b;
-	blades = max(INSTANCE_CUSTOM.a, 1.0);
-	seed = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
-	float h = INSTANCE_CUSTOM.r;   // height (m)
-	float w = INSTANCE_CUSTOM.g;   // width (m)
-	// face the camera round the upright: the card's x along the camera's right (flattened)
-	vec3 right = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z));
-	vec3 p = root + right * (across * w * 0.5) + vec3(0.0, along * h, 0.0);
-	// wind: a slow travelling wave; actors push blades away from their feet; the tip's
-	// offset snapped to whole texels
-	float ph = dot(root.xz, vec2(0.9, 0.6)) * 1.3 - n64_time * wind.z;
-	vec2 sway = normalize(wind.xy) * (sin(ph) * 0.6 + sin(ph * 2.3 + 1.7) * 0.4) * wind.w;
+	ivec2 sz = textureSize(tuft_sheet, 0);
+	vec2 spr = vec2(float(sz.x) / float(frames), float(sz.y));
+	float px = max(n64_pixel_metres, 0.01);
+	// billboard: the root in view space, snapped to the pixel grid; the quad in the camera's
+	// plane, one sprite texel per game pixel
+	vec3 rv = (VIEW_MATRIX * vec4(root, 1.0)).xyz;
+	rv.xy = round(rv.xy / px) * px;
+	tex = vec2((UV.x - 0.5) * spr.x, UV.y * spr.y);
+	vec3 v = rv + vec3(tex.x * px, tex.y * px, 0.0);
+	// the quad's vertices straight into view space (MODELVIEW bypassed)
+	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
+	// sway: stepped at sway_fps, gusts from scrolling noise, a little phase per tuft
+	float t = floor(n64_time * sway_fps) / sway_fps;
+	vec2 dir = normalize(wind.xy);
+	float gust = vnoise(root.xz * 0.35 - dir * t * wind.z);
+	float wave = sin(t * 2.1 + hash(root.xz) * 6.28);
+	vec3 sdir = (VIEW_MATRIX * vec4(dir.x, 0.0, dir.y, 0.0)).xyz;
+	sway_px = (gust * 1.2 + wave * 0.35) * wind.w * sign(sdir.x + 1e-4);
+	push = 0.0;
 	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 	for (int i = 0; i < 4; i++) {
-		vec2 o = root.xz - cs[i].xz;
-		float d = length(o);
-		if (cs[i].w > 0.0 && d < 0.6 && abs(root.y - cs[i].y) < 0.6) {
-			sway += o / max(d, 1e-3) * (0.6 - d) * 0.35;
+		vec3 o = root - cs[i].xyz;
+		float d = length(o.xz);
+		if (cs[i].w > 0.0 && d < 0.7 && abs(o.y) < 0.6) {
+			push += (VIEW_MATRIX * vec4(o.x, 0.0, o.z, 0.0)).x / max(d, 1e-3) * (0.7 - d) / 0.7 * 4.0;
 		}
 	}
-	sway = round(sway * along * along / texel) * texel;
-	p.xz += sway;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
-	NORMAL = (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 
 void fragment() {
-	// the tuft: `blades` tapered blades side by side, each its own height (the outer ones
-	// shorter), leaning a little outward
-	float u = (across * 0.5 + 0.5) * blades;
-	float bi = floor(u);
-	float r = fract(sin((bi + 1.0) * 91.3 + seed * 47.0) * 4375.85);
-	float centre = 1.0 - abs(bi + 0.5 - blades * 0.5) / (blades * 0.5);
-	float bh = mix(0.55, 1.0, r) * mix(0.7, 1.0, centre);
-	if (along > bh) {
+	ivec2 sz = textureSize(tuft_sheet, 0);
+	int fw = sz.x / frames;
+	float rowf = clamp(tex.y / float(sz.y), 0.0, 1.0);
+	// rows shift by whole pixels: more towards the top
+	float shift = round((sway_px + push) * rowf * rowf);
+	int x = int(floor(tex.x + float(fw) * 0.5 - shift));
+	int y = sz.y - 1 - int(floor(tex.y));
+	if (x < 0 || x >= fw || y < 0 || y >= sz.y) {
 		discard;
 	}
-	float lean = (bi + 0.5 - blades * 0.5) / blades * 0.6 * (along / bh);
-	float x = fract(u) - 0.5 - lean;
-	if (abs(x) > 0.5 * (1.0 - along / bh)) {
+	vec4 s = texelFetch(tuft_sheet, ivec2(int(frame) * fw + x, y), 0);
+	if (s.a < 0.5) {
 		discard;
 	}
-	// the ground's colour at the root (the same texel the floor shows there)
+	// per quad: the ground at the root
 	vec2 tx = floor(root.xz / texel + 0.013);
-	ivec2 sz = textureSize(ground_tex, 0);
-	vec3 col = texelFetch(ground_tex, ivec2(int(mod(tx.x, float(sz.x))), int(mod(-tx.y - 1.0, float(sz.y)))), 0).rgb * ground_tint;
+	ivec2 gs = textureSize(ground_tex, 0);
+	vec3 col = texelFetch(ground_tex, ivec2(int(mod(tx.x, float(gs.x))), int(mod(-tx.y - 1.0, float(gs.y)))), 0).rgb * ground_tint;
 	col *= mix(vec3(1.0), top_tint, lift);
-	col *= 1.0 + tip_light * along * along * (0.6 + 0.8 * r);
-	// the floor's light at the root (baked), as the floor itself is lit
+	col *= s.r * 2.0;
 	float sh = 1.0;
 	float ao = 1.0;
 	if (room_rect.z > 0.0) {
@@ -99,11 +115,11 @@ void fragment() {
 		if (ruv.x >= 0.0 && ruv.y >= 0.0 && ruv.x <= 1.0 && ruv.y <= 1.0) {
 			vec2 l = texture(room_light, ruv).rg;
 			sh = l.r;
-			ao = mix(l.g, 1.0, along * 0.6);  // (tips stand out of the occlusion)
+			ao = mix(l.g, 1.0, 0.35);
 		}
 	}
-	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 	vec3 sd = normalize(sun);
+	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 	vec2 away = -sd.xz / max(sd.y, 0.3);
 	for (int i = 0; i < 4; i++) {
 		if (cs[i].w <= 0.0 || abs(root.y - cs[i].y) > 0.6) {
@@ -112,9 +128,12 @@ void fragment() {
 		vec2 o = root.xz - (cs[i].xz + away * cs[i].w * 0.6);
 		sh = min(sh, mix(0.15, 1.0, smoothstep(0.55, 1.0, length(o / vec2(cs[i].w * 1.15, cs[i].w)))));
 	}
-	float sky = ambient * top_sky * ao;
-	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * max(sd.y, 0.0) * sh * mix(1.0, ao, 0.35);
+	float ndl = max(dot(ground_n, sd), 0.0);
+	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao;
+	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	ALBEDO = vec3(0.0);
 	EMISSION = col * (sky * sky_tint + direct);
-	N64_COVERAGE_BRUSH(brush_id);
+#if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (GRASS_CODE in the pixel stage: no edges)
+#endif
 }

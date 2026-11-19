@@ -13,6 +13,7 @@ extends Node3D
 
 const SHADER := preload("res://addons/n64_runtime/shaders/pixel_surface.gdshader")
 const GRASS_SHADER := preload("res://addons/n64_runtime/shaders/pixel_grass.gdshader")
+const TUFTS := preload("res://game/pixel/grass/tufts.png")
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Rough faces: the longest edge before a triangle is split.
@@ -197,6 +198,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	rng.seed = index * 7919 + 17
 	var roots: Array[Vector3] = []
 	var lifted: Array[bool] = []
+	var normals: Array[Vector3] = []
 	for t in range(0, tris.size() - 2, 3):
 		var a := tris[t]
 		var b := tris[t + 1]
@@ -227,6 +229,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			if m.r > p.y + 0.05 and absf(m.g - p.y) > 0.05:
 				continue  # (covered: a wall, a block stands here)
 			roots.append(p)
+			normals.append(n if n.y > 0.0 else -n)
 			lifted.append(spec.cap and on_top)
 	if roots.is_empty():
 		return
@@ -247,13 +250,12 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mm.use_custom_data = true
 	mm.mesh = arr
 	mm.instance_count = roots.size()
-	var hgt := data.pixel_grass_height
 	for i in roots.size():
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, roots[i]))
-		# (a tuft: 6-9 blades, each ~2 texels wide)
-		var nb := rng.randi_range(6, 9)
-		mm.set_instance_custom_data(i, Color(hgt * rng.randf_range(0.7, 1.2), CELL * 2.0 * nb * rng.randf_range(0.9, 1.15),
-			1.0 if lifted[i] else 0.0, float(nb)))
+		# (the terrain normal as the instance's up: the tuft is lit as the ground it grows on)
+		var up := normals[i]
+		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+		mm.set_instance_transform(i, Transform3D(Basis(side, up, side.cross(up)), roots[i]))
+		mm.set_instance_custom_data(i, Color(0.0, 0.0, 1.0 if lifted[i] else 0.0, float(rng.randi_range(0, 3))))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"ground_tex", img)
@@ -261,7 +263,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var lift := data.pixel_cap_lift
 	mat.set_shader_parameter(&"top_tint", Vector3(lift, lift * 0.98, lift * 0.9))
 	mat.set_shader_parameter(&"brush_id", code)
-	mat.set_shader_parameter(&"wind", Vector4(0.7, 0.4, 1.6, data.pixel_grass_sway))
+	mat.set_shader_parameter(&"tuft_sheet", TUFTS)
+	mat.set_shader_parameter(&"wind", Vector4(0.7, 0.4, 0.35, data.pixel_grass_sway))
 	_materials.append(mat)
 	_set_light(mat)
 	var mmi := MultiMeshInstance3D.new()
