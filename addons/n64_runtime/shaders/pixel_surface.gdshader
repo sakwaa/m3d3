@@ -75,6 +75,11 @@ global uniform vec4 n64_pixel_caster2;
 global uniform vec4 n64_pixel_caster3;
 // 0 normal, 1 sun only (white lit, black shadowed), 2 ambient occlusion only.
 uniform int debug_view = 0;
+// The brush's rotation (its basis, inverted) and origin: patterns are projected in its turned
+// frame, so they stay on a rotated brush (identity: world space - patterns run on across
+// neighbouring blocks).
+uniform mat3 brush_inv = mat3(1.0);
+uniform vec3 brush_origin = vec3(0.0);
 // Render pixels per pixel-art pixel (PixelArt.resolve).
 uniform float resolve = 2.0;
 
@@ -191,7 +196,10 @@ void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
 	bool wall = abs(wn.y) <= 0.7;
-	vec2 uv = wall ? vec2(dot(wp, normalize(vec3(-wn.z, 0.0, wn.x))), wp.y) : wp.xz;
+	// (the pattern's frame: the brush's own, turned back)
+	vec3 lp = brush_inv * (wp - brush_origin) + brush_origin;
+	vec3 ln = normalize(brush_inv * wn);
+	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
 	vec2 tx = floor(uv / texel + 0.013);
 	vec2 mc = (tx + 0.5) * texel;

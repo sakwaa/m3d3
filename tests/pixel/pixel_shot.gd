@@ -370,6 +370,7 @@ func _video(p: Actor, out: String) -> void:
 		for vv in b.vertices:
 			box = box.expand(vv)
 		var c := xf0 * box.get_center()
+		print("PIXEL spin brush centre %s origin %s" % [c, xf0.origin])
 		for f in int(sp[1]):
 			var ang := deg_to_rad(sp[2] * float(f) / sp[1])
 			var rot := Transform3D(Basis(Vector3.UP, ang), Vector3.ZERO)

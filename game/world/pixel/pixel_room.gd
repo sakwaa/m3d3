@@ -97,6 +97,8 @@ func build() -> void:
 			lo = minf(lo, v.y)
 			hi = maxf(hi, v.y)
 		var mat := _material(spec, lo, hi, cap_img, moss_img)
+		mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
+		mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
@@ -235,8 +237,13 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			var aff := _grass_affinity(hm, cx, cz, p.y)
 			if rng.randf() > aff.x:
 				continue
+			# (mostly blades; a leafy clump now and then where a rim leaves it room - one at the
+			# very edge hung over it and floated)
+			var kind := int(aff.y)
+			if kind == 2 and (aff.z < 0.4 or rng.randf() > 0.25):
+				kind = 1
 			roots.append(p)
-			kinds.append(int(aff.y))
+			kinds.append(kind)
 			normals.append(n if n.y > 0.0 else -n)
 			lifted.append(spec.cap and on_top)
 	if roots.is_empty():
@@ -290,7 +297,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 ## something standing higher (a wall, a block, a rock, a step up) - blades (kind 1); near a
 ## drop-off (a rim with nothing under it at this height, the room's edge) - leafy clumps
 ## (kind 2); within ~0.6 m, falling off further out. The open lawn: the odd sprig (kind 0).
-static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector2:
+static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector3:
 	var w := hm.get_width()
 	var h := hm.get_height()
 	var best := 99.0
@@ -316,8 +323,9 @@ static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector2:
 				best = d
 				kind = 1
 	if best > R:
-		return Vector2(0.03, 0.0)
-	return Vector2(lerpf(1.0, 0.15, best / R), float(kind))
+		return Vector3(0.03, 0.0, 99.0)
+	# (z: the distance in metres to whatever it gathers against)
+	return Vector3(lerpf(1.0, 0.15, best / R), float(kind), best * CELL)
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image
