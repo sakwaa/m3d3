@@ -12,6 +12,8 @@ stencil_mode write, compare_always, 1;
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool glow_part = false;
+// Flat albedo_color, no texture lookup (generated parts: pixel eyes, hair).
+uniform bool untextured = false;
 uniform sampler2D albedo_texture : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 // Modelled characters: vertex colour tints (rgb); an overlay texture shows through the
 // painted mask (colour alpha).
@@ -97,6 +99,11 @@ void fragment() {
 		: n64_texture_wrap(albedo_texture, UV, wrap)).rgb;
 	if (has_overlay) {
 		albedo = mix(albedo, n64_texture_wrap(overlay_texture, UV, wrap).rgb, COLOR.a);
+	}
+	if (untextured) {
+		// (no texture to sample: a tiny part - a pixel eye, a hair cap's rim - snapped near-flat
+		// at some angles has huge UV derivatives, and the filtered lookup came back black)
+		albedo = albedo_color.rgb;
 	}
 	if (use_vertex_color) {
 		albedo *= COLOR.rgb;

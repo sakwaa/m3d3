@@ -259,10 +259,36 @@ void resolve_block(ivec2 b) {
 			take = m < 2 ? mine > theirs : mine >= theirs;
 		}
 		if (take) {
+			// (its colour a plain mean of its samples: the edge-on weighting - normals of a dot
+			// a sample or two across - came out zero or NaN at some angles: black eyes)
+			vec3 gc = vec3(0.0);
+			float gn = 0.0;
+			for (int j = 0; j < f; j++) {
+				for (int i = 0; i < f; i++) {
+					ivec2 q = min(b * f + ivec2(i, j), ivec2(p.size) - 1);
+					if (imageLoad(info, q).y == GLOW_CODE) {
+						gc += imageLoad(color, q).rgb;
+						gn += 1.0;
+					}
+				}
+			}
 			imageStore(bnrm, b, vec4(0.0, 0.0, 1.0, p.temporal2.w));
-			imageStore(bcol, b, vec4(sums[k] / max(wsum[k], 1e-6), 1.0));
+			imageStore(bcol, b, vec4(gc / max(gn, 1.0), 1.0));
 			imageStore(binfo, b, vec4(1.0, GLOW_CODE, raws[k], 0.0));
 			return;
+		}
+		// (a block next door holds more of it: here it's out of the vote and the rescue, else
+		// a tie went to it here too - a second, black pixel)
+		weight[k] = -1.0;
+		codes[k] = -1000.0;
+		if (best == k && n > 1) {
+			// (the vote again without it)
+			best = k == 0 ? 1 : 0;
+			for (int o = 0; o < n; o++) {
+				if (o != k && (weight[o] > weight[best] + 1e-4 || (abs(weight[o] - weight[best]) <= 1e-4 && raws[o] < raws[best]))) {
+					best = o;
+				}
+			}
 		}
 	}
 	// Thin-feature rescue (the rope shader's 1-pixel minimum, for every shape): a surface in

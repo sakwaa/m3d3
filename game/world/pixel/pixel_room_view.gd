@@ -421,8 +421,9 @@ func _add_face(actor: Node) -> void:
 			eye_col = Color(OS.get_environment("PX_EYE"))  # (renders: try a colour)
 		mat.set_shader_parameter(&"albedo_color", eye_col)
 		mat.set_shader_parameter(&"glow_part", true)
+		mat.set_shader_parameter(&"untextured", true)
 		var box := BoxMesh.new()
-		box.size = Vector3(0.03, 0.035, 0.01)  # (a dot under a pixel - over the 2 x 2 resolve samples' spacing, so always seen: the pixel stage makes it exactly one pixel)
+		box.size = Vector3(0.03, 0.035, 0.004)  # (a dot under a pixel - over the 2 x 2 resolve samples' spacing, so always seen: the pixel stage makes it exactly one pixel)
 		for sx in [-1.0, 1.0]:
 			var eye := MeshInstance3D.new()
 			eye.mesh = box
@@ -430,13 +431,14 @@ func _add_face(actor: Node) -> void:
 			eye.set_instance_shader_parameter(&"object_id", oid)
 			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			# (bone space: the rest pose's offset from the head bone)
-			eye.position = head.basis.inverse() * (Vector3(sx * 0.045, eye_y, front - 0.004) - head.origin)
+			eye.position = head.basis.inverse() * (Vector3(sx * 0.045, eye_y, front - 0.008) - head.origin)
 			att.add_child(eye)
 		var hair_col: Color = actor.get_meta(&"pixel_hair", HAIR_COLOR)
 		if hair_col.a > 0.0:
 			var hmat := ShaderMaterial.new()
 			hmat.shader = mat.shader
 			hmat.set_shader_parameter(&"albedo_color", hair_col)
+			hmat.set_shader_parameter(&"untextured", true)
 			var size := hmax - hmin
 			var pad := 0.006
 			# fitted to the head: a thin crown, the back of the head, and short sides down to
