@@ -86,6 +86,8 @@ layout(push_constant, std430) uniform Params {
 // Surface code of pixel-art grass (pixel_grass.gdshader): unused by levels (0..47) and
 // objects (64..127).
 #define GRASS_CODE 56.0
+// Surface code of pixel-art water (pixel_water.gdshader): its own palette slots.
+#define WATER_CODE 57.0
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
 #define GRAZING 0.17
@@ -655,9 +657,22 @@ void shade_block(ivec2 xy) {
 	if (pn > 0 && code >= 0.0 && !is_object(code)) {
 		float best = 1e9;
 		vec3 pick = lab;
+		// (water pixels map among the water slots, everything else among the rest)
+		bool water_px = code == WATER_CODE;
+		bool any_water = false;
+		for (int i = 0; i < 32; i++) {
+			if (i < pn && px.v[11 + i].w > 0.5) {
+				any_water = true;
+			}
+		}
 		for (int i = 0; i < 32; i++) {
 			if (i >= pn) {
 				break;
+			}
+			bool w_slot = px.v[11 + i].w > 0.5;
+			// (water: its own slots and the room's lightest - glints and foam stay white)
+			if (water_px && any_water ? !(w_slot || px.v[11 + i].x > 0.82) : w_slot) {
+				continue;
 			}
 			vec3 q = px.v[11 + i].xyz;
 			vec3 dd = (q - lab) * vec3(2.0, 1.0, 1.0);

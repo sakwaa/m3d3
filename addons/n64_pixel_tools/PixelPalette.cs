@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 // A pixel-art room's palette from renders of it (tools/pixel/make_palette.py, ported): every
 // game pixel in OKLab; up to 3 colours for the backdrop (dark blue-grey), up to 4 for reds
-// (brick / wood), the rest for surfaces, k-means weighted so each of 8 material groups counts
+// (brick / wood), up to 5 for water (teal / blue, lit to shaded), the rest for surfaces, k-means weighted so each of 8 material groups counts
 // (sqrt-balanced: grass can't take most slots), the most vivid 0.5% left out (they map to
 // their neighbours), saturation +8%, near-neutrals warmed. One image, `count` x 1.
 [GlobalClass, Tool]
@@ -26,18 +26,29 @@ public partial class PixelPalette : RefCounted
 				pts.Add(ToOk(im.GetPixel(x, y)));
 		}
 		var x0 = pts.ToArray();
-		var back = new List<Vector3>(); var red = new List<Vector3>(); var rest = new List<Vector3>();
+		var back = new List<Vector3>(); var red = new List<Vector3>(); var water = new List<Vector3>(); var rest = new List<Vector3>();
 		foreach (var p in x0)
 		{
 			float chroma = MathF.Sqrt(p.Y * p.Y + p.Z * p.Z), hue = MathF.Atan2(p.Z, p.Y);
 			if (p.X < 0.32f && chroma < 0.05f && p.Z < 0f) back.Add(p);
 			else if (chroma > 0.06f && hue > -0.6f && hue < 0.75f) red.Add(p);
+			// water: teal / blue (a < 0, b at or under 0), lit or shaded
+			else if (p.Y < -0.02f && p.Z < 0.015f && p.X > 0.25f) water.Add(p);
 			else rest.Add(p);
 		}
 		int nb = back.Count >= 50 ? 3 : 0;
 		int nr = red.Count >= 200 ? 4 : 0;
+		int nw = water.Count >= 200 ? 5 : 0;
 		var cb = nb > 0 ? KMeans(back.ToArray(), nb, null) : new Vector3[0];
 		var cred = nr > 0 ? KMeans(red.ToArray(), nr, null) : new Vector3[0];
+		var cwat = nw > 0 ? KMeans(water.ToArray(), nw, null) : new Vector3[0];
+		// (water slots kept clearly teal - chroma at least 0.07: low-chroma cool greys, a stone
+		// wall's shade, map to the greys and browns instead of picking up teal flecks)
+		for (int i = 0; i < cwat.Length; i++)
+		{
+			float ch = MathF.Sqrt(cwat[i].Y * cwat[i].Y + cwat[i].Z * cwat[i].Z);
+			if (ch < 0.07f && ch > 1e-4f) { cwat[i].Y *= 0.07f / ch; cwat[i].Z *= 0.07f / ch; }
+		}
 		// vivid outliers out
 		var chr = new List<float>();
 		foreach (var p in rest) chr.Add(MathF.Sqrt(p.Y * p.Y + p.Z * p.Z));
@@ -53,10 +64,11 @@ public partial class PixelPalette : RefCounted
 		foreach (int g in gi) gcount[g]++;
 		var w = new float[ra.Length];
 		for (int i = 0; i < ra.Length; i++) w[i] = 1f / MathF.Sqrt(Math.Max(gcount[gi[i]], 1));
-		var cr = KMeans(ra, Math.Max(count - nb - nr, 1), w);
+		var cr = KMeans(ra, Math.Max(count - nb - nr - nw, 1), w);
 		var all = new List<Vector3>();
 		foreach (var c in cr) all.Add(c);
 		foreach (var c in cred) all.Add(c);
+		foreach (var c in cwat) all.Add(c);
 		for (int i = 0; i < all.Count; i++)
 		{
 			var c = all[i]; c.Y *= 1.08f; c.Z *= 1.08f;

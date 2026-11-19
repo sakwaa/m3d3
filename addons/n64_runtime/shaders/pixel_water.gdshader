@@ -113,5 +113,7 @@ void fragment() {
 	}
 	ALBEDO = vec3(0.0);
 	EMISSION = col;
-	N64_COVERAGE_BRUSH(brush_id);
+#if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 57.0);  // (WATER_CODE: its own palette slots)
+#endif
 }

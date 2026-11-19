@@ -75,14 +75,14 @@ func _ready() -> void:
 	# a pond round the cylinder (water a hair above the ground)
 	var pond := LevelBrush.new()
 	pond.shape = BrushShapes.Shape.BLOCK
-	pond.size = Vector3(5.0, 0.03, 4.5)
+	pond.size = Vector3(6.5, 0.03, 6.0)
 	pond.tag = &"pixel_pond"
 	pond.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY
 	pond.ensure_geometry()
 	var pbox := AABB(pond.vertices[0], Vector3.ZERO)
 	for v in pond.vertices:
 		pbox = pbox.expand(v)
-	pond.transform.origin = Vector3(4.6, 0.015, 3.6) - pbox.get_center()
+	pond.transform.origin = Vector3(4.5, 0.015, 4.0) - pbox.get_center()
 	var ws := PixelSurface.new()
 	ws.water = true
 	pond.pixel = ws

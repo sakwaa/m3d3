@@ -181,6 +181,10 @@ func _palette_block() -> PackedFloat32Array:
 		out[i * 4] = lab[i].x
 		out[i * 4 + 1] = lab[i].y
 		out[i * 4 + 2] = lab[i].z
+		# (w: a water slot - clearly teal / blue: only water pixels map to it, the rest of the
+		# room never picks up teal flecks)
+		var ch := Vector2(lab[i].y, lab[i].z).length()
+		out[i * 4 + 3] = 1.0 if lab[i].y < -0.02 and lab[i].z < 0.015 and ch >= 0.065 else 0.0
 	return out
 
 
