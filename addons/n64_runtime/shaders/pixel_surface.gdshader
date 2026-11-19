@@ -13,6 +13,7 @@ render_mode specular_disabled, cull_back;
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
 global uniform float n64_water_clip;
+global uniform float n64_time;
 
 uniform vec3 base : source_color = vec3(0.6);
 // 0 none, 1 brick, 2 planks, 3 shingles, 4 cobbles, 5 speckle, 6 stone blocks
@@ -82,6 +83,11 @@ uniform int debug_view = 0;
 // neighbouring blocks).
 uniform mat3 brush_inv = mat3(1.0);
 uniform vec3 brush_origin = vec3(0.0);
+// Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
+// x1, z1). The faces get a foam line where they meet the water.
+uniform float water_line = -1e9;
+uniform vec4 water_rects[4];
+uniform int water_rect_count = 0;
 // Render pixels per pixel-art pixel (PixelArt.resolve).
 uniform float resolve = 2.0;
 
@@ -378,6 +384,21 @@ void fragment() {
 	}
 	// (emitted, not lit: no engine light reaches it - and unlike unshaded it still writes the
 	// normals the pixel stage's edges read)
+	// foam where the face meets the water (it stands in it): a ragged white band
+	if (wall && water_rect_count > 0 && mc.y > water_line - 0.01 && mc.y < water_line + 0.1) {
+		bool in_w = false;
+		for (int i = 0; i < 4; i++) {
+			if (i >= water_rect_count) {
+				break;
+			}
+			vec4 r = water_rects[i];
+			in_w = in_w || (wp.x > r.x && wp.x < r.z && wp.z > r.y && wp.z < r.w);
+		}
+		float fh = 0.035 + 0.05 * hash(vec2(tx.x, floor(n64_time * 6.0)));
+		if (in_w && mc.y < water_line + fh) {
+			c = mix(c, vec3(0.9, 0.96, 0.98) * (sky_tint * ambient * 1.3 + sun_tint * (1.0 - ambient) * 0.8), 0.85);
+		}
+	}
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 	N64_COVERAGE_BRUSH(brush_id);

@@ -41,6 +41,7 @@ var _baking := -1  # WorkerThreadPool task (sun following)
 var _bake_result: Dictionary
 var _bake_sun := Vector3.ZERO
 var _grass_count := 0
+var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
 var _water_rects: Array[Rect2] = []  # water brushes' footprints (no grass inside)
 var _refl_vp: SubViewport
@@ -134,6 +135,18 @@ func build() -> void:
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
+	if not _water.is_empty():
+		var rects: Array[Vector4] = []
+		for r in _water_rects:
+			if rects.size() < 4:
+				rects.append(Vector4(r.position.x + 0.1, r.position.y + 0.1, r.end.x - 0.1, r.end.y - 0.1))
+		while rects.size() < 4:
+			rects.append(Vector4.ZERO)
+		for m in _materials:
+			if m.shader == SHADER:
+				m.set_shader_parameter(&"water_line", _water[0][1])
+				m.set_shader_parameter(&"water_rects", rects)
+				m.set_shader_parameter(&"water_rect_count", mini(_water_rects.size(), 4))
 	_publish()
 	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d baked in %d ms" % [root.name, shapes.size(),
 		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
@@ -538,9 +551,10 @@ func _exit_tree() -> void:
 		_baking = -1
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if root == null or root.data == null:
 		return
+	_clock += delta
 	if not Engine.is_editor_hint():
 		_update_casters()
 		_update_shafts()
@@ -559,7 +573,7 @@ func _update_shafts() -> void:
 	# (light travels away from the sun: on screen, x right, y down)
 	var ang := atan2(-v.y, v.x)
 	var gs := get_tree().root.get_node_or_null(^"GameState")
-	var t: float = Time.get_ticks_msec() / 1000.0
+	var t: float = _clock
 	var rain := 0.0
 	var wind := 0.0
 	if gs:

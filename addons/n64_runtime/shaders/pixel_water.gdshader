@@ -10,8 +10,8 @@ render_mode specular_disabled, cull_back;
 
 uniform vec3 water_color : source_color = vec3(0.36, 0.68, 0.72);
 uniform vec3 deep_color : source_color = vec3(0.2, 0.46, 0.56);
-uniform vec3 reflect_tint : source_color = vec3(0.62, 0.78, 0.82);
-uniform float reflect_strength = 0.7;
+uniform vec3 reflect_tint : source_color = vec3(0.72, 0.86, 0.9);
+uniform float reflect_strength = 0.88;
 uniform sampler2D reflection : filter_nearest, repeat_disable;
 uniform mat4 refl_view_proj = mat4(1.0);
 uniform bool has_reflection = false;
@@ -81,7 +81,7 @@ void fragment() {
 		uv.x += shift / rs.x;
 		vec4 r = texture(reflection, uv);
 		if (r.a > 0.5 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-			col = mix(col, r.rgb * reflect_tint, reflect_strength * mix(0.6, 1.0, sh));
+			col = mix(col, r.rgb * reflect_tint, reflect_strength);
 		}
 	}
 	// glints: short white dashes drifting slowly
