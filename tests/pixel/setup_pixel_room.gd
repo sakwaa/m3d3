@@ -86,6 +86,7 @@ func _ready() -> void:
 				eb = eb.expand(v)
 			b.transform.origin = Vector3(0.0, -1.015, 0.0) - eb.get_center()
 			b.pixel.no_top = true  # (the sculpted ground dips below its top)
+			b.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY  # (seen, never stood on: its top blocked the pond's bowl)
 	# a natural pond: a rounded outline with noise in its radius, the ground sunk into a bowl
 	# under it, the water just under ground level and a little past the shoreline (the bank
 	# hides the water's edge)

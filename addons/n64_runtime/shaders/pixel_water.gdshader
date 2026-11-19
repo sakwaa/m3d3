@@ -32,6 +32,12 @@ uniform float brush_id = 5.0;
 global uniform float n64_time;
 uniform float rain = 0.0;      // the weather's rain amount (PixelRoom sets it)
 global uniform float n64_pixel_metres;
+// Actors (PixelRoom's casters: feet x, y, z, radius) standing in the water get a foam ring
+// round their legs that breathes at 12 fps.
+global uniform vec4 n64_pixel_caster0;
+global uniform vec4 n64_pixel_caster1;
+global uniform vec4 n64_pixel_caster2;
+global uniform vec4 n64_pixel_caster3;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -116,6 +122,17 @@ void fragment() {
 		col = mix(col, water_color * light * 1.15, 0.5);  // (shallows, a touch lighter)
 	}
 	// foam round what stands in it
+	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
+	for (int i = 0; i < 4; i++) {
+		if (cs[i].w <= 0.0 || cs[i].y > water_y || cs[i].y < water_y - 1.2) {
+			continue;  // (not standing in this water)
+		}
+		vec2 o = ((tx + 0.5) * texel - cs[i].xz) * vec2(1.0, 1.15);
+		float r0 = 0.27 + 0.035 * sin(t * 3.0 + float(i));
+		if (abs(length(o) - r0) < texel * 1.2) {
+			near_obj = 1.0;
+		}
+	}
 	if (near_obj > 0.5) {
 		col = mix(col, vec3(0.92, 0.97, 0.98), 0.7);
 	}
