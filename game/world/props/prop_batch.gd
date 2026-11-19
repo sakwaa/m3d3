@@ -121,7 +121,7 @@ static func add_auto(zone: Node) -> void:
 static func merge(mis: Array) -> Array[MeshInstance3D]:
 	var groups := {}  # [cell, range] -> {range, surfaces: {look key -> {material, pos, nrm, uv, col, idx}}}
 	var atlased := []  # [surface, first vertex, end, texture]: UVs to move into the atlas
-	var auto := int(ProjectSettings.get_setting(LOD_MODE_SETTING, 0)) == 1
+	var auto := int(ProjectSettings.get_setting(LOD_MODE_SETTING, 0)) != 0  # (Automatic or None: no stand-ins)
 	for mi: MeshInstance3D in mis:
 		if auto and mi.visibility_range_begin > 0.0:
 			continue

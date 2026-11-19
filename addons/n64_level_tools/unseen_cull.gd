@@ -9,6 +9,11 @@ extends RefCounted
 ## ground). Back faces don't count (the level's shaders cull them), cutouts and overrides
 ## neither block nor go, far stand-ins are left alone, collision is untouched.
 ## Needs a renderer (skipped headless).
+## With the orthographic (pixel-art) camera on, the views are that camera's instead: the
+## whole level drawn in parallel projection at its pitch from ORTHO_YAWS directions all
+## round (it may turn to any of them), in tiles finer than the game's pixels - every side of
+## everything the turning camera can look at stays, only what no direction shows goes
+## (undersides, faces pressed together, inside corners).
 
 ## Project setting: n64/build/unseen_cull (on / off; on by default).
 const SETTING := "n64/build/unseen_cull"
@@ -28,6 +33,22 @@ const PROBE := 0.6
 const DROP := 1.0
 ## Image size of each of an eye's six views.
 const RES := 128
+## Orthographic views: directions all round (the camera turns between its snap angles, and
+## may come to turn freely), and metres per pixel of the tiles (half the game's: a thin
+## part a game pixel rescues still shows here).
+const ORTHO_YAWS := 32
+const ORTHO_PIXEL_SHARE := 0.5
+
+
+## The orthographic camera's view, when the pixel-art camera is on: {pitch (radians),
+## metres per tile pixel}; {} = the perspective eyes.
+static func ortho() -> Dictionary:
+	if not bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)):
+		return {}
+	var lines := maxf(float(ProjectSettings.get_setting("n64/render/target_lines", 270)), 1.0)
+	var height := float(ProjectSettings.get_setting("n64/pixel_art/view_height", 20.0))
+	return {pitch = deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 35.0))),
+		metres = height / lines * ORTHO_PIXEL_SHARE}
 
 ## Each triangle's id rides in UV.x (exact as a float; 0 = blocks, never counted) and
 ## becomes 6 bits a channel; the views render to linear HDR targets, so the colour comes back
@@ -72,13 +93,14 @@ static func cull(entries: Array, ground: PackedVector3Array) -> Dictionary:
 	var custom := PackedFloat32Array()
 	var owner := PackedInt32Array()  # id -> entry
 	var index_at := PackedInt32Array()  # id -> first index of the triangle in the entry
+	var orth := ortho()
 	for ei in entries.size():
 		var e: Array = entries[ei]
 		if not e[2]:
 			continue
 		var v: PackedVector3Array = e[0][Mesh.ARRAY_VERTEX]
 		var idx: PackedInt32Array = e[0][Mesh.ARRAY_INDEX]
-		var r: Vector2 = e[3]
+		var r: Vector2 = e[3] if orth.is_empty() else Vector2.ZERO  # (orthographic: no distance)
 		var mid: Vector3 = e[4]
 		for t in range(0, idx.size(), 3):
 			var id := Vector2(owner.size() + 1 if e[1] else 0, 0.0)
@@ -93,11 +115,12 @@ static func cull(entries: Array, ground: PackedVector3Array) -> Dictionary:
 	if owner.is_empty():
 		return {}
 	# The same geometry culled before (Build & Play): its result from the cache.
-	var key := BuildCache.key([pos, uv, uv2, custom, ground, EYE_STEP, OPEN_STEP, NEAR_WALL, EYE_HEIGHTS, RES, PROBE, DROP, ID_SHADER])
+	var key := BuildCache.key([pos, uv, uv2, custom, ground, EYE_STEP, OPEN_STEP, NEAR_WALL, EYE_HEIGHTS, RES, PROBE, DROP, ID_SHADER,
+		orth, ORTHO_YAWS])
 	var seen = BuildCache.read("unseen", key) if BuildCache.active else null
 	var eye_count := -1
 	if not seen is PackedByteArray or (seen as PackedByteArray).size() != owner.size() + 1:
-		var r := _render_seen(pos, uv, uv2, custom, ground, owner.size())
+		var r := _render_seen(pos, uv, uv2, custom, ground, owner.size(), orth)
 		seen = r[0]
 		eye_count = r[1]
 		if BuildCache.active:
@@ -121,7 +144,7 @@ static func cull(entries: Array, ground: PackedVector3Array) -> Dictionary:
 		a[Mesh.ARRAY_INDEX] = out
 	var stats := {triangles = owner.size(), removed = removed, eyes = eye_count, cached = eye_count < 0, ms = Time.get_ticks_msec() - t0}
 	print("[UnseenCull] %d of %d triangles never seen (%s, %d ms)" % [removed, owner.size(),
-		"cached" if eye_count < 0 else "%d eyes" % eye_count, stats.ms])
+		"cached" if eye_count < 0 else ("%d orthographic tiles" if not orth.is_empty() else "%d eyes") % eye_count, stats.ms])
 	return stats
 
 
@@ -210,10 +233,19 @@ static func _gpu_collector(views: Array, count: int) -> Dictionary:
 
 
 static func _render_seen(pos: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, custom: PackedFloat32Array,
-		ground: PackedVector3Array, count: int) -> Array:
-	var tm := TriangleMesh.new()
-	tm.create_from_faces(pos)
-	var eyes := _eyes(ground, tm, pos)
+		ground: PackedVector3Array, count: int, orth := {}) -> Array:
+	# The views: [transform, orthographic size (0 = a 90 degree perspective view), near, far].
+	var shots := []
+	if orth.is_empty():
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(pos)
+		var faces := [[Vector3.FORWARD, Vector3.UP], [Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.UP],
+			[Vector3.RIGHT, Vector3.UP], [Vector3.UP, Vector3.BACK], [Vector3.DOWN, Vector3.FORWARD]]
+		for eye in _eyes(ground, tm, pos):
+			for f in faces:
+				shots.append([Transform3D(Basis.looking_at(f[0], f[1]), eye), 0.0, 0.05, 500.0])
+	else:
+		shots = _ortho_tiles(pos, orth)
 	var mesh := ArrayMesh.new()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -231,6 +263,8 @@ static func _render_seen(pos: PackedVector3Array, uv: PackedVector2Array, uv2: P
 	var rs := RenderingServer
 	var scenario := rs.scenario_create()
 	var inst := rs.instance_create2(mesh.get_rid(), scenario)
+	# (big bounds: the orthographic cameras stand far back)
+	rs.instance_set_custom_aabb(inst, AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5)))
 	var views := []
 	var cams := []
 	for i in 6 * EYES_PER_DRAW:
@@ -244,7 +278,6 @@ static func _render_seen(pos: PackedVector3Array, uv: PackedVector2Array, uv2: P
 		rs.viewport_set_use_debanding(vp, false)
 		rs.viewport_set_positional_shadow_atlas_size(vp, 0)
 		var cam := rs.camera_create()
-		rs.camera_set_perspective(cam, 90.0, 0.05, 500.0)
 		rs.viewport_attach_camera(vp, cam)
 		rs.viewport_set_active(vp, true)
 		views.append(vp)
@@ -253,19 +286,22 @@ static func _render_seen(pos: PackedVector3Array, uv: PackedVector2Array, uv2: P
 	var seen := PackedByteArray()
 	seen.resize(count + 1)
 	var gpu := _gpu_collector(views, count)
-	var faces := [[Vector3.FORWARD, Vector3.UP], [Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.UP],
-		[Vector3.RIGHT, Vector3.UP], [Vector3.UP, Vector3.BACK], [Vector3.DOWN, Vector3.FORWARD]]
-	for first in range(0, eyes.size(), EYES_PER_DRAW):
-		var n := mini(EYES_PER_DRAW, eyes.size() - first)
-		for e in n:
-			for i in 6:
-				rs.camera_set_transform(cams[e * 6 + i], Transform3D(Basis.looking_at(faces[i][0], faces[i][1]), eyes[first + e]))
-				rs.viewport_set_update_mode(views[e * 6 + i], RenderingServer.VIEWPORT_UPDATE_ONCE)
+	var per := views.size()
+	for first in range(0, shots.size(), per):
+		var n := mini(per, shots.size() - first)
+		for i in n:
+			var sh: Array = shots[first + i]
+			if sh[1] > 0.0:
+				rs.camera_set_orthogonal(cams[i], sh[1], sh[2], sh[3])
+			else:
+				rs.camera_set_perspective(cams[i], 90.0, sh[2], sh[3])
+			rs.camera_set_transform(cams[i], sh[0])
+			rs.viewport_set_update_mode(views[i], RenderingServer.VIEWPORT_UPDATE_ONCE)
 		rs.force_draw(false)
 		if gpu:
-			RenderingServer.call_on_render_thread(gpu.run.bind(n * 6))
+			RenderingServer.call_on_render_thread(gpu.run.bind(n))
 		else:
-			for i in n * 6:
+			for i in n:
 				_collect(rs.texture_2d_get(rs.viewport_get_texture(views[i])), seen)
 	if gpu:
 		var done := [PackedByteArray()]
@@ -274,7 +310,45 @@ static func _render_seen(pos: PackedVector3Array, uv: PackedVector2Array, uv2: P
 		seen = done[0]
 	for r in views + cams + [inst, scenario]:
 		rs.free_rid(r)
-	return [seen, eyes.size()]
+	return [seen, shots.size() if not orth.is_empty() else shots.size() / 6]
+
+
+## The orthographic camera's tiles over the whole level from each of ORTHO_YAWS directions
+## at its pitch (`orth`: ortho()): [transform, size, near, far] each; tiles with nothing in
+## them are left out.
+static func _ortho_tiles(pos: PackedVector3Array, orth: Dictionary) -> Array:
+	var size: float = orth.metres * RES
+	var out := []
+	for k in ORTHO_YAWS:
+		var basis := Basis.from_euler(Vector3(-orth.pitch, TAU * k / ORTHO_YAWS, 0.0))
+		var right := basis.x
+		var up := basis.y
+		var back := basis.z
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		var filled := {}
+		for p in pos:
+			var q := Vector3(p.dot(right), p.dot(up), p.dot(back))
+			lo = lo.min(q)
+			hi = hi.max(q)
+		# (tiles a triangle's corners fall in; big triangles' insides are covered by the
+		# corners' tiles plus the ones between, marked from each triangle's box)
+		for t in range(0, pos.size(), 3):
+			var a := Vector2(INF, INF)
+			var b := -a
+			for j in 3:
+				var p := pos[t + j]
+				var q := Vector2(p.dot(right), p.dot(up))
+				a = a.min(q)
+				b = b.max(q)
+			for tx in range(floori((a.x - lo.x) / size), floori((b.x - lo.x) / size) + 1):
+				for ty in range(floori((a.y - lo.y) / size), floori((b.y - lo.y) / size) + 1):
+					filled[Vector2i(tx, ty)] = true
+		var depth := hi.z - lo.z + 20.0
+		for c: Vector2i in filled:
+			var centre := right * (lo.x + (c.x + 0.5) * size) + up * (lo.y + (c.y + 0.5) * size) + back * (hi.z + 10.0)
+			out.append([Transform3D(basis, centre), size, 0.05, depth])
+	return out
 
 
 ## Marks the ids an image shows.

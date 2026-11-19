@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, skip_vertex_transform;
 // texture, light as the carpet at the rim and darker going in to its middle (both sides
 // drawn: from low down its near half faces away and would let the feet show). Opaque, depth tested: the legs
 // stand in it. The carpet leaves a hole over it (n64_divot, n64_grass_mat).
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;

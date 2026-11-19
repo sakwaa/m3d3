@@ -326,7 +326,7 @@ func _enter_tree() -> void:
 		ProjectSettings.set_setting(LevelBaker.LOD_MODE_SETTING, 0)
 	ProjectSettings.set_initial_value(LevelBaker.LOD_MODE_SETTING, 0)
 	ProjectSettings.add_property_info({name = LevelBaker.LOD_MODE_SETTING, type = TYPE_INT, hint = PROPERTY_HINT_ENUM,
-		hint_string = "Hand-made,Automatic"})
+		hint_string = "Hand-made,Automatic,None (orthographic)"})
 	ProjectSettings.set_as_basic(LevelBaker.LOD_MODE_SETTING, true)
 	var gc := LevelBaker.GroundCollision
 	if not ProjectSettings.has_setting(gc.TOLERANCE_SETTING):

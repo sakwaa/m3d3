@@ -89,6 +89,27 @@ var _slope := 0.0
 var _slope_applied := 0.0
 var _slope_ground := 0.0
 
+## Pixel-art camera (project settings n64/pixel_art/*): orthographic, a fixed pitch, the yaw
+## in yaw_steps snap angles (camera_left / camera_right turn a step, eased over turn_time),
+## framing view_height metres. The camera node stays at the player with its near plane
+## `back` metres behind it (everything measured from the camera - LOD ranges, fog, rain -
+## stays player-centred), and its position snaps to the render's pixel grid along the view's
+## right / up so the picture doesn't crawl; the remainder goes to the screen layer
+## (N64VideoOut.pixel_offset), which shifts the picture by it - smooth gliding, stable pixels.
+const PIXEL_SETTING := "n64/pixel_art/camera"
+var _px_yaw := 0.0
+var _px_step := -1
+var _px_vel := Vector3.ZERO
+var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
+var _px_mark_left := 0
+var _px_mark_t := 0.0
+var _px_marked: Node  # (the scene whose level materials have their pattern strength set)
+
+## Pixel art: ground textures that are noise (grass, dirt, gravel, sand, moss) show as flat
+## colour - their pattern would only speckle; structured ones (shingles, paving, planks,
+## bricks) keep it. Set once per scene on the level materials (base_pattern).
+const NOISY_TEXTURES := ["/grass/", "/ground/", "moss", "gravel", "sand", "dirt", "mud", "earth"]
+
 
 ## Slope tilt (OoT z_camera.c Camera_GetPitchAdjFromFloorHeightDiffs + Normal1): the floor is
 ## probed ahead of the player along the view, near (SLOPE_NEAR x the player's height) and far
@@ -216,6 +237,9 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"n64_see_through",
 		Vector4(0, 0, 0, 0) if override else Vector4(_ip(player).x, _ip(player).y + SEE_THROUGH_HEIGHT, _ip(player).z, SEE_THROUGH_RADIUS))
 	if override:
+		return
+	if bool(ProjectSettings.get_setting(PIXEL_SETTING, false)):
+		_pixel_camera(delta)
 		return
 	pitch.rotation.x -= _slope_applied  # (this frame's tilt goes on in the follow branch)
 	_slope_applied = 0.0
@@ -472,3 +496,165 @@ func _slope_probe() -> float:
 func _floor_y(at: Vector3, fallback: float) -> float:
 	var hit := _cam_ray(at, at + Vector3.DOWN * (SLOPE_HEIGHT * SLOPE_PROBE_Y + 6.0))
 	return hit.position.y if not hit.is_empty() and hit.normal.y > 0.3 else fallback
+
+
+func _pixel_camera(delta: float) -> void:
+	var steps := maxi(int(ProjectSettings.get_setting("n64/pixel_art/yaw_steps", 8)), 1)
+	var start := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/start_yaw", 180.0)))
+	var height := float(ProjectSettings.get_setting("n64/pixel_art/view_height", 20.0))
+	var tilt := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 35.0)))
+	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
+	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
+	var follow := float(ProjectSettings.get_setting("n64/pixel_art/follow_time", 0.12))
+	if _px_step < 0:
+		_px_step = 0
+		_px_yaw = start
+	if Input.is_action_just_pressed(&"camera_left"):
+		_px_step -= 1
+	if Input.is_action_just_pressed(&"camera_right"):
+		_px_step += 1
+	var want := start + TAU * _px_step / steps
+	_px_yaw = lerp_angle(_px_yaw, want, 1.0 - exp(-delta * 4.0 / maxf(turn, 0.01)))
+	if absf(angle_difference(_px_yaw, want)) < 0.0005:
+		_px_yaw = want
+	yaw.global_rotation.y = _px_yaw  # (the stick's movement follows the view)
+	var b := Basis.from_euler(Vector3(-tilt, _px_yaw, 0.0))
+	# (pixel-art pixels: render rows / the coverage-majority resolve factor)
+	var rows := maxf(roundf(float(get_window().size.y) * get_viewport().scaling_3d_scale) / float(RenderScale.pixel_resolve()), 1.0)
+	var px := height / rows
+	# The player drawn on the pixel grid (whole pixels, like a sprite: no shimmer, no wobble
+	# against the world); the camera follows that snapped point, eased over follow_time.
+	var p_true := _ip(player) + Vector3.UP * 1.0
+	var p_snap := p_true + b.x * (roundf(p_true.dot(b.x) / px) * px - p_true.dot(b.x)) \
+		+ b.y * (roundf(p_true.dot(b.y) / px) * px - p_true.dot(b.y))
+	# (snap_actor off: the player drawn where it is - the camera holds it exactly at the centre
+	# of the screen while the world glides; on: it steps with the world's pixel grid)
+	var snap_actor := bool(ProjectSettings.get_setting("n64/pixel_art/snap_actor", false))
+	if not snap_actor:
+		p_snap = p_true
+	player.set(&"view_snap", p_snap - p_true)
+	if player.has_method(&"apply_view_snap"):
+		player.call(&"apply_view_snap")
+	if _px_cam == Vector3.INF or _px_cam.distance_to(p_snap) > 8.0 or follow <= 0.0:
+		_px_cam = p_snap  # (first frame, a teleport)
+		_px_vel = Vector3.ZERO
+	else:
+		# Critically damped spring (smooth-damp): eases in and out after the player, no
+		# overshoot; the player's own small hitches (diagonal stick steps, stride bobs,
+		# ground steps) are absorbed. Settles exactly once within a tenth of a pixel.
+		var w := 2.0 / follow
+		var x := w * delta
+		var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+		var diff := _px_cam - p_snap
+		var temp := (_px_vel + diff * w) * delta
+		_px_vel = (_px_vel - temp * w) * e
+		_px_cam = p_snap + (diff + temp) * e
+		if _px_cam.distance_to(p_snap) < px * 0.1 and _px_vel.length() < px:
+			_px_cam = p_snap
+			_px_vel = Vector3.ZERO
+	# The camera itself snapped along the view's right / up; the remainder slides the picture
+	# (the screen layer): the world glides, every pixel stays put.
+	var target := _px_cam
+	var x := target.dot(b.x)
+	var y := target.dot(b.y)
+	var xs := roundf(x / px) * px
+	var ys := roundf(y / px) * px
+	view.projection = Camera3D.PROJECTION_ORTHOGONAL
+	view.size = height
+	view.near = -back
+	# (depth too: the camera's distance along the view on the same grid - else every pixel's
+	# depth shifts by a fraction as it moves, and depth-driven tones / edges / fog flicker)
+	var z := target.dot(b.z)
+	var zs := roundf(z / px) * px
+	view.global_transform = Transform3D(b, target + b.x * (xs - x) + b.y * (ys - y) + b.z * (zs - z))
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
+	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
+	var wt := PixelArt.world_tint
+	var we := PixelArt.weather_tint
+	PixelArt.time_tint = Color(wt.r * we.r, wt.g * we.g, wt.b * we.b)
+	var vo := RenderScale.video_out()
+	if vo:
+		var f := float(RenderScale.pixel_resolve())  # (the offset is in render pixels)
+		vo.set(&"pixel_offset", Vector2((x - xs) / px, -(y - ys) / px) * f)
+	# See-through from the eye far back along the view, a wider capsule (rocks and walls
+	# between it and the player dither out round them).
+	var r := float(ProjectSettings.get_setting("n64/pixel_art/see_through", 2.5))
+	RenderingServer.global_shader_parameter_set(&"n64_see_through", Vector4(target.x, target.y, target.z, r))
+	var eye := target + b.z * back
+	RenderingServer.global_shader_parameter_set(&"n64_see_through_eye", Vector4(eye.x, eye.y, eye.z, 1.0))
+	# Flat colour: textures as their LOD average (the RDP combiner taking PRIM from the texture).
+	RenderingServer.global_shader_parameter_set(&"n64_flat_texture", float(ProjectSettings.get_setting("n64/pixel_art/flat_texture", 1.0)))
+	RenderingServer.global_shader_parameter_set(&"n64_flat_detail", float(ProjectSettings.get_setting("n64/pixel_art/texture_detail", 0.5)))
+	RenderingServer.global_shader_parameter_set(&"n64_flat_lod_bias", float(ProjectSettings.get_setting("n64/pixel_art/texture_lod_bias", 0.0)))
+	RenderingServer.global_shader_parameter_set(&"n64_unbaked_light", 0.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_shadows", true)) else 1.0)
+	RenderingServer.global_shader_parameter_set(&"n64_light_steps", 0.0 if PixelArt.audit_unlocked else float(ProjectSettings.get_setting("n64/pixel_art/light_steps", 4.0)))
+	RenderingServer.global_shader_parameter_set(&"n64_sharp_filter", 1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/sharp_filter", true)) else 0.0)
+	_mark_patterns()
+
+
+## Turns the pixel-art camera a snap step (+1 clockwise seen from above).
+func pixel_turn(step: int) -> void:
+	_px_step += step
+
+
+func _mark_patterns() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	if scene != _px_marked:
+		_px_marked = scene
+		_px_mark_left = 6
+		_px_mark_t = 0.0
+	# (again every second for the first few: grass and scatter are built after the level loads)
+	_px_mark_t -= get_process_delta_time()
+	if _px_mark_left <= 0 or _px_mark_t > 0.0:
+		return
+	_px_mark_left -= 1
+	_px_mark_t = 1.0
+	# No distance swaps: the orthographic view is a fixed window over the ground, but ranges
+	# are measured from the camera (at the player) - level chunks crossing their swap
+	# distance at the screen's edges switched between detail and the flattened far stand-in
+	# (lit a little differently) as the player moved: a straight-edged shading step that
+	# followed the player. Detail everywhere, stand-ins off.
+	# (everything: level chunks, tree cards, grass tufts and their cards, scattered plants)
+	for g: GeometryInstance3D in scene.find_children("*", "GeometryInstance3D", true, false):
+		if g.visibility_range_begin > 0.0:
+			g.visible = false
+		elif g.visibility_range_end > 0.0:
+			g.visibility_range_end = 0.0
+			if g.get_instance_shader_parameter(&"n64_lod_fade") != null:
+				g.set_instance_shader_parameter(&"n64_lod_fade", Vector4.ZERO)
+		# (grass tufts fade themselves by distance in the shader: out past the view)
+		var mats: Array = [g.material_override]
+		if g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh:
+			for i in g.multimesh.mesh.get_surface_count():
+				mats.append(g.multimesh.mesh.surface_get_material(i))
+		for m in mats:
+			if m is ShaderMaterial and m.get_shader_parameter(&"near_end") != null:
+				m.set_shader_parameter(&"near_end", 1000.0)
+				m.set_shader_parameter(&"far_end", 2000.0)
+	var done := {}
+	var n := 0
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_surface_override_material(i) if mi.get_surface_override_material(i) else mi.mesh.surface_get_material(i)
+			if not (m is ShaderMaterial) or done.has(m):
+				continue
+			done[m] = true
+			var t = (m as ShaderMaterial).get_shader_parameter(&"base_tex")
+			if not (t is Texture2D):
+				continue
+			var path: String = t.resource_path
+			if t.has_meta(&"grade_source") and t.get_meta(&"grade_source") is Resource:
+				path = (t.get_meta(&"grade_source") as Resource).resource_path
+			# (embedded pictures - "level.res::ImageTexture" - are the ground's baked LOD
+			# pictures: ground, flat)
+			var baked_ground := path.contains("::") or path == ""
+			for k in (["::"] if baked_ground else NOISY_TEXTURES):
+				if baked_ground or path.contains(k):
+					(m as ShaderMaterial).set_shader_parameter(&"base_pattern", 0.0)
+					n += 1
+					break
+	print_verbose("pixel art: %d noisy ground materials flat" % n)

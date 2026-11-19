@@ -30,6 +30,7 @@ var _wireframe: WireframeView
 
 func _init() -> void:
 	layer = 90
+	visible = false  # (F3 shows it)
 	_label = Label.new()
 	_label.position = Vector2(12, 8)
 	_label.add_theme_color_override(&"font_outline_color", Color.BLACK)

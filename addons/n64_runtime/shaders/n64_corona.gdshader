@@ -24,7 +24,8 @@ void vertex() {
 	// Brighter as the world darkens (night, storms).
 	float dark = 1.0 - clamp(dot(n64_world_tint.rgb * n64_weather_tint.rgb, vec3(0.333)), 0.0, 1.0) * 0.7;
 	glow = col.rgb * min(halo, 1.5) * strength * dark;
-	vec3 c = pos.xyz + normalize(cam - pos.xyz) * 0.3;
+	vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(cam - pos.xyz);
+	vec3 c = pos.xyz + to_eye * 0.3;
 	float s = clamp(pos.w * size_per_range, min_size, max_size) * (0.8 + 0.4 * min(halo, 1.0));
 	vec2 q = UV * 2.0 - 1.0;
 	vec3 p = c + INV_VIEW_MATRIX[0].xyz * q.x * s + INV_VIEW_MATRIX[1].xyz * q.y * s;

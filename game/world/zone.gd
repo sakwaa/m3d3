@@ -317,6 +317,10 @@ func _update_grass_sim(delta: float) -> void:
 					m.set_shader_parameter(&"field_map", _grass_sim.texture)
 	if _grass_sim:
 		var r := _grass_sim.rect()
+		if PixelArt.active():
+			# (pixel art: no wading dents - their slow spring-back crosses the tone steps a
+			# pixel at a time, so pixels round the player's path flicker for seconds)
+			r = Vector4.ZERO
 		for m in _grass_mats:
 			m.set_shader_parameter(&"field_rect", r)
 
@@ -573,7 +577,8 @@ func outdoor_fog_brightness() -> float:
 func outdoor_light() -> Color:
 	if _sky() == null or GameState.lighting_schedule == null or (current_room and current_room.fog_override):
 		return Color.WHITE
-	return GameState.lighting_schedule.light_at(GameState.time_of_day)
+	# (pixel art: noon light - the stage tints by the hour once, after its palette)
+	return GameState.lighting_schedule.light_at(12.0 if PixelArt.active() else GameState.time_of_day)
 
 
 ## The screen looks wanted here, {ScreenLook: weight}: the current room's; else outdoors
@@ -662,6 +667,14 @@ func _update_fog(delta: float) -> void:
 	var origin := cam.global_position if cam else Vector3.ZERO
 	if fog_now.center == FogSettings.Center.PLAYER and is_instance_valid(player):
 		origin = player.global_position + Vector3.UP * 1.0  # around chest height
+	if cam and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		# (pixel art: the orthographic camera sits at the player with its near plane far back;
+		# fog from that eye, its distances moved out by as much - a steady depth haze that
+		# moves with the view, not colours shifting under the player as they walk)
+		var back := -cam.near
+		origin = cam.global_position + cam.global_basis.z * back
+		start += back
+		end += back
 	RenderingServer.global_shader_parameter_set(&"n64_fog_origin", origin)
 	RenderingServer.global_shader_parameter_set(&"n64_fog_height",
 		Vector4(fog_floor, fog_now.get("height", 0.0), fog_now.get("thin", 0.0), 0.0))
@@ -671,7 +684,7 @@ func _update_fog(delta: float) -> void:
 	var strength: float = wind_strength * float(GameState.weather_now.get("wind", 1.0))
 	var drift_v := Vector2(cos(a), -sin(a)) * (0.4 + 0.8 * strength)
 	RenderingServer.global_shader_parameter_set(&"n64_fog_drift",
-		Vector4(fog_now.get("drift", 0.0), fog_now.get("drift_size", 14.0), drift_v.x, drift_v.y))
+		Vector4(0.0 if PixelArt.active() else fog_now.get("drift", 0.0), fog_now.get("drift_size", 14.0), drift_v.x, drift_v.y))  # (pixel art: no drifting banks - stepped, they slide over the ground like shadows)
 	_update_fog_lights(cam, end, amount)
 	# Plain Godot materials (doors, labels…) get Godot's own depth fog matched to it; the
 	# N64 shaders write their own fog and ignore this.

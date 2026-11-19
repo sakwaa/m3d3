@@ -230,7 +230,12 @@ func valid(t: Targetable) -> bool:
 static func on_screen(cam: Camera3D, p: Vector3) -> bool:
 	if cam == null:
 		return true
-	if cam.is_position_behind(p):
+	# (orthographic: behind only past the near plane - the camera node sits at the player
+	# with the eye far back, so "behind the node" isn't behind the view)
+	var behind := cam.is_position_behind(p)
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		behind = (p - cam.global_position).dot(-cam.global_basis.z) < cam.near  # (behind the near plane)
+	if behind:
 		return false
 	var size := cam.get_viewport().get_visible_rect().size
 	var s := cam.unproject_position(p)

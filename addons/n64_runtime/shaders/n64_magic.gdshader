@@ -14,6 +14,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
 // Translucent, no fog (G_RM_PASS + XLU / CLD surface), no depth write. Animate prim / env /
 // k / strength (a tween or AnimationPlayer) as the games keyed theirs per frame.
 
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_combiner.gdshaderinc"
 

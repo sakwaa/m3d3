@@ -1,0 +1,736 @@
+#[compute]
+#version 450
+// N64VideoOut, 3D pixel art (PixelArt), from the RDP emulation's per-pixel data: the coverage
+// pass's front tag (object ID / level facing + brush) and the front surface's coverage, and
+// the full-precision depth. Three stages:
+//  0 Coverage-majority resolve: the picture is rendered at `factor` x the pixel-art size;
+//    each pixel-art pixel (a factor x factor block) takes the surface whose RDP coverage
+//    holds most of the block, its colour the average of that surface's samples only, its
+//    depth the surface's nearest - no nearest-sample flicker, lines stay put as the view
+//    glides. -> block colour + block info (coverage, code, raw depth).
+//  1 The look, per block: facet light (depth-rebuilt normal against the sun, in a few
+//    dithered steps), flat-surface smoothing, tone bands with ordered-dither boundaries (the
+//    RDP's 4 x 4 magic square), and the one-pixel edges:
+//    - silhouette: a neighbour well behind (or another object), on the near surface's block
+//      only where its coverage holds the block (>= coverage_own) - slivers don't take it.
+//    - convex crease (neighbour behind this face's plane): a bright line on the face turned
+//      more to the light; concave: a dark line on the less lit face.
+//  2 The blocks written back over the full-size colour (the screen layer enlarges it as
+//    nearest blocks).
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(rgba16f, set = 0, binding = 0) uniform restrict image2D color;        // full size
+layout(rgba16f, set = 0, binding = 1) uniform restrict readonly image2D info;  // full: cov, code (-1 untagged), raw depth (16-bit)
+layout(set = 0, binding = 2) uniform sampler2D depth_tex;                    // full: raw depth (resolved)
+layout(rgba16f, set = 0, binding = 3) uniform restrict image2D bcol;         // blocks: colour
+layout(rgba32f, set = 0, binding = 4) uniform restrict image2D binfo;        // blocks: coverage share, code, raw depth
+layout(rgba16f, set = 0, binding = 5) uniform restrict image2D bout;         // blocks: result
+// Temporal stabiliser history (ping-pong: read one pair, write the other).
+layout(rgba16f, set = 0, binding = 7) uniform restrict readonly image2D hist_col_in;    // rgb, frames a change has held
+layout(rgba32f, set = 0, binding = 8) uniform restrict readonly image2D hist_info_in;   // code, view distance
+layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D hist_col_out;
+layout(rgba32f, set = 0, binding = 10) uniform restrict writeonly image2D hist_info_out;
+// Exact surface normals (the engine's depth pre-pass normal buffer, view space, resolved).
+layout(set = 0, binding = 11) uniform sampler2D normal_tex;
+layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
+layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
+layout(set = 0, binding = 6, std140) uniform Px {
+	vec4 v[43];  // 11 settings, then up to 32 palette colours (OKLab)
+} px;
+layout(push_constant, std430) uniform Params {
+	vec2 size;     // full size
+	float stage;
+	float ortho;   // 1: orthographic projection (raw depth linear)
+	vec4 proj;     // |P00|, |P11|, P22, P32
+	vec4 temporal; // xy: where this frame's blocks were last frame (block offset), z: camera moved along the view (m), w: 1 history valid / 0 reset
+	vec4 temporal2; // x: frames a change must hold (0 off), y: depth tolerance (m), z: debug, w: 1 normal buffer bound
+} p;
+
+// (px.v layout - PixelArt.ubo())
+#define OUTLINE px.v[0].x
+#define OUTLINE_DEPTH px.v[0].y
+#define OUTLINE_OBJECTS px.v[0].z
+#define HIGHLIGHT px.v[0].w
+#define BANDS px.v[1].x
+#define BAND_SOFT px.v[1].y
+#define SHADOW_AMOUNT px.v[1].z
+#define SATURATION px.v[1].w
+#define SHADOW_TINT px.v[2].xyz
+#define SHOW px.v[2].w
+#define FLATTEN px.v[3].x
+#define FLATTEN_RADIUS px.v[3].y
+#define EXPOSURE px.v[3].z
+#define FACTOR px.v[3].w
+#define LIGHT px.v[4].xyz
+#define CREASE px.v[4].w
+#define CREASE_THRESHOLD px.v[5].x
+#define COVERAGE_OWN px.v[5].y
+#define HAS_DEPTH px.v[5].z
+#define DITHER px.v[5].w
+#define FACET px.v[6].x
+#define FACET_STEPS px.v[6].y
+#define FACET_AMBIENT px.v[6].z
+#define PALETTE_N px.v[6].w
+#define HIGHLIGHT_TINT px.v[7].xyz
+#define HIGHLIGHT_SHIFT px.v[7].w
+#define CLEANUP_V px.v[8].x
+#define NIGHT_FLOOR px.v[8].y
+#define TIME_TINT px.v[9].xyz
+#define VIEW_UP vec3(px.v[8].z, px.v[8].w, px.v[9].w)
+#define RAMP_BELL px.v[10].x
+#define BEVEL px.v[10].y
+#define THIN_RESCUE px.v[10].z
+#define FORM_RULES px.v[10].w
+// A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
+#define STEP_EDGE 0.1
+// A face turned further from the camera than this (view-space normal z) is seen edge-on: a
+// sliver, not a face of the picture (about 80 degrees off).
+#define GRAZING 0.17
+
+ivec2 bsize() {
+	return (ivec2(p.size) + int(FACTOR) - 1) / int(FACTOR);
+}
+
+// Distance along the view (metres) from raw reversed-Z depth; sky / nothing: far.
+float dist(float raw) {
+	if (raw <= 0.0) {
+		return 1e6;
+	}
+	return p.ortho > 0.5 ? (p.proj.w - raw) / p.proj.z : p.proj.w / (raw + p.proj.z);
+}
+
+vec4 binfo_at(ivec2 q) {
+	return imageLoad(binfo, clamp(q, ivec2(0), bsize() - 1));
+}
+
+// View-space position of block q (its surface's depth).
+vec3 vpos(ivec2 q) {
+	float z = dist(binfo_at(q).z);
+	vec2 ndc = (vec2(q) + 0.5) / vec2(bsize()) * 2.0 - 1.0;
+	if (p.ortho > 0.5) {
+		return vec3(ndc.x / p.proj.x, -ndc.y / p.proj.y, -z);
+	}
+	return vec3(ndc.x * z / p.proj.x, -ndc.y * z / p.proj.y, -z);
+}
+
+// Normal at block q (one-sided differences, the smaller step: no smearing across edges).
+vec3 vnormal(ivec2 q) {
+	vec3 c = vpos(q);
+	vec3 r = vpos(q + ivec2(1, 0)) - c;
+	vec3 l = c - vpos(q - ivec2(1, 0));
+	vec3 u = vpos(q + ivec2(0, 1)) - c;
+	vec3 d = c - vpos(q - ivec2(0, 1));
+	vec3 dx = abs(r.z) < abs(l.z) ? r : l;
+	vec3 dy = abs(u.z) < abs(d.z) ? u : d;
+	vec3 n = normalize(cross(dx, dy));
+	return n.z < 0.0 ? -n : n;
+}
+
+// A block's normal: the engine's exact one when bound, else rebuilt from depth.
+vec3 bnormal(ivec2 q) {
+	vec4 nb = imageLoad(bnrm, clamp(q, ivec2(0), bsize() - 1));
+	return nb.w > 0.5 ? nb.xyz : vnormal(q);
+}
+
+// The RDP's 4 x 4 magic-square dither threshold (0..1).
+float magic(ivec2 q) {
+	ivec2 m = q & 3;
+	int t[16] = int[16](0, 6, 1, 7, 4, 2, 5, 3, 1, 7, 0, 6, 5, 3, 4, 2);
+	return (float(t[m.y * 4 + m.x]) + 0.5) / 8.0;
+}
+
+// OKLab (linear sRGB in).
+vec3 to_lab(vec3 c) {
+	float l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
+	float m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
+	float s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b;
+	l = pow(max(l, 0.0), 1.0 / 3.0);
+	m = pow(max(m, 0.0), 1.0 / 3.0);
+	s = pow(max(s, 0.0), 1.0 / 3.0);
+	return vec3(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+		1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+		0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+}
+
+vec3 from_lab(vec3 c) {
+	float l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
+	float m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
+	float s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
+	l = l * l * l;
+	m = m * m * m;
+	s = s * s * s;
+	return vec3(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+		-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+		-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+}
+
+bool is_object(float code) {
+	return code >= 64.0;
+}
+
+// Stage 0: the block's majority surface by coverage.
+void resolve_block(ivec2 b) {
+	int f = int(FACTOR);
+	float codes[16];
+	float weight[16];
+	vec3 sums[16];
+	float raws[16];
+	vec3 nsum[16];
+	float wsum[16];
+	int n = 0;
+	for (int j = 0; j < f; j++) {
+		for (int i = 0; i < f; i++) {
+			ivec2 q = min(b * f + ivec2(i, j), ivec2(p.size) - 1);
+			vec4 inf = imageLoad(info, q);
+			float raw = HAS_DEPTH > 0.5 ? texelFetch(depth_tex, q, 0).r : inf.z;
+			// (every sample counts once for the surface in it: weighting by coverage made the
+			// background decide where an edge falls - empty sky counted whole, the ground behind
+			// an edge only its partial coverage - so one straight edge stepped a pixel wherever
+			// what was behind it changed)
+			float w = 1.0;
+			int k = 0;
+			while (k < n && codes[k] != inf.y) {
+				k++;
+			}
+			if (k == n && n < 16) {
+				codes[n] = inf.y;
+				weight[n] = 0.0;
+				sums[n] = vec3(0.0);
+				raws[n] = 0.0;
+				nsum[n] = vec3(0.0);
+				wsum[n] = 0.0;
+				n++;
+			}
+			weight[k] += w;
+			// (a face seen edge-on - a box's side when the camera looks square at it - shows
+			// as a sliver a render pixel wide: it gives the block no colour or normal while a
+			// face that's really seen shares the block; it's not a face of the picture)
+			float seen = 1.0;
+			vec3 nq = vec3(0.0, 0.0, 1.0);
+			if (p.temporal2.w > 0.5) {
+				nq = normalize(texelFetch(normal_tex, q, 0).xyz * 2.0 - 1.0);
+				seen = smoothstep(GRAZING * 0.5, GRAZING, nq.z);
+			}
+			float ws = w * max(seen, 1e-3);
+			sums[k] += imageLoad(color, q).rgb * ws;
+			nsum[k] += nq * ws;
+			wsum[k] += ws;
+			raws[k] = max(raws[k], raw);
+		}
+	}
+	int best = 0;
+	for (int k = 1; k < n; k++) {
+		// (ties - half a pixel each side of an edge - go to the farther surface: the nearer one
+		// took them, and every stepped edge came out a pixel fat - 4-connected - then lost a
+		// pixel a step to thinning, leaving the surface's own colour outside its outline. Thin
+		// parts still keep their pixel: the rescue below.)
+		if (weight[k] > weight[best] + 1e-4 || (abs(weight[k] - weight[best]) <= 1e-4 && raws[k] < raws[best])) {
+			best = k;
+		}
+	}
+	// Thin-feature rescue (the rope shader's 1-pixel minimum, for every shape): a surface in
+	// front of the winner that is thin around here - a pole, a rail, a wire: it fills only a
+	// narrow strip of the 3 x 3 blocks round this one - takes the block, so it never breaks
+	// into gaps. Big objects' edges (about half the neighbourhood) keep the majority vote.
+	if (THIN_RESCUE > 0.5 && codes[best] >= -1.0) {
+		float best_d = dist(raws[best]);
+		int pick = -1;
+		for (int k = 0; k < n; k++) {
+			if (k == best || codes[k] < 0.0 || dist(raws[k]) > best_d - OUTLINE_DEPTH) {
+				continue;
+			}
+			if (pick >= 0 && raws[k] <= raws[pick]) {
+				continue;  // (the nearest thin one)
+			}
+			int cnt = 0;
+			for (int j = -f; j < 2 * f; j++) {
+				for (int i = -f; i < 2 * f; i++) {
+					ivec2 q = clamp(b * f + ivec2(i, j), ivec2(0), ivec2(p.size) - 1);
+					if (imageLoad(info, q).y == codes[k]) {
+						cnt++;
+					}
+				}
+			}
+			// (not the corner of a solid body: a box's side face, at the very tip of its corner,
+			// also fills only a little of the 3 blocks round - but it fills most of a block next
+			// door, where it's solid. A thin part - a rope, a pole - never fills more than half
+			// of any block, so it keeps its rescue; the corner went to the face as a spur, a
+			// pixel sticking out past the silhouette.)
+			bool solid = false;
+			for (int by = -1; by <= 1 && !solid; by++) {
+				for (int bx = -1; bx <= 1 && !solid; bx++) {
+					if (bx == 0 && by == 0) {
+						continue;
+					}
+					int own = 0;
+					for (int j = 0; j < f; j++) {
+						for (int i = 0; i < f; i++) {
+							ivec2 q = clamp((b + ivec2(bx, by)) * f + ivec2(i, j), ivec2(0), ivec2(p.size) - 1);
+							if (imageLoad(info, q).y == codes[k]) {
+								own++;
+							}
+						}
+					}
+					solid = own * 2 > f * f;
+				}
+			}
+			if (cnt <= 3 * f + f && !solid) {  // (about a one-render-pixel-wide strip through the 3 blocks)
+				pick = k;
+			}
+		}
+		if (pick >= 0) {
+			best = pick;
+		}
+	}
+	imageStore(bnrm, b, vec4(length(nsum[best]) > 1e-4 ? normalize(nsum[best]) : vec3(0.0, 0.0, 1.0), p.temporal2.w));
+	imageStore(bcol, b, vec4(sums[best] / max(wsum[best], 1e-6), 1.0));
+	imageStore(binfo, b, vec4(clamp(weight[best] / float(f * f), 0.0, 1.0), codes[best], raws[best], 0.0));
+}
+
+// Stage 1: edges as boundaries between regions (exact normals, depth, tags): each boundary
+// between two neighbouring blocks gets exactly one owner - the nearer surface for a
+// silhouette, the more lit face for a convex corner, the less lit for a concave one (ties: the
+// +x / +y side) - so every edge is one continuous line, never a threshold test that drops
+// pixels along a diagonal.
+void mark_edges(ivec2 xy) {
+	vec4 here = binfo_at(xy);
+	float code = here.y;
+	float t = 0.0;
+	if (code >= 0.0) {
+		const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+		vec3 L = normalize(LIGHT);
+		float d = dist(here.z);
+		vec3 P = vpos(xy);
+		vec3 N = bnormal(xy);
+		float lit = dot(N, L);
+		float tol = OUTLINE_DEPTH * (1.0 + d * 0.02);
+		for (int k = 0; k < 4; k++) {
+			ivec2 q = xy + N4[k];
+			vec4 n = binfo_at(q);
+			float gap = dist(n.z) - d;
+			bool other_obj = OUTLINE_OBJECTS > 0.5 && n.y != code && (is_object(code) || is_object(n.y));
+			if (gap > tol || n.y < 0.0 || (other_obj && gap > tol * 0.25)) {
+				t = 1.0;  // (we're the nearer surface: the outline is ours)
+				break;
+			}
+			if (gap < -tol || (other_obj && gap < -tol * 0.25)) {
+				continue;  // (the neighbour's outline)
+			}
+			if (other_obj) {
+				// Touching (a shape standing on the ground): the outline goes to the one that
+				// isn't the ground - the surface facing up less (ties: the higher code).
+				float up_here = dot(N, VIEW_UP);
+				float up_there = dot(bnormal(q), VIEW_UP);
+				if (up_here < up_there - 0.05 || (abs(up_here - up_there) <= 0.05 && code > n.y)) {
+					t = 1.0;
+					break;
+				}
+				continue;
+			}
+			vec3 Nq = bnormal(q);
+			vec3 Pq = vpos(q);
+			// A step: the neighbour faces the same way but lies on a lower parallel plane (a
+			// stair's tread seen from above and behind, the lower tread past its nosing; a
+			// ledge onto the floor below) - a depth jump too small for an outline, no change of
+			// normal for a crease. The nosing is a convex corner whose other face is hidden: the
+			// nearer surface owns it and catches the highlight, as the front view's crease does.
+			if (gap > 0.0 && n.y == code && 1.0 - dot(N, Nq) < CREASE_THRESHOLD && dot(P - Pq, N) > STEP_EDGE) {
+				if (HIGHLIGHT > 0.0) {
+					t = max(t, 2.0);
+				}
+				continue;
+			}
+			if (1.0 - dot(N, Nq) < CREASE_THRESHOLD) {
+				continue;
+			}
+			// (a crease needs both faces seen: against an edge-on sliver it's the silhouette,
+			// whose outline is drawn already - a highlight beside it doubles the edge)
+			if (Nq.z < GRAZING || N.z < GRAZING) {
+				continue;
+			}
+			bool convex = dot(Pq - P, N) + dot(P - Pq, Nq) < 0.0;
+			float lq = dot(Nq, L);
+			bool tie_ours = k == 0 || k == 2;
+			if (convex && HIGHLIGHT > 0.0 && (lit > lq + 1e-3 || (abs(lit - lq) <= 1e-3 && tie_ours))) {
+				t = max(t, 2.0);
+			} else if (!convex && CREASE > 0.0 && (lit < lq - 1e-3 || (abs(lit - lq) <= 1e-3 && tie_ours)) && t < 2.0) {
+				t = 3.0;
+			}
+		}
+		if (t == 3.0 && false) {
+			t = 3.0;
+		}
+	}
+	imageStore(bedge, xy, vec4(t, 0.0, 0.0, 0.0));
+}
+
+float edge_at(ivec2 q) {
+	if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bsize()))) {
+		return 0.0;
+	}
+	return imageLoad(bedge, q).x;
+}
+
+// Pixel-perfect thinning: a traced boundary is 4-connected - every diagonal step an L of
+// three pixels. The corner of each L (its vertical neighbour below, its horizontal one
+// beside, the diagonal between them empty, nothing else) is dropped: lines 1 pixel wide,
+// 8-connected, unbroken (the dropped corner's neighbours keep theirs, so no gap opens).
+float edge_thin(ivec2 xy) {
+	float t = edge_at(xy);
+	if (t == 0.0) {
+		return 0.0;
+	}
+	bool l = edge_at(xy + ivec2(-1, 0)) == t, r = edge_at(xy + ivec2(1, 0)) == t;
+	bool u = edge_at(xy + ivec2(0, -1)) == t, dn = edge_at(xy + ivec2(0, 1)) == t;
+	int cnt = int(l) + int(r) + int(u) + int(dn);
+	// (a real corner keeps its pixel: where the line goes on straight down 3 pixels or more -
+	// a box's diagonal top edge turning into its upright side edge - the L is the silhouette's
+	// corner, not a step of a diagonal line, and dropping it clipped the corner)
+	bool upright = edge_at(xy + ivec2(0, 2)) == t && edge_at(xy + ivec2(0, 3)) == t;
+	if (cnt == 2 && dn && (l || r) && !upright) {
+		ivec2 h = l ? ivec2(-1, 0) : ivec2(1, 0);
+		if (edge_at(xy + h + ivec2(0, 1)) != t) {
+			return 0.0;
+		}
+	}
+	return t;
+}
+
+// Stage 2: the look, per block.
+void shade_block(ivec2 xy) {
+	vec3 c = imageLoad(bcol, xy).rgb;
+	vec4 here = binfo_at(xy);
+	float code = here.y;
+	float d = dist(here.z);
+	bool tagged = code >= 0.0;
+	const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+	vec3 L = normalize(LIGHT);
+	// Edges: marked by stage 1 (region boundaries, one owner each), thinned here.
+	float etype = edge_thin(xy);
+	bool rim = etype == 1.0 && OUTLINE > 0.0;
+	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
+	// shaded by which way that edge faces against the light on screen.
+	float bevel = 0.0;
+	if (tagged && !rim && BEVEL > 0.0) {
+		vec2 l2 = normalize(vec2(LIGHT.x, -LIGHT.y) + vec2(1e-4));
+		for (int k = 0; k < 4; k++) {
+			vec4 n1 = binfo_at(xy + N4[k]);
+			vec4 n2 = binfo_at(xy + N4[k] * 2);
+			if (n1.y == code && abs(dist(n1.z) - d) < OUTLINE_DEPTH && dist(n2.z) - dist(n1.z) > OUTLINE_DEPTH * (1.0 + d * 0.02)) {
+				bevel += dot(vec2(N4[k]), l2);  // (+ : this edge faces the light - l2 points at it on screen)
+			}
+		}
+		bevel = clamp(bevel, -1.0, 1.0);
+	}
+	// Creases and facet light from the normal.
+	float lit_edge = 0.0;
+	float dark_edge = 0.0;
+	float facet = 1.0;
+	bool curved = false;
+	float spec = 0.0;
+	if (tagged && HAS_DEPTH > 0.5) {
+		vec3 N = bnormal(xy);
+		// (near-level faces - bumpy ground, a slight slope - lit as level: one tone, not a
+		// patchwork of per-triangle steps)
+		if (!is_object(code) && dot(N, VIEW_UP) > 0.94) {
+			N = VIEW_UP;  // (level geometry only: objects keep their rounded tops)
+		}
+		float lit = dot(N, L);
+		// Curved here (a sphere, a cylinder, a torus): normals turn a little between neighbours
+		// on the same surface - not a crease, not flat.
+		// (looked at 1 and 3 blocks out: a faceted mesh - a 16-sided torus, a 32-sided
+		// cylinder - is flat inside each facet; the facet beyond shows it's turning)
+		float curv = 0.0;
+		float sharp = 0.0;
+		for (int k = 0; k < 8; k++) {
+			ivec2 o = N4[k & 3] * (k < 4 ? 1 : 3);
+			vec4 nq = binfo_at(xy + o);
+			if (nq.y == code && abs(dist(nq.z) - d) < OUTLINE_DEPTH * 2.0) {
+				float t = 1.0 - dot(N, bnormal(xy + o));
+				if (t < CREASE_THRESHOLD) {
+					curv = max(curv, t);
+				} else {
+					sharp = max(sharp, t);
+				}
+			}
+		}
+		curved = curv > 0.002;
+		if (FACET > 0.0) {
+			float s = max(FACET_STEPS, 1.0);
+			float shade = clamp(lit, 0.0, 1.0);
+			if (FORM_RULES > 0.5) {
+				// Form light (pixel-art rules): one value per plane on flat faces; on curved
+				// forms a sharp terminator, the core shadow (just past it) the darkest band,
+				// and reflected light lifting the far shadow side - never above the mid-tones.
+				if (lit < 0.0) {
+					float core = curved ? smoothstep(0.0, -0.12, lit) * (1.0 - smoothstep(-0.35, -0.6, lit)) : 0.0;
+					float bounce = smoothstep(-0.35, -0.8, lit) * 0.18;
+					shade = bounce - core * 0.08;
+				}
+			}
+			float t = shade * s + (magic(xy) - 0.5) * DITHER;
+			float stepped = clamp(floor(t + 0.5) / s, -0.2, 1.0);
+			facet = mix(1.0, FACET_AMBIENT + (1.0 - FACET_AMBIENT) * stepped, FACET);  // (lit faces at their own colour: never clipped)
+			if (FORM_RULES > 0.5) {
+				// Tone regions as pixel artists place them: flat planes LIGHT (facing the light),
+				// MID (side-on), SHADOW (away); curved forms LIGHT on the lit cap, one MID across
+				// the turn, then the shadow family - the core band darkest just past the
+				// terminator, reflected light lifting the far side, never up to MID.
+				float tone;
+				if (!curved) {
+					tone = lit > 0.6 ? 1.0 : (lit > 0.2 ? 0.74 : FACET_AMBIENT);
+				} else if (lit > 0.5) {
+					tone = 1.0;
+				} else if (lit > 0.05) {
+					tone = 0.74;
+				} else {
+					float core = smoothstep(0.05, -0.1, lit) * (1.0 - smoothstep(-0.3, -0.55, lit));
+					tone = FACET_AMBIENT - 0.03 * core + 0.05 * smoothstep(-0.4, -0.8, lit);
+				}
+				facet = mix(1.0, tone, FACET);
+			}
+			// The highlight: a small spot on curved forms only, a step above everything.
+			if (FORM_RULES > 0.5 && curved) {
+				vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+				spec = smoothstep(0.975, 0.99, dot(N, H));
+			}
+		}
+		if (etype == 2.0) {
+			lit_edge = smoothstep(-0.1, 0.6, lit);
+		} else if (etype == 3.0) {
+			dark_edge = 1.0;
+		}
+	}
+	// Same-surface smoothing.
+	if (tagged && FLATTEN > 0.0) {
+		int r = int(FLATTEN_RADIUS);
+		vec3 sum = vec3(0.0);
+		float n = 0.0;
+		for (int y = -r; y <= r; y++) {
+			for (int x = -r; x <= r; x++) {
+				ivec2 q = clamp(xy + ivec2(x, y), ivec2(0), bsize() - 1);
+				vec4 qi = imageLoad(binfo, q);
+				if (qi.y == code && abs(dist(qi.z) - d) < OUTLINE_DEPTH) {
+					sum += imageLoad(bcol, q).rgb;
+					n += 1.0;
+				}
+			}
+		}
+		c = mix(c, sum / max(n, 1.0), FLATTEN);
+	}
+	// Pattern clean-up: a lone pixel unlike its same-surface neighbours, which agree, takes
+	// their colour (no orphan specks; lines - runs of two or more - stay).
+	if (tagged && CLEANUP_V > 0.0) {
+		vec3 nb[4];
+		int m = 0;
+		for (int k = 0; k < 4; k++) {
+			ivec2 q = clamp(xy + N4[k], ivec2(0), bsize() - 1);
+			vec4 qi = imageLoad(binfo, q);
+			if (qi.y == code && abs(dist(qi.z) - d) < OUTLINE_DEPTH) {
+				nb[m] = imageLoad(bcol, q).rgb;
+				m++;
+			}
+		}
+		if (m >= 3) {
+			vec3 avg = vec3(0.0);
+			for (int k = 0; k < m; k++) {
+				avg += nb[k];
+			}
+			avg /= float(m);
+			float la = max(dot(avg, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+			bool agree = true;
+			for (int k = 0; k < m; k++) {
+				agree = agree && abs(dot(nb[k], vec3(0.2126, 0.7152, 0.0722)) / la - 1.0) < 0.06;
+			}
+			if (agree && abs(dot(c, vec3(0.2126, 0.7152, 0.0722)) / la - 1.0) > 0.08) {
+				c = avg;
+			}
+		}
+	}
+	// (the facet tone goes on after the bands - see below - so each face stays its own tone)
+	// (time of day: the scene is drawn at noon colour; the hour's tint goes on after the palette)
+	float tl = clamp(dot(TIME_TINT, vec3(0.2126, 0.7152, 0.0722)), 0.03, 1.0);
+	// Tones: bands with ordered-dither boundaries.
+	vec3 lab = to_lab(max(c, vec3(0.0)));
+	lab.x = min(lab.x * EXPOSURE, 1.0);
+	if (BANDS > 0.5) {
+		// (bell ramp: lightness warped so the middle bands are wide and the extremes narrow -
+		// a smoothstep-like curve pulls values towards the middle before the cut)
+		// (inverse smoothstep: values spread away from the ends, so the end bands - darkest,
+		// highlight - catch only the extremes and the middle bands most of the form)
+		float lx = clamp(lab.x, 0.0, 1.0);
+		float inv = 0.5 - sin(asin(1.0 - 2.0 * lx) / 3.0);
+		lx = mix(lx, inv, RAMP_BELL);
+		float l = clamp(lx, 0.0, 0.999) * BANDS;
+		float band = floor(l + (magic(xy) - 0.5) * DITHER);
+		float q = (band + 0.5) / BANDS;
+		lab.x = mix(q, l / BANDS, BAND_SOFT);
+	}
+	// Face tone after the bands: lit / mid / shadow faces always land on different steps
+	// of the ramp (multiplied in before, two of them could share a band and merge).
+	lab.x *= pow(max(facet, 0.0), 1.0 / 3.0);
+	vec3 tint = to_lab(SHADOW_TINT);
+	float dark = clamp(1.0 - lab.x / 0.65, 0.0, 1.0);
+	lab.yz = mix(lab.yz * SATURATION, tint.yz * 0.6 + lab.yz * 0.6, dark * SHADOW_AMOUNT);
+	// (highlights shifted warm, as shadows are cool)
+	float bright = clamp((lab.x - 0.6) / 0.35, 0.0, 1.0);
+	lab.yz = mix(lab.yz, to_lab(HIGHLIGHT_TINT).yz * 0.7 + lab.yz * 0.5, bright * HIGHLIGHT_SHIFT);
+	if (spec > 0.0) {
+		lab.x = min(lab.x + 0.16 * spec, 1.0);
+	}
+	if (rim) {
+		if (FORM_RULES > 0.5) {
+			// Selective outline: a darker shade of this object's own colour - lighter on
+			// edges facing the light, darkest on edges away - and always darker than what's
+			// behind it (an outline only ever adds contrast).
+			vec2 outward = vec2(0.0);
+			vec3 behind = vec3(0.0);
+			float nb = 0.0;
+			for (int k = 0; k < 4; k++) {
+				vec4 n = binfo_at(xy + N4[k]);
+				if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + d * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
+					outward += vec2(N4[k]);
+					behind += imageLoad(bcol, clamp(xy + N4[k], ivec2(0), bsize() - 1)).rgb;
+					nb += 1.0;
+				}
+			}
+			// The edge's facing from a 5 x 5 window, not the 4 neighbours: on a stepped line (a
+			// 2:1 edge) the neighbours alternate from pixel to pixel (above / above and beside),
+			// so the facing - and the outline's tone - alternated, and a straight edge read as a
+			// dotted one. Over the window every pixel of one straight edge sees the same side.
+			vec2 wide = vec2(0.0);
+			for (int j = -2; j <= 2; j++) {
+				for (int i = -2; i <= 2; i++) {
+					if (i == 0 && j == 0) {
+						continue;
+					}
+					vec4 n = binfo_at(xy + ivec2(i, j));
+					if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + d * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
+						wide += vec2(i, j) / dot(vec2(i, j), vec2(i, j));
+					}
+				}
+			}
+			if (length(wide) > 1e-3) {
+				outward = wide;
+			}
+			vec2 l2 = normalize(vec2(LIGHT.x, -LIGHT.y) + vec2(1e-4));
+			float facing = length(outward) > 0.0 ? dot(normalize(outward), l2) : 0.0;  // (+: this edge faces the light)
+			float k = OUTLINE * mix(1.0, 0.45, clamp(facing, 0.0, 1.0)) * mix(1.0, 1.3, clamp(-facing, 0.0, 1.0));
+			lab.x *= 1.0 - k;
+			lab.yz *= 1.0 + 0.25 * k;  // (a darker shade keeps - deepens - its hue)
+			// (no longer clamped below what's behind: that made one straight edge two tones -
+			// mid where sky was behind it, light where the ground was - with a jog at the change.
+			// The outline is the object's own darker shade, the same all along the edge.)
+			lab.x = max(lab.x, 0.05);
+		} else {
+			lab.x *= 1.0 - OUTLINE;
+			lab.yz = mix(lab.yz, tint.yz, 0.35 * OUTLINE);
+		}
+	}
+	if (bevel > 0.25) {
+		lab.x = min(lab.x + BEVEL * 0.16, 1.0);
+	} else if (bevel < -0.25) {
+		lab.x *= 1.0 - BEVEL * 0.22;
+	}
+	if (lit_edge > 0.0) {
+		lab.x = min(lab.x + HIGHLIGHT * 0.25 * lit_edge, 1.0);
+	}
+	if (dark_edge > 0.0) {
+		lab.x *= 1.0 - CREASE;
+		lab.yz = mix(lab.yz, tint.yz, 0.25 * CREASE);
+	}
+	// Palette: the nearest of the palette's colours (OKLab, lightness weighted up so tones
+	// keep their order).
+	int pn = int(PALETTE_N);
+	if (pn > 0) {
+		float best = 1e9;
+		vec3 pick = lab;
+		for (int i = 0; i < 32; i++) {
+			if (i >= pn) {
+				break;
+			}
+			vec3 q = px.v[11 + i].xyz;
+			vec3 dd = (q - lab) * vec3(2.0, 1.0, 1.0);
+			float e = dot(dd, dd);
+			if (e < best) {
+				best = e;
+				pick = q;
+			}
+		}
+		lab = pick;
+	}
+	c = max(from_lab(lab), vec3(0.0));
+	// The hour's light as a palette shift: its hue, its darkness eased up to night_floor.
+	vec3 hue = TIME_TINT / max(max(TIME_TINT.r, max(TIME_TINT.g, TIME_TINT.b)), 1e-3);
+	c *= mix(vec3(1.0), hue, 0.6) * mix(NIGHT_FLOOR, 1.0, tl);
+	if (p.temporal2.z > 2.5) {
+		// (debug: which surface won each block - red its tag, green its depth, blue edge type)
+		c = vec3(code < 0.0 ? 0.0 : (code + 1.0) / 40.0, fract(d / 8.0), edge_at(xy) / 4.0);
+	} else if (p.temporal2.z > 1.5) {
+		c = bnormal(xy) * 0.5 + 0.5;  // (debug: the block normals)
+		c *= c;
+	} else if (SHOW > 0.5) {
+		c = rim ? vec3(1.0, 0.1, 0.1) : lit_edge > 0.0 ? vec3(1.0, 0.9, 0.1) : dark_edge > 0.0 ? vec3(0.1, 0.4, 1.0) : c * 0.4;
+	}
+	imageStore(bout, xy, vec4(c, 1.0));
+}
+
+// Stage 2: temporal stabiliser. A block that shows the same surface at the same depth as
+// where it was last frame (the camera moves in whole blocks: an exact lookup) hasn't moved;
+// a colour change there must hold for `hold` frames before it shows (flicker - a pixel
+// toggling across a threshold - never does). A different surface or depth = real movement:
+// shown at once.
+void stabilise(ivec2 xy) {
+	vec3 c = imageLoad(bout, xy).rgb;
+	vec4 here = imageLoad(binfo, xy);
+	float d = dist(here.z);
+	float held = 0.0;
+	ivec2 pq = xy + ivec2(round(p.temporal.xy));
+	bool inside = all(greaterThanEqual(pq, ivec2(0))) && all(lessThan(pq, bsize()));
+	if (p.temporal.w > 0.5 && p.temporal2.x > 0.0 && inside && here.y >= 0.0) {
+		vec4 ph = imageLoad(hist_col_in, pq);
+		vec4 pi = imageLoad(hist_info_in, pq);
+		bool same = pi.x == here.y && abs((pi.y - p.temporal.z) - d) < p.temporal2.y;
+		if (same) {
+			if (distance(ph.rgb, c) > 0.004) {
+				held = ph.a + 1.0;
+				if (held < p.temporal2.x) {
+					c = ph.rgb;  // (not yet: keep what was shown)
+				} else {
+					held = 0.0;
+				}
+			}
+		}
+	}
+	imageStore(hist_col_out, xy, vec4(c, held));
+	if (p.temporal2.z > 0.5) {
+		// (debug: magenta = held back this frame, cyan = no history / redrawn as moved)
+		bool valid = p.temporal.w > 0.5 && inside && here.y >= 0.0;
+		c = held > 0.0 ? vec3(1.0, 0.0, 1.0) : (valid ? c * 0.5 : vec3(0.0, 0.8, 0.8));
+	}
+	imageStore(bout, xy, vec4(c, 1.0));
+	imageStore(hist_info_out, xy, vec4(here.y, d, 0.0, 0.0));
+}
+
+void main() {
+	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+	if (p.stage < 0.5) {
+		if (all(lessThan(xy, bsize()))) {
+			resolve_block(xy);
+		}
+	} else if (p.stage < 1.5) {
+		if (all(lessThan(xy, bsize()))) {
+			mark_edges(xy);
+		}
+	} else if (p.stage < 2.5) {
+		if (all(lessThan(xy, bsize()))) {
+			shade_block(xy);
+		}
+	} else if (p.stage < 3.5) {
+		if (all(lessThan(xy, bsize()))) {
+			stabilise(xy);
+		}
+	} else if (all(lessThan(xy, ivec2(p.size)))) {
+		imageStore(color, xy, imageLoad(bout, xy / int(FACTOR)));  // (stage 3)
+	}
+}

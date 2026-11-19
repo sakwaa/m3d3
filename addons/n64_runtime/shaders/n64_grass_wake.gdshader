@@ -11,6 +11,7 @@ render_mode unshaded, cull_disabled, skip_vertex_transform;
 // Per vertex: CUSTOM0 = (pivot x, pivot y, side -1 / 1, front +1 / back -1);
 // INSTANCE_CUSTOM.y = which quarters have carpet under them (bits); UV.y 0 at the tips;
 // colour r = shade.
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;

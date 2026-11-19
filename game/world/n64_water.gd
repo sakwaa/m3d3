@@ -88,6 +88,9 @@ func _process(_delta: float) -> void:
 	var mf := Vector3(forward.x, -forward.y, forward.z)
 	var mu := Vector3(up.x, -up.y, up.z)
 	_camera.global_transform = Transform3D(Basis.looking_at(mf, mu), mp)
+	# (the main camera's projection - orthographic in pixel art: same size, a mirrored eye)
+	_camera.projection = main.projection
+	_camera.size = main.size
 	_camera.fov = main.fov
 	_camera.near = main.near
 	_camera.far = main.far

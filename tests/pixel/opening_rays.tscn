@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/pixel/opening_rays.gd" id="1"]
+
+[node name="OpeningRays" type="Node"]
+script = ExtResource("1")

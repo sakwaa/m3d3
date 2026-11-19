@@ -30,12 +30,13 @@ varying N64_SHADE vec3 n64_fog_tintv;
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 t = normalize((MODEL_MATRIX * vec4(CUSTOM0.xyz, 0.0)).xyz);
-	vec3 to_cam = normalize(CAMERA_POSITION_WORLD - world);
+	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
+	vec3 to_cam = ortho ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - world);
 	vec3 across = normalize(cross(t, to_cam));
 	float z = max(-(VIEW_MATRIX * vec4(world, 1.0)).z, 1e-3);
 	// One pixel at this distance (metres).
 	float lines = render_lines > 0.0 ? render_lines : VIEWPORT_SIZE.y;
-	float px = 2.0 * z / (abs(PROJECTION_MATRIX[1][1]) * lines);  // (y flipped on this renderer: abs)
+	float px = (ortho ? 2.0 : 2.0 * z) / (abs(PROJECTION_MATRIX[1][1]) * lines);  // (y flipped on this renderer: abs; orthographic: no distance)
 	float half_w = width * 0.5;
 	float drawn = rescue ? max(half_w, 0.5 * min_pixels * px) : half_w;
 	cover = half_w / drawn;

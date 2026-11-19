@@ -1,6 +1,9 @@
 // Level paint: per-face base texture + up to 4 overlay layers, each blended through a
 // painted mask (UV2 atlas). UV is world-aligned metres (+ per-face tweaks).
 // Layers are unrolled (no sampler-array indexing) so this also runs on Compatibility.
+// Pixel-art pattern strength for this material (noisy ground: 0 = flat colour).
+uniform float base_pattern = 1.0;
+#define N64_FLAT_PATTERN base_pattern
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_lod_fade.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_weather.gdshaderinc"
@@ -94,15 +97,15 @@ varying N64_SHADE vec3 key_light;
 varying flat float brush_code;
 // The baked light at this pixel (decoded from its display-value interpolation).
 #if N64_GAMMA_MIX
-#define KEY_LIGHT n64_dec(key_light)
+#define KEY_LIGHT mix(n64_dec(key_light), vec3(n64_unbaked_level), n64_unbaked_light)
 #else
-#define KEY_LIGHT key_light
+#define KEY_LIGHT mix(key_light, vec3(n64_unbaked_level), n64_unbaked_light)
 #endif
 
 // Baked shading on screen: `shade` (paint x AO x light) through the contrast curve, held
 // above light_floor of the painted colour alone, in the light's own hue (night stays blue).
 // A soft maximum, so shading eases into the floor instead of flattening at it.
-vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
+vec3 n64_baked_shade_raw(vec3 shade, vec3 paint, vec3 light) {
 	vec3 s = mix(shade, pow(shade, vec3(2.2)), light_contrast);
 	if (light_floor <= 0.0) {
 		return s;
@@ -113,6 +116,10 @@ vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
 	vec3 fl = f * p * hue;
 	vec3 k = fl * 0.5;
 	return 0.5 * (s + fl + sqrt((s - fl) * (s - fl) + k * k));
+}
+
+vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
+	return n64_step_light(n64_baked_shade_raw(shade, paint, light));
 }
 varying N64_SHADE vec2 n64_fogv;
 varying N64_SHADE vec4 n64_colv;  // COLOR, affine
@@ -537,7 +544,7 @@ void fragment() {
 			// Sharpen reads mip 1 at the plain UV: not with anti-tiling's moved cells.
 			int mode = base_lod_mode == 1 && base_anti.x > 0.5 ? 0 : base_lod_mode;
 			vec2 tuv = tile_uv(base_tex, buv, base_tile);
-			bs = n64_lod_detail(bs, base_tex, tuv, mode, base_detail_tex, tuv * base_detail.x, base_detail.y);
+			bs = n64_lod_detail(bs, base_tex, tuv, mode, base_detail_tex, tuv * base_detail.x, base_detail.y * (1.0 - n64_flat_texture));  // (pixel art: no grain)
 		}
 		c = bs.rgb;
 		base_alpha = bs.a;
@@ -558,7 +565,7 @@ void fragment() {
 			c = n64_tint(c, base_tint_mode, base_tint_dark, base_tint_light, base_tint_extra) * base_tint.rgb;
 		}
 		c = colour_adjust(c, base_adj0, base_adj1, base_adj2, base_adj3);
-		c = apply_base_variation(c, UV, base_var);
+		c = mix(apply_base_variation(c, UV, base_var), c, n64_flat_texture);  // (pixel art: no noise patches)
 		// Busy bases (bricks, cobbles) calm down so the painted steps read.
 		if (stair_on) {
 			c = mix(stair_base_mean, c, stair_params.y);
@@ -634,18 +641,18 @@ void fragment() {
 	// scene's ambient comes back as the bake fades (AO only dims ambient, not lights).
 	vec3 light = KEY_LIGHT * (timed_bake ? vec3(1.0) : n64_world_tint.rgb);
 	ALBEDO = c * vc * n64_weather_tint.rgb;
-	EMISSION = c * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb * bake_strength;
+	EMISSION = (n64_debug_baked > 0.5 ? vec3(0.8) : c) * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb * bake_strength;
 	AO = clamp(1.0 - bake_strength, 0.0, 1.0);
 #elif defined(N64_UNSHADED)
 	// Baked lighting variant: unshaded, colour through ALBEDO (decals such as character
 	// shadows then still apply; EMISSION would ignore them).
 	vec3 light = light_keys > 0 ? KEY_LIGHT : n64_world_tint.rgb;
-	ALBEDO = c * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb;
+	ALBEDO = (n64_debug_baked > 0.5 ? vec3(0.8) : c) * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb;
 #else
 	if (vertex_lit) {
 		vec3 light = light_keys > 0 ? KEY_LIGHT : n64_world_tint.rgb;
 		ALBEDO = vec3(0.0);
-		EMISSION = c * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb;
+		EMISSION = (n64_debug_baked > 0.5 ? vec3(0.8) : c) * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb;
 	} else {
 		ALBEDO = c * vc;
 	}

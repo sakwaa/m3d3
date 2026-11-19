@@ -78,7 +78,10 @@ func _process(delta: float) -> void:
 		advance_time(delta * time_scale / seconds_per_game_hour)
 	# Which two baked lighting keys bracket the current hour, and the blend between them.
 	if lighting_schedule:
-		var b := lighting_schedule.blend_for(time_of_day)
+		# (pixel art: the baked light held at noon - time of day is a palette shift there,
+		# PixelArt.time_tint - so stepped light doesn't slide across surfaces by the hour)
+		var pixel_lock := bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)) and bool(ProjectSettings.get_setting("n64/pixel_art/lock_light", true)) and not PixelArt.audit_unlocked
+		var b := lighting_schedule.blend_for(12.0 if pixel_lock else time_of_day)
 		RenderingServer.global_shader_parameter_set(&"n64_light_blend", Vector4(b.x, b.y, b.z, 0.0))
 	_update_weather(delta)
 	# Animated textures' clock (scroll / flipbook), wrapped like the shaders' TIME.

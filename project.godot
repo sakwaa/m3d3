@@ -47,10 +47,31 @@ build/ground_lod_distance=30.0
 build/chunk_size=64.0
 build/lod_cell_size=32.0
 build/unseen_cull=true
-textures/texels_per_metre=16
-render/target_lines=900
+build/lod_mode=2
+textures/texels_per_metre=12
+render/target_lines=360
 render/integer_scale=true
-render/edge_upscale=false
+render/edge_upscale=true
+render/video_out="res://game/video_out_pixel.tres"
+pixel_art/camera=true
+pixel_art/view_height=15.0
+pixel_art/pitch=30.0
+pixel_art/yaw_steps=8
+pixel_art/start_yaw=180.0
+pixel_art/back=30.0
+pixel_art/see_through=0.0
+pixel_art/flat_texture=1.0
+pixel_art/texture_detail=1.0
+pixel_art/texture_lod_bias=1.0
+pixel_art/light_steps=0.0
+pixel_art/sharp_filter=true
+pixel_art/slide="window"
+pixel_art/turn_time=0.3
+pixel_art/follow_time=0.25
+pixel_art/snap_actor=true
+pixel_art/lock_light=true
+pixel_art/baked_shadows=true
+pixel_art/use_palette=false
 
 [physics]
 
@@ -170,6 +191,42 @@ n64_actor_rim={
 n64_see_through={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+n64_see_through_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_flat_texture={
+"type": "float",
+"value": 0.0
+}
+n64_flat_detail={
+"type": "float",
+"value": 0.5
+}
+n64_flat_lod_bias={
+"type": "float",
+"value": 0.0
+}
+n64_light_steps={
+"type": "float",
+"value": 0.0
+}
+n64_sharp_filter={
+"type": "float",
+"value": 1.0
+}
+n64_pixel_metres={
+"type": "float",
+"value": 0.0
+}
+n64_unbaked_light={
+"type": "float",
+"value": 0.0
+}
+n64_debug_baked={
+"type": "float",
+"value": 0.0
 }
 n64_lod_shape={
 "type": "vec2",

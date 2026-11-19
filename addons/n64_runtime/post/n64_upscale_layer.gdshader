@@ -12,6 +12,13 @@ uniform sampler2D info_tex : filter_nearest;  // coverage share, code, depth (re
 uniform vec2 src_size = vec2(1.0);
 uniform float factor = 1.0;
 uniform bool show_edges = false;
+// Sub-pixel shift (render pixels): the pixel-snapped orthographic camera's remainder.
+uniform vec2 pixel_offset = vec2(0.0);
+// Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
+// pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
+// blocks under it, quadratic window (t3ssel8r's sharp filter) - whole-number scales sharp,
+// fractional scales and the snapped camera's sub-pixel shift without uneven pixel widths.
+uniform float block = 1.0;
 
 vec3 dec(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -44,8 +51,33 @@ float share(ivec2 q, float code) {
 void fragment() {
 	if (mode < 0) {
 		COLOR = vec4(texelFetch(TEXTURE, ivec2(FRAGCOORD.xy), 0).rgb, 1.0);
+	} else if (mode == 3) {
+		// Window-pixel slide: the picture moved by whole window pixels (the slide rounded to
+		// them), blocks read nearest - every block a crisp single colour, no in-between edge
+		// colours as it glides; at several window pixels per block the steps look smooth.
+		vec2 bsz = max(floor(src_size / block), vec2(1.0));
+		vec2 off = round(pixel_offset * factor) / max(factor, 1e-3);  // (render px, on the window grid)
+		vec2 win = floor(UV * src_size * factor) + 0.5;  // (this window pixel's centre, window px)
+		vec2 bp = (win / max(factor, 1e-3) + off) / block;
+		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
+		COLOR = vec4(texelFetch(TEXTURE, q * int(block), 0).rgb, 1.0);
+	} else if (mode == 2) {
+		vec2 bsz = max(floor(src_size / block), vec2(1.0));
+		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks
+		vec2 box = clamp(abs(dFdx(bp)) + abs(dFdy(bp)), vec2(1e-4), vec2(1.0));
+		vec2 t = bp - 0.5;
+		vec2 i = floor(t);
+		vec2 w = smoothstep(vec2(0.0), vec2(1.0), clamp((t - i - 0.5) / box + 0.5, 0.0, 1.0));
+		ivec2 q = ivec2(i);
+		ivec2 bmax = ivec2(bsz) - 1;
+		int b = int(block);
+		vec3 a = dec(texelFetch(TEXTURE, clamp(q, ivec2(0), bmax) * b, 0).rgb);
+		vec3 bb = dec(texelFetch(TEXTURE, clamp(q + ivec2(1, 0), ivec2(0), bmax) * b, 0).rgb);
+		vec3 c2 = dec(texelFetch(TEXTURE, clamp(q + ivec2(0, 1), ivec2(0), bmax) * b, 0).rgb);
+		vec3 d = dec(texelFetch(TEXTURE, clamp(q + ivec2(1, 1), ivec2(0), bmax) * b, 0).rgb);
+		COLOR = vec4(enc(mix(mix(a, bb, w.x), mix(c2, d, w.x), w.y)), 1.0);
 	} else {
-		vec2 pos = UV * src_size;  // in render pixels
+		vec2 pos = UV * src_size + pixel_offset;  // in render pixels
 		ivec2 sp = clampi(ivec2(floor(pos)));
 		vec3 c = texelFetch(TEXTURE, sp, 0).rgb;
 		vec4 here = texelFetch(info_tex, sp, 0);

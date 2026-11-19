@@ -34,7 +34,10 @@ void vertex() {
 	wpos = p;
 	tangent = normalize(vec2(-VERTEX.z, VERTEX.x));  // along the ring at this card
 	edge_v = smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.85, UV.y);
-	VERTEX = n64_rain.x > 0.01 ? p : cam - vec3(0.0, 1000.0, 0.0);
+	// (orthographic: a ring of sheets round the player would show as cards across the view -
+	// the streaks carry the rain alone there)
+	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
+	VERTEX = n64_rain.x > 0.01 && !ortho ? p : cam - vec3(0.0, 1000.0, 0.0);
 }
 
 float hash(float n) {

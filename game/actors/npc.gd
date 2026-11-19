@@ -58,6 +58,7 @@ func _ready() -> void:
 		body.add_child(_def.model.instantiate())
 	else:
 		body.add_child(_stand_in(_def.name_color if _def else Color(0.8, 0.7, 0.6)))
+		# (the stand-in: the player's model, animated by the same state names)
 		# Debug builds: name the stand-in so schedules can be followed in play.
 		if OS.is_debug_build() and _def:
 			var tag := Label3D.new()
@@ -68,6 +69,8 @@ func _ready() -> void:
 			tag.fixed_size = true
 			tag.pixel_size = 0.0012
 			tag.font_size = 22
+			tag.name = "NameTag"
+			tag.visible = Actor.show_debug  # (with the actor labels: F8)
 			tag.position.y = BODY_HEIGHT + 0.35
 			add_child(tag)
 	_build_machines()
@@ -86,27 +89,13 @@ func _ready() -> void:
 		facing = goal_facing
 
 
-## Capsule in the character's colour with a nose, until there's a model.
-static func _stand_in(color: Color) -> Node3D:
-	var root := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = BODY_RADIUS
-	mesh.height = BODY_HEIGHT
-	mesh.radial_segments = 8
-	mesh.rings = 2
-	mi.mesh = mesh
-	mi.position.y = BODY_HEIGHT * 0.5
-	mi.material_override = N64Materials.actor(color, null, N64Materials.Shine.NONE, 0.7, 1.0)
-	root.add_child(mi)
-	var nose := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.12, 0.2)
-	nose.mesh = box
-	nose.position = Vector3(0, BODY_HEIGHT * 0.8, -BODY_RADIUS)
-	nose.material_override = N64Materials.actor(color.darkened(0.4), null, N64Materials.Shine.NONE, 0.7, 1.0)
-	root.add_child(nose)
-	return root
+## Until a character has its own model: the player's model as a stand-in (animated by the
+## same state names - Idle / Walk / Run), so the town reads as people, not capsules.
+const STAND_IN := preload("res://characters/player_model.tscn")
+
+
+static func _stand_in(_color: Color) -> Node3D:
+	return STAND_IN.instantiate()
 
 
 func _build_machines() -> void:

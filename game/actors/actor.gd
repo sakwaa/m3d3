@@ -23,7 +23,7 @@ signal voided
 const ACTION := &"Action"
 
 ## Labels over actors (debug builds; F8 in the DebugHud toggles).
-static var show_debug := OS.is_debug_build()
+static var show_debug := false  # (debug HUD toggles it; off by default)
 
 @export var turn_speed := 12.0
 ## Print state changes to the console.
@@ -116,6 +116,10 @@ var cushion_landing := false
 var _lean := 0.0  # body lean (radians) and where it pivots, eased (_pose_body)
 var _lean_pivot := 0.8
 var _lean_shift := Vector3.ZERO
+## Pixel-art camera: a world offset that puts the drawn body exactly on the view's pixel grid
+## (CameraDirector sets it every frame; zero otherwise). Looks only - collision stays put.
+var view_snap := Vector3.ZERO
+var _body_pose_pos := Vector3.ZERO
 var _lean_roll := 0.0
 var _anim: AnimationPlayer
 var _label: Label3D
@@ -507,7 +511,14 @@ func _pose_body(delta: float, lean: Array) -> void:
 	var r := Basis.from_euler(Vector3(_lean, atan2(-facing.x, -facing.z), _lean_roll))
 	body.basis = r
 	var pivot := Vector3.UP * _lean_pivot
-	body.position = pivot - r * pivot + _lean_shift
+	_body_pose_pos = pivot - r * pivot + _lean_shift
+	apply_view_snap()
+
+
+## The posed body position plus view_snap (in the actor's space).
+func apply_view_snap() -> void:
+	if body:
+		body.position = _body_pose_pos + global_basis.inverse() * view_snap
 
 
 ## How far the hips are dipping from a soft landing right now (m; LandDip applies it):
@@ -743,6 +754,9 @@ func animation_loops(anim: StringName) -> bool:
 
 func _update_label() -> void:
 	_label.visible = show_debug
+	var tag := get_node_or_null(^"NameTag") as Node3D
+	if tag:
+		tag.visible = show_debug
 	if not show_debug:
 		return
 	var lines := PackedStringArray()

@@ -17,7 +17,8 @@ const DEFAULT_LINES := 720
 const UPSCALE_SETTING := "n64/render/edge_upscale"
 ## Round the render to a whole number of window pixels per line (target_lines the nearest).
 const INTEGER_SETTING := "n64/render/integer_scale"
-const VIDEO_OUT := "res://game/video_out.tres"
+## The video output preset (n64/render/video_out; the pixel-art branch: video_out_pixel.tres).
+var VIDEO_OUT: String = ProjectSettings.get_setting("n64/render/video_out", "res://game/video_out.tres")
 
 var _compositor: Compositor
 var _screen_tween: Tween
@@ -41,20 +42,29 @@ var _up_tex: Texture2DRD
 var _up_info: Texture2DRD
 var _up_mat: ShaderMaterial
 var _hud_layers: Array[CanvasLayer] = []
+var _up_bars: ColorRect
+## Pixel art: window pixels per pixel-art pixel (a whole number; 0 = not letterboxed). The
+## picture is exactly target_lines pixel-art lines on every screen: the largest whole multiple
+## that fits, centred, black bars round it (a 1834-line window: 5 x 360 = 1800, 17 each side).
+var _art_factor := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # (the pause backdrop follows the pause)
+	# Last in the frame: the screen layer takes this frame's picture slide (the pixel-art
+	# camera sets it in its _process) - a frame late, the picture jumped back and forth a
+	# pixel every time the snapped camera stepped.
+	process_priority = 1000
 	# (ScreenDistortion's global, in case project.godot lost it: listing the globals is
 	# editor-only, so check the setting)
 	if not ProjectSettings.has_setting("shader_globals/n64_distort"):
 		RenderingServer.global_shader_parameter_add(&"n64_distort", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 0, 0, 1))
-	get_window().size_changed.connect(_apply)
-	_apply()
 	var effect := load(VIDEO_OUT) as CompositorEffect if ResourceLoader.exists(VIDEO_OUT) else null
 	if effect:
 		_compositor = Compositor.new()
 		_compositor.compositor_effects = [effect]
+	get_window().size_changed.connect(_apply)
+	_apply()
 
 
 ## Majora's Mask style screen filters, blended over `seconds`: `grade` towards grey x `tint`
@@ -253,7 +263,10 @@ func video_hud(layer: CanvasLayer) -> void:
 
 func _route_hud() -> void:
 	var e := video_out()
-	var on := hud_through_video and e != null and e.enabled
+	# (not with the pixel-art stage: its screen layer reads one render pixel per block and
+	# slides the picture by the camera's sub-pixel remainder - the HUD lost half its pixels and
+	# wobbled as the camera glided; it draws sharp over the picture instead)
+	var on := hud_through_video and e != null and e.enabled and e.get(&"pixel_art") == null
 	if on and _hud_vp == null:
 		_hud_vp = SubViewport.new()
 		_hud_vp.name = "VideoHud"
@@ -321,7 +334,7 @@ func _apply() -> void:
 	if vp.msaa_3d == Viewport.MSAA_8X and RenderingServer.get_video_adapter_vendor().contains("Apple"):
 		vp.msaa_3d = Viewport.MSAA_4X
 		push_warning("RenderScale: MSAA 8x isn't supported on this GPU; using 4x.")
-	var lines := float(ProjectSettings.get_setting(SETTING, DEFAULT_LINES))
+	var lines := float(ProjectSettings.get_setting(SETTING, DEFAULT_LINES)) * float(pixel_resolve())
 	var height := float(get_window().size.y)
 	if lines <= 0.0 or height <= 0.0:
 		vp.scaling_3d_scale = 1.0
@@ -330,11 +343,57 @@ func _apply() -> void:
 	if bool(ProjectSettings.get_setting(INTEGER_SETTING, false)):
 		# A whole number of window pixels per rendered line (the nearest to the target): a
 		# fractional stretch spreads lines unevenly, and they crawl as the camera moves.
-		var factor := maxf(roundf(height / lines), 1.0)
-		vp.scaling_3d_scale = clampf(1.0 / factor, 0.1, 1.0)
+		# With the pixel-art stage, the whole number is window pixels per *pixel-art* pixel
+		# (resolve render pixels across): rounding the render lines instead (1834 / 540 -> 3,
+		# so 6 per pixel) drew 305 lines for a target of 270.
+		var resolve := float(pixel_resolve())
+		if resolve > 1.0:
+			# (exactly lines render rows: + a quarter so the engine's rounding can't drop one)
+			_art_factor = maxf(floorf(height / (lines / resolve)), 1.0)
+			vp.scaling_3d_scale = clampf((lines + 0.25) / height, 0.1, 1.0)
+		else:
+			_art_factor = 0.0
+			var factor := maxf(roundf(height / (lines / resolve)), 1.0)
+			vp.scaling_3d_scale = clampf(resolve / factor, 0.1, 1.0)
 	else:
+		_art_factor = 0.0
 		vp.scaling_3d_scale = clampf(lines / height, 0.1, 1.0)
 	_size_hud()
+
+
+## The screen layer's picture: the whole window, or (pixel art, letterboxed) the render at a
+## whole number of window pixels per pixel-art pixel, centred, the bars black.
+func _place_picture(screen: bool, f: float) -> void:
+	var boxed := screen and _art_factor > 0.0
+	_up_bars.visible = boxed
+	if not boxed:
+		if _up_rect.size != get_viewport().get_visible_rect().size or _up_rect.position != Vector2.ZERO:
+			_up_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return
+	var win := Vector2(get_window().size)
+	var shown := (_up_tex.get_size() * f).round()
+	var at := ((win - shown) * 0.5).floor()
+	var k := get_viewport().get_visible_rect().size / win  # (window px -> canvas units)
+	_up_rect.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_up_rect.position = at * k
+	_up_rect.size = shown * k
+
+
+## Window position -> where it shows on screen (identity unless letterboxed): for HUD marks
+## placed from Camera3D.unproject_position.
+func screen_point(p: Vector2) -> Vector2:
+	if _art_factor <= 0.0 or _up_rect == null or not _up_rect.visible:
+		return p
+	var vs := get_viewport().get_visible_rect().size
+	return _up_rect.position + p / vs * _up_rect.size
+
+
+## The pixel-art stage's coverage-majority resolve factor (render lines per pixel-art line;
+## 1 without the stage): target_lines counts pixel-art lines.
+func pixel_resolve() -> int:
+	var e := video_out()
+	var px = e.get(&"pixel_art") if e else null
+	return maxi(int(px.resolve), 1) if px else 1
 
 
 ## Shows N64VideoOut's upscaled picture over Godot's bilinear stretch (a full-window layer
@@ -348,7 +407,7 @@ func _show_upscale() -> void:
 		var height := float(get_window().size.y)
 		var up_on := bool(ProjectSettings.get_setting(UPSCALE_SETTING, false)) and vp.scaling_3d_scale < 0.999
 		var rows := maxi(roundi(height * vp.scaling_3d_scale), 1)
-		var f := height / float(rows) if up_on else 0.0
+		var f := (height / float(rows) if _art_factor <= 0.0 else _art_factor / float(pixel_resolve())) if up_on else 0.0
 		if not is_equal_approx(float(e.get(&"edge_upscale")), f):
 			e.set(&"edge_upscale", f)
 	# On screen (N64VideoOut.upscale_screen): the render-size picture + edge info, enlarged by
@@ -365,6 +424,11 @@ func _show_upscale() -> void:
 		_up_layer = CanvasLayer.new()
 		_up_layer.name = "EdgeUpscale"
 		_up_layer.layer = -128
+		_up_bars = ColorRect.new()
+		_up_bars.color = Color.BLACK
+		_up_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_up_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_up_layer.add_child(_up_bars)
 		_up_rect = TextureRect.new()
 		_up_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_up_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -382,14 +446,20 @@ func _show_upscale() -> void:
 		add_child(_up_layer)
 	if _up_tex.texture_rd_rid != rid:
 		_up_tex.texture_rd_rid = rid
+	_place_picture(screen, float(e.get(&"edge_upscale")))
 	if screen:
 		var info: RID = e.get(&"upscale_info_rid")
 		if _up_info.texture_rd_rid != info:
 			_up_info.texture_rd_rid = info
-		_up_mat.set_shader_parameter(&"mode", 1 if bool(e.get(&"upscale_edge_live")) else 0)
+		# (pixel art: the sharp anti-aliased block upscale)
+		var px_on: bool = e.get(&"pixel_art") != null and bool(ProjectSettings.get_setting("n64/pixel_art/sharp_filter", true))
+		var slide_mode := 3 if ProjectSettings.get_setting("n64/pixel_art/slide", "window") == "window" else 2
+		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on else (1 if bool(e.get(&"upscale_edge_live")) else 0))
+		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"src_size", Vector2(_up_tex.get_size()))
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
+		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

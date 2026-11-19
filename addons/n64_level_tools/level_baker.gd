@@ -88,7 +88,7 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 	var keyed := timed or hybrid
 	var stats := {
 		brushes = 0, source_tris = 0, culled_faces = 0, merged_faces = 0, degenerate_tris = 0,
-		baked_tris = 0, baked_verts = 0, surfaces = 0, collision_tris = 0, chunks = 0,
+		baked_tris = 0, baked_verts = 0, surfaces = 0, collision_tris = 0, chunks = 0, collision_by_kind = {}, drawn_by_kind = {},
 		simplified_from = simplified.get("before", 0), simplified_to = simplified.get("after", 0),
 		hidden_ground_faces = hidden.get("ground", 0), hidden_wall_faces = hidden.get("walls", 0),
 	}
@@ -106,8 +106,23 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 		var collide := brush.bake_mode != LevelBrush.BakeMode.VISUAL_ONLY
 		var ramp := collide and brush.uses_collision_ramp()
 		var surf := LevelSurfaces.brush_faces(data, brush) if collide else PackedInt32Array()
+		# The build's openings (optimize): a window collides as one box round it (it's never
+		# walked through; arrows and climbers still meet it), a door or passage only on its
+		# wide faces (its trim lies on a wall that collides already; the way through stays).
+		var no_collide := {}
+		var opening := brush.opening_spec() if optimize and simple_openings and collide and not ramp else null
+		if opening:
+			for f in brush.get_face_count():
+				if brush.window or _thin_face(brush, f):
+					no_collide[f] = true
 		_add_source(sources, polys, brush.vertices, brush.get_faces(), brush.transform,
-			brush, bi, visual, collide and not ramp, stats, brush.vertex_colors, timed, baked_light, hybrid, data.vertex_color_scale(), surf)
+			brush, bi, visual, collide and not ramp, stats, brush.vertex_colors, timed, baked_light, hybrid, data.vertex_color_scale(), surf,
+			0, no_collide)
+		if opening and brush.window and not brush.vertices.is_empty():
+			var box := _box_faces(brush.vertices)
+			_add_source(sources, polys, box.verts, box.faces, brush.transform, null, bi, false, true, stats,
+				PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), surf[0] if not surf.is_empty() else 0)
+			stats.window_boxes = stats.get("window_boxes", 0) + 1
 		if ramp:
 			# The ramp sounds like the steps' treads (the first face facing up).
 			var tread := 0
@@ -233,13 +248,21 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 					if not into.has(poly.surface):
 						into[poly.surface] = PackedVector3Array()
 					into[poly.surface].append(pts[i])
+					if into == collision:
+						# (collision by what it comes from, for the build report; the ground's
+						# is counted after its simplification)
+						var kind := _collision_kind(src.brush, n)
+						stats.collision_by_kind[kind] = stats.collision_by_kind.get(kind, 0.0) + 1.0 / 3.0
 			if poly.visual:
 				stats.baked_tris += 1
+				var vk := _collision_kind(src.brush, n)
+				stats.drawn_by_kind[vk] = stats.drawn_by_kind.get(vk, 0) + 1
 
 	for k in ground_collision:
 		var coarse := GroundCollision.simplify(ground_collision[k])
 		stats.ground_collision_from = stats.get("ground_collision_from", 0) + ground_collision[k].size() / 3
 		stats.ground_collision_to = stats.get("ground_collision_to", 0) + coarse.size() / 3
+		stats.collision_by_kind["ground"] = stats.collision_by_kind.get("ground", 0.0) + coarse.size() / 3
 		if not collision.has(k):
 			collision[k] = PackedVector3Array()
 		collision[k].append_array(coarse)
@@ -252,7 +275,7 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 		masks.append(ImageTexture.create_from_image(img) if PaintAtlas.mask_painted(img) else null)
 	var meshes := {}  # cell -> ArrayMesh
 	var materials := {}  # surface key -> Material (shared by every cell)
-	if not auto_lod():
+	if not no_stand_ins():
 		GroundLOD.add_far(ground, sources, data, lgrid.origin, lgrid.size, atlas.size, masks, keyed, surfaces, materials, stats)
 	# Distance bands: each surface's visibility range (metres; end 0 = no end). Surfaces with
 	# the same range in a cell share a mesh. Always-drawn ones stay in their own chunk mesh
@@ -438,6 +461,12 @@ static func auto_lod() -> bool:
 	return int(ProjectSettings.get_setting(LOD_MODE_SETTING, 0)) == 1
 
 
+## No hand-made stand-ins and no distance swaps: Automatic, or None (an orthographic camera,
+## as the pixel-art look has: no distance, so everything is drawn at full detail).
+static func no_stand_ins() -> bool:
+	return int(ProjectSettings.get_setting(LOD_MODE_SETTING, 0)) != 0
+
+
 ## `mesh` with Godot's automatic LOD levels (ImporterMesh.generate_lods, meshoptimizer)
 ## added to every surface; materials, surface names and metadata kept.
 static func with_auto_lods(mesh: ArrayMesh) -> ArrayMesh:
@@ -467,7 +496,7 @@ static func lod_cell() -> float:
 ## A LOD band's visibility range: the set distance plus the LOD cell's radius (the swap is
 ## measured to the cell's centre), so nothing within the distance shows its far version.
 static func lod_range(lod: int) -> Vector2:
-	if auto_lod():
+	if no_stand_ins():
 		return Vector2.ZERO
 	var r := lod_cell() * 0.7072
 	match lod:
@@ -519,7 +548,7 @@ static func _assign_cells(polys: Array[Dictionary]) -> Dictionary:
 static func _add_source(sources: Array[Dictionary], polys: Array[Dictionary], verts: PackedVector3Array,
 		faces: Array[PackedInt32Array], xf: Transform3D, brush: LevelBrush, brush_index: int, visual: bool,
 		collide: bool, stats: Dictionary, colors := PackedColorArray(), timed := false, baked_light := false, hybrid := false,
-		color_scale := 1.0, surfaces := PackedInt32Array(), fixed_surface := 0) -> void:
+		color_scale := 1.0, surfaces := PackedInt32Array(), fixed_surface := 0, no_collide := {}) -> void:
 	if not (visual or collide):
 		return
 	var mirrored := xf.basis.determinant() < 0.0
@@ -535,14 +564,16 @@ static func _add_source(sources: Array[Dictionary], polys: Array[Dictionary], ve
 		if brush and not brush.face_bake.is_empty():
 			visual = brush.face_visual(f)
 			collide = brush_collide and brush.face_collides(f)
-			if not (visual or collide):
-				continue
+		if no_collide.has(f):
+			collide = false
+		if not (visual or collide):
+			continue
 		# Far stand-ins are only seen, never walked on (the near faces collide).
 		var lod := brush.get_face_lod(f) if brush else LevelBrush.LOD_ALWAYS
 		if lod == LevelBrush.LOD_FAR or lod == LevelBrush.LOD_DETAIL_FAR:
 			collide = false
 			# Automatic LOD: no hand-made stand-ins (the near faces are drawn at every distance).
-			if not visual or auto_lod():
+			if not visual or no_stand_ins():
 				continue
 		var ids := faces[f].duplicate()
 		if mirrored:
@@ -616,6 +647,54 @@ static func _add_source(sources: Array[Dictionary], polys: Array[Dictionary], ve
 			key = ("mat:%d" % material.get_instance_id()) if material else ("tex:%d:%d:%d%s" % [texture, overlay, layer_set, ":cut" if cut else ""]),
 			texture = texture, overlay = overlay, layer_set = layer_set, cutout = cut, exact_uvs = exact_uvs, material = material, masked_face = masked, uv_tweak = tweak, uv_stretch = brush.get_face_uv_stretch(f) if brush else Vector2.ONE,
 			surface = surfaces[f] if f < surfaces.size() else fixed_surface})
+
+
+## The build's opening trim: faces narrower than this (metres) don't collide.
+const THIN_FACE := 0.15
+
+
+## What a collision polygon comes from (build report): ground, house, door / window, fence /
+## rope, prop, other (`brush` null: a ramp or a window's box - its opening).
+static func _collision_kind(brush: LevelBrush, n: Vector3) -> String:
+	if brush == null:
+		return "openings (boxes, ramps)"
+	if brush.opening_spec() != null:
+		return "doors / windows"
+	if brush.is_house():
+		return "houses"
+	if brush.is_fence() or brush.is_rope():
+		return "fences / ropes"
+	if brush.is_prop():
+		return "props"
+	return "ground" if n.normalized().y > 0.7 else "other"
+## Whether the build simplifies openings' collision (windows boxed, door trim out).
+static var simple_openings := true
+
+
+static func _thin_face(brush: LevelBrush, f: int) -> bool:
+	var r := brush.get_face_planar_rect(f)
+	return minf(r.size.x, r.size.y) < THIN_FACE
+
+
+## A box round `verts` (brush space): {verts, faces}, each face wound as a brush's are.
+static func _box_faces(verts: PackedVector3Array) -> Dictionary:
+	var box := AABB(verts[0], Vector3.ZERO)
+	for v in verts:
+		box = box.expand(v)
+	var c := []
+	for i in 8:
+		c.append(box.position + Vector3(box.size.x if i & 1 else 0.0, box.size.y if i & 2 else 0.0, box.size.z if i & 4 else 0.0))
+	var quads := [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
+	var faces: Array[PackedInt32Array] = []
+	var mid := box.get_center()
+	for q in quads:
+		var pts := PackedVector3Array([c[q[0]], c[q[1]], c[q[2]], c[q[3]]])
+		var f := PackedInt32Array(q)
+		# (outward as the brushes' faces are: their Newell normal points out)
+		if PolyUtil.newell_normal(pts).dot((pts[0] + pts[2]) * 0.5 - mid) < 0.0:
+			f.reverse()
+		faces.append(f)
+	return {verts = PackedVector3Array(c), faces = faces}
 
 
 ## Stair-textured polygons: coplanar ones of the same brush and texture form one flight

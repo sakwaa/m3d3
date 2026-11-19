@@ -39,7 +39,21 @@ func _process(_delta: float) -> void:
 		light_energy = sun[1]
 	# Weather (overcast, storm) dims the sun / moon.
 	light_energy *= GameState.weather_now.get("sun_strength", 1.0)
-	RenderingServer.global_shader_parameter_set(&"n64_world_tint", world)
+	PixelArt.world_tint = world
+	if PixelArt.active():
+		# (pixel art: the scene lit as at noon - live lights too - so tones and the palette
+		# match at every hour; the hour is the stage's single tint after its palette)
+		t = 0.5
+		rotation.x = -(t - 0.25) * TAU
+		if GameState.lighting_schedule:
+			var noon: Array = GameState.lighting_schedule.sun_at(12.0)
+			light_color = noon[0]
+			light_energy = noon[1]
+		else:
+			light_color = day_color
+			light_energy = day_energy
+	# (pixel art: the scene drawn at noon colour - the stage tints it once, after its palette)
+	RenderingServer.global_shader_parameter_set(&"n64_world_tint", Color.WHITE if PixelArt.active() else world)  # (the pixel-art stage's time of day; globals can't be read back at run time)
 
 
 var _lift_root: Node

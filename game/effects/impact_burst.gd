@@ -74,7 +74,8 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter(&"strength", 1.0 - fade)
 	# Face the camera round the long axis.
 	var cam := get_viewport().get_camera_3d()
-	var to_cam := (cam.global_position - global_position).normalized() if cam else Vector3.BACK
+	# (orthographic: everything looks along the view axis - the camera node sits at the player)
+	var to_cam := (cam.global_basis.z if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else (cam.global_position - global_position).normalized()) if cam else Vector3.BACK
 	var side := axis.cross(to_cam)
 	if side.length() < 0.01:
 		side = axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT)  # (seen end on)

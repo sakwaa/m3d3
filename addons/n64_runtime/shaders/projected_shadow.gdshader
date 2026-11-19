@@ -40,7 +40,10 @@ void fragment() {
 		discard;
 	}
 	vec3 n = normalize(cross(dFdx(world), dFdy(world)));
-	if (dot(n, CAMERA_POSITION_WORLD - world) < 0.0) {
+	// (towards the eye: orthographic - every pixel looks along the view axis; the camera node
+	// sits at the player, so `camera - point` flipped normals on surfaces nearer the eye)
+	vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : CAMERA_POSITION_WORLD - world;
+	if (dot(n, to_eye) < 0.0) {
 		n = -n;
 	}
 	float facing = smoothstep(0.0, normal_fade, dot(n, to_light));

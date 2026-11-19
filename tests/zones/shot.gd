@@ -120,6 +120,13 @@ func _ready() -> void:
 	cam.look_at(_vec(OS.get_environment("LOOK")))
 	cam.make_current()
 	GameState.set_time(float(OS.get_environment("HOUR")) if OS.get_environment("HOUR") != "" else 15.0)
+	if OS.get_environment("AUDIT_BAKED") != "":
+		# Shadow audit reference: the normal 3D look (no pixel-art stage, the hour's light),
+		# level surfaces grey under their baked light.
+		ProjectSettings.set_setting("n64/pixel_art/camera", false)
+		if RenderScale.video_out():
+			RenderScale.video_out().set(&"pixel_art", null)
+		RenderingServer.global_shader_parameter_set(&"n64_debug_baked", 1.0)
 	if OS.get_environment("WEATHER") != "":
 		GameState.set_weather(StringName(OS.get_environment("WEATHER")), 0.0)
 		# (soaked at once, as arriving in rain: DynamicSky only starts wet if it rained on arrival)

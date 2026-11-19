@@ -30,6 +30,16 @@ vec4 n64_dec4(vec4 c) {
 // Textures are expected to carry Godot-generated mipmaps (N64Texture adds them); use
 // filter_nearest_mipmap samplers.
 global uniform bool n64_three_point;
+// Flat colour (pixel-art mode): 0..1 share of a texel replaced by its texture's LOD average -
+// the smallest mip, as the RDP's combiner would take a PRIMITIVE colour sampled from the
+// texture - so surfaces read as flat colour shaded only by their lighting. Alpha stays the
+// full texture's (cut-outs keep their shapes). Shaders whose look is their texture (effects,
+// water) #define N64_NO_FLAT before including this file.
+global uniform float n64_flat_texture;
+// Texture detail kept over the flat colour: the texel's brightness against the average,
+// this much of it (0: flat; 1: the texture's full light / dark pattern in the flat colour's
+// hue) - colour from the flat shading, texture from the grey.
+global uniform float n64_flat_detail;
 // Mip choice shape (project setting): x = bias in levels (negative: sharper), y = how far
 // from the RDP's rule (0: the largest texel step) towards the footprint's area (1) - a cheap
 // anisotropy: a roof seen at a slant keeps the detail along it instead of dropping to the
@@ -344,8 +354,152 @@ vec4 n64_sample(sampler2D t, vec2 uv) {
 	return n64_sample_at_lod(t, uv, n64_lod(t, uv));
 }
 
+// Flat colour + a 2D pixel-art pattern from the texture: the hue is the texture's average
+// (flat shading); the texture's grey pattern, read nearest at the mip whose texels are about
+// a pixel-art pixel (n64_flat_lod_bias steps coarser), is cut into three crisp levels - a dark
+// line, plain, a light edge - and multiplied in (n64_flat_detail: how strong). Stable: the
+// texels are fixed to the surface and whole.
+global uniform float n64_flat_lod_bias;
+// Stepped light (pixel-art mode): baked shade's brightness snapped to this many steps (the
+// combiner's SHADE input quantised: a face is one or two flat tones, no gradients; 0 off).
+global uniform float n64_light_steps;
+// Debug: level surfaces drawn plain light grey under their baked light (shadow audits).
+global uniform float n64_debug_baked;
+// Pixel art: the level's baked light (and its shadows) replaced by a flat level (1: all of
+// it) - shading comes from the pixel stage's facet light instead.
+global uniform float n64_unbaked_light;
+const float n64_unbaked_level = 0.9;
+vec3 n64_step_light(vec3 s) {
+	if (n64_light_steps < 0.5) {
+		return s;
+	}
+	float l = max(max(s.r, s.g), s.b);
+	if (l <= 1e-4) {
+		return s;
+	}
+	// (steps in perceptual brightness, rounded: 0.25 / 0.5 / ... of full)
+	float g = pow(l, 1.0 / 2.2) * n64_light_steps;
+	float q = pow(max(floor(g + 0.5), 0.5) / n64_light_steps, 2.2);
+	return s * (q / l);
+}
+// Per-material pattern strength (texture detail in pixel-art mode): a shader that sets
+// N64_FLAT_PATTERN before including this file (a uniform - noisy ground textures 0, plain
+// flat colour) scales n64_flat_detail by it.
+#if !defined(N64_FLAT_PATTERN)
+#define N64_FLAT_PATTERN 1.0
+#endif
+// --- Sharp anti-aliased sampling (after t3ssel8r, "Crafting a Better Shader for Pixel Art
+// Upscaling"), as an RDP filter mode: the bilinear blend's fraction is remapped so it only
+// crosses a texel edge over the pixel's footprint there (`box`, in texels: the same per-pixel
+// texel step the RDP's LOD unit measures), weighted by a quadratic window (smoothstep). Whole-
+// number scales come out perfectly sharp; scaled, sub-pixel-shifted, rotated and perspective
+// texels keep their shape with only true edge pixels blended by their coverage - no crawl in
+// motion. The mip level comes from the ORIGINAL uv footprint (the remap would fool the
+// hardware's), `bias` levels coarser.
+
+// 1: sharp anti-aliased; 0: plain nearest (comparisons).
+global uniform float n64_sharp_filter;
+
+// The 4 texels (level `lvl`) around texel position `tx` and their sharp weights.
+void n64_sharp_taps(vec2 tx, vec2 box, ivec2 sz, out ivec2 q00, out vec2 w) {
+	vec2 t = tx - 0.5;
+	vec2 i = floor(t);
+	vec2 f = t - i;
+	w = n64_sharp_filter > 0.5 ? smoothstep(vec2(0.0), vec2(1.0), clamp((f - 0.5) / box + 0.5, 0.0, 1.0))
+		: step(vec2(0.5), f);  // (off: nearest - for comparisons)
+	q00 = ivec2(i);
+}
+
+ivec2 n64_wrap_texel(ivec2 q, ivec2 sz) {
+	return ivec2(((q % sz) + sz) % sz);
+}
+
+// The level for a pixel's footprint (texels at level 0 per pixel, bounding box) + bias.
+int n64_sharp_level(vec2 tx0, float bias, int levels) {
+	vec2 fw = abs(dFdx(tx0)) + abs(dFdy(tx0));
+	float lod = log2(max(max(fw.x, fw.y), 1e-6)) + bias;
+	return clamp(int(ceil(lod)), 0, max(levels, 0));
+}
+
+// Sharp sample (colour premultiplied by alpha while blending - straight-alpha cut-outs don't
+// pick up the undefined colour of transparent texels - then un-premultiplied).
+vec4 n64_sample_sharp(sampler2D t, vec2 uv, float bias) {
+	ivec2 top = textureSize(t, 0);
+	int levels = int(floor(log2(float(max(top.x, top.y)))));
+	vec2 tx0 = uv * vec2(top);
+	int lvl = n64_sharp_level(tx0, bias, levels);
+	ivec2 sz = max(top >> lvl, ivec2(1));
+	vec2 tx = uv * vec2(sz);
+	vec2 box = clamp(abs(dFdx(tx)) + abs(dFdy(tx)), vec2(1e-4), vec2(1.0));
+	ivec2 q;
+	vec2 w;
+	n64_sharp_taps(tx, box, sz, q, w);
+	vec4 a = texelFetch(t, n64_wrap_texel(q, sz), lvl);
+	vec4 b = texelFetch(t, n64_wrap_texel(q + ivec2(1, 0), sz), lvl);
+	vec4 c = texelFetch(t, n64_wrap_texel(q + ivec2(0, 1), sz), lvl);
+	vec4 d = texelFetch(t, n64_wrap_texel(q + ivec2(1, 1), sz), lvl);
+	a.rgb *= a.a; b.rgb *= b.a; c.rgb *= c.a; d.rgb *= d.a;
+	vec4 r = mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+	r.rgb /= max(r.a, 1e-4);
+	return r;
+}
+
+// The pixel-art pattern level of a texel: dark line / plain / light edge against `avg`.
+float n64_pattern_k(vec3 texel, vec3 avg) {
+	const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+	float r = dot(texel, LUM) / max(dot(avg, LUM), 1e-3);
+	return r < 0.82 ? 0.72 : (r > 1.2 ? 1.16 : 1.0);
+}
+
+vec4 n64_flat_uv(sampler2D t, vec2 uv, vec4 c) {
+#if !defined(N64_NO_FLAT)
+	if (n64_flat_texture > 0.0) {
+		ivec2 top = textureSize(t, 0);
+		int levels = int(floor(log2(float(max(top.x, top.y)))));
+		vec4 avg = texelFetch(t, ivec2(0), levels);
+		if (avg.a > 0.97) {
+			// The pattern: each texel's level first (dark / plain / light), then the four
+			// around the pixel blended with the sharp weights - quantise before filtering, so
+			// the pattern stays crisp and only its true edges blend.
+			int lvl = n64_sharp_level(uv * vec2(top), n64_flat_lod_bias, levels - 1);
+			ivec2 sz = max(top >> lvl, ivec2(1));
+			vec2 tx = uv * vec2(sz);
+			vec2 box = clamp(abs(dFdx(tx)) + abs(dFdy(tx)), vec2(1e-4), vec2(1.0));
+			ivec2 q;
+			vec2 w;
+			n64_sharp_taps(tx, box, sz, q, w);
+			float ka = n64_pattern_k(texelFetch(t, n64_wrap_texel(q, sz), lvl).rgb, avg.rgb);
+			float kb = n64_pattern_k(texelFetch(t, n64_wrap_texel(q + ivec2(1, 0), sz), lvl).rgb, avg.rgb);
+			float kc = n64_pattern_k(texelFetch(t, n64_wrap_texel(q + ivec2(0, 1), sz), lvl).rgb, avg.rgb);
+			float kd = n64_pattern_k(texelFetch(t, n64_wrap_texel(q + ivec2(1, 1), sz), lvl).rgb, avg.rgb);
+			float k = mix(mix(ka, kb, w.x), mix(kc, kd, w.x), w.y);
+			vec3 flat_c = avg.rgb * mix(1.0, k, n64_flat_detail * N64_FLAT_PATTERN);
+			c.rgb = mix(c.rgb, flat_c, n64_flat_texture);
+		} else {
+			// Cut-outs (leaves, grass, ferns): their own colours, sharp-sampled with
+			// premultiplied blending - shapes hold as the view turns, no dark fringes.
+			vec4 sh = n64_sample_sharp(t, uv, 0.0);
+			c = mix(c, sh, n64_flat_texture);
+		}
+	}
+#endif
+	return c;
+}
+
+vec4 n64_flat(sampler2D t, vec4 c) {
+#if !defined(N64_NO_FLAT)
+	if (n64_flat_texture > 0.0) {
+		vec4 avg = textureLod(t, vec2(0.5), 16.0);
+		if (avg.a > 0.97) {
+			c.rgb = mix(c.rgb, avg.rgb, n64_flat_texture);
+		}
+	}
+#endif
+	return c;
+}
+
 vec4 n64_texture(sampler2D t, vec2 uv) {
-	return n64_three_point ? n64_sample(t, uv) : texture(t, uv);
+	return n64_flat_uv(t, uv, n64_three_point ? n64_sample(t, uv) : texture(t, uv));
 }
 
 // --- Colour combiner tint ------------------------------------------------------------
@@ -397,7 +551,7 @@ vec4 n64_hex_tap(sampler2D t, vec2 uv, vec2 cell, float w, float mode, float lod
 
 // anti.x: 0 off, 1 random offset, 1..2 offset + rotation (amount = anti.x - 1),
 // 3 row shuffle. anti.y: hex size in repeats.
-vec4 n64_texture_tiled(sampler2D t, vec2 uv, vec2 anti) {
+vec4 n64_texture_tiled_raw(sampler2D t, vec2 uv, vec2 anti) {
 	if (anti.x < 0.5) {
 		return n64_texture(t, uv);
 	}
@@ -431,6 +585,10 @@ vec4 n64_texture_tiled(sampler2D t, vec2 uv, vec2 anti) {
 	return n64_hex_tap(t, uv, base + vec2(s, s), w.x, anti.x, lod, dx, dy)
 		+ n64_hex_tap(t, uv, base + vec2(s, 1.0 - s), w.y, anti.x, lod, dx, dy)
 		+ n64_hex_tap(t, uv, base + vec2(1.0 - s, s), w.z, anti.x, lod, dx, dy);
+}
+
+vec4 n64_texture_tiled(sampler2D t, vec2 uv, vec2 anti) {
+	return n64_flat_uv(t, uv, n64_texture_tiled_raw(t, uv, anti));
 }
 
 // --- Animated textures -----------------------------------------------------------------
@@ -474,7 +632,7 @@ vec2 n64_scroll_uv(vec4 flow, vec3 view_flow, vec3 view_pos, vec2 uv, float time
 // Flipbook: `flip` = (columns, rows, frames, frames per second); `uv` in texture repeats of
 // one frame. Frames are read inside their cell (kept a texel in from its edges so filtering
 // never reads the next frame); mip levels stop where a cell would be under 4 texels.
-vec4 n64_texture_frame(sampler2D t, vec2 uv, vec4 flip, float time) {
+vec4 n64_texture_frame_raw(sampler2D t, vec2 uv, vec4 flip, float time) {
 	vec2 grid = max(flip.xy, vec2(1.0));
 	float frame = mod(floor(time * flip.w), max(flip.z, 1.0));
 	vec2 cell = vec2(mod(frame, grid.x), floor(frame / grid.x));
@@ -488,6 +646,10 @@ vec4 n64_texture_frame(sampler2D t, vec2 uv, vec4 flip, float time) {
 	}
 	float lod = min(n64_lod_grad(t, dx, dy), max(log2(min(cell_px.x, cell_px.y)) - 2.0, 0.0));
 	return n64_sample_at_lod(t, u, lod);
+}
+
+vec4 n64_texture_frame(sampler2D t, vec2 uv, vec4 flip, float time) {
+	return n64_flat(t, n64_texture_frame_raw(t, uv, flip, time));
 }
 
 

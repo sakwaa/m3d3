@@ -5,6 +5,7 @@ shader_type spatial;
 // anti-aliased. Texture x colour (alpha from both), lit by the time of day's light, N64 fog.
 // `cloud` (CLD_SURF): softer - no shine, alpha fades towards grazing angles.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
 global uniform vec4 n64_ambient_light;

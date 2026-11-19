@@ -40,10 +40,16 @@ void n64_lod_dither(vec3 camera, mat4 model, vec2 frag) {
 // between them), are dithered out with the 4 x 4 Bayer pattern, as faded actors are.
 // n64_see_through: player chest (xyz), capsule radius (w; 0 = off).
 global uniform vec4 n64_see_through;
+// The eye to measure from instead of the camera (w 1): the pixel-art orthographic camera
+// sits at the player, its picture taken from far back along the view.
+global uniform vec4 n64_see_through_eye;
 
 void n64_see_through_dither(vec3 world, vec3 camera, vec2 frag) {
 	if (n64_see_through.w <= 0.0) {
 		return;
+	}
+	if (n64_see_through_eye.w > 0.5) {
+		camera = n64_see_through_eye.xyz;
 	}
 	float keep = smoothstep(0.3, 0.8, distance(world, camera));
 	vec3 seg = n64_see_through.xyz - camera;

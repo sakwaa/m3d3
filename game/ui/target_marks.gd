@@ -130,7 +130,7 @@ func _screen_pos() -> Vector2:
 	var mid := get_viewport_rect().size * 0.5
 	if cam == null or cam.is_position_behind(_anchor):
 		return mid
-	var p := cam.unproject_position(_anchor)
+	var p := RenderScale.screen_point(cam.unproject_position(_anchor))  # (letterboxed pixel art)
 	return mid + (p - mid) * clampf((500.0 - _r) / 420.0, 0.0, 1.0) if _fly else p
 
 
@@ -146,7 +146,7 @@ func _draw() -> void:
 		var at := _arrow_pos()
 		if not cam.is_position_behind(at):
 			var c := _arrow_t.color()
-			var p := cam.unproject_position(at)
+			var p := RenderScale.screen_point(cam.unproject_position(at))
 			var w := 6.0 * px * cos(deg_to_rad(_arrow_angle))  # spinning: seen edge-on twice a turn
 			var hgt := 9.0 * px
 			var pts := PackedVector2Array([p + Vector2(-w, -hgt), p + Vector2(w, -hgt), p])

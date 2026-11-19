@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_di
 // different ways (the combiner trick most N64 water used), small vertex waves, a water
 // sheen (environment map) that ripples with them, a sun / key-light glint and N64 fog.
 // Use on a subdivided plane (waves move vertices); texture tiles in world metres.
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_shine.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_combiner.gdshaderinc"

@@ -761,8 +761,9 @@ func _walkway() -> void:
 ## from the walkway up to the top of the back wall.
 func _carved_stairs() -> void:
 	var run := TERRACE_Z - 6.0
+	# (0.25 m risers - 0.5 m read as a climb, not stairs; the collision is a ramp under them)
 	var s := _shape(BrushShapes.Shape.STAIRS, Vector3(4.0, UP - P, run),
-		Transform3D(Basis(Vector3.UP, PI), Vector3(TERRACE_X - 2.5, P, TERRACE_Z - run * 0.5)), 40)
+		Transform3D(Basis(Vector3.UP, PI), Vector3(TERRACE_X - 2.5, P, TERRACE_Z - run * 0.5)), roundi((UP - P) / 0.25))
 	# (STAIRS' low end is at its +Z: turned round, it climbs north)
 	s.tag = &"carved_stairs"
 	_paint(s, T_CHURCH, T_CHURCH, Surface.Sound.STONE, Surface.Sound.STONE)

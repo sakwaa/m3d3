@@ -129,7 +129,10 @@ func _process(delta: float) -> void:
 	for o in omnis:
 		o[1] *= 1.0 - 0.75 * sun_weight
 	omnis.sort_custom(func(a, b): return a[1] > b[1])
-	picks.append_array(omnis.slice(0, max_shadows - picks.size()))
+	# (pixel art: the sun's only - torch shadows swing and stretch metres across the ground
+	# as the caster moves, reading as level shadows that shift with the player)
+	if not PixelArt.active():
+		picks.append_array(omnis.slice(0, max_shadows - picks.size()))
 
 	for i in _slots.size():
 		var slot: Dictionary = _slots[i]

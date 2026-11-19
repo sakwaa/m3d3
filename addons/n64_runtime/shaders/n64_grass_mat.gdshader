@@ -10,6 +10,7 @@ render_mode unshaded, cull_disabled, skip_vertex_transform;
 // carpet is a slab: where it's pressed, this pixel follows its view ray down into the slab to
 // the lowered grass (relief mapping, a few steps) and is drawn there, darker going in, and
 // writes that depth - legs in the dent show, projected shadows still land (opaque).
+#define N64_FLAT_PATTERN 0.0  // (grass carpet: flat colour in pixel-art mode)
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_wind.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
@@ -78,7 +79,7 @@ void fragment() {
 	vec3 hit = world_v;
 	float depth_in = 0.0;  // metres below the carpet's top where the ray met the grass
 	vec4 f0 = flat_top ? field_at(world_v.xz) : vec4(0.0);
-	vec3 dir = normalize(world_v - CAMERA_POSITION_WORLD);
+	vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(world_v - CAMERA_POSITION_WORLD);
 	// Seen low across the carpet the dent goes shallow (a grazing ray would cross metres of
 	// field: banded, and swimming as the camera turns); seen from above, full depth.
 	float depth = dent_depth * smoothstep(0.08, 0.35, -dir.y);
@@ -133,6 +134,7 @@ void fragment() {
 	// Mip level from the carpet's own UVs: the traced shift jumps where tracing starts, and
 	// its derivatives would pick blurrier levels there (a seam).
 	vec4 c = n64_three_point ? n64_sample_at_lod(tex, uv, n64_lod(tex, UV)) : textureGrad(tex, uv, duv_x, duv_y);
+	c = n64_flat_uv(tex, uv, c);
 	vec3 col = c.rgb * tint * shade;
 	// Broad variation across big lawns (two octaves, ~25 m and ~10 m): lighter, yellower
 	// patches and darker lusher ones, so a field doesn't read as one flat green.
@@ -144,7 +146,7 @@ void fragment() {
 	col *= 1.0 - dent_dark * d;
 	col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), 0.25 * clamp(f0.b, 0.0, 1.0));
 	// A gust passing: the blades bend over and show their lighter, yellower undersides.
-	float g = n64_gust(hit.xz) * n64_gust_show() * gust_shine;
+	float g = n64_gust(hit.xz) * n64_gust_show() * gust_shine * (1.0 - n64_flat_texture);  // (pixel art: no travelling sheen - with stepped tones it reads as shadows sliding over the grass)
 	col = mix(col, col * 1.35 + vec3(0.025, 0.03, 0.0), g / 0.3);
 	ALBEDO = col * n64_grass_light(key_light) * n64_weather_tint.rgb;
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);

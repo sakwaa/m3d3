@@ -4,6 +4,7 @@
 // camera-facing sprites only). Unshaded, but lit like the level per sprite: the time of
 // day's light (n64_ambient_light) plus baked lamp light where it is (the rain light grid,
 // shadowed), so dust doesn't glow at night. 3-point filtered, N64 fog.
+#define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_weather.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_rain_light.gdshaderinc"

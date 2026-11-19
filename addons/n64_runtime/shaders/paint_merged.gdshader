@@ -7,6 +7,9 @@ render_mode diffuse_lambert, specular_disabled, vertex_lighting;
 // 3-point filter and mip levels match paint_hybrid exactly. Per-material settings come from
 // a small table (params). Lighting, fog, LOD fade and weather as in paint_body.gdshaderinc
 // (Baked Vertex / Timed Dynamic, the N64_HYBRID path).
+// Pixel-art pattern strength for this material (noisy ground: 0 = flat colour).
+uniform float base_pattern = 1.0;
+#define N64_FLAT_PATTERN base_pattern
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_lod_fade.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_weather.gdshaderinc"
@@ -33,9 +36,9 @@ varying N64_SHADE vec3 key_light;
 varying flat float brush_code;
 // The baked light at this pixel (decoded from its display-value interpolation).
 #if N64_GAMMA_MIX
-#define KEY_LIGHT n64_dec(key_light)
+#define KEY_LIGHT mix(n64_dec(key_light), vec3(n64_unbaked_level), n64_unbaked_light)
 #else
-#define KEY_LIGHT key_light
+#define KEY_LIGHT mix(key_light, vec3(n64_unbaked_level), n64_unbaked_light)
 #endif
 varying N64_SHADE vec2 n64_fogv;
 varying N64_SHADE vec4 n64_colv;  // COLOR, affine
@@ -44,7 +47,7 @@ varying flat float mat_id;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
-vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
+vec3 n64_baked_shade_raw(vec3 shade, vec3 paint, vec3 light) {
 	vec3 s = mix(shade, pow(shade, vec3(2.2)), light_contrast);
 	if (light_floor <= 0.0) {
 		return s;
@@ -55,6 +58,10 @@ vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
 	vec3 fl = f * p * hue;
 	vec3 k = fl * 0.5;
 	return 0.5 * (s + fl + sqrt((s - fl) * (s - fl) + k * k));
+}
+
+vec3 n64_baked_shade(vec3 shade, vec3 paint, vec3 light) {
+	return n64_step_light(n64_baked_shade_raw(shade, paint, light));
 }
 
 void vertex() {
@@ -254,7 +261,7 @@ void fragment() {
 		c = n64_tint(c, p1.x, p1.yzw, p2.yzw, p3.xyz) * tint.rgb;
 	}
 	c = colour_adjust(c, texelFetch(params, ivec2(id, 6), 0), texelFetch(params, ivec2(id, 7), 0), texelFetch(params, ivec2(id, 8), 0), texelFetch(params, ivec2(id, 9), 0));
-	c = apply_variation(c, UV, var.xyz, var.w);
+	c = mix(apply_variation(c, UV, var.xyz, var.w), c, n64_flat_texture);  // (pixel art: no noise patches)
 	if (soft_ground > 0.0) {
 		vec3 fw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float fup = smoothstep(0.5, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
@@ -282,7 +289,7 @@ void fragment() {
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	vec3 light = KEY_LIGHT * (timed_bake ? vec3(1.0) : n64_world_tint.rgb);
 	ALBEDO = c * vc * n64_weather_tint.rgb;
-	EMISSION = c * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb * bake_strength;
+	EMISSION = (n64_debug_baked > 0.5 ? vec3(0.8) : c) * n64_baked_shade(vc * light, paint, light) * n64_weather_tint.rgb * bake_strength;
 	AO = clamp(1.0 - bake_strength, 0.0, 1.0);
 	N64_FOG_GAMMA;
 	N64_COVERAGE_BRUSH(brush_code);

@@ -23,6 +23,14 @@ const HISTORY := [&"history_a", &"history_b"]
 const GRADE_SHADER := preload("res://addons/n64_runtime/post/n64_video_grade.glsl")
 const FRAME_SHADER := preload("res://addons/n64_runtime/post/n64_video_frame.glsl")
 const SNAP := &"snapshot"
+## Pixel art: per-block colour, info and result (the pixel-art size).
+const PX_CONTEXT := &"n64_pixel_art"
+const PX_COL := &"px_col"
+const PX_INFO := &"px_info"
+const PX_OUT := &"px_out"
+const PX_NRM := &"px_nrm"
+const PX_EDGE := &"px_edge"
+const PX_HIST := [&"px_hc0", &"px_hi0", &"px_hc1", &"px_hi1"]
 const HUD_SHADER := preload("res://addons/n64_runtime/post/n64_video_hud.glsl")
 const UPSCALE_SHADER := preload("res://addons/n64_runtime/post/n64_video_upscale.glsl")
 const UPSCALE_SRC_SHADER := preload("res://addons/n64_runtime/post/n64_video_upscale_src.glsl")
@@ -31,6 +39,7 @@ const DOWN_SHADER := preload("res://addons/n64_runtime/post/n64_video_down.glsl"
 const COMBINE_SHADER := preload("res://addons/n64_runtime/post/n64_video_combine.glsl")
 const TAPE_SHADER := preload("res://addons/n64_runtime/post/n64_video_tape.glsl")
 const TAPE_PREP_SHADER := preload("res://addons/n64_runtime/post/n64_video_tape_prep.glsl")
+const PIXEL_SHADER := preload("res://addons/n64_runtime/post/n64_video_pixel.glsl")
 const BLUR_LEVELS := [&"blur_half", &"blur_quarter", &"blur_eighth", &"blur_rows"]
 ## Rows of the screen combiner's smallest BLUR (Tharo's 40 x 30).
 const BLUR_ROWS := 30
@@ -171,7 +180,26 @@ enum Warp { NONE, SPIN_ZOOM, RIPPLE }
 		tape = v
 		if tape and tape.uses_depth() and not access_resolved_depth:
 			access_resolved_depth = true  # (the lens reads depth; stays on once asked)
+@export_group("Pixel art")
+## 3D pixel art (PixelArt: outlines, lip highlights, tone bands) from the coverage tags;
+## right after the coverage resolve (which then skips its edge blend: crisp pixels).
+@export var pixel_art: PixelArt:
+	set(v):
+		pixel_art = v
+		if pixel_art and not access_resolved_depth:
+			access_resolved_depth = true  # (creases from the depth's normals)
+		if pixel_art:
+			needs_normal_roughness = true  # (exact normals for edges and facets)
 @export_group("")
+
+## Sub-pixel shift (render pixels) the screen layer applies to the picture: the pixel-snapped
+## orthographic camera's remainder (CameraDirector), so the view still glides smoothly.
+var pixel_offset := Vector2.ZERO
+## Debug: the pixel-art stage shows its block normals.
+var pixel_art_debug_normals := false
+## Debug: the pixel-art stage shows each block's winning surface (red: tag, green: depth,
+## blue: edge type before thinning).
+var pixel_art_debug_codes := false
 
 ## Screen looks: up to SLOTS looks blended by weight (RenderScale.set_looks keeps them).
 const SLOTS := 4
@@ -247,6 +275,12 @@ var _tape_shader: RID
 var _tape_pipe: RID
 var _tprep_shader: RID
 var _tprep_pipe: RID
+var _pixel_shader: RID
+var _pixel_pipe: RID
+var _px_ubo: RID
+var _px_hist := 0  # (which history pair is read this frame)
+var _px_prev_cam := Transform3D()
+var _px_prev_ok := false
 var _up_retired := []  # [rid, frames left]: replaced upscale textures, freed once nothing draws them
 
 
@@ -258,7 +292,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
+		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _pixel_shader, _px_ubo, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
 			if rid.is_valid():
 				_rd.free_rid(rid)
 
@@ -317,6 +351,9 @@ func _setup() -> void:
 	_tape_pipe = _rd.compute_pipeline_create(_tape_shader)
 	_tprep_shader = _rd.shader_create_from_spirv(TAPE_PREP_SHADER.get_spirv())
 	_tprep_pipe = _rd.compute_pipeline_create(_tprep_shader)
+	_pixel_shader = _rd.shader_create_from_spirv(PIXEL_SHADER.get_spirv())
+	_pixel_pipe = _rd.compute_pipeline_create(_pixel_shader)
+	_px_ubo = _rd.uniform_buffer_create(43 * 16)
 
 
 ## The looks to show, as [[ScreenLook, weight]] (weights already include each look's
@@ -428,10 +465,13 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	for i in SLOTS:
 		if _look_mode[i] > 0:
 			look_sum += _slot_weight[i]
+	if pixel_art != null:
+		look_sum = 0.0  # (pixel art: no screen looks over the palette - the hour is the stage's own tint)
 	var filters: bool = echo > 0.0 or grade > 0.0 or colour_vision != ColourVision.NORMAL or look_sum > 0.001 or value_steps > 1
-	var edges := edge_aa > 0.0 or edge_show or seam_dirt > 0.0 or dither_resolve or outline_code >= 0 or count_visible or edge_upscale > 1.0
+	var pixel := pixel_art != null and _pixel_pipe.is_valid()
+	var edges := pixel or edge_aa > 0.0 or edge_show or seam_dirt > 0.0 or dither_resolve or outline_code >= 0 or count_visible or edge_upscale > 1.0
 	var frame := _snap_request or (snapshot_show > 0.0 and _snap_ok)
-	var combine := _comb_count > 0 and _comb_pipe.is_valid()
+	var combine := _comb_count > 0 and _comb_pipe.is_valid() and pixel_art == null
 	var taping := tape != null and tape.strength > 0.0 and _tape_pipe.is_valid()
 	var hud_rd := RenderingServer.texture_get_rd_texture(hud_texture) if hud_texture.is_valid() else RID()
 	var hud := hud_rd.is_valid() and _rd.texture_is_valid(hud_rd)
@@ -468,7 +508,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		var k := 1.0 / maxf(look_sum, 1.0)
 		var ub := PackedFloat32Array()
 		for i in SLOTS:
-			ub.append_array([float(_look_mode[i]), _slot_weight[i] * k if _look_mode[i] > 0 else 0.0, float(_look_n[i]), _look_dither[i]])
+			ub.append_array([float(_look_mode[i]), _slot_weight[i] * k if _look_mode[i] > 0 and pixel_art == null else 0.0, float(_look_n[i]), _look_dither[i]])
 		_rd.buffer_update(_looks_ubo, 0, 64, ub.to_byte_array())
 	var video := color_16bit or horizontal_soft > 0.0 or composite_bleed > 0.0 or crt_gamma > 1.001 or vi_gamma
 	if edges and not buffers.has_texture(CONTEXT, TEMP2):
@@ -487,10 +527,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		1.0 if edge_show else 0.0, edge_crease, 1.0 if cov else 0.0]).to_byte_array()
 	var up := edge_upscale > 1.0 and cov
 	var oc := outline_color.srgb_to_linear()
-	var cp := PackedFloat32Array([size.x, size.y, 0.0 if up else edge_aa, 1.0 if edge_divot else 0.0,
+	var cp := PackedFloat32Array([size.x, size.y, 0.0 if up or pixel else edge_aa, 1.0 if edge_divot else 0.0,
 		1.0 if edge_show else 0.0, seam_dirt, float(seam_radius), 1.0 if dither_resolve else 0.0,
 		float(outline_code), outline_mix if outline_code >= 0 else 0.0, _seam_near_raw(render_data), 1.0 if seam_objects_only else 0.0,
-		oc.r, oc.g, oc.b, 1.0 - outline_flat, 1.0 if count_visible else 0.0, 1.0 if up else 0.0, seam_metres, float(seam_debug),
+		oc.r, oc.g, oc.b, 1.0 - outline_flat, 1.0 if count_visible else 0.0, 1.0 if up or pixel else 0.0, seam_metres, float(seam_debug),
 		] + _proj_params(render_data) + [seam_level_metres, seam_gain, seam_level_gain, 0.0]).to_byte_array()
 	if cov and count_visible:
 		# Last frame's counts, copied aside and read back asynchronously (buffer_get_data
@@ -521,6 +561,8 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 					_seam(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true),
 						buffers.get_texture_slice(CONTEXT, SEAM_FRONT, view, 0, 1, 1), ao, size, render_data)
 				_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
+				if pixel:
+					_pixel(buffers, view, color, info_to, size, render_data, groups)
 			else:
 				_edge(color, t2, buffers.get_depth_layer(view, false), e, groups)
 				_pass(_soft_shader, _soft_pipe, t2, color, copy, groups)
@@ -639,6 +681,101 @@ func _combine_with(buffers: RenderSceneBuffersRD, view: int, color: RID, size: V
 	_rd.compute_list_set_push_constant(list, params, params.size())
 	_rd.compute_list_dispatch(list, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
 	_rd.compute_list_end()
+
+
+## 3D pixel art (n64_video_pixel.glsl): the colour copied aside, then outlines / highlights /
+## tones from the copy and the coverage info, back into the colour.
+func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, size: Vector2i, render_data: RenderData, groups: Vector3i) -> void:
+	var f := maxi(pixel_art.resolve, 1)
+	var bs := (size + Vector2i(f - 1, f - 1)) / f
+	if not buffers.has_texture(PX_CONTEXT, PX_COL) or buffers.get_texture_format(PX_CONTEXT, PX_COL).width != bs.x \
+			or buffers.get_texture_format(PX_CONTEXT, PX_COL).height != bs.y:
+		if buffers.has_texture(PX_CONTEXT, PX_COL):
+			buffers.clear_context(PX_CONTEXT)  # (the resolve factor changed)
+		_px_prev_ok = false  # (new textures: no history yet)
+		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE] + PX_HIST:
+			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+			buffers.create_texture(PX_CONTEXT, name, fmt, RenderingDevice.TEXTURE_USAGE_STORAGE_BIT,
+				RenderingDevice.TEXTURE_SAMPLES_1, bs, 1, 1, true, false)
+	var pr := render_data.get_render_scene_data().get_cam_projection()
+	var ortho := 1.0 if is_equal_approx(pr.w.w, 1.0) else 0.0
+	var depth_rid := buffers.get_depth_layer(view, false) if access_resolved_depth else RID()
+	var has_depth := depth_rid.is_valid()
+	var cam := render_data.get_render_scene_data().get_cam_transform()
+	var lv := pixel_art.light_view.normalized() if pixel_art.light_in_view else (cam.basis.inverse() * pixel_art.light_world()).normalized()
+	_rd.buffer_update(_px_ubo, 0, 43 * 16, pixel_art.ubo(lv, has_depth, (cam.basis.inverse() * Vector3.UP).normalized()).to_byte_array())
+	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
+		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]
+	var us := []
+	for i in ids.size():
+		var u := RDUniform.new()
+		u.binding = i
+		if i == 2:
+			u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+			u.add_id(_depth_sampler)
+			u.add_id(depth_rid if has_depth else _dummy)
+		else:
+			u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+			u.add_id(ids[i])
+		us.append(u)
+	var ub := RDUniform.new()
+	ub.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
+	ub.binding = 6
+	ub.add_id(_px_ubo)
+	us.append(ub)
+	# Exact normals (the engine's pre-pass normal buffer, resolved), and the block normal /
+	# edge textures.
+	var nrm_rid := RID()
+	if buffers.has_texture(&"forward_clustered", &"normal_roughness"):
+		nrm_rid = buffers.get_texture_slice(&"forward_clustered", &"normal_roughness", view, 0, 1, 1)
+	var has_nrm := nrm_rid.is_valid()
+	var un := RDUniform.new()
+	un.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	un.binding = 11
+	un.add_id(_depth_sampler)
+	un.add_id(nrm_rid if has_nrm else _dummy)
+	us.append(un)
+	for i in 2:
+		var u := RDUniform.new()
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		u.binding = 12 + i
+		u.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_NRM if i == 0 else PX_EDGE, view, 0, 1, 1))
+		us.append(u)
+	# History: read pair _px_hist, write the other.
+	var hr := _px_hist
+	var hw := 1 - _px_hist
+	for i in 4:
+		var u := RDUniform.new()
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		u.binding = 7 + i
+		var pair := hr if i < 2 else hw
+		u.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_HIST[pair * 2 + (i % 2)], view, 0, 1, 1))
+		us.append(u)
+	# Where this frame's blocks were last frame: the camera moves in whole blocks (snapped).
+	var cam_x := render_data.get_render_scene_data().get_cam_transform()
+	var blk := (2.0 / absf(pr.y.y)) / float(bs.y)  # (metres per block: ortho height / blocks)
+	var tmp := Vector4(0, 0, 0, 0)
+	if _px_prev_ok and ortho > 0.5 and cam_x.basis.is_equal_approx(_px_prev_cam.basis):
+		var dv := cam_x.origin - _px_prev_cam.origin
+		var sx := dv.dot(cam_x.basis.x) / blk
+		var sy := -dv.dot(cam_x.basis.y) / blk
+		var sz := -dv.dot(cam_x.basis.z)  # (forward: distances shrink by this)
+		tmp = Vector4(sx, sy, sz, 1.0 if absf(sx) < 64.0 and absf(sy) < 64.0 else 0.0)
+	_px_prev_cam = cam_x
+	_px_prev_ok = true
+	_px_hist = hw
+	var set := UniformSetCacheRD.get_cache(_pixel_shader, 0, us)
+	var bgroups := Vector3i(ceili(bs.x / 8.0), ceili(bs.y / 8.0), 1)
+	for stage in 5:
+		var params := PackedFloat32Array([size.x, size.y, float(stage), ortho, absf(pr.x.x), absf(pr.y.y), pr.z.z, pr.w.z,
+			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0]).to_byte_array()
+		var g := groups if stage == 4 else bgroups
+		var list := _rd.compute_list_begin()
+		_rd.compute_list_bind_compute_pipeline(list, _pixel_pipe)
+		_rd.compute_list_bind_uniform_set(list, set, 0)
+		_rd.compute_list_set_push_constant(list, params, params.size())
+		_rd.compute_list_dispatch(list, g.x, g.y, 1)
+		_rd.compute_list_end()
 
 
 ## The video tape (n64_video_tape.glsl): the picture copied aside, then read back through the

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://vltql4058ckd"
+path="res://.godot/imported/n64_video_pixel.glsl-6f2d764202c8f2e658f06272094c66ab.res"
+
+[deps]
+
+source_file="res://addons/n64_runtime/post/n64_video_pixel.glsl"
+dest_files=["res://.godot/imported/n64_video_pixel.glsl-6f2d764202c8f2e658f06272094c66ab.res"]
+
+[params]
+

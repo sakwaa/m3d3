@@ -100,7 +100,7 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex(world);
 	key_light = n64_grass_key_light(n64_grass_unpack(INSTANCE_CUSTOM.x), n64_grass_unpack(INSTANCE_CUSTOM.y),
 		n64_grass_unpack(INSTANCE_CUSTOM.z), n64_grass_unpack(INSTANCE_CUSTOM.w));
-	tint = COLOR.rgb * (1.0 + gust_shine * g * n64_gust_show() * (0.4 + 0.6 * tip));
+	tint = COLOR.rgb * (1.0 + gust_shine * g * n64_gust_show() * (0.4 + 0.6 * tip) * (1.0 - n64_flat_texture));
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	N64_SNAP_VIEW;

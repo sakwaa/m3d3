@@ -112,6 +112,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_set_global(WEATHER_PARAM, Color.WHITE)
+	PixelArt.weather_tint = Color.WHITE
 	_set_global(RAIN_PARAM, Vector4.ZERO)
 	_set_global(WET_PARAM, 0.0)
 
@@ -136,6 +137,7 @@ func _process(delta: float) -> void:
 
 	var sun := get_parent().get_node_or_null(^"Sun") as Node3D
 	var dir := LightingSchedule.sun_direction(hour, sun.rotation.y if sun else 0.0)
+	PixelArt.sun = dir  # (the pixel-art stage's facet light and crease highlights)
 	var t := fposmod(hour, 24.0) / 24.0
 	var day := sin((t - 0.25) * TAU) >= 0.0
 
@@ -201,12 +203,18 @@ func _process(delta: float) -> void:
 		# (OoT: full strength most of the day - cos(time - noon) x 12, capped at 1 - fading only
 		# as the sun nears the horizon; glare tint by cos(time - noon))
 		var noon := cos((t - 0.5) * TAU)
-		_flare.set_sun(dir, (clampf(noon * 12.0, 0.0, 1.0) * smoothstep(0.0, 0.05, dir.y) * clear) if lens_flare and day else 0.0,
+		_flare.set_sun(dir, (clampf(noon * 12.0, 0.0, 1.0) * smoothstep(0.0, 0.05, dir.y) * clear) if lens_flare and day and not PixelArt.active() else 0.0,
 			Color.WHITE, clampf(noon, 0.0, 1.0))
 	_mat.set_shader_parameter(&"dither", dither)
 
 	var env := environment
 	var ambient: Color = w.zenith.lerp(w.horizon, 0.5)
+	if PixelArt.active() and _table:
+		# (pixel art: noon's ambient - the stage tints by the hour after its palette)
+		var noon_preset := _table.find(preview_weather if Engine.is_editor_hint() else GameState.weather)
+		if noon_preset:
+			var nw := WeatherTable.sample(noon_preset, _schedule, 12.0)
+			ambient = nw.zenith.lerp(nw.horizon, 0.5)
 	env.ambient_light_color = ambient.lerp(Color.WHITE, _flash * 0.5)
 	env.ambient_light_energy = 0.6
 	# Actors stay readable against the baked level: a floor of their own colour (most at
@@ -218,7 +226,8 @@ func _process(delta: float) -> void:
 
 	# Preset tints are on-screen colours; the shader multiplies linear light.
 	var tint: Color = w.world_tint.srgb_to_linear()
-	_set_global(WEATHER_PARAM, tint.lerp(Color(1.4, 1.4, 1.5), _flash * 0.5))
+	PixelArt.weather_tint = tint
+	_set_global(WEATHER_PARAM, (Color.WHITE if PixelArt.active() else tint).lerp(Color(1.4, 1.4, 1.5), _flash * 0.5))  # (the pixel-art stage's time of day: not the lightning flash)
 	_update_rain(delta, float(w.get("rain", 0.0)))
 	_update_wind(float(w.get("wind", 1.0)), float(w.get("gusts", 0.5)))
 

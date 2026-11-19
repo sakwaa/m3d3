@@ -26,6 +26,9 @@ uniform float drops = 2.5;
 uniform vec2 drop_fill = vec2(0.4, 0.75);
 // Tint on the light the rain catches (n64_rain_light.gdshaderinc), and its opacity when lit.
 uniform vec4 rain_color : source_color = vec4(0.95, 0.97, 1.0, 0.55);
+// Pixel-art mode: a pixel-art pixel's size (metres, 0 off) - streaks as thin as the eaves'
+// drips, the view's axis as their facing (orthographic).
+global uniform float n64_pixel_metres;
 
 varying float alpha;
 varying vec4 lit;
@@ -47,8 +50,10 @@ void vertex() {
 	bottom.y = max(bottom.y, cover);
 	vec3 p = mix(top, bottom, UV.y);
 	float d = distance(p, cam);
-	vec3 side = normalize(cross(dir, normalize(cam - p)));
-	p += side * max(streak_width, d * pixel_angle) * (UV.x * 2.0 - 1.0);
+	vec3 to_eye = n64_pixel_metres > 0.0 ? INV_VIEW_MATRIX[2].xyz : normalize(cam - p);  // (orthographic: the view's axis)
+	vec3 side = normalize(cross(dir, to_eye));
+	float width = n64_pixel_metres > 0.0 ? n64_pixel_metres * 0.3 : max(streak_width, d * pixel_angle);  // (pixel art: about the eaves drips' width - a thin line)
+	p += side * width * (UV.x * 2.0 - 1.0);
 	bool shown = CUSTOM0.w < n64_rain.x && top.y > cover;
 	alpha = shown ? (1.0 - smoothstep(box.x * fade_from, box.x * 0.5, d)) * smoothstep(0.4, 1.5, d) : 0.0;
 	seed = fract(CUSTOM0.x * 13.7 + CUSTOM0.z * 7.3);
@@ -68,5 +73,5 @@ void fragment() {
 	// Soft across, like the drips' streams.
 	float thin = 1.0 - smoothstep(0.3, 0.5, abs(UV.x - 0.5));
 	ALBEDO = rain_color.rgb * lit.rgb;
-	ALPHA = rain_color.a * lit.w * alpha * drop * thin;
+	ALPHA = n64_pixel_metres > 0.0 ? min(rain_color.a * lit.w * alpha * drop, 0.7) : rain_color.a * lit.w * alpha * drop * thin;  // (pixel art: solid streaks)
 }
