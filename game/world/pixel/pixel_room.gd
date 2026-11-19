@@ -33,6 +33,7 @@ var _sun := Vector3.ZERO  # the sun the light was baked for
 var _baking := -1  # WorkerThreadPool task (sun following)
 var _bake_result: Dictionary
 var _bake_sun := Vector3.ZERO
+var _grass_count := 0
 
 
 static func attach(level: LevelRoot) -> PixelRoom:
@@ -49,6 +50,7 @@ func build() -> void:
 	for c in get_children():
 		c.queue_free()
 	_materials.clear()
+	_grass_count = 0
 	var data := root.data
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
@@ -105,8 +107,8 @@ func build() -> void:
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
 	_publish()
-	print("PixelRoom '%s': %d brushes, %d triangles, light %dx%d baked in %d ms" % [root.name, shapes.size(),
-		_all.size() / 3, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
+	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d baked in %d ms" % [root.name, shapes.size(),
+		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(), Time.get_ticks_msec() - t0])
 
 
 func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3, data: LevelData) -> Dictionary:
@@ -180,7 +182,7 @@ func _add_mesh(n: String, tris: PackedVector3Array, mat: Material) -> MeshInstan
 	return mi
 
 
-## Grass blades over the brush's grass faces: its upward faces (a grass image: all of them;
+## Grass tufts over the brush's grass faces: its upward faces (a grass image: all of them;
 ## a cap: those of the top) - scattered by area at pixel_grass_density, none where something
 ## stands on them (the room's height map is higher there). One MultiMesh per brush.
 func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: float, cap_img: Texture2D, index: int) -> void:
@@ -248,7 +250,10 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var hgt := data.pixel_grass_height
 	for i in roots.size():
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, roots[i]))
-		mm.set_instance_custom_data(i, Color(hgt * rng.randf_range(0.55, 1.25), CELL * rng.randf_range(1.6, 2.4), 1.0 if lifted[i] else 0.0, 0.0))
+		# (a tuft: 6-9 blades, each ~2 texels wide)
+		var nb := rng.randi_range(6, 9)
+		mm.set_instance_custom_data(i, Color(hgt * rng.randf_range(0.7, 1.2), CELL * 2.0 * nb * rng.randf_range(0.9, 1.15),
+			1.0 if lifted[i] else 0.0, float(nb)))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"ground_tex", img)
@@ -265,6 +270,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+	_grass_count += roots.size()
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image

@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
-// Pixel-art grass (PixelRoom): small blade cards scattered over a room's grass, each turned
-// to face the camera round its own upright axis, cut to a tapered blade. A blade is coloured
+// Pixel-art grass (PixelRoom): tuft cards scattered over a room's grass (a few hundred a
+// room), each turned to face the camera round its own upright axis and cut into a clump of
+// tapered blades of varied height (INSTANCE_CUSTOM.a: blades in the tuft). A blade is coloured
 // and lit as the ground at its root (the room's grass image there, the up-facing light, the
 // floor's baked sun and ambient occlusion), lighter towards the tip - so the grass grows out
 // of the ground's own colours instead of sitting on it. Wind sways the tips in whole
@@ -13,7 +14,7 @@ uniform sampler2D ground_tex : source_color, filter_nearest, repeat_enable;
 uniform vec3 ground_tint : source_color = vec3(1.0);
 uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);  // (capped tops' lift: matches pixel_surface)
 uniform float texel = 0.0416667;
-uniform float tip_light = 0.28;
+uniform float tip_light = 0.45;
 uniform vec4 wind = vec4(0.7, 0.4, 1.6, 0.12);  // x, z direction, speed, sway (metres at the tip)
 uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
@@ -35,12 +36,16 @@ varying vec3 root;      // the blade's root (world)
 varying float along;    // 0 root .. 1 tip
 varying float across;   // -1 .. 1 across the blade
 varying float lift;     // 1 on a capped top, else 0 (INSTANCE_CUSTOM.b)
+varying float blades;   // blades in the tuft
+varying float seed;
 
 void vertex() {
 	root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	along = UV.y;
 	across = UV.x * 2.0 - 1.0;
 	lift = INSTANCE_CUSTOM.b;
+	blades = max(INSTANCE_CUSTOM.a, 1.0);
+	seed = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	float h = INSTANCE_CUSTOM.r;   // height (m)
 	float w = INSTANCE_CUSTOM.g;   // width (m)
 	// face the camera round the upright: the card's x along the camera's right (flattened)
@@ -65,8 +70,19 @@ void vertex() {
 }
 
 void fragment() {
-	// tapered blade: full width at the root, a point at the tip
-	if (abs(across) > 1.0 - along * 0.95) {
+	// the tuft: `blades` tapered blades side by side, each its own height (the outer ones
+	// shorter), leaning a little outward
+	float u = (across * 0.5 + 0.5) * blades;
+	float bi = floor(u);
+	float r = fract(sin((bi + 1.0) * 91.3 + seed * 47.0) * 4375.85);
+	float centre = 1.0 - abs(bi + 0.5 - blades * 0.5) / (blades * 0.5);
+	float bh = mix(0.55, 1.0, r) * mix(0.7, 1.0, centre);
+	if (along > bh) {
+		discard;
+	}
+	float lean = (bi + 0.5 - blades * 0.5) / blades * 0.6 * (along / bh);
+	float x = fract(u) - 0.5 - lean;
+	if (abs(x) > 0.5 * (1.0 - along / bh)) {
 		discard;
 	}
 	// the ground's colour at the root (the same texel the floor shows there)
@@ -74,7 +90,7 @@ void fragment() {
 	ivec2 sz = textureSize(ground_tex, 0);
 	vec3 col = texelFetch(ground_tex, ivec2(int(mod(tx.x, float(sz.x))), int(mod(-tx.y - 1.0, float(sz.y)))), 0).rgb * ground_tint;
 	col *= mix(vec3(1.0), top_tint, lift);
-	col *= 1.0 + tip_light * along * along;
+	col *= 1.0 + tip_light * along * along * (0.6 + 0.8 * r);
 	// the floor's light at the root (baked), as the floor itself is lit
 	float sh = 1.0;
 	float ao = 1.0;
