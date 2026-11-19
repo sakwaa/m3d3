@@ -44,6 +44,12 @@ enum BakeMode { VISUAL_AND_COLLISION, VISUAL_ONLY, COLLISION_ONLY }
 	set(value):
 		material = value
 		emit_changed()
+## Pixel-art rooms (LevelData.pixel_mode): how this brush draws there - image or pattern,
+## tint, moss, grass cap, rough faces. None: plain stone.
+@export var pixel: PixelSurface:
+	set(value):
+		pixel = value
+		emit_changed()
 ## Optional id so other nodes can find this brush (e.g. a Passage's floor).
 @export var tag: StringName
 ## Fence brush (style set): its geometry is generated from these (FenceBuilder, by the

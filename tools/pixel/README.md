@@ -15,3 +15,5 @@ Offline helpers for the textureless pixel-art look (surface prototype:
 - `native_grid.py` - measures a screenshot's game-pixel block size and phase.
 
 Run the Python tools with `tools/anim_ref/.venv-pose/bin/python -I` (numpy + Pillow).
+- `install_library.py converted_dir` - copies the converted images into the pixel library
+  (`game/pixel/textures/<folder>/<name>.png`; `PixelSurface.image` = "folder/name").

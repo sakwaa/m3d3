@@ -112,6 +112,9 @@ func _ready() -> void:
 	_sync_windows()
 	_sync_props()
 	_sync_ropes()
+	if data.pixel_mode and not Engine.is_editor_hint():
+		# (a pixel-art room: its brushes redrawn by PixelRoom, light baked once)
+		load("res://game/world/pixel/pixel_room.gd").attach.call_deferred(self)
 
 
 static func set_debug_view(enabled: bool, tree: SceneTree) -> void:

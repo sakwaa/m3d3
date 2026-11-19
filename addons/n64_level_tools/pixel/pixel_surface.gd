@@ -1,0 +1,52 @@
+@tool
+class_name PixelSurface
+extends Resource
+## How a brush draws in a pixel-art room (LevelData.pixel_mode; PixelRoom): a converted
+## pixel image from the library (game/pixel/textures/<folder>/<name>.png, made by
+## tools/pixel from the N64 textures) or a procedural pattern, tinted, with moss, a grass
+## cap and rough (displaced) faces. Brushes without one draw plain stone.
+
+enum Pattern { NONE, BRICK, PLANKS, SHINGLES, COBBLES, SPECKLE, STONE }
+
+const LIBRARY := "res://game/pixel/textures"
+
+## Library image, "folder/name" (e.g. "brick/brick_2"); empty: the pattern on `color`.
+@export var image := "":
+	set(v):
+		image = v
+		emit_changed()
+## Multiplies the image (or is the pattern's colour).
+@export var color := Color.WHITE:
+	set(v):
+		color = v
+		emit_changed()
+@export var pattern := Pattern.NONE:
+	set(v):
+		pattern = v
+		emit_changed()
+## Moss amount (0 none .. 1 heavy): near the ground and on upward faces, dithered edges.
+@export_range(0.0, 1.0, 0.05) var moss := 0.0:
+	set(v):
+		moss = v
+		emit_changed()
+## Grass cap: every upward face takes the room's cap image, and a ragged lip spills down the
+## sides from the brush's top.
+@export var cap := false:
+	set(v):
+		cap = v
+		emit_changed()
+## Rough faces (metres): subdivided and pushed by noise - broken rock, crumbling ledges. The
+## brush's base stays put.
+@export_range(0.0, 0.3, 0.01, "suffix:m") var rough := 0.0:
+	set(v):
+		rough = v
+		emit_changed()
+
+
+static func image_path(id: String) -> String:
+	return LIBRARY.path_join(id + ".png") if id != "" else ""
+
+
+static func load_image(id: String) -> Texture2D:
+	var p := image_path(id)
+	return load(p) as Texture2D if p != "" and ResourceLoader.exists(p) else null

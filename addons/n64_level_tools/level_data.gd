@@ -243,6 +243,27 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(2.0, 64.0) var mask_density := 16.0
 @export_group("")
 
+@export_group("Pixel art")
+## Draw this level as a pixel-art room (PixelRoom, at runtime): each brush with its
+## PixelSurface (image / pattern, moss, cap, rough), the room's own light baked once (blurred
+## sun shadows, ambient occlusion, a two-layer height map so overhangs stay open beneath),
+## the room's palette on the pixel stage. Collision stays the build's.
+@export var pixel_mode := false
+## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
+@export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
+## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).
+@export_range(0.0, 2.0, 0.05, "suffix:m") var pixel_shadow_blur := 0.6
+@export_range(1.0, 3.0, 0.05) var pixel_shadow_expand := 1.6
+@export_range(0.0, 1.0, 0.05) var pixel_shadow_strength := 1.0
+@export_range(0.0, 1.0, 0.05) var pixel_ao := 0.8
+## Grass caps' and moss's images (library ids, PixelSurface.image).
+@export var pixel_cap_image := "grass/157_green_grass"
+@export var pixel_moss_image := "grass/moss_patch"
+## The room's palette on the pixel stage (tools/pixel/make_palette.py from its renders);
+## none: the stage's own.
+@export var pixel_palette: Texture2D
+@export_group("")
+
 @export_group("Lighting")
 @export var lighting_mode := LightingMode.BAKED_TIMED_DYNAMIC:
 	set(value):
