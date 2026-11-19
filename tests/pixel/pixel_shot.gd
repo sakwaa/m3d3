@@ -39,6 +39,14 @@ func _ready() -> void:
 			if lr is LevelRoot:
 				lr.set(&"data", ResourceLoader.load(OS.get_environment("LEVEL_OVERRIDE"), "", ResourceLoader.CACHE_MODE_IGNORE))
 				break
+	if OS.get_environment("LEVEL_SET") != "":
+		# LEVEL_SET="pixel_outline=0.3,pixel_cap_lift=1.1": the zone's LevelData fields, this run only.
+		for lr in zone.find_children("*", "Node3D", true, false):
+			if lr is LevelRoot and lr.data:
+				for kv in OS.get_environment("LEVEL_SET").split(","):
+					var two := kv.split("=")
+					if two.size() == 2:
+						lr.data.set(StringName(two[0]), str_to_var(two[1]))
 	get_tree().root.add_child.call_deferred(zone)
 	await get_tree().process_frame
 	await get_tree().process_frame

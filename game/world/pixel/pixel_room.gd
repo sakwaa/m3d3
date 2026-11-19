@@ -98,6 +98,8 @@ func build() -> void:
 		mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
 		mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)
 		mat.set_shader_parameter(&"cap", 1.0 if spec and spec.cap else 0.0)
+		var lift := data.pixel_cap_lift
+		mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * 1.0, lift * 0.98, lift * 0.9))
 		if moss_img:
 			mat.set_shader_parameter(&"moss_tex", moss_img)
 			mat.set_shader_parameter(&"use_moss_tex", true)
@@ -187,10 +189,10 @@ func _publish() -> void:
 	var pal := root.data.pixel_palette
 	var px = _pixel_art()
 	if px:
-		# (the look this room is made for: no lightness bands or outlines over its tones, no
-		# face relight over its own light)
+		# (the look this room is made for: no lightness bands over its tones, its own outline
+		# strength, no face relight over its own light)
 		px.bands = 0
-		px.outline = 0.0
+		px.outline = root.data.pixel_outline
 		px.facet = 0.0
 		if pal:
 			ProjectSettings.set_setting("n64/pixel_art/use_palette", true)

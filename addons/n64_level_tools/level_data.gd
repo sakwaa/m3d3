@@ -256,6 +256,11 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(1.0, 3.0, 0.05) var pixel_shadow_expand := 1.6
 @export_range(0.0, 1.0, 0.05) var pixel_shadow_strength := 1.0
 @export_range(0.0, 1.0, 0.05) var pixel_ao := 0.8
+## Silhouette outline strength (the pixel stage's: where a surface stands in front of a
+## farther one - a top's back edge against the ground behind it).
+@export_range(0.0, 1.0, 0.05) var pixel_outline := 0.3
+## Grass-capped tops lit this much above the ground's grass (they read as raised).
+@export_range(1.0, 1.4, 0.01) var pixel_cap_lift := 1.12
 ## Grass caps' and moss's images (library ids, PixelSurface.image).
 @export var pixel_cap_image := "grass/157_green_grass"
 @export var pixel_moss_image := "grass/moss_patch"
