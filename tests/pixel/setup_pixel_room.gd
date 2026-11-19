@@ -126,11 +126,12 @@ func _ready() -> void:
 			data.brushes[i].pixel.image = looks2[i]
 		for i in [5, 6, 8, 9, 10, 11, 12, 13]:
 			data.brushes[i].pixel.image = "ground/stone_blocks_sandstone"
+			data.brushes[i].pixel.color = Color(1.4, 1.27, 1.04)  # (the texture's grey beige to warm cream)
 			data.brushes[i].pixel.moss = 0.0
 			data.brushes[i].pixel.cap = false
 		for i in [1, 2]:
 			data.brushes[i].pixel.image = "ground/stone_blocks_sandstone"
-			data.brushes[i].pixel.color = Color(0.55, 0.82, 0.74)  # (a teal-green plastered building)
+			data.brushes[i].pixel.color = Color(0.66, 1.25, 1.62)  # (a teal plastered building)
 			data.brushes[i].pixel.moss = 0.0
 			data.brushes[i].pixel.cap = false
 		for b in data.brushes:
@@ -139,7 +140,8 @@ func _ready() -> void:
 				b.pixel.moss = 0.0
 				b.pixel.cap = String(b.tag).begins_with("pixel_outcrop")
 			elif String(b.tag) == "pixel_tree":
-				b.pixel.color = Color(0.95, 0.9, 0.55)  # (dry olive leaves)
+				b.pixel.color = Color(1.45, 0.98, 1.3) * b.pixel.color  # (dry olive leaves: the green base to khaki)
+				b.pixel.bark = Color(1.9, 1.75, 1.45)  # (pale, weathered bark)
 		data.pixel_cap_image = "ground/brown_earth_1"
 		data.pixel_moss_spots = PackedVector4Array()
 		data.pixel_grass_sheet = load("res://game/pixel/grass/tufts_dry.png")

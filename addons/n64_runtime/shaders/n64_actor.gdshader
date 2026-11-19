@@ -6,10 +6,12 @@ stencil_mode write, compare_always, 1;
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_shine.gdshaderinc"
 // Coverage code: object_id (stable ID: counted / outlined by N64VideoOut), 127 while faded.
-#define N64_OBJECT_CODE n64_object_code_id(MODEL_MATRIX, object_id, fade)
+// `glow_part`: a glowing part (pixel-art eyes) - unlit, the pixel stage's GLOW_CODE (58).
+#define N64_OBJECT_CODE (glow_part ? 58.0 : n64_object_code_id(MODEL_MATRIX, object_id, fade))
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
+uniform bool glow_part = false;
 uniform sampler2D albedo_texture : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 // Modelled characters: vertex colour tints (rgb); an overlay texture shows through the
 // painted mask (colour alpha).
@@ -129,6 +131,10 @@ void fragment() {
 		vec3 light = vec3(0.78, 0.86, 1.0) * 0.36 * 1.15 + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
 		ALBEDO = vec3(0.0);
 		EMISSION = albedo * light * contact * (1.0 + rim);
+	}
+	if (glow_part) {
+		ALBEDO = vec3(0.0);
+		EMISSION = albedo;
 	}
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	if (prim_fog >= 0.0) {

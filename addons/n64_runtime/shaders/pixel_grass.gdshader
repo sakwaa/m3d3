@@ -169,7 +169,16 @@ void fragment() {
 	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	ALBEDO = vec3(0.0);
-	EMISSION = col * (sky * sky_tint + direct);
+	if (own > 0.5) {
+		// (a sprite's own colours - straw, flowers - in shadow: deeper and more saturated, not
+		// greyed by the blue sky - pale straw times sky light came out a cold grey patch)
+		vec3 lit = col * (sky * mix(sky_tint, vec3(1.0), 0.7) + direct);
+		float shade = 1.0 - clamp(direct.g / max(sun_strength * (1.0 - ambient), 1e-3), 0.0, 1.0);
+		float y = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+		EMISSION = max(mix(vec3(y), lit, 1.0 + 0.8 * shade), vec3(0.0));
+	} else {
+		EMISSION = col * (sky * sky_tint + direct);
+	}
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (GRASS_CODE in the pixel stage: no edges)
 #endif

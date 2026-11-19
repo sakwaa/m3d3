@@ -56,6 +56,11 @@ const LIBRARY := "res://game/pixel/textures"
 	set(v):
 		tree = v
 		emit_changed()
+## A tree's bark tint (over the bark texture - a dark purple-grey by itself).
+@export var bark := Color(1.6, 1.35, 1.05):
+	set(v):
+		bark = v
+		emit_changed()
 ## Water: the top face is a water surface (reflections, glints, foam, rain ripples); `color`
 ## its tint. The brush's sides draw as usual (its banks).
 @export var water := false:

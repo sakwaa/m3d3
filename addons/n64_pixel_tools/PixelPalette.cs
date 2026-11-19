@@ -65,6 +65,7 @@ public partial class PixelPalette : RefCounted
 		var w = new float[ra.Length];
 		for (int i = 0; i < ra.Length; i++) w[i] = 1f / MathF.Sqrt(Math.Max(gcount[gi[i]], 1));
 		var cr = KMeans(ra, Math.Max(count - nb - nr - nw, 1), w);
+		Spread(cr, ra, cred, cwat, cb);
 		var all = new List<Vector3>();
 		foreach (var c in cr) all.Add(c);
 		foreach (var c in cred) all.Add(c);
@@ -84,6 +85,50 @@ public partial class PixelPalette : RefCounted
 		var outImg = Image.CreateEmpty(all.Count, 1, false, Image.Format.Rgb8);
 		for (int i = 0; i < all.Count; i++) outImg.SetPixel(i, 0, FromOk(all[i]));
 		return outImg;
+	}
+
+	// Near-duplicate slots (closer than MinGap in OKLab) given to the colours worst served: a
+	// room where one colour covers most of the screen - a desert's straw - spent ten slots on
+	// its pale yellows, and had none for the olive trees, khaki shade or plaster (they broke
+	// into camouflage of the nearest greens and oranges). Each freed slot goes to the room's
+	// colour farthest from every slot (the other groups' slots count too).
+	const float MinGap = 0.04f;
+	static void Spread(Vector3[] cr, Vector3[] pts, params Vector3[][] others)
+	{
+		if (pts.Length == 0) return;
+		var fixedC = new List<Vector3>();
+		foreach (var o in others) fixedC.AddRange(o);
+		float Near(Vector3 p, int skip)
+		{
+			float d = float.MaxValue;
+			for (int j = 0; j < cr.Length; j++) if (j != skip) d = Math.Min(d, (p - cr[j]).Length());
+			foreach (var f in fixedC) d = Math.Min(d, (p - f).Length());
+			return d;
+		}
+		int step = Math.Max(pts.Length / 20000, 1);
+		for (int pass = 0; pass < cr.Length; pass++)
+		{
+			int dup = -1;
+			for (int j = 0; j < cr.Length && dup < 0; j++) if (Near(cr[j], j) < MinGap) dup = j;
+			if (dup < 0) return;
+			cr[dup] = new Vector3(99f, 99f, 99f);  // (out of the running while the farthest is found)
+			// the farthest colour that covers some of the room (0.2% of it: not a stray pixel - an
+			// outline's black took a slot), as its neighbourhood's mean
+			var cand = new List<(float d, int i)>();
+			for (int i = 0; i < pts.Length; i += step) cand.Add((Near(pts[i], dup), i));
+			cand.Sort((u, v) => v.d.CompareTo(u.d));
+			int need = Math.Max(pts.Length / step / 500, 3);
+			bool put = false;
+			for (int c = 0; c < Math.Min(cand.Count, 400) && !put; c++)
+			{
+				if (cand[c].d < MinGap) break;
+				var q = pts[cand[c].i];
+				Vector3 acc = Vector3.Zero; int n = 0;
+				for (int i = 0; i < pts.Length; i += step) if ((pts[i] - q).Length() < MinGap) { acc += pts[i]; n++; }
+				if (n >= need) { cr[dup] = acc / n; put = true; }
+			}
+			if (!put) { cr[dup] = pts[cand[0].i]; return; }
+		}
 	}
 
 	static Vector3[] KMeans(Vector3[] x, int k, float[] w) => KMeans(x, k, w, out _);

@@ -153,7 +153,7 @@ func _measure(label: String, vp: RID) -> void:
 		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	var n := float(FRAMES)
 	var frame := (Time.get_ticks_usec() - t0) / 1000.0 / n
-	print("PERF %-34s frame %6.2f ms (%4d fps)  render cpu %5.2f ms  process %5.2f ms  draws %4d  prims %6d" % [label, frame, int(1000.0 / frame), cpu / n, proc / n, int(draws / n), int(prims / n)])
+	print("PERF %-34s frame %6.2f ms (%4d fps)  gpu %5.2f ms  render cpu %5.2f ms  process %5.2f ms  draws %4d  prims %6d" % [label, frame, int(1000.0 / frame), gpu / n, cpu / n, proc / n, int(draws / n), int(prims / n)])
 
 
 func _geometry(room: Node3D) -> void:

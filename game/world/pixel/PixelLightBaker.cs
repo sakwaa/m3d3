@@ -102,8 +102,12 @@ public partial class PixelLightBaker : RefCounted
 				if (u < e || v < e || ww < e) continue;
 				float y = a.Y * u + b.Y * v + c.Y * ww;
 				top[k] = Math.Max(top[k], y);
-				if (nrm.Y > 0.2f) Add(up, nUp, k, y);
-				else if (nrm.Y < -0.2f) Add(down, nDown, k, y);
+				// (Godot's front faces wind clockwise: (b - a) x (c - a) points into the solid -
+				// a face looking up has it pointing down. Read the other way round, the ground
+				// was a ceiling over the earth slab's underside, every real overhang went
+				// unseen, and the ground under a tree's canopy matched neither layer: dark)
+				if (nrm.Y < -0.2f) Add(up, nUp, k, y);
+				else if (nrm.Y > 0.2f) Add(down, nDown, k, y);
 			}
 		}
 
@@ -198,9 +202,22 @@ public partial class PixelLightBaker : RefCounted
 					for (int s2 = 1; s2 <= 7; s2++)
 					{
 						float r = aoRadius * s2 * s2 / 49f + 0.06f;
-						int c = CellAt(px + dx2 * r, pz + dz2 * r);
-						if (c < 0) continue;
-						hz = Math.Max(hz, (Height(c, py) - py) / r);
+						// (the lowest of three points across the direction, about 20 degrees
+						// apart: a wall or a bank occludes along its width; a narrow thing - a
+						// tree trunk, a post - doesn't close off the whole direction. It did:
+						// a dark square round every trunk's foot)
+						float side = Math.Max(r * 0.36f, cell);
+						float hy = float.MaxValue;
+						bool any = false;
+						for (int j = -1; j <= 1; j++)
+						{
+							int c = CellAt(px + dx2 * r - dz2 * side * j, pz + dz2 * r + dx2 * side * j);
+							if (c < 0) continue;
+							hy = Math.Min(hy, Height(c, py));
+							any = true;
+						}
+						if (!any) continue;
+						hz = Math.Max(hz, (hy - py) / r);
 					}
 					occ += hz / MathF.Sqrt(1f + hz * hz);
 				}

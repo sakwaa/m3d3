@@ -19,7 +19,7 @@ const ROUGH_EDGE := 0.3
 const PLAIN := Color(0.62, 0.6, 0.56)
 var root: LevelRoot
 ## Bump when the bake's output changes (a stored bake with another version is redone).
-const BAKE_VERSION := 2
+const BAKE_VERSION := 4
 var _grass_count := 0
 var _patch_noise: FastNoiseLite
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
@@ -653,6 +653,7 @@ func _tree_parts(b: LevelBrush, index: int) -> Array:
 				canopy.append(p)
 	var bark := PixelSurface.new()
 	bark.image = "wood/tree_bark"
+	bark.color = b.pixel.bark  # (the bark texture alone is a dark purple-grey: near black in shade)
 	var leaves := PixelSurface.new()
 	leaves.tree = true
 	leaves.color = b.pixel.color

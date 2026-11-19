@@ -357,7 +357,9 @@ func _restore() -> void:
 
 
 
-const EYE_COLOR := Color(0.13, 0.09, 0.08)
+## Eyes: glowing pixels (the pixel stage's GLOW_CODE - unlit, never toned or darkened by the
+## hour, so they stay bright at night): the actor's meta "pixel_eye" (a Color), else this.
+const EYE_COLOR := Color(0.95, 0.92, 0.82)
 ## Hair (a cap over the top and back of the head): the actor's meta "pixel_hair" (a Color;
 ## alpha 0 none), else this.
 const HAIR_COLOR := Color(0.33, 0.2, 0.12)
@@ -414,9 +416,13 @@ func _add_face(actor: Node) -> void:
 		skel.add_child(att)
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://addons/n64_runtime/shaders/n64_actor.gdshader")
-		mat.set_shader_parameter(&"albedo_color", EYE_COLOR)
+		var eye_col: Color = actor.get_meta(&"pixel_eye", EYE_COLOR)
+		if OS.has_feature("editor") and OS.get_environment("PX_EYE") != "":
+			eye_col = Color(OS.get_environment("PX_EYE"))  # (renders: try a colour)
+		mat.set_shader_parameter(&"albedo_color", eye_col)
+		mat.set_shader_parameter(&"glow_part", true)
 		var box := BoxMesh.new()
-		box.size = Vector3(0.05, 0.06, 0.02)
+		box.size = Vector3(0.04, 0.06, 0.02)
 		for sx in [-1.0, 1.0]:
 			var eye := MeshInstance3D.new()
 			eye.mesh = box
@@ -470,6 +476,17 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	var model := skel.get_parent() as Node3D
 	if model:
 		model.scale = Vector3.ONE * pr.x
+	# the body's capsule as tall as the model is drawn (else a head and a hand's width of it
+	# went through ceilings and overhangs); the radius as it was (spacing from walls unchanged)
+	for c in actor.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is CapsuleShape3D:
+			var cs := c as CollisionShape3D
+			if not cs.has_meta(&"pixel_height"):
+				cs.shape = cs.shape.duplicate()
+				cs.set_meta(&"pixel_height", (cs.shape as CapsuleShape3D).height)
+			var cap := cs.shape as CapsuleShape3D
+			cap.height = float(cs.get_meta(&"pixel_height")) * pr.x
+			cs.position.y = cap.height * 0.5
 	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3.ONE * pr.y)
 	for bn in LIMB_BONES:
 		var bi := skel.find_bone(bn)
