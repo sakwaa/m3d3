@@ -876,11 +876,12 @@ void stabilise(ivec2 xy) {
 vec3 finish_block(ivec2 b) {
 	vec3 c = imageLoad(bout, b).rgb;
 	ivec2 bs = bsize();
-	if (SOFTEN > 0.0) {
+	vec4 hi = binfo_at(b);
+	if (SOFTEN > 0.0 && hi.y != WATER_CODE) {
 		// (each pixel blended a little with its neighbours on the same surface - textures
 		// softened, outlines and object edges kept: a neighbour of another surface or depth
-		// doesn't count)
-		vec4 hi = binfo_at(b);
+		// doesn't count. Not water: its colours are flat already, and blending greyed its
+		// one-pixel foam line into beads and haloed its glints)
 		float d = dist(hi.z);
 		vec3 acc = c;
 		float n = 1.0;

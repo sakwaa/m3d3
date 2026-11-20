@@ -105,8 +105,7 @@ uniform sampler3D wall_light : filter_linear, repeat_disable;
 uniform vec4 wall_grid_min = vec4(0.0);
 uniform vec3 wall_grid_dims = vec3(1.0);
 // Variants (PixelRoom builds the code with the defines a brush needs): PX_PATTERN procedural
-// pattern, PX_SIGN sign card, PX_MOSS moss (amount / painted spots), PX_WATERSIDE shore band
-// and waterline foam, PX_CAP grass cap, PX_WALLGRID sun on upright faces from the baked grid
+// pattern, PX_SIGN sign card, PX_MOSS moss (amount / painted spots), PX_WATERSIDE shore band, PX_CAP grass cap, PX_WALLGRID sun on upright faces from the baked grid
 // (else marched live).
 // 0 normal, 1 sun only (white lit, black shadowed), 2 ambient occlusion only.
 uniform int debug_view = 0;
@@ -750,23 +749,8 @@ void fragment() {
 	}
 	// (emitted, not lit: no engine light reaches it - and unlike unshaded it still writes the
 	// normals the pixel stage's edges read)
-#ifdef PX_WATERSIDE
-	// foam where the face meets the water (it stands in it): a ragged white band
-	if (wall && water_rect_count > 0 && mc.y > water_line - 0.01 && mc.y < water_line + 0.1) {
-		bool in_w = false;
-		for (int i = 0; i < 4; i++) {
-			if (i >= water_rect_count) {
-				break;
-			}
-			vec4 r = water_rects[i];
-			in_w = in_w || (wp.x > r.x && wp.x < r.z && wp.z > r.y && wp.z < r.w);
-		}
-		float fh = 0.05 + 0.03 * sin(tx.x * 0.7 + floor(n64_time * 12.0) * 0.5);  // (a band that breathes, never broken)
-		if (in_w && mc.y < water_line + fh) {
-			c = mix(c, vec3(0.9, 0.96, 0.98) * (sky_tint * ambient * 1.3 + sun_tint * (1.0 - ambient) * 0.8), 0.85);
-		}
-	}
-#endif
+	// (foam where a face meets the water: the pixel stage draws it - n64_video_pixel - a
+	// one-pixel line on the water, following the edge)
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
