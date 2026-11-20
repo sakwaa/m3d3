@@ -702,9 +702,18 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		return int(bind[bone][0])
 
 	# -- the suit: torso, arms, gloves, legs, boots ---------------------------------------
-	b.loft(Vector3(0, 0.82, 0), Vector3.UP, [[0.0, 0.15, 0.1], [0.12, 0.14, 0.095]], C.suit, bi_of.call("hips"), 8)
-	b.loft(Vector3(0, 0.94, 0), Vector3.UP, [[0.0, 0.14, 0.095], [0.2, 0.15, 0.1]], C.suit, bi_of.call("spine"), 8)
-	b.loft(Vector3(0, 1.12, 0), Vector3.UP, [[0.0, 0.15, 0.1], [0.14, 0.17, 0.11], [0.2, 0.09, 0.08]], C.suit, bi_of.call("chest"), 8)
+	# torso: soft square-section pieces (as the limbs) - broad shoulders tapering to a narrow
+	# waist, flaring a little to the hips; each piece on its own bone so the body still bends.
+	# (rings give half widths; the square's corners sit on the diagonals, so x 1.414)
+	var tq := PI * 0.25
+	var sq := func(rings: Array) -> Array:
+		var out := []
+		for r in rings:
+			out.append([r[0], float(r[1]) * 1.414, float(r[2]) * 1.414])
+		return out
+	b.loft(Vector3(0, 0.76, 0), Vector3.UP, sq.call([[0.0, 0.1, 0.07], [0.04, 0.135, 0.088], [0.12, 0.135, 0.088], [0.2, 0.105, 0.075]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.1, 0.072], [0.08, 0.098, 0.072], [0.19, 0.125, 0.08]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.12, 0.08], [0.1, 0.165, 0.095], [0.19, 0.205, 0.1], [0.245, 0.2, 0.095], [0.28, 0.12, 0.075], [0.3, 0.05, 0.045]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
 	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055, 0.05], [0.12, 0.05, 0.05]], C.skin, bi_of.call("neck"), 6)
 	for sd in ["L", "R"]:
 		var ua: Vector3 = org.call("upper_arm_" + sd)
