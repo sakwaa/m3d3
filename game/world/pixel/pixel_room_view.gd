@@ -396,6 +396,9 @@ const PROPORTIONS := Vector3(1.15, 1.2, 1.25)
 ## height, head, limbs, torso width, legs, torso depth, feet, limb depth, posture - slender,
 ## long-legged, a body side-on, leaning a little into its stride (the player's).
 const BUILD := [1.18, 1.0, 0.85, 0.82, 1.06, 1.4, 1.3, 1.3, 0.25]
+## The colours a humanoid on the stock model takes without its own (meta "pixel_colors"):
+## the belt into the trousers, the shoes near-black (the player's).
+const COLORS := {"6b4426": "2a2421", "7f5b33": "5e7089"}
 
 
 ## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
@@ -505,7 +508,7 @@ const LIMB_BONES := ["upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "th
 ## colour "rrggbb" -> new "rrggbb") recolours the mesh (a copy), and meta "pixel_tones" (2 or
 ## 3) is its shading's light steps (2: lit and shade, no rim - flat colour blocks).
 func _restyle(actor: Node, skel: Skeleton3D) -> void:
-	var remap: Dictionary = actor.get_meta(&"pixel_colors", {})
+	var remap: Dictionary = actor.get_meta(&"pixel_colors", COLORS)
 	var tones := float(actor.get_meta(&"pixel_tones", 3.0))
 	for mi in skel.find_children("*", "MeshInstance3D", false, false):
 		var m := mi as MeshInstance3D
