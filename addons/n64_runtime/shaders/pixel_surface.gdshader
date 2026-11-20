@@ -110,6 +110,24 @@ uniform vec3 paint_col1 : source_color = vec3(1.0);
 uniform vec3 paint_col2 : source_color = vec3(1.0);
 uniform vec3 paint_col3 : source_color = vec3(1.0);
 uniform vec4 paint_modes = vec4(-1.0);
+#endif
+#ifdef PX_FACEPAINT
+// Painted walls (PixelRoom: a house's trim, a plinth's stone): the faces' masks in an atlas
+// (UV2; RGBA layers 0-3 of the face's set) and the set's layer looks (modes as paint_modes).
+uniform sampler2D face_mask0 : filter_nearest, repeat_disable;
+uniform sampler2D face_mask1 : filter_nearest, repeat_disable;
+uniform sampler2D face_mask2 : filter_nearest, repeat_disable;
+uniform sampler2D face_mask3 : filter_nearest, repeat_disable;
+uniform sampler2D face_tex0 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D face_tex1 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D face_tex2 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D face_tex3 : source_color, filter_nearest, repeat_enable;
+uniform vec3 face_col0 : source_color = vec3(1.0);
+uniform vec3 face_col1 : source_color = vec3(1.0);
+uniform vec3 face_col2 : source_color = vec3(1.0);
+uniform vec3 face_col3 : source_color = vec3(1.0);
+uniform vec4 face_modes = vec4(-1.0);
+varying vec2 v_uv2;
 
 #endif
 varying flat vec4 v_frame;
@@ -118,6 +136,9 @@ varying flat vec2 v_range;
 void vertex() {
 	v_frame = CUSTOM0;
 	v_range = CUSTOM1.xy;
+#ifdef PX_FACEPAINT
+	v_uv2 = UV2;
+#endif
 }
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
 // x1, z1). The faces get a foam line where they meet the water.
@@ -203,7 +224,7 @@ vec3 image_at(sampler2D img, vec2 t) {
 	return texelFetch(img, q, 0).rgb;
 }
 
-#ifdef PX_PAINT
+#if defined(PX_PAINT) || defined(PX_FACEPAINT)
 // A layer over `col` where its mask beats the edge threshold.
 vec3 paint_layer(vec3 col, float m, float thr, float mode, sampler2D img, vec3 c, vec2 t) {
 	if (mode < 0.0 || m <= thr) {
@@ -319,6 +340,19 @@ void fragment() {
 			col = paint_layer(col, pm.b, thr, paint_modes.z, paint_tex2, paint_col2, tx);
 			col = paint_layer(col, pm.a, thr, paint_modes.w, paint_tex3, paint_col3, tx);
 		}
+	}
+#endif
+#ifdef PX_FACEPAINT
+	{
+		// (the mask at this pixel-art pixel's centre, as the position is)
+		vec2 u2 = v_uv2 + dFdx(v_uv2) * d.x + dFdy(v_uv2) * d.y;
+		vec4 fm = vec4(texture(face_mask0, u2).r, texture(face_mask1, u2).r, texture(face_mask2, u2).r, texture(face_mask3, u2).r);
+		// (built things - trim, plinths - keep crisp edges: barely any wander)
+		float fthr = 0.5 + 0.06 * (hash(tx) - 0.5);
+		col = paint_layer(col, fm.r, fthr, face_modes.x, face_tex0, face_col0, tx);
+		col = paint_layer(col, fm.g, fthr, face_modes.y, face_tex1, face_col1, tx);
+		col = paint_layer(col, fm.b, fthr, face_modes.z, face_tex2, face_col2, tx);
+		col = paint_layer(col, fm.a, fthr, face_modes.w, face_tex3, face_col3, tx);
 	}
 #endif
 #ifdef PX_LEAVES

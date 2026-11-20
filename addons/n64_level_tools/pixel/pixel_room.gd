@@ -51,7 +51,8 @@ func build() -> void:
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao}
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
-	var shapes: Array = []  # [world triangles (root space), brush, index]
+	_build_face_atlas()
+	var shapes: Array = []  # [world triangles (root space), brush, index, look?, face paint?]
 	_all = PackedVector3Array()
 	for i in data.brushes.size():
 		var b: LevelBrush = data.brushes[i]
@@ -65,11 +66,11 @@ func build() -> void:
 			continue
 		if data.pixel_auto_looks and b.pixel == null:
 			# (a converted level: the brush's faces by texture, each its own look)
-			for part in _auto_parts(b):
+			for part in _auto_parts(b, i):
 				var pt: PackedVector3Array = part[0]
-				if b.shape == BrushShapes.Shape.GRID and b.segments > 8:
+				if b.shape == BrushShapes.Shape.GRID and b.segments > 8 and part[2] == null:
 					pt = _merge_flat(pt)
-				shapes.append([pt, b, i, part[1]])
+				shapes.append([pt, b, i, part[1], part[2]])
 			continue
 		var bt := _brush_triangles(b, false)
 		if b.pixel and b.pixel.no_top:
@@ -154,6 +155,7 @@ func build() -> void:
 			for v in tr:
 				_water_tris.append(Vector2(v.x, v.z))
 	var merged := {}  # [look, moss, features] -> {mat, tris, c0, c1, index}
+	var ground_area := {}  # look key -> [upward area, look] (the skirt's look)
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
@@ -170,19 +172,35 @@ func build() -> void:
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
+		if data.pixel_ground_skirt and b.shape == BrushShapes.Shape.GRID:
+			var ga := 0.0
+			for t in range(0, tris.size() - 2, 3):
+				var cr := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
+				if cr.y < 0.0:
+					ga += cr.length() * 0.5
+			var ge: Array = ground_area.get(look_key, [0.0, spec])
+			ge[0] += ga
+			ground_area[look_key] = ge
 		var feats := _features(spec, tris)
 		if cfg.has("paint") and _painted(b):
 			feats.append("PX_PAINT")
+		var fp = sh[4] if sh.size() > 4 else null  # (painted walls: their set and faces)
+		var uv2 := PackedVector2Array()
+		if fp != null:
+			feats.append("PX_FACEPAINT")
+			uv2 = _face_uv2(tris, fp)
 		var yaw := _yaw_of(b)
 		if not (spec and spec.tree) and not is_nan(yaw):
 			# merged: every part drawn alike in one mesh, its frame and height range per vertex
-			var gk := [look_key, spec.moss if spec else 0.0, feats]
+			var gk := [look_key, spec.moss if spec else 0.0, feats, fp.set if fp != null else -1]
 			if not merged.has(gk):
 				var gm := _material(spec, lo, hi, cap_img, moss_img)
 				gm.set_shader_parameter(&"brush_id", code)
 				gm.set_shader_parameter(&"vertex_frame", true)
 				gm.shader = shader_variant(feats)
-				merged[gk] = {mat = gm, tris = PackedVector3Array(), c0 = PackedColorArray(), c1 = PackedColorArray(), index = sh[2]}
+				if fp != null:
+					_set_face_paint(gm, fp.set)
+				merged[gk] = {mat = gm, tris = PackedVector3Array(), c0 = PackedColorArray(), c1 = PackedColorArray(), uv2 = PackedVector2Array(), index = sh[2]}
 			var g: Dictionary = merged[gk]
 			var o := b.transform.origin
 			var f0 := Color(o.x, o.y, o.z, -yaw)
@@ -191,22 +209,29 @@ func build() -> void:
 			var gt: PackedVector3Array = g.tris
 			var g0: PackedColorArray = g.c0
 			var g1: PackedColorArray = g.c1
+			var gu: PackedVector2Array = g.uv2
 			gt.append_array(tris)
+			gu.append_array(uv2)
 			for v in tris:
 				g0.append(f0)
 				g1.append(f1)
 			g.tris = gt
 			g.c0 = g0
 			g.c1 = g1
+			g.uv2 = gu
 		else:
-			_add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img)
+			var mi := _add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img, uv2)
+			if fp != null:
+				_set_face_paint(mi.material_override, fp.set)
 		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
 			or (data.pixel_grass_mode == 1 and b.shape == BrushShapes.Shape.GRID))
 		if data.pixel_grass and grows:
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
 	for gk in merged:
 		var g: Dictionary = merged[gk]
-		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1)
+		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1, g.uv2)
+	if data.pixel_ground_skirt and not ground_area.is_empty():
+		_add_skirt(ground_area, cap_img, moss_img)
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
 	if not _water.is_empty():
@@ -357,13 +382,37 @@ func _bake_paint(r: Vector4) -> Image:
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, buf)
 
 
+## A painted-wall material's set: the face atlas and the set's layer looks.
+func _set_face_paint(mat: ShaderMaterial, pset: int) -> void:
+	var data := root.data
+	var layers: Array = data.layers if pset <= 0 else (data.layer_sets[pset - 1].layers if pset - 1 < data.layer_sets.size() and data.layer_sets[pset - 1] else [])
+	var masks: Array = _face_atlas.get("textures", [])
+	var modes := Vector4(-1, -1, -1, -1)
+	var looks := _paint_layers(layers)
+	for l in looks.size():
+		var L: Array = looks[l]
+		if l >= masks.size() or masks[l] == null:
+			continue
+		mat.set_shader_parameter(StringName("face_mask%d" % l), masks[l])
+		if L[0]:
+			mat.set_shader_parameter(StringName("face_tex%d" % l), L[0])
+		mat.set_shader_parameter(StringName("face_col%d" % l), L[1])
+		modes[l] = -1.0 if not L[3] else (float(L[2]) + (2.0 if L[0] else 0.0))
+	mat.set_shader_parameter(&"face_modes", modes)
+
+
 ## The painted layers' looks for the shader: [pixel image or null, colour, mode (0 over, 1
 ## multiply), on] per layer - the texture's pixel image when the library has one, else its
 ## average colour; a layer without a texture is its shade colour.
-func _paint_layers() -> Array:
+func _paint_layers(layers: Array = []) -> Array:
+	if layers.is_empty():
+		layers = root.data.layers
 	var out := []
-	for l in mini(root.data.layers.size(), 4):
-		var pl: PaintLayer = root.data.layers[l]
+	for l in mini(layers.size(), 4):
+		var pl: PaintLayer = layers[l]
+		if pl == null:
+			out.append([null, Color.WHITE, 0, false])
+			continue
 		var id := ""
 		var col := pl.tint
 		var conv: Texture2D = null
@@ -382,9 +431,45 @@ func _paint_layers() -> Array:
 	return out
 
 
+## The ground carried on past the level (LevelData.pixel_ground_skirt): one wide quad in the
+## ground's most common look, just under the ground at the height of its border, outside
+## the room's light (lit, unshadowed).
+func _add_skirt(ground_area: Dictionary, cap_img: Texture2D, moss_img: Texture2D) -> void:
+	var best: Array = []
+	for k in ground_area:
+		if best.is_empty() or ground_area[k][0] > best[0]:
+			best = ground_area[k]
+	var box := AABB(_all[0], Vector3.ZERO)
+	for v in _all:
+		box = box.expand(v)
+	# (the border's height: the lowest upward ground within 2 m of the level's edge)
+	var y := INF
+	for t in range(0, _all.size() - 2, 3):
+		if (_all[t + 1] - _all[t]).cross(_all[t + 2] - _all[t]).y >= 0.0:
+			continue
+		for k in 3:
+			var v := _all[t + k]
+			if v.x < box.position.x + 2.0 or v.z < box.position.z + 2.0 or v.x > box.end.x - 2.0 or v.z > box.end.z - 2.0:
+				y = minf(y, v.y)
+	if y == INF:
+		y = box.position.y
+	y -= 0.02
+	var r := maxf(box.size.x, box.size.z) * 3.0
+	var c := box.get_center()
+	var a := Vector3(c.x - r, y, c.z - r)
+	var b := Vector3(c.x + r, y, c.z - r)
+	var cc := Vector3(c.x + r, y, c.z + r)
+	var d := Vector3(c.x - r, y, c.z + r)
+	var tris := PackedVector3Array([a, b, cc, a, cc, d])  # (Godot's front faces: clockwise from above)
+	var spec: PixelSurface = best[1]
+	var mat := _material(spec, y, y, cap_img, moss_img)
+	mat.shader = shader_variant(PackedStringArray())
+	_add_mesh("GroundSkirt", tris, mat)
+
+
 ## A part with its own mesh and material (trees; brushes tilted off the vertical).
 func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface, index: int, lo: float, hi: float, code: float,
-		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D) -> void:
+		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D, uv2 := PackedVector2Array()) -> MeshInstance3D:
 	var mat := _material(spec, lo, hi, cap_img, moss_img)
 	if spec and spec.tree:
 		# (leaves: no wall soft factors; their own light steps in the shader)
@@ -396,7 +481,7 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 	mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 	mat.set_shader_parameter(&"brush_id", code)
 	mat.shader = shader_variant(feats)
-	_add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % index, tris, mat, spec != null and spec.tree)
+	return _add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % index, tris, mat, spec != null and spec.tree, PackedColorArray(), PackedColorArray(), uv2)
 
 
 ## The brush's turn about the vertical (radians) when that's all its rotation; NAN when it's
@@ -486,7 +571,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 
 
 func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := false, c0 := PackedColorArray(),
-		c1 := PackedColorArray()) -> MeshInstance3D:
+		c1 := PackedColorArray(), uv2 := PackedVector2Array()) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0 if smooth else -1)
@@ -498,6 +583,8 @@ func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := fal
 		if not c0.is_empty():
 			st.set_custom(0, c0[i])
 			st.set_custom(1, c1[i])
+		if i < uv2.size():
+			st.set_uv2(uv2[i])
 		st.add_vertex(tris[i])
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
@@ -1017,24 +1104,119 @@ static func _face_drawn(b: LevelBrush, f: int) -> bool:
 
 ## A brush without a PixelSurface in a converted level (LevelData.pixel_auto_looks): its
 ## drawn faces grouped by texture, each [triangles, look].
-func _auto_parts(b: LevelBrush) -> Array:
+func _auto_parts(b: LevelBrush, bi: int) -> Array:
 	var src := b.get_triangle_positions()
 	var tf := b.get_triangle_faces()
-	var groups := {}  # texture id -> triangles
+	var groups := {}  # [texture id, paint set (-1 unpainted)] -> [triangles, {triangle -> face}]
 	for t in range(0, src.size() - 2, 3):
 		var f: int = tf[t / 3] if t / 3 < tf.size() else 0
 		if not _face_drawn(b, f):
 			continue
 		var tex := b.get_face_texture(f)
-		if not groups.has(tex):
-			groups[tex] = PackedVector3Array()
-		var g: PackedVector3Array = groups[tex]
+		var pset := b.get_face_layer_set(f) if _face_atlas.rects.has(Vector2i(bi, f)) else -1
+		var gk := [tex, pset]
+		if not groups.has(gk):
+			groups[gk] = [PackedVector3Array(), {}]
+		var g: PackedVector3Array = groups[gk][0]
+		var tri := []
 		for k in [0, 2, 1]:
-			g.append(((b.transform * src[t + k]) * 1024.0).round() / 1024.0)
-		groups[tex] = g
+			var v := ((b.transform * src[t + k]) * 1024.0).round() / 1024.0
+			g.append(v)
+			tri.append(v)
+		groups[gk][0] = g
+		if pset >= 0:
+			groups[gk][1][tri] = f
 	var out := []
-	for tex in groups:
-		out.append([groups[tex], _auto_look(b, tex)])
+	for gk in groups:
+		out.append([groups[gk][0], _auto_look(b, gk[0]), {brush = bi, set = gk[1], faces = groups[gk][1]} if gk[1] >= 0 else null])
+	return out
+
+
+## Painted faces other than the ground's (walls: a house's trim, a plinth's stone): their
+## masks packed in one atlas (RGBA: layers 0-3 of the face's set), as the paint atlas packs
+## them. {rects: {Vector2i(brush, face): Rect2i}, size, image}.
+var _face_atlas := {rects = {}, size = Vector2i.ONE}
+
+func _build_face_atlas() -> void:
+	_face_atlas = {rects = {}, size = Vector2i.ONE}
+	var data := root.data
+	if not data.pixel_auto_looks:
+		return
+	var items := []
+	var area := 16
+	for bi in data.brushes.size():
+		var b: LevelBrush = data.brushes[bi]
+		if b == null or b.pixel != null or b.prop != null:
+			continue
+		for f in b.masked_faces():
+			var up := (b.transform.basis * b.get_face_normal(f)).normalized().y >= 0.5
+			if (up and b.get_face_layer_set(f) == 0) or not PaintAtlas.face_painted(b, f):
+				continue  # (the ground's own: the top-down paint map)
+			var sz := b.get_face_mask_size(f)
+			items.append([Vector2i(bi, f), sz])
+			area += (sz.x + 4) * (sz.y + 4)
+	if items.is_empty():
+		return
+	items.sort_custom(func(a, b): return a[1].y > b[1].y)
+	var width := 64
+	while width * width < area * 1.3 and width < 4096:
+		width *= 2
+	var rects := {}
+	var x := 6
+	var y := 0
+	var row_h := 4
+	for it in items:
+		var sz: Vector2i = it[1]
+		if x + sz.x + 4 > width:
+			x = 0
+			y += row_h
+			row_h = 0
+		rects[it[0]] = Rect2i(x + 2, y + 2, sz.x, sz.y)
+		x += sz.x + 4
+		row_h = maxi(row_h, sz.y + 4)
+	var height := 64
+	while height < y + row_h:
+		height *= 2
+	# one greyscale image per layer, the masks copied in natively
+	var images: Array = [null, null, null, null]
+	for key in rects:
+		var b: LevelBrush = data.brushes[key.x]
+		var r: Rect2i = rects[key]
+		for l in 4:
+			var m := b.get_face_mask(key.y, l)
+			if m == null:
+				continue
+			if images[l] == null:
+				images[l] = Image.create(width, height, false, Image.FORMAT_L8)
+			if m.get_size() != r.size or m.get_format() != Image.FORMAT_L8:
+				m = m.duplicate()
+				m.convert(Image.FORMAT_L8)
+				m.resize(r.size.x, r.size.y, Image.INTERPOLATE_NEAREST)
+			(images[l] as Image).blit_rect(m, Rect2i(Vector2i.ZERO, r.size), r.position)
+	var textures: Array = []
+	for l in 4:
+		textures.append(ImageTexture.create_from_image(images[l]) if images[l] else null)
+	_face_atlas = {rects = rects, size = Vector2i(width, height), textures = textures}
+
+
+## The atlas coordinates of a painted part's triangles (corners in order), from each
+## triangle's face; a triangle the part no longer knows (merged, split) reads the empty corner.
+func _face_uv2(tris: PackedVector3Array, info: Dictionary) -> PackedVector2Array:
+	var data := root.data
+	var b: LevelBrush = data.brushes[info.brush]
+	var inv := b.transform.affine_inverse()
+	var size: Vector2i = _face_atlas.size
+	var out := PackedVector2Array()
+	out.resize(tris.size())
+	for t in range(0, tris.size() - 2, 3):
+		var f: int = info.faces.get([tris[t], tris[t + 1], tris[t + 2]], -1)
+		var chart: Rect2i = _face_atlas.rects.get(Vector2i(info.brush, f), Rect2i())
+		for k in 3:
+			if f < 0 or chart.size == Vector2i.ZERO:
+				out[t + k] = Vector2(1.0, 1.0) / Vector2(size)
+				continue
+			var lp := inv * tris[t + k]
+			out[t + k] = PaintAtlas.chart_uv(chart, size, b.get_face_planar_rect(f), PolyUtil.planar_uv(lp, b.get_face_normal(f)))
 	return out
 
 

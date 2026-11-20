@@ -9,7 +9,8 @@ extends Node
 ## zone's walkable ground, spread out, each at a different yaw step. YAW_STEPS=n: the camera's
 ## snap steps round for this run; HIDE_PLAYER=1 hides the player's model. LINES=n renders at
 ## n lines; PLAIN=1 samples textures as the 3D look does (with RAW=1: the plain 3D view).
-## GREY=1: untextured, colourless (form, light and edges only).
+## GREY=1: untextured, colourless (form, light and edges only). NPCS="dx,dz,character;...":
+## townspeople standing round the player at each spot.
 ##   godot --path . --resolution 1280x960 tests/pixel/pixel_shot.tscn SPOTS="0,-120;30,-80,2" OUT=dir
 
 func _ready() -> void:
@@ -208,6 +209,21 @@ func _ready() -> void:
 		var hit := space.intersect_ray(q)
 		var y: float = hit.position.y if not hit.is_empty() else 0.0
 		p.teleport(Transform3D(Basis.IDENTITY, Vector3(v[0], y + 0.3, v[1])))
+		if OS.get_environment("NPCS") != "":
+			# NPCS="dx,dz,character;...": townspeople standing round the player (offsets)
+			for n in get_tree().get_nodes_in_group(&"pixel_shot_npc"):
+				n.queue_free()
+			for e in OS.get_environment("NPCS").split(";", false):
+				var f := e.split(",")
+				var npc := Npc.new()
+				npc.character = StringName(f[2]) if f.size() > 2 else &""
+				npc.add_to_group(&"pixel_shot_npc")
+				# (placed before it enters: an NPC takes where it starts as its goal)
+				var host := p.get_parent()
+				var at := Vector3(v[0] + float(f[0]), y + 0.05, v[1] + float(f[1]))
+				npc.position = (host as Node3D).global_transform.affine_inverse() * at if host is Node3D else at
+				npc.rotation.y = float(k + e.length()) * 1.3
+				p.get_parent().add_child(npc)
 		var d: CameraDirector = p.director
 		if v.size() > 2:
 			d.pixel_turn(int(v[2]) - d._px_step)

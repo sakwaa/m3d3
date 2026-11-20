@@ -253,6 +253,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## its converted pixel image (game/pixel/textures, by the texture's path), else a flat colour
 ## (the texture's average). For converting a built level; off: such brushes draw plain.
 @export var pixel_auto_looks := false
+## The ground carried on past the level's edges (a wide plane in its most common ground look,
+## at the height of its border): a town, not an island over the sky. Off: a diorama on the
+## backdrop.
+@export var pixel_ground_skirt := false
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

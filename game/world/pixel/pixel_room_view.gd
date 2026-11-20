@@ -389,6 +389,9 @@ const EYE_COLOR := Color(0.95, 0.92, 0.82)
 ## Hair (a cap over the top and back of the head): the actor's meta "pixel_hair" (a Color;
 ## alpha 0 none), else this.
 const HAIR_COLOR := Color(0.33, 0.2, 0.12)
+## Pixel-room proportions for a humanoid without its own (meta "pixel_proportions"): model
+## scale, head scale, limb thickness.
+const PROPORTIONS := Vector3(1.15, 1.2, 1.25)
 
 
 ## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
@@ -498,9 +501,9 @@ const LIMB_BONES := ["upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "th
 ## limb thickness): the model scaled from its feet, the head bone scaled, the limb bones
 ## thickened across (their length kept) - shapes that read at this pixel size.
 func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
-	if not actor.has_meta(&"pixel_proportions"):
-		return
-	var pr: Vector3 = actor.get_meta(&"pixel_proportions")
+	# (anyone with a head bone: the actor's own meta "pixel_proportions", else the default -
+	# townspeople read as thin as the plain model otherwise, beside a player built up)
+	var pr: Vector3 = actor.get_meta(&"pixel_proportions", PROPORTIONS)
 	var model := skel.get_parent() as Node3D
 	if model:
 		model.scale = Vector3.ONE * pr.x

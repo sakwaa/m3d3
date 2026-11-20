@@ -18,6 +18,7 @@ func _ready() -> void:
 	var data: LevelData = src.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL)  # (its own sub-resources; textures stay external)
 	data.pixel_mode = true
 	data.pixel_auto_looks = true
+	data.pixel_ground_skirt = true
 	data.pixel_bake = {}
 	data.pixel_grass_density = 1.6
 	data.pixel_palette = load("res://zones/town1/market_palette.png") if ResourceLoader.exists("res://zones/town1/market_palette.png") else null
