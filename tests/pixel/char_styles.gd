@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Test character redesigns built on the stock humanoid rig (any 3D animation still plays):
 ## the skinned mesh swapped for one made of rigid parts, each riding one bone.
@@ -15,7 +16,14 @@ static func apply(actor: Node, style: String) -> void:
 		_paper(actor)
 		return
 	for sk in actor.find_children("*", "Skeleton3D", true, false):
-		var skel := sk as Skeleton3D
+		style_skeleton(sk as Skeleton3D, style)
+
+
+## One skeleton's skinned meshes re-made in `style` (the actor editor's preview calls this
+## directly: its skeleton is an internal child, which find_children doesn't see).
+static func style_skeleton(skel: Skeleton3D, style: String) -> void:
+	var parts := style.split(":")
+	if true:
 		for mi in skel.find_children("*", "MeshInstance3D", false, false):
 			var m := mi as MeshInstance3D
 			if m.skin == null or m.mesh == null:

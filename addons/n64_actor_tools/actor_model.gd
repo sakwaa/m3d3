@@ -22,6 +22,14 @@ extends Node3D
 		if _reference:
 			_reference.visible = value
 
+## Preview only: the built mesh re-made in a test character style (tests/pixel/
+## char_styles.gd - "wanderer", "sculpt"...) after each build, on the same skeleton, so the
+## animations can be watched on a design that isn't modelled yet. Empty = the model itself.
+@export var preview_style := "":
+	set(value):
+		preview_style = value
+		_queue_rebuild()
+
 enum Mode { POSE, MODEL, PAINT }
 ## Viewport display: Solid; Wireframe (edges only); X-ray (see-through, select through).
 enum Display { SOLID, WIREFRAME, XRAY }
@@ -148,6 +156,10 @@ func rebuild() -> void:
 	mesh_instance.skeleton = NodePath("..")
 	_build_reference()
 	_build_preview_props()
+	if preview_style != "" and not export_build:
+		var styles = load("res://tests/pixel/char_styles.gd")
+		if styles:
+			styles.style_skeleton(skeleton, preview_style)
 	apply_pose()
 
 
