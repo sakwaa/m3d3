@@ -711,9 +711,9 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		for r in rings:
 			out.append([r[0], float(r[1]) * 1.414, float(r[2]) * 1.414])
 		return out
-	b.loft(Vector3(0, 0.76, 0), Vector3.UP, sq.call([[0.0, 0.1, 0.07], [0.04, 0.135, 0.088], [0.12, 0.135, 0.088], [0.2, 0.105, 0.075]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
-	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.1, 0.072], [0.08, 0.098, 0.072], [0.19, 0.125, 0.08]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
-	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.12, 0.08], [0.1, 0.165, 0.095], [0.19, 0.205, 0.1], [0.245, 0.2, 0.095], [0.28, 0.12, 0.075], [0.3, 0.05, 0.045]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 0.71, 0), Vector3.UP, sq.call([[0.0, 0.035, 0.035], [0.05, 0.1, 0.09], [0.12, 0.138, 0.112], [0.2, 0.136, 0.11], [0.26, 0.108, 0.1]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.108, 0.1], [0.08, 0.104, 0.098], [0.19, 0.128, 0.11]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.11], [0.1, 0.165, 0.13], [0.19, 0.205, 0.138], [0.245, 0.2, 0.13], [0.28, 0.12, 0.1], [0.3, 0.05, 0.05]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
 	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055, 0.05], [0.12, 0.05, 0.05]], C.skin, bi_of.call("neck"), 6)
 	for sd in ["L", "R"]:
 		var ua: Vector3 = org.call("upper_arm_" + sd)
