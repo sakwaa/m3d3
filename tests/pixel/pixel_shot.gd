@@ -390,6 +390,7 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 		load("res://tests/pixel/char_styles.gd").apply(p, OS.get_environment("STYLE"))
 	for i in 30:
 		await get_tree().process_frame
+	print("MOTION start ", p.global_position)
 	var turn := OS.get_environment("MOTION") == "turn"
 	if turn:
 		d.pixel_turn(1)
@@ -402,9 +403,13 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 				# ("right" / "left": along the screen)
 				var cr := get_viewport().get_camera_3d().global_basis.x
 				cr = Vector3(cr.x, 0.0, cr.z).normalized()
+				# (MOTION_SPEED: the stick's strength, 0..1 - full is a run)
+				var ms := float(OS.get_environment("MOTION_SPEED")) if OS.get_environment("MOTION_SPEED") != "" else 1.0
 				match OS.get_environment("MOTION_DIR"):
-					"right": p.intent.move = cr
-					"left": p.intent.move = -cr
+					"right": p.intent.move = cr * ms
+					"left": p.intent.move = -cr * ms
+					"up": p.intent.move = Vector3(get_viewport().get_camera_3d().global_basis.z.x, 0.0, get_viewport().get_camera_3d().global_basis.z.z).normalized() * -ms
+					"down": p.intent.move = Vector3(get_viewport().get_camera_3d().global_basis.z.x, 0.0, get_viewport().get_camera_3d().global_basis.z.z).normalized() * ms
 					_:
 						var md := OS.get_environment("MOTION_DIR").split_floats(",")
 						p.intent.move = Vector3(md[0], 0.0, md[1])
@@ -417,6 +422,7 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 		if every or f % 2 == 0:
 			get_viewport().get_texture().get_image().save_png(out.path_join("m_%03d.png" % (f if every else f / 2)))
 	p.intent.move = Vector3.ZERO
+	print("MOTION end ", p.global_position)
 
 
 ## `n` spots "x,z,step" on the zone's walkable ground the player can reach: a 3 m grid of
