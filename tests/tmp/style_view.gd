@@ -13,8 +13,8 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 2.4
-	cam.position = Vector3(1.4, 0.9, 5.0)
+	cam.size = float(OS.get_environment("CAM_SIZE")) if OS.get_environment("CAM_SIZE") != "" else 2.4
+	cam.position = Vector3(1.4, float(OS.get_environment("CAM_Y")) if OS.get_environment("CAM_Y") != "" else 0.9, 5.0)
 	cam.current = true
 	var l := DirectionalLight3D.new()
 	add_child(l)

@@ -25,6 +25,8 @@ static func apply(actor: Node, style: String) -> void:
 					mesh = _puppet(src, m.skin, skel, true)
 				"hero":
 					mesh = _hero(m.skin, skel)
+				"sculpt":
+					mesh = _sculpt(m.skin, skel)
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -43,7 +45,7 @@ static func apply(actor: Node, style: String) -> void:
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)
 		# (the stock face's eye blocks: the puppet draws its own)
-		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero":
+		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero" or parts[0] == "sculpt":
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
 
@@ -87,7 +89,7 @@ class Builder:
 	var uv := PackedVector2Array()
 
 	func quad(p: Array, nor: Vector3, col: Color, bind: int) -> void:
-		for k in [0, 1, 2, 0, 2, 3]:
+		for k in [0, 2, 1, 0, 3, 2]:  # (Godot's front faces: clockwise seen from outside)
 			v.append(p[k])
 			n.append(nor)
 			c.append(col)
@@ -134,6 +136,55 @@ class Builder:
 				nrm = -nrm
 			quad(q, nrm, col, bind)
 			quad([q[0], q[3], q[2], q[1]], nrm, col, bind)  # (both windings: a shell seen from either side)
+
+	## A lofted tube: rings along `dir` from `o` (rings: [t (metres along), rx, rz]), each an
+	## ellipse across the axis, `sides` points round (from angle a0 to a1: a part ring - open
+	## shapes, an open vest - is drawn both sides), capped at the ends when whole. Flat faces.
+	func loft(o: Vector3, dir: Vector3, rings: Array, col: Color, bind: int, sides := 8, a0 := 0.0, a1 := TAU, caps := true) -> void:
+		var y := dir.normalized()
+		var x := (Vector3.RIGHT - y * y.x)
+		if x.length() < 0.1:
+			x = (Vector3.BACK - y * y.z)
+		x = x.normalized()
+		var z := x.cross(y)
+		var whole := is_equal_approx(a1 - a0, TAU)
+		var pts := []
+		for r in rings:
+			var ring := []
+			var c: Vector3 = o + y * float(r[0])
+			var n := sides if whole else sides + 1
+			for k in n:
+				var a := a0 + (a1 - a0) * float(k) / float(sides)
+				ring.append(c + x * cos(a) * float(r[1]) + z * sin(a) * float(r[2]))
+			pts.append(ring)
+		for i in pts.size() - 1:
+			var ra: Array = pts[i]
+			var rb: Array = pts[i + 1]
+			var c := o + y * (float(rings[i][0]) + float(rings[i + 1][0])) * 0.5
+			for k in sides:
+				var k2 := (k + 1) % ra.size() if whole else k + 1
+				_face([ra[k], ra[k2], rb[k2], rb[k]], c, col, bind, not whole)
+		if caps and whole:
+			for e in [0, pts.size() - 1]:
+				var ring: Array = pts[e]
+				var cc: Vector3 = o + y * float(rings[e][0])
+				var inner := cc - y * (1.0 if e == 0 else -1.0)
+				for k in sides:
+					_face([cc, ring[k], ring[(k + 1) % sides], cc], inner, col, bind, false)
+
+	## A quad facing away from `inside` (and its back too when `both`).
+	func _face(q: Array, inside: Vector3, col: Color, bind: int, both: bool) -> void:
+		var nrm: Vector3 = ((q[1] - q[0]) as Vector3).cross(q[3] - q[0])
+		if nrm.length() < 1e-10:
+			nrm = ((q[2] - q[1]) as Vector3).cross(q[0] - q[1])
+		nrm = nrm.normalized()
+		var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25
+		if nrm.dot(mid - inside) < 0.0:
+			q = [q[0], q[3], q[2], q[1]]
+			nrm = -nrm
+		quad(q, nrm, col, bind)
+		if both:
+			quad([q[0], q[3], q[2], q[1]], -nrm, col, bind)
 
 	func mesh() -> ArrayMesh:
 		var arr := []
@@ -440,4 +491,98 @@ static func _hero(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 		seg.call("shin_" + sd, "foot_" + sd, 0.42, 1.0, 0.14, 0.15, C.boot)
 		var fx: float = (bind["foot_" + sd][1] as Transform3D).origin.x
 		aab.call("foot_" + sd, Vector3(fx - 0.075, -0.005, -0.17), Vector3(fx + 0.075, 0.11, 0.08), C.boot)
+	return b.mesh()
+
+
+# ---- sculpt: the reference's body shape in lofted segments -----------------------------------
+# Measured off the reference (in its pixels): legs 160, torso 95, head 135 (chin to crown), face
+# 104 wide, hair 170 with its spikes, legs ~55 each and splayed, big fists and boots. At the
+# rig's scale (legs 0.85 m) that's a 2.2 m chibi - pair with BUILD height 0.8:
+# BUILD="0.8,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.1".
+
+static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
+	var bind := {}
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		bind[nm] = [bi, skin.get_bind_pose(bi).affine_inverse()]
+	var b := Builder.new()
+	var C := HERO
+	var org := func(bone: String) -> Vector3:
+		return (bind[bone][1] as Transform3D).origin
+	var bi_of := func(bone: String) -> int:
+		return int(bind[bone][0])
+
+	# head (rest space, about the head bone): a rounded block, widest at the cheekbones
+	var head_start := b.v.size()
+	var hb: int = bi_of.call("head")
+	b.loft(Vector3(0, 1.3, 0.0), Vector3.UP, [[0.0, 0.13, 0.12], [0.06, 0.21, 0.19], [0.15, 0.26, 0.23], [0.28, 0.27, 0.24], [0.38, 0.24, 0.22], [0.46, 0.15, 0.15]], C.skin, hb, 10)
+	# hair: a cap over the crown and forehead, a mass down the back, spiky tufts, a fringe
+	b.loft(Vector3(0, 1.58, 0.02), Vector3.UP, [[0.0, 0.285, 0.265], [0.1, 0.28, 0.26], [0.2, 0.24, 0.23], [0.28, 0.15, 0.15], [0.31, 0.04, 0.04]], C.hair, hb, 10)
+	b.loft(Vector3(0, 1.36, 0.1), Vector3.UP, [[0.0, 0.2, 0.13], [0.12, 0.27, 0.17], [0.26, 0.28, 0.18]], C.hair, hb, 10)
+	var tufts := [
+		# [base, direction, length, base radius]
+		[Vector3(-0.1, 1.82, 0.0), Vector3(-0.35, 1.0, 0.45), 0.24, 0.08],
+		[Vector3(0.04, 1.85, 0.03), Vector3(0.05, 1.0, 0.7), 0.27, 0.085],
+		[Vector3(0.14, 1.8, 0.0), Vector3(0.5, 0.9, 0.5), 0.22, 0.075],
+		[Vector3(-0.08, 1.72, 0.2), Vector3(-0.2, 0.55, 1.0), 0.24, 0.08],
+		[Vector3(0.1, 1.72, 0.2), Vector3(0.3, 0.5, 1.0), 0.22, 0.075],
+		[Vector3(0.0, 1.58, 0.26), Vector3(0.0, 0.1, 1.0), 0.2, 0.075],
+		[Vector3(-0.26, 1.7, 0.04), Vector3(-1.0, 0.45, 0.25), 0.16, 0.06],
+		[Vector3(0.26, 1.7, 0.06), Vector3(1.0, 0.4, 0.3), 0.15, 0.06],
+		[Vector3(-0.2, 1.84, -0.1), Vector3(-0.5, 1.0, -0.2), 0.17, 0.06],
+	]
+	for t in tufts:
+		var l: float = t[2]
+		var r: float = t[3]
+		b.loft(t[0], t[1], [[0.0, r, r], [l * 0.45, r * 0.7, r * 0.7], [l, 0.008, 0.008]], C.hair, hb, 6)
+	# fringe: locks hanging down over the brow, one longer at the side
+	for f in [[Vector3(-0.15, 1.7, -0.2), 0.16], [Vector3(-0.04, 1.7, -0.24), 0.11], [Vector3(0.08, 1.7, -0.23), 0.12], [Vector3(0.19, 1.68, -0.17), 0.14]]:
+		b.loft(f[0], Vector3(0.0, -1.0, -0.35), [[0.0, 0.055, 0.035], [float(f[1]), 0.008, 0.008]], C.hair, hb, 6)
+	# eyes (big, dark, a light glint) and ears
+	for sx in [-1.0, 1.0]:
+		var ex: float = sx * 0.1
+		b.box(Transform3D.IDENTITY, Vector3(ex, 1.49, -0.245), Vector3(0.028, 0.045, 0.012), C.eye, hb)
+		b.box(Transform3D.IDENTITY, Vector3(ex + 0.01, 1.515, -0.257), Vector3(0.01, 0.012, 0.004), Color("f4efe6"), hb)
+		b.loft(Vector3(sx * 0.26, 1.48, 0.02), Vector3(sx, 0.0, 0.0), [[0.0, 0.05, 0.035], [0.035, 0.035, 0.025]], C.skin, hb, 6)
+	# (the head turned up to the camera, about the neck)
+	var tilt := Basis(Vector3.RIGHT, deg_to_rad(15.0))
+	var pivot := Vector3(0.0, 1.33, 0.0)
+	for i in range(head_start, b.v.size()):
+		b.v[i] = pivot + tilt * (b.v[i] - pivot)
+		b.n[i] = tilt * b.n[i]
+	b.loft(Vector3(0, 1.27, 0), Vector3.UP, [[0.0, 0.07, 0.065], [0.08, 0.065, 0.06]], C.skin, bi_of.call("neck"), 8)
+
+	# torso: shirt (waist to shoulders, a little barrel), the open vest over it, belt, seat
+	var ch: int = bi_of.call("chest")
+	b.loft(Vector3(0, 0.97, 0), Vector3.UP, [[0.0, 0.2, 0.13], [0.12, 0.21, 0.14], [0.25, 0.225, 0.145], [0.33, 0.215, 0.14], [0.37, 0.13, 0.1]], C.shirt, ch, 10)
+	b.loft(Vector3(0, 0.96, 0), Vector3.UP, [[0.0, 0.215, 0.145], [0.12, 0.225, 0.155], [0.25, 0.24, 0.16], [0.33, 0.228, 0.152]], C.vest, ch, 12, deg_to_rad(-60.0), deg_to_rad(240.0))
+	b.loft(Vector3(0, 0.9, 0), Vector3.UP, [[0.0, 0.205, 0.14], [0.1, 0.2, 0.135]], C.shirt, bi_of.call("spine"), 10)
+	var hp: int = bi_of.call("hips")
+	b.loft(Vector3(0, 0.84, 0), Vector3.UP, [[0.0, 0.215, 0.148], [0.07, 0.215, 0.148]], C.belt, hp, 10)
+	b.loft(Vector3(0, 0.7, 0), Vector3.UP, [[0.0, 0.17, 0.12], [0.06, 0.21, 0.14], [0.15, 0.205, 0.138]], C.pants, hp, 10)
+
+	for sd in ["L", "R"]:
+		var sx: float = -1.0 if sd == "L" else 1.0
+		# arms: a full sleeve, a sleeve to the cuff, a big cuff, a big gloved fist
+		var ua: Vector3 = org.call("upper_arm_" + sd)
+		var fa: Vector3 = org.call("forearm_" + sd)
+		var ha: Vector3 = org.call("hand_" + sd)
+		b.loft(ua + Vector3(sx * 0.02, 0, 0), fa - ua, [[-0.02, 0.07, 0.07], [0.06, 0.085, 0.082], [ua.distance_to(fa) * 0.6, 0.08, 0.078], [ua.distance_to(fa), 0.068, 0.068]], C.shirt, bi_of.call("upper_arm_" + sd), 8)
+		var fl := fa.distance_to(ha)
+		b.loft(fa, ha - fa, [[0.0, 0.068, 0.068], [fl * 0.45, 0.065, 0.065]], C.shirt, bi_of.call("forearm_" + sd), 8)
+		b.loft(fa, ha - fa, [[fl * 0.42, 0.085, 0.085], [fl * 0.55, 0.09, 0.09], [fl, 0.078, 0.078]], C.glove, bi_of.call("forearm_" + sd), 8)
+		b.loft(ha - (ha - fa).normalized() * 0.01, ha - fa, [[0.0, 0.08, 0.075], [0.06, 0.1, 0.085], [0.14, 0.09, 0.075], [0.17, 0.05, 0.045]], C.glove, bi_of.call("hand_" + sd), 8)
+		# legs: trouser legs set out a little (the stance), calves, tall boots wider at the top
+		var th: Vector3 = org.call("thigh_" + sd)
+		var sh: Vector3 = org.call("shin_" + sd)
+		var ft: Vector3 = org.call("foot_" + sd)
+		var out := Vector3(sx * 0.04, 0, 0)
+		var tl := th.distance_to(sh)
+		b.loft(th + out, sh - th, [[-0.04, 0.12, 0.12], [0.08, 0.125, 0.125], [tl * 0.7, 0.105, 0.11], [tl, 0.095, 0.1]], C.pants, bi_of.call("thigh_" + sd), 8)
+		var sl := sh.distance_to(ft)
+		b.loft(sh + out, ft - sh, [[0.0, 0.095, 0.1], [sl * 0.3, 0.1, 0.108], [sl * 0.45, 0.095, 0.1]], C.pants, bi_of.call("shin_" + sd), 8)
+		b.loft(sh + out, ft - sh, [[sl * 0.42, 0.112, 0.118], [sl * 0.5, 0.115, 0.12], [sl * 0.8, 0.1, 0.105], [sl + 0.02, 0.1, 0.11]], C.boot, bi_of.call("shin_" + sd), 8)
+		# the boot's foot: heel to a rounded toe
+		b.loft(Vector3(ft.x + out.x, 0.06, 0.08), Vector3.FORWARD, [[0.0, 0.08, 0.06], [0.1, 0.09, 0.065], [0.22, 0.085, 0.055], [0.27, 0.06, 0.04]], C.boot, bi_of.call("foot_" + sd), 8)
 	return b.mesh()
