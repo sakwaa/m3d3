@@ -46,9 +46,10 @@ void fragment() {
 		float down = along - lip;                    // (metres down the face; < 0 on the lip)
 		float cols = max(floor(width / tx), 3.0);
 		float gx = floor(UV.x * width / tx);
-		vec3 sheet = mix(color.rgb, vec3(0.62, 0.8, 1.0), 0.45);
-		vec3 light = mix(sheet, vec3(0.86, 0.95, 1.0), 0.55);
-		vec3 dark = mix(color.rgb, sheet, 0.35);
+		// (the river's own dark blue; edges and streaks a step either side of it)
+		vec3 sheet = color.rgb * 1.08;
+		vec3 light = mix(color.rgb, vec3(0.55, 0.72, 1.0), 0.45);
+		vec3 dark = color.rgb * 0.72;
 		c = sheet;
 		// long streaks: a few columns, each a long lighter run sliding down
 		float col = floor(gx / 2.0);
