@@ -759,6 +759,8 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 	var tr: int = bi_of.call("thigh_R")
 	var al: int = bi_of.call("upper_arm_L")
 	var ar: int = bi_of.call("upper_arm_R")
+	var fl: int = bi_of.call("forearm_L")
+	var fr: int = bi_of.call("forearm_R")
 	b.weigh = func(p: Vector3) -> Array:
 		# the middle: chest down to hips, the hem partly the thighs
 		var mids := []  # [bind, weight]
@@ -771,23 +773,36 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 			var leg := clampf((0.95 - p.y) / 0.35, 0.0, 1.0) * 0.35
 			var t := clampf((p.x - xl) / (xr - xl), 0.0, 1.0)
 			mids = [[sp, 0.3 * (1.0 - leg)], [hp, 0.7 * (1.0 - leg)], [tl, leg * (1.0 - t)], [tr, leg * t]]
-		# the sides: over the upper arm (most of the way: the arm swings it, not all of it)
-		var side := clampf((absf(p.x) - 0.15) / 0.13, 0.0, 1.0) * 0.85
-		var arm := al if p.x < 0.0 else ar
-		var bs := [arm, 0, 0, 0]
-		var ws := [side, 0.0, 0.0, 0.0]
-		var k := 1
+		# the sides: over the arm - the upper arm near the shoulder, more and more the forearm
+		# towards the side hem (so a bent elbow carries the cloth with it instead of poking
+		# through); the outer edge wholly the arm
+		# (side-facing cloth only: by its angle round the body - 0 at the side, 90 at the
+		# front / back - so the front and back panels stay with the body)
+		var ang := rad_to_deg(atan2(absf(p.z - 0.01) / 0.2, absf(p.x) / 0.33))
+		var facing := 1.0 - smoothstep(30.0, 62.0, ang)
+		var side := clampf((absf(p.x) - 0.15) / 0.13, 0.0, 1.0) * facing
+		var fore := clampf((1.2 - p.y) / 0.2, 0.0, 1.0) * 0.8
+		var sd_up := al if p.x < 0.0 else ar
+		var sd_fo := fl if p.x < 0.0 else fr
+		var all := [[sd_up, side * (1.0 - fore)], [sd_fo, side * fore]]
 		for m in mids:
-			if k < 4:
-				bs[k] = m[0]
-				ws[k] = float(m[1]) * (1.0 - side)
-				k += 1
+			all.append([m[0], float(m[1]) * (1.0 - side)])
+		all.sort_custom(func(x, y): return float(x[1]) > float(y[1]))
+		var bs := [0, 0, 0, 0]
+		var ws := [0.0, 0.0, 0.0, 0.0]
+		var tot := 0.0
+		for k in mini(4, all.size()):
+			bs[k] = all[k][0]
+			ws[k] = float(all[k][1])
+			tot += ws[k]
+		for k in 4:
+			ws[k] /= maxf(tot, 1e-6)
 		return [bs, ws]
 	# the sheet as a grid: columns round (angle a: x = cos a, z = sin a; front -Z), rows from
 	# the neck down; each column hangs to its own hem height - the sides (over the arms) short
 	var cols := 28
 	var hem_side := 0.98
-	var hem_mid := 0.6
+	var hem_mid := 0.56
 	var top := [[1.42, 0.085, 0.08], [1.385, 0.16, 0.14], [1.335, 0.25, 0.19], [1.27, 0.315, 0.2]]
 	var fall := [0.0, 0.3, 0.6, 0.82, 0.86, 1.0]  # (down the hang: the stripe 0.82-0.86, then the border)
 	var grid := []  # rows of points
@@ -801,7 +816,8 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		var row := []
 		for j in cols:
 			var a := TAU * j / cols
-			var yh := hem_side - (hem_side - hem_mid) * pow(absf(sin(a)), 1.4)
+			# (a V from the side corners down to a point at the front and back middle)
+			var yh := hem_mid + (hem_side - hem_mid) * pow(absf(cos(a)), 0.8)
 			var y := lerpf(1.22, yh, f)
 			var rx := lerpf(0.33, 0.355, f)
 			var rz := lerpf(0.195, 0.235, f)
