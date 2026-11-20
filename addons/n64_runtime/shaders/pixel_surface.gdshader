@@ -23,6 +23,10 @@ uniform float step_size = 0.2;
 // Pattern texel in metres.
 uniform float texel = 0.0416667;
 uniform float brush_id = 7.0;
+// The lightning flash (0..1, DynamicSky): everything lit by it at once.
+global uniform float n64_pixel_flash;
+// The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
+global uniform float n64_pixel_rain;
 // Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
 uniform vec3 canopy_center = vec3(0.0);
 uniform float canopy_blend = 0.7;
@@ -293,6 +297,7 @@ void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
 #ifdef PX_LEAVES
+	vec3 blob_n = wn;  // (the blob's own facing: where its leafy edge is)
 	// (the crown read as one shape: each blob's facing pulled towards the canopy's own, out
 	// from its centre - its light, and the normals the pixel stage's creases read)
 	wn = normalize(mix(wn, normalize(wp - canopy_center + vec3(0.0, 1e-3, 0.0)), canopy_blend));
@@ -397,7 +402,9 @@ void fragment() {
 	// leaves: clusters a few texels across, each a tone step; a ragged leafy silhouette where
 	// the canopy turns away from the camera
 	vec3 vdir = normalize(INV_VIEW_MATRIX[2].xyz);
-	float facing = dot(wn, vdir);
+	// (the blob's own facing, not the crown's: with the crown's, whole patches of leaves at
+	// its back and top counted as "turned away" and were cut out - holes in the tree)
+	float facing = dot(blob_n, vdir);
 	vec3 lq = floor(wp / texel) * texel;
 	// (the ragged edge decided with the neighbours on screen too: a leaf pixel with at most one
 	// leaf beside it goes - it floated as a speck, outlined dark - and a gap with three or
@@ -625,7 +632,28 @@ void fragment() {
 #endif
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
-	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct);
+	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
+	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
+		// rain on the ground: wet (a shade darker) and splashing - in 0.6 m cells, now and
+		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
+		c *= 1.0 - n64_pixel_rain * 0.12;
+		vec2 gt = floor(wp.xz / texel);
+		vec2 cs = vec2(floor(0.42 / texel));
+		vec2 cell = floor(gt / cs);
+		float per = 0.7 + hash(cell + 3.1) * 0.6;
+		float u = n64_time / per + hash(cell);
+		float k = floor(u);
+		float lt = fract(u) * per;
+		if (lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
+			// (kept a texel inside its cell: the crown never crosses into the next)
+			vec2 at = cell * cs + 1.0 + floor(vec2(hash(cell + k), hash(cell + k + 9.0)) * (cs - 2.0));
+			vec2 dd = gt - at;
+			bool hit = lt < 0.08 ? dd == vec2(0.0) : (lt < 0.18 ? ((abs(dd.x) == 1.0 && dd.y == 0.0) || dd == vec2(0.0, 1.0) || dd == vec2(0.0, -1.0)) : (abs(dd.x) == 2.0 && dd.y == 0.0) || (abs(dd.x) == 1.0 && abs(dd.y) == 1.0));
+			if (hit) {
+				c = vec3(0.86, 0.9, 0.97) * (sky_tint * ambient * 1.8 + sun_tint * (1.0 - ambient) * 0.8);
+			}
+		}
+	}
 	if (debug_view == 1) {
 		c = vec3(sh);
 	} else if (debug_view == 2) {

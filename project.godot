@@ -57,7 +57,8 @@ pixel_art/camera=true
 pixel_art/view_height=15.0
 pixel_art/pitch=30.0
 pixel_art/yaw_steps=8
-pixel_art/start_yaw=180.0
+pixel_art/start_yaw=225.0
+pixel_art/anim_fps=24.0
 pixel_art/back=30.0
 pixel_art/see_through=0.0
 pixel_art/flat_texture=1.0
@@ -81,10 +82,10 @@ pixel_art/use_palette=false
 
 lights_and_shadows/directional_shadow/size=1024
 anti_aliasing/quality/msaa_3d=2
-occlusion_culling/use_occlusion_culling=true
-lights_and_shadows/positional_shadow/atlas_size=1024
 m3d3/vi_upscale=true
 m3d3/keep_coverage_alpha=true
+occlusion_culling/use_occlusion_culling=true
+lights_and_shadows/positional_shadow/atlas_size=1024
 
 [shader_globals]
 
@@ -334,7 +335,15 @@ n64_pixel_caster3={
 }
 n64_water_clip={
 "type": "float",
-"value": -1e+09
+"value": -1000000000.0
+}
+n64_pixel_rain={
+"type": "float",
+"value": 0.0
+}
+n64_pixel_flash={
+"type": "float",
+"value": 0.0
 }
 n64_pixel_sun={
 "type": "vec3",

@@ -752,13 +752,19 @@ void shade_block(ivec2 xy) {
 				break;
 			}
 			bool w_slot = px.v[12 + i].w > 0.5;
-			// (water: its own slots and the room's lightest - glints and foam stay white)
-			if (water_px && any_water ? !(w_slot || px.v[12 + i].x > 0.82) : w_slot) {
+			// (the rest of the room never takes a water slot - no teal flecks)
+			if (!water_px && w_slot) {
 				continue;
 			}
 			vec3 q = px.v[12 + i].xyz;
 			vec3 dd = (q - lab) * vec3(2.0, 1.0, 1.0);
 			float e = dot(dd, dd);
+			// (water: its own slots and the room's lightest preferred - glints and foam stay
+			// white - but any colour when it's far from those: a reflection keeps its darks,
+			// it came out a flat pale blob when water could only use its own slots)
+			if (water_px && any_water && !(w_slot || q.x > 0.82)) {
+				e = e * 2.5 + 0.004;
+			}
 			if (e < best) {
 				best = e;
 				pick = q;

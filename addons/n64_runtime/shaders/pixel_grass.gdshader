@@ -38,6 +38,7 @@ uniform float ambient = 0.36;
 uniform float top_sky = 1.35;
 uniform float brush_id = 7.0;
 global uniform float n64_time;
+global uniform float n64_pixel_flash;
 global uniform float n64_pixel_metres;
 global uniform vec4 n64_pixel_caster0;
 global uniform vec4 n64_pixel_caster1;
@@ -166,7 +167,7 @@ void fragment() {
 		sh = min(sh, mix(0.12, 1.0, smoothstep(0.72, 0.95, length(o / vec2(cs[i].w * 1.15, cs[i].w)))));
 	}
 	float ndl = max(dot(ground_n, sd), 0.0);
-	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao;
+	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao + n64_pixel_flash * 0.55;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	ALBEDO = vec3(0.0);
 	if (own > 0.5) {

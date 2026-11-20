@@ -227,7 +227,11 @@ func _process(delta: float) -> void:
 	# Preset tints are on-screen colours; the shader multiplies linear light.
 	var tint: Color = w.world_tint.srgb_to_linear()
 	PixelArt.weather_tint = tint
-	_set_global(WEATHER_PARAM, (Color.WHITE if PixelArt.active() else tint).lerp(Color(1.4, 1.4, 1.5), _flash * 0.5))  # (the pixel-art stage's time of day: not the lightning flash)
+	_set_global(WEATHER_PARAM, (Color.WHITE if PixelArt.active() else tint).lerp(Color(1.4, 1.4, 1.5), _flash * 0.5))
+	# (pixel-art rooms light themselves - no engine light or ambient reaches them: the flash
+	# goes to their shaders and the stage directly)
+	PixelArt.flash = _flash
+	_set_global(&"n64_pixel_flash", _flash)  # (the pixel-art stage's time of day: not the lightning flash)
 	_update_rain(delta, float(w.get("rain", 0.0)))
 	_update_wind(float(w.get("wind", 1.0)), float(w.get("gusts", 0.5)))
 

@@ -119,8 +119,13 @@ static var no_time_tint := false
 static var audit_unlocked := false
 
 
+## The lightning flash (0..1, DynamicSky): the hour's darkening lifted towards a cold white.
+static var flash := 0.0
+
+
 static func _tint() -> Color:
-	return Color.WHITE if no_time_tint else time_tint
+	var t := Color.WHITE if no_time_tint else time_tint
+	return t.lerp(Color(1.1, 1.12, 1.25), clampf(flash, 0.0, 1.0))
 
 
 ## The pixel-art camera is on (project n64/pixel_art/camera).

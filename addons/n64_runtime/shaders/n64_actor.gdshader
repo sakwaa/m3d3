@@ -68,6 +68,7 @@ global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
 global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 global uniform vec3 n64_pixel_sun;
+global uniform float n64_pixel_flash;
 
 void vertex() {
 	VERTEX = n64_reflect_flatten(VERTEX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
@@ -142,7 +143,7 @@ void fragment() {
 			rim = 0.0;
 		}
 		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
-		vec3 light = vec3(0.78, 0.86, 1.0) * 0.36 * 1.15 + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
+		vec3 light = vec3(0.78, 0.86, 1.0) * (0.36 * 1.15 + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
 		ALBEDO = vec3(0.0);
 		EMISSION = albedo * light * contact * (1.0 + rim);
 	}

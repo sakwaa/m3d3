@@ -219,11 +219,56 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	if not Engine.is_editor_hint():
+		_advance_animations(delta)
 		_update_casters()
 		_update_shafts()
 		_update_reflection()
 	if cfg.get("follows", false) and not _all.is_empty():
 		_follow_sun()
+
+
+## Characters' animations stepped at the project's n64/pixel_art/anim_fps (24) - hand-drawn
+## frames, not smooth motion: their AnimationPlayers on manual, advanced here in whole frames.
+var _stepped: Array[AnimationPlayer] = []
+var _anim_acc := 0.0
+
+
+func _step_animation(actor: Node) -> void:
+	var fps := float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 24.0))
+	if fps <= 0.0:
+		return
+	for ap in actor.find_children("*", "AnimationPlayer", true, false):
+		var p := ap as AnimationPlayer
+		if not p in _stepped:
+			p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			_stepped.append(p)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		# (the actors back on the engine's own animation clock: a player walking on into a
+		# zone that isn't a pixel room would stand frozen)
+		for p in _stepped:
+			if is_instance_valid(p):
+				p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		_stepped.clear()
+
+
+func _advance_animations(delta: float) -> void:
+	if _stepped.is_empty():
+		return
+	var step := 1.0 / maxf(float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 24.0)), 1.0)
+	_anim_acc += delta
+	if _anim_acc < step:
+		return
+	var n := floorf(_anim_acc / step)
+	_anim_acc -= n * step
+	for i in range(_stepped.size() - 1, -1, -1):
+		var p := _stepped[i]
+		if not is_instance_valid(p):
+			_stepped.remove_at(i)
+			continue
+		p.advance(n * step)
 
 
 ## Light shafts on the screen layer: along the sun's direction on screen.
@@ -248,6 +293,7 @@ func _update_shafts() -> void:
 	rs.set(&"screen_rain", Vector4(rain, -0.18 - wind * 0.2, t, 0.0))
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
+	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
 
 
 func _exit_shafts() -> void:
@@ -272,6 +318,7 @@ func _update_casters() -> void:
 		if not (a as Node).has_meta(&"pixel_face"):
 			(a as Node).set_meta(&"pixel_face", true)
 			_add_face(a)
+			_step_animation(a)
 	for i in 4:
 		var v := Vector4.ZERO
 		if i < list.size():

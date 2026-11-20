@@ -10,7 +10,7 @@ render_mode specular_disabled, cull_disabled;
 
 uniform vec3 water_color : source_color = vec3(0.36, 0.68, 0.72);
 uniform vec3 deep_color : source_color = vec3(0.2, 0.46, 0.56);
-uniform vec3 reflect_tint : source_color = vec3(0.72, 0.86, 0.9);
+uniform vec3 reflect_tint : source_color = vec3(0.62, 0.8, 0.86);
 uniform float reflect_strength = 0.88;
 uniform sampler2D reflection : filter_nearest, repeat_disable;
 uniform mat4 refl_view_proj = mat4(1.0);
@@ -30,6 +30,7 @@ uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float ambient = 0.36;
 uniform float brush_id = 5.0;
 global uniform float n64_time;
+global uniform float n64_pixel_flash;
 uniform float rain = 0.0;      // the weather's rain amount (PixelRoom sets it)
 global uniform float n64_pixel_metres;
 // Actors (PixelRoom's casters: feet x, y, z, radius) standing in the water get a foam ring
@@ -93,6 +94,7 @@ void fragment() {
 	vec3 light = ambient * sky_tint * 1.2 + sun_tint * (1.0 - ambient) * sd.y * mix(0.45, 1.0, sh);
 	vec3 col = mix(deep_color, water_color, 0.6 + 0.4 * sh) * light;
 	col *= 1.0 - rain * 0.25;  // (rain dulls it)
+	col *= 1.0 + n64_pixel_flash * 0.5;  // (lightning)
 
 	// the reflection: this point through the mirrored camera, rows shifted by whole pixels
 	if (has_reflection) {

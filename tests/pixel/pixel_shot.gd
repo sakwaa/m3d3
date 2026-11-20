@@ -191,6 +191,12 @@ func _ready() -> void:
 		RenderingServer.global_shader_parameter_set(&"n64_debug_baked", 1.0)
 	if OS.get_environment("NOLOCK") != "":
 		PixelArt.audit_unlocked = true
+	if OS.get_environment("FLASH") != "":
+		# FLASH=0..1: a lightning flash held (DynamicSky stopped from clearing it).
+		for ds in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+			(ds as Node).set_process(false)
+		PixelArt.flash = float(OS.get_environment("FLASH"))
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_flash", float(OS.get_environment("FLASH")))
 	if OS.get_environment("SHARP") == "0":
 		ProjectSettings.set_setting("n64/pixel_art/sharp_filter", false)
 	if OS.get_environment("TIMELAPSE") != "" or OS.get_environment("SPIN") != "":
