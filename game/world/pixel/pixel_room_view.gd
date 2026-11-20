@@ -392,6 +392,9 @@ const HAIR_COLOR := Color(0.33, 0.2, 0.12)
 ## Pixel-room proportions for a humanoid without its own (meta "pixel_proportions"): model
 ## scale, head scale, limb thickness.
 const PROPORTIONS := Vector3(1.15, 1.2, 1.25)
+## The build a humanoid takes without its own (meta "pixel_build" / "pixel_proportions"):
+## height, head, limbs, torso, legs - slender, long-legged (the player's).
+const BUILD := [1.18, 1.0, 0.85, 0.82, 1.06]
 
 
 ## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
@@ -506,7 +509,7 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	var pr: Vector3 = actor.get_meta(&"pixel_proportions", PROPORTIONS)
 	# (meta "pixel_build": [height, head, limbs, torso, legs] - the fuller set: torso width and
 	# leg length too; it wins over pixel_proportions)
-	var build: Array = actor.get_meta(&"pixel_build", [])
+	var build: Array = actor.get_meta(&"pixel_build", [] if actor.has_meta(&"pixel_proportions") else BUILD)
 	var torso := 1.0
 	var legs := 1.0
 	if build.size() >= 5:
@@ -525,7 +528,10 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 				cs.shape = cs.shape.duplicate()
 				cs.set_meta(&"pixel_height", (cs.shape as CapsuleShape3D).height)
 			var cap := cs.shape as CapsuleShape3D
-			cap.height = float(cs.get_meta(&"pixel_height")) * pr.x
+			# (and what longer legs add: the hips' height times the gain)
+			var hb := skel.find_bone("hips")
+			var gain := skel.get_bone_rest(hb).origin.y * (legs - 1.0) * pr.x if hb >= 0 else 0.0
+			cap.height = float(cs.get_meta(&"pixel_height")) * pr.x + gain
 			cs.position.y = cap.height * 0.5
 	# The torso narrowed at the hips (the belt and pelvis with it) - everything under them
 	# inherits that, so the head and limbs are scaled back by it to keep their own widths.
