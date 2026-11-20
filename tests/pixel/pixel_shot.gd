@@ -15,6 +15,11 @@ extends Node
 
 func _ready() -> void:
 	var path := OS.get_environment("ZONE") if OS.get_environment("ZONE") != "" else "res://zones/forest/forest_citadel.tscn"
+	if OS.get_environment("PROJECT_SET") != "":
+		# PROJECT_SET="n64/pixel_art/anim_fps=1;...": project settings, this run only.
+		for kv in OS.get_environment("PROJECT_SET").split(";", false):
+			var two := kv.split("=")
+			ProjectSettings.set_setting(two[0], str_to_var(two[1]))
 	if OS.get_environment("LINES") != "":
 		# LINES=n: the render's lines for this run (with RAW=1, the window's height: no pixels).
 		ProjectSettings.set_setting("n64/render/target_lines", int(OS.get_environment("LINES")))

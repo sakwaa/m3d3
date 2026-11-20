@@ -69,6 +69,8 @@ global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 global uniform vec3 n64_pixel_sun;
 global uniform float n64_pixel_flash;
+// The pixel-art camera's game pixel (metres; CameraDirector, 0 when it's off).
+global uniform float n64_pixel_metres;
 
 void vertex() {
 	VERTEX = n64_reflect_flatten(VERTEX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
@@ -76,6 +78,15 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_shine_v = n64_shine_vertex((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX);
 	N64_SNAP_MODEL;
+	if (n64_pixel_room_rect.z > 0.0 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 && !glow_part) {
+		// In a pixel-art room (orthographic): every vertex on the game-pixel grid across the
+		// view - the figure moves and breathes in whole pixels, as a sprite does, instead of
+		// its edges crossing pixels by fractions (edge pixels flickering on and off). The camera
+		// sits on the same grid. (Not the eye dots: smaller than a pixel, they'd collapse.)
+		vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+		vp.xy = round(vp.xy / n64_pixel_metres) * n64_pixel_metres;
+		POSITION = PROJECTION_MATRIX * vp;
+	}
 }
 
 void fragment() {

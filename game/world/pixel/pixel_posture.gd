@@ -27,10 +27,35 @@ const TILTS := [
 const HELD := []
 
 
+## The animation's own pose of each bone this touches, and what it last set them to: the
+## animation doesn't rewrite a pose every frame (stepped at 24 fps in pixel rooms), so a pose
+## still equal to this modifier's output is its base again - else the tilts piled up frame on
+## frame until the next step snapped them back (the body wobbled, shimmering at its edges).
+var _base := {}
+var _out := {}
+
+
 func _process_modification() -> void:
 	var skel := get_skeleton()
 	if skel == null:
 		return
+	var touched: Array[int] = []
+	for bn: String in ["upper_arm_L", "upper_arm_R"] + TILTS.map(func(t): return t[0]):
+		var bi := skel.find_bone(bn)
+		if bi < 0:
+			continue
+		touched.append(bi)
+		var q := skel.get_bone_pose_rotation(bi)
+		if _out.has(bi) and q.is_equal_approx(_out[bi]):
+			skel.set_bone_pose_rotation(bi, _base[bi])
+		else:
+			_base[bi] = q
+	_apply(skel)
+	for bi in touched:
+		_out[bi] = skel.get_bone_pose_rotation(bi)
+
+
+func _apply(skel: Skeleton3D) -> void:
 	for side: Array in [["upper_arm_L", 1.0], ["upper_arm_R", -1.0]]:
 		var ai := skel.find_bone(side[0])
 		if ai < 0 or arm_tuck <= 0.0:
