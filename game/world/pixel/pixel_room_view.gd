@@ -512,10 +512,21 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	var build: Array = actor.get_meta(&"pixel_build", [] if actor.has_meta(&"pixel_proportions") else BUILD)
 	var torso := 1.0
 	var legs := 1.0
+	var depth := -1.0  # (the torso's depth, front to back: its width when not given)
+	var feet := 1.0
 	if build.size() >= 5:
 		pr = Vector3(build[0], build[1], build[2])
 		torso = build[3]
 		legs = build[4]
+	if build.size() >= 6:
+		depth = build[5]
+	if build.size() >= 7:
+		feet = build[6]
+	var limb_depth := 1.0  # (limbs' front-to-back thickness over their width: legs side-on)
+	if build.size() >= 8:
+		limb_depth = build[7]
+	if depth < 0.0:
+		depth = torso
 	var model := skel.get_parent() as Node3D
 	if model:
 		model.scale = Vector3.ONE * pr.x
@@ -536,17 +547,24 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	# The torso narrowed at the hips (the belt and pelvis with it) - everything under them
 	# inherits that, so the head and limbs are scaled back by it to keep their own widths.
 	var inv := 1.0 / maxf(torso, 0.01)
+	var inv_d := 1.0 / maxf(depth, 0.01)
 	var hips := skel.find_bone("hips")
 	if hips >= 0:
-		skel.set_bone_pose_scale(hips, Vector3(torso, 1.0, torso))
+		skel.set_bone_pose_scale(hips, Vector3(torso, 1.0, depth))
 		# (legs longer: the hips go up by what the legs gained, so the feet stay on the ground)
 		var rest := skel.get_bone_rest(hips)
 		skel.set_bone_pose_position(hips, rest.origin + Vector3(0.0, rest.origin.y * (legs - 1.0), 0.0))
-	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3(pr.y * inv, pr.y, pr.y * inv))
+	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3(pr.y * inv, pr.y, pr.y * inv_d))
 	for bn in LIMB_BONES:
 		var bi := skel.find_bone(bn)
 		if bi < 0:
 			continue
-		var w := pr.z * (inv if bn.begins_with("upper_arm") or bn.begins_with("thigh") else 1.0)
+		var top: bool = bn.begins_with("upper_arm") or bn.begins_with("thigh")
+		var wx := pr.z * (inv if top else 1.0)
+		var wz := pr.z * limb_depth * (inv_d if top else 1.0)
 		# (legs longer: thighs scaled along their length - the shins follow)
-		skel.set_bone_pose_scale(bi, Vector3(w, legs if bn.begins_with("thigh") else 1.0, w))
+		skel.set_bone_pose_scale(bi, Vector3(wx, legs if bn.begins_with("thigh") else 1.0, wz))
+	for bn in ["foot_L", "foot_R"]:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			skel.set_bone_pose_scale(bi, Vector3(1.0, feet, feet))
