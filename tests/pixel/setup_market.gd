@@ -19,6 +19,7 @@ func _ready() -> void:
 	data.pixel_mode = true
 	data.pixel_auto_looks = true
 	data.pixel_ground_skirt = true
+	data.pixel_outline = 0.6  # (the town's roofs and walls are dark: 0.3 barely shows on them)
 	data.pixel_bake = {}
 	data.pixel_grass_density = 1.6
 	data.pixel_palette = load("res://zones/town1/market_palette.png") if ResourceLoader.exists("res://zones/town1/market_palette.png") else null
