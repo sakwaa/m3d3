@@ -275,6 +275,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(0.3, 1.5, 0.05) var pixel_texture_contrast := 1.0
 ## The view's background behind the room (alpha 0: the sky): a strategy map's dark void.
 @export var pixel_backdrop := Color(0, 0, 0, 0)
+## Glow: bright pixels bleeding light round them in a few stepped tones (0 off).
+@export_range(0.0, 2.0, 0.05) var pixel_bloom := 0.0
+## The frame's edges going soft, a diorama's depth of field (0 off .. 1 strong).
+@export_range(0.0, 1.0, 0.05) var pixel_edge_blur := 0.0
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

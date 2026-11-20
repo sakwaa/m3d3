@@ -402,6 +402,7 @@ func _publish() -> void:
 		px.facet = 0.0
 		PixelArt.room_grade = cfg.get("grade", Vector3(-1.0, -1.0, 0.0))
 		px.bevel = float(cfg.get("bevel", 0.0))
+		PixelArt.room_fx = cfg.get("fx", Vector2.ZERO)
 		if pal:
 			ProjectSettings.set_setting("n64/pixel_art/use_palette", true)
 			px.palette = pal

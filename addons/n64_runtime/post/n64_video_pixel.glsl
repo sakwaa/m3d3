@@ -86,6 +86,12 @@ layout(push_constant, std430) uniform Params {
 #define OBJECT_DETAIL px.v[11].x
 // A room's vignette: the picture's corners darkened (0 none .. 1 strong).
 #define VIGNETTE px.v[11].y
+// A room's glow: bright pixels bleeding light into those round them, in a few stepped tones
+// (0 off); and the frame's edges going soft (a tilt-shift diorama; 0 off). Worked out per
+// pixel-art pixel, so the picture stays crisp pixels.
+#define BLOOM px.v[11].z
+#define EDGE_BLUR px.v[11].w
+
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
 // Surface code of pixel-art grass (pixel_grass.gdshader): unused by levels (0..47) and
@@ -834,6 +840,44 @@ void stabilise(ivec2 xy) {
 	imageStore(hist_info_out, xy, vec4(here.y, d, 0.0, 0.0));
 }
 
+vec3 finish_block(ivec2 b) {
+	vec3 c = imageLoad(bout, b).rgb;
+	ivec2 bs = bsize();
+	if (EDGE_BLUR > 0.0) {
+		vec2 uvv = (vec2(b) + 0.5) / vec2(bs) - 0.5;
+		float k = smoothstep(0.28, 0.72, length(uvv * vec2(1.0, 1.25))) * EDGE_BLUR;
+		k = floor(k * 3.0 + magic(b) * 0.999) / 3.0;  // (three steps over a stable dither)
+		if (k > 0.0) {
+			vec3 acc = vec3(0.0);
+			for (int j = -2; j <= 2; j++) {
+				for (int i = -2; i <= 2; i++) {
+					acc += imageLoad(bout, clamp(b + ivec2(i, j), ivec2(0), bs - 1)).rgb;
+				}
+			}
+			c = mix(c, acc / 25.0, clamp(k, 0.0, 1.0));
+		}
+	}
+	if (BLOOM > 0.0) {
+		vec3 glow = vec3(0.0);
+		float wsum = 0.0;
+		for (int j = -4; j <= 4; j += 2) {
+			for (int i = -4; i <= 4; i += 2) {
+				vec3 n = imageLoad(bout, clamp(b + ivec2(i, j), ivec2(0), bs - 1)).rgb;
+				float l = dot(n, vec3(0.2126, 0.7152, 0.0722));
+				float w = 1.0 / (1.0 + float(i * i + j * j) * 0.15);
+				glow += n * max(l - 0.55, 0.0) * w;
+				wsum += w;
+			}
+		}
+		glow = glow / wsum * 2.6 * BLOOM;
+		// (in steps of an eighth: bands of glow, not a smooth haze)
+		float gl = dot(glow, vec3(0.333));
+		float st = floor(gl * 8.0 + (magic(b) - 0.5) * 0.9) / 8.0;
+		c += gl > 1e-4 ? glow * (max(st, 0.0) / gl) : vec3(0.0);
+	}
+	return c;
+}
+
 void main() {
 	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
 	if (p.stage < 0.5) {
@@ -853,6 +897,6 @@ void main() {
 			stabilise(xy);
 		}
 	} else if (all(lessThan(xy, ivec2(p.size)))) {
-		imageStore(color, xy, imageLoad(bout, xy / int(FACTOR)));  // (stage 3)
+		imageStore(color, xy, vec4(finish_block(xy / int(FACTOR)), 1.0));  // (stage 3)
 	}
 }

@@ -147,6 +147,8 @@ static func pixel_size(tree: SceneTree, zone: Node = null) -> float:
 ## A room's grade (PixelRoomView sets it per room): saturation, exposure (negative: the
 ## stage's own), vignette strength.
 static var room_grade := Vector3(-1.0, -1.0, 0.0)
+## A room's glow and soft frame edges (PixelRoomView sets them): bloom, edge blur.
+static var room_fx := Vector2.ZERO
 
 
 ## The pixel-art camera is on (project n64/pixel_art/camera).
@@ -170,7 +172,7 @@ func ubo(light_view: Vector3, has_depth: bool, view_up := Vector3.UP) -> PackedF
 		1.0 if cleanup else 0.0, night_floor, view_up.x, view_up.y,
 		_lin(_tint()).r, _lin(_tint()).g, _lin(_tint()).b, view_up.z,
 		ramp_bell, bevel, 1.0 if thin_rescue else 0.0, 1.0 if form_rules else 0.0,
-		object_detail, room_grade.z, 0.0, 0.0]) + _palette_block()
+		object_detail, room_grade.z, room_fx.x, room_fx.y]) + _palette_block()
 
 
 var _pal_src: Texture2D
