@@ -2210,6 +2210,10 @@ func _apply_bake() -> void:
 		for n in _backdrop:
 			add_child(n, false, INTERNAL_MODE_BACK)
 	_update_visibility()
+	if data and data.pixel_mode and _pixel_room and is_instance_valid(_pixel_room):
+		# (a pixel room draws the level itself: the fresh N64 meshes hidden again - a build
+		# stored by Build & Play showed through it, its merged textures as checkerboard)
+		_pixel_room.call(&"_hide_level_meshes", true)
 
 
 func _update_visibility() -> void:
@@ -2222,3 +2226,7 @@ func _update_visibility() -> void:
 		mi.visible = show_baked
 	if is_instance_valid(_decal_node):
 		_decal_node.visible = not show_baked
+	if data and data.pixel_mode and _pixel_room and is_instance_valid(_pixel_room):
+		# (a pixel room draws the level itself: the N64 meshes and brush previews stay hidden -
+		# a build stored by Build & Play showed through it, its merged textures as checkerboard)
+		_pixel_room.call(&"_hide_level_meshes", true)
