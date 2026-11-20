@@ -247,7 +247,13 @@ uniform float tex_contrast = 1.0;
 vec3 image_at(sampler2D img, vec2 t) {
 	ivec2 sz = textureSize(img, 0);
 	ivec2 q = ivec2(int(mod(t.x, float(sz.x))), int(mod(-t.y - 1.0, float(sz.y))));
-	vec3 c = texelFetch(img, q, 0).rgb;
+	return texelFetch(img, q, 0).rgb;
+}
+
+// The surface's own image at a texel, softened by tex_contrast (grass caps, moss, wear keep
+// their full shading: the grass went one flat colour).
+vec3 image_soft(sampler2D img, vec2 t) {
+	vec3 c = image_at(img, t);
 	if (tex_contrast != 1.0) {
 		float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 		float pivot = 0.32;
@@ -390,7 +396,7 @@ void fragment() {
 				st.x = -st.x;  // (mirrored)
 			}
 		}
-		col = image_at(pix_tex, st) * tint;
+		col = image_soft(pix_tex, st) * tint;
 		if (tone_drift > 0.0) {
 			// (patches ~4 m across, three tones: lighter, as is, darker)
 			float dv = vnoise(tx * texel / 4.0) * 0.7 + vnoise(tx * texel / 1.6 + 13.0) * 0.3;
