@@ -501,6 +501,35 @@ func _add_face(actor: Node) -> void:
 const LIMB_BONES := ["upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R"]
 
 
+## The actor's pixel-art look over its model: meta "pixel_colors" (a Dictionary, vertex
+## colour "rrggbb" -> new "rrggbb") recolours the mesh (a copy), and meta "pixel_tones" (2 or
+## 3) is its shading's light steps (2: lit and shade, no rim - flat colour blocks).
+func _restyle(actor: Node, skel: Skeleton3D) -> void:
+	var remap: Dictionary = actor.get_meta(&"pixel_colors", {})
+	var tones := float(actor.get_meta(&"pixel_tones", 3.0))
+	for mi in skel.find_children("*", "MeshInstance3D", false, false):
+		var m := mi as MeshInstance3D
+		m.set_instance_shader_parameter(&"pixel_tones", tones)
+		if remap.is_empty() or m.mesh == null or m.has_meta(&"pixel_recoloured"):
+			continue
+		var am := ArrayMesh.new()
+		for si in m.mesh.get_surface_count():
+			var arrays: Array = m.mesh.surface_get_arrays(si)
+			var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] else PackedColorArray()
+			for i in cols.size():
+				var key := cols[i].to_html(false)
+				if remap.has(key):
+					var a := cols[i].a
+					cols[i] = Color(String(remap[key]))
+					cols[i].a = a
+			arrays[Mesh.ARRAY_COLOR] = cols
+			var fmt: int = (m.mesh as ArrayMesh).surface_get_format(si) if m.mesh is ArrayMesh else 0
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, fmt)
+			am.surface_set_material(si, m.mesh.surface_get_material(si))
+		m.mesh = am
+		m.set_meta(&"pixel_recoloured", true)
+
+
 ## The actor's pixel-art proportions (meta "pixel_proportions": overall scale, head scale,
 ## limb thickness): the model scaled from its feet, the head bone scaled, the limb bones
 ## thickened across (their length kept) - shapes that read at this pixel size.
@@ -530,12 +559,13 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	if build.size() >= 9:
 		posture = build[8]
 	var pm := skel.get_node_or_null(^"PixelPosture") as PixelPosture
-	if posture > 0.0 and pm == null:
+	if pm == null:
 		pm = PixelPosture.new()
 		pm.name = "PixelPosture"
 		skel.add_child(pm)
-	if pm:
-		pm.strength = posture
+	pm.strength = posture
+	pm.arm_tuck = float(actor.get_meta(&"pixel_arm_tuck", 16.0))
+	_restyle(actor, skel)
 	if depth < 0.0:
 		depth = torso
 	var model := skel.get_parent() as Node3D

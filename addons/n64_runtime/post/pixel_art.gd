@@ -21,6 +21,9 @@ extends Resource
 @export_range(0.05, 5.0, 0.05, "suffix:m") var outline_depth := 0.6
 ## Outline between different objects (trees, actors) even at small depth steps.
 @export var outline_objects := true
+## Objects' inner lines - lit-edge highlights, creases, bevels - over the room's (1 the same,
+## 0 none: characters drawn as flat colour blocks inside their outline).
+@export_range(0.0, 1.0, 0.05) var object_detail := 1.0
 ## Outline strength on objects (actors, props): stronger than the room's own outline, so a
 ## character reads against any ground.
 @export_range(0.0, 1.0, 0.05) var object_outline := 0.55
@@ -140,7 +143,8 @@ func ubo(light_view: Vector3, has_depth: bool, view_up := Vector3.UP) -> PackedF
 		_lin(highlight_tint).r, _lin(highlight_tint).g, _lin(highlight_tint).b, highlight_shift,
 		1.0 if cleanup else 0.0, night_floor, view_up.x, view_up.y,
 		_lin(_tint()).r, _lin(_tint()).g, _lin(_tint()).b, view_up.z,
-		ramp_bell, bevel, 1.0 if thin_rescue else 0.0, 1.0 if form_rules else 0.0]) + _palette_block()
+		ramp_bell, bevel, 1.0 if thin_rescue else 0.0, 1.0 if form_rules else 0.0,
+		object_detail, 0.0, 0.0, 0.0]) + _palette_block()
 
 
 var _pal_src: Texture2D

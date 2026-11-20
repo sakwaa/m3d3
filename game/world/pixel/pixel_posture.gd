@@ -9,6 +9,9 @@ extends SkeletonModifier3D
 
 ## How much of the posture (0 none, 1 the standing reference).
 @export_range(0.0, 2.0, 0.05) var strength := 1.0
+## The arms brought in towards the body (degrees about the model's forward axis): the model's
+## hang 18 degrees out - at pixel-art size a thin arm apart from the body broke into specks.
+@export_range(0.0, 30.0, 0.5) var arm_tuck := 16.0
 
 ## Bone -> degrees about the model's left-right axis (+: its top tips back, away from the
 ## facing; the model faces -Z). Applied down the hierarchy, each on top of its parent's.
@@ -26,7 +29,16 @@ const HELD := []
 
 func _process_modification() -> void:
 	var skel := get_skeleton()
-	if skel == null or strength <= 0.0:
+	if skel == null:
+		return
+	for side: Array in [["upper_arm_L", 1.0], ["upper_arm_R", -1.0]]:
+		var ai := skel.find_bone(side[0])
+		if ai < 0 or arm_tuck <= 0.0:
+			continue
+		var ap := _global_basis(skel, skel.get_bone_parent(ai))
+		var tuck := Basis(Vector3.BACK, deg_to_rad(arm_tuck * float(side[1])))
+		skel.set_bone_pose_rotation(ai, (ap.inverse() * tuck * ap * Basis(skel.get_bone_pose_rotation(ai))).orthonormalized().get_rotation_quaternion())
+	if strength <= 0.0:
 		return
 	# (the legs' orientation in model space before the pelvis moves)
 	var held := {}

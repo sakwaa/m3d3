@@ -264,10 +264,22 @@ func _ready() -> void:
 			(p as Node).remove_meta(&"pixel_face")
 			for i in 4:
 				await get_tree().process_frame
-		if OS.get_environment("BUILD") != "":
-			# BUILD="height,head,limbs,torso,legs": the player's pixel build (meta pixel_build)
-			var bv := OS.get_environment("BUILD").split_floats(",")
-			p.set_meta(&"pixel_build", Array(bv))
+		if OS.get_environment("BUILD") != "" or OS.get_environment("COLORS") != "" or OS.get_environment("TONES") != "" or OS.get_environment("ARM_TUCK") != "":
+			# BUILD="height,head,limbs,torso,legs,...": the player's pixel build (meta pixel_build);
+			# COLORS="rrggbb:rrggbb,...": its colours remapped (pixel_colors); TONES=2|3: its
+			# shading's steps (pixel_tones); ARM_TUCK=degrees (pixel_arm_tuck)
+			if OS.get_environment("BUILD") != "":
+				p.set_meta(&"pixel_build", Array(OS.get_environment("BUILD").split_floats(",")))
+			if OS.get_environment("COLORS") != "":
+				var cm := {}
+				for pair in OS.get_environment("COLORS").split(","):
+					var two := pair.split(":")
+					cm[two[0]] = two[1]
+				p.set_meta(&"pixel_colors", cm)
+			if OS.get_environment("TONES") != "":
+				p.set_meta(&"pixel_tones", float(OS.get_environment("TONES")))
+			if OS.get_environment("ARM_TUCK") != "":
+				p.set_meta(&"pixel_arm_tuck", float(OS.get_environment("ARM_TUCK")))
 			var skel := (p as Node).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 			for rv in get_tree().root.find_children("*", "Node3D", true, false):
 				if rv.has_method(&"_apply_proportions"):

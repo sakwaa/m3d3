@@ -35,7 +35,7 @@ layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[43];  // 11 settings, then up to 32 palette colours (OKLab)
+	vec4 v[44];  // 12 settings, then up to 32 palette colours (OKLab)
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -81,6 +81,9 @@ layout(push_constant, std430) uniform Params {
 #define BEVEL px.v[10].y
 #define THIN_RESCUE px.v[10].z
 #define FORM_RULES px.v[10].w
+// Objects' inner lines (lit-edge highlights, creases, bevels) - 1 as the room's, 0 none
+// (characters as flat colour blocks inside their outline).
+#define OBJECT_DETAIL px.v[11].x
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
 // Surface code of pixel-art grass (pixel_grass.gdshader): unused by levels (0..47) and
@@ -711,6 +714,11 @@ void shade_block(ivec2 xy) {
 			lab.yz = mix(lab.yz, tint.yz, 0.35 * OUTLINE);
 		}
 	}
+	if (is_object(code)) {
+		bevel *= OBJECT_DETAIL;
+		lit_edge *= OBJECT_DETAIL;
+		dark_edge *= OBJECT_DETAIL;
+	}
 	if (bevel > 0.25) {
 		lab.x = min(lab.x + BEVEL * 0.16, 1.0);
 	} else if (bevel < -0.25) {
@@ -735,7 +743,7 @@ void shade_block(ivec2 xy) {
 		bool water_px = code == WATER_CODE;
 		bool any_water = false;
 		for (int i = 0; i < 32; i++) {
-			if (i < pn && px.v[11 + i].w > 0.5) {
+			if (i < pn && px.v[12 + i].w > 0.5) {
 				any_water = true;
 			}
 		}
@@ -743,12 +751,12 @@ void shade_block(ivec2 xy) {
 			if (i >= pn) {
 				break;
 			}
-			bool w_slot = px.v[11 + i].w > 0.5;
+			bool w_slot = px.v[12 + i].w > 0.5;
 			// (water: its own slots and the room's lightest - glints and foam stay white)
-			if (water_px && any_water ? !(w_slot || px.v[11 + i].x > 0.82) : w_slot) {
+			if (water_px && any_water ? !(w_slot || px.v[12 + i].x > 0.82) : w_slot) {
 				continue;
 			}
-			vec3 q = px.v[11 + i].xyz;
+			vec3 q = px.v[12 + i].xyz;
 			vec3 dd = (q - lab) * vec3(2.0, 1.0, 1.0);
 			float e = dot(dd, dd);
 			if (e < best) {
