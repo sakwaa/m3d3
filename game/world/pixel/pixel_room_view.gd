@@ -33,6 +33,8 @@ var sun_step := 4.0
 var _height_tex: ImageTexture
 var _light_tex: ImageTexture
 @export_storage var _all := PackedVector3Array()  # the room's triangles (the light bake's input)
+## What the light bakes against: _all and the undersides it doesn't draw (overhangs).
+@export_storage var _light_tris := PackedVector3Array()
 var _materials: Array[ShaderMaterial] = []
 @export_storage var _sun := Vector3.ZERO  # the sun the light was baked for
 var _baking := -1  # WorkerThreadPool task (sun following)
@@ -377,7 +379,7 @@ func _follow_sun() -> void:
 		return
 	_bake_sun = s
 	_bake_result = {}
-	var tris := _all
+	var tris := _light_tris if not _light_tris.is_empty() else _all
 	var r := rect
 	_baking = WorkerThreadPool.add_task(func(): _bake_result = _bake(tris, r, s))
 

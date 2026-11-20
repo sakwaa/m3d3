@@ -35,6 +35,8 @@ func _ready() -> void:
 	_bridge()
 	_deck()
 	_gatehouse()
+	_stone_house(Vector2(12.2, 0.3), Vector2(3.4, 2.9), 2.6)
+	_wood_house(Vector2(12.3, 11.05), Vector2(3.4, 2.4), 2.1)
 	_props()
 	_waterfalls()
 	data.pixel_mode = true
@@ -236,12 +238,145 @@ func _gatehouse() -> void:
 	box("gate", Vector3(x + 0.25, y, z0 + 2.4), Vector3(x + 0.35, y + 2.3, z0 + 3.6), dark, LevelBrush.BakeMode.VISUAL_ONLY)
 
 
+## A roof over a footprint (level space, lo..hi corners at eave height): a gable of two slopes
+## meeting at a ridge along x, overhanging by `over`, with gable-end walls filling the
+## triangles (`wall` look) and a ridge cap.
+func _roof(lo: Vector3, hi: Vector3, rise: float, over: float, tiles: PixelSurface, wall: PixelSurface) -> void:
+	var w := hi.x - lo.x + over * 2.0
+	var d := hi.z - lo.z + over * 2.0
+	var cx := (lo.x + hi.x) * 0.5
+	var cz := (lo.z + hi.z) * 0.5
+	var y := lo.y - over * rise / (d * 0.5)  # (the eaves run on down past the walls)
+	# (RAMP: high at its -Z, sloping down to +Z) front slope, then the back one turned round
+	place(BrushShapes.Shape.RAMP, Vector3(w, rise + (lo.y - y), d * 0.5), Vector3(cx, y, cz + d * 0.25), tiles, 0.0, 1, "roof")
+	place(BrushShapes.Shape.RAMP, Vector3(w, rise + (lo.y - y), d * 0.5), Vector3(cx, y, cz - d * 0.25), tiles, PI, 1, "roof")
+	# gable ends: triangles stepped as boxes (a few rows, narrowing)
+	var rows := 4
+	for i in rows:
+		var t0 := float(i) / rows
+		var t1 := float(i + 1) / rows
+		var half := (hi.z - lo.z) * 0.5 * (1.0 - t1)
+		for xe in [lo.x, hi.x - 0.4]:
+			box("gable", Vector3(xe, lo.y + rise * t0, cz - half), Vector3(xe + 0.4, lo.y + rise * t1, cz + half), wall)
+	# ridge cap
+	var cap := look("wood/wood_weathered_grey", 0.0, 0.0, 0.0, Color(0.75, 0.72, 0.7))
+	box("roof", Vector3(lo.x - over, lo.y + rise - 0.02, cz - 0.12), Vector3(hi.x + over, lo.y + rise + 0.14, cz + 0.12), cap)
+
+
+## An arched opening's dark recess and its frame on a wall facing +z at z (level space): a
+## rectangle up to the springing, the arch traced by slices, a stone frame round it.
+func _arch_opening(x0: float, x1: float, y0: float, spring: float, z: float, depth: float, frame: PixelSurface, fill: PixelSurface, fill_inset := 0.18) -> void:
+	var r := (x1 - x0) * 0.5
+	var xc := (x0 + x1) * 0.5
+	var n := 6
+	box("arch", Vector3(x0, y0, z - depth), Vector3(x1, spring, z - fill_inset), fill, LevelBrush.BakeMode.VISUAL_ONLY)
+	for i in n:
+		var xa := x0 + (x1 - x0) * i / n
+		var xb := x0 + (x1 - x0) * (i + 1) / n
+		var t := absf((xa + xb) * 0.5 - xc) / r
+		var top := spring + r * sqrt(maxf(1.0 - t * t, 0.0))
+		box("arch", Vector3(xa, spring, z - depth), Vector3(xb, top, z - fill_inset), fill, LevelBrush.BakeMode.VISUAL_ONLY)
+	# frame: jambs and voussoirs a hair proud
+	box("arch", Vector3(x0 - 0.16, y0, z - 0.02), Vector3(x0, spring, z + 0.06), frame)
+	box("arch", Vector3(x1, y0, z - 0.02), Vector3(x1 + 0.16, spring, z + 0.06), frame)
+	for i in n + 2:
+		var a0 := PI * float(i) / (n + 2)
+		var a1 := PI * float(i + 1) / (n + 2)
+		var am := (a0 + a1) * 0.5
+		var pc := Vector3(xc + cos(am) * (r + 0.08), spring + sin(am) * (r + 0.08), z)
+		box("arch", pc - Vector3(0.1, 0.1, 0.02), pc + Vector3(0.1, 0.1, 0.06), frame)
+
+
+## A stone house (refs: the masonry tower) on the tile grid: walls of granite blocks on a
+## darker plinth, lighter corner quoins and a string course, an arched wooden door with iron
+## straps facing +z, arched windows, a blue slate gable roof.
+func _stone_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
+	var floor_p := at(t0.x + 0.5, t0.y + 0.5)
+	var lo := origin + Vector3(t0.x * TILE, floor_p.y, t0.y * TILE)
+	var hi := lo + Vector3(size.x * TILE, wall_h, size.y * TILE)
+	var stone := look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(1.08, 1.06, 1.04))
+	stone.grime = 0.6
+	var trim := look("rock/stone_blocks_granite", 0.0, 0.0, 0.0, Color(1.3, 1.27, 1.2))
+	var plinth := look("rock/stone_blocks_granite", 0.5, 0.0, 0.0, Color(0.72, 0.72, 0.74))
+	var t := 0.4
+	box("house", lo, Vector3(hi.x, hi.y, lo.z + t), stone)
+	box("house", Vector3(lo.x, lo.y, hi.z - t), hi, stone)
+	box("house", Vector3(lo.x, lo.y, lo.z), Vector3(lo.x + t, hi.y, hi.z), stone)
+	box("house", Vector3(hi.x - t, lo.y, lo.z), Vector3(hi.x, hi.y, hi.z), stone)
+	box("house", Vector3(lo.x + t, lo.y, lo.z + t), Vector3(hi.x - t, hi.y - 0.2, hi.z - t), stone, LevelBrush.BakeMode.VISUAL_ONLY)  # (filled: no inside)
+	# plinth, string course under the eaves, corner quoins
+	box("house", lo - Vector3(0.08, 0.0, 0.08), Vector3(hi.x + 0.08, lo.y + 0.35, hi.z + 0.08), plinth)
+	box("house", Vector3(lo.x - 0.1, hi.y - 0.22, lo.z - 0.1), Vector3(hi.x + 0.1, hi.y, hi.z + 0.1), trim)
+	var qy := lo.y + 0.35
+	while qy < hi.y - 0.4:
+		var qh := 0.32
+		for c in [Vector2(lo.x, lo.z), Vector2(hi.x, lo.z), Vector2(lo.x, hi.z), Vector2(hi.x, hi.z)]:
+			var sx := -1.0 if c.x == lo.x else 1.0
+			var sz := -1.0 if c.y == lo.z else 1.0
+			var a := Vector3(c.x - sx * 0.05, qy, c.y - sz * 0.05)
+			var long := 0.5 if int(qy * 3.0) % 2 == 0 else 0.3
+			box("house", a.min(a + Vector3(-sx * long, qh, -sz * 0.3) + Vector3(sx * 0.08, 0, sz * 0.08)),
+				a.max(a + Vector3(-sx * long, qh, -sz * 0.3) + Vector3(sx * 0.08, 0, sz * 0.08)), trim)
+		qy += qh + 0.03
+	# the door: arched, planks inset, iron straps
+	var dark := look("", 0.0, 0.0, 0.0, Color(0.07, 0.05, 0.05))
+	var door := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.62, 0.42, 0.3))
+	var dx := (lo.x + hi.x) * 0.5
+	_arch_opening(dx - 0.55, dx + 0.55, lo.y, lo.y + 1.35, hi.z, 0.3, trim, door, 0.1)
+	var iron := look("", 0.0, 0.0, 0.0, Color(0.16, 0.17, 0.2))
+	for yy in [lo.y + 0.45, lo.y + 1.15]:
+		box("house", Vector3(dx - 0.5, yy, hi.z - 0.1), Vector3(dx + 0.25, yy + 0.08, hi.z - 0.05), iron, LevelBrush.BakeMode.VISUAL_ONLY)
+	# windows: two arched, each side of the door, and one on the east end
+	for wx in [lo.x + 0.75, hi.x - 0.75]:
+		_arch_opening(wx - 0.25, wx + 0.25, lo.y + 1.0, lo.y + 1.6, hi.z, 0.3, trim, dark)
+		box("house", Vector3(wx - 0.36, lo.y + 0.92, hi.z), Vector3(wx + 0.36, lo.y + 1.0, hi.z + 0.12), trim)  # (sill)
+	# the slate roof
+	var slate := look("roof/shingles_3", 0.15, 0.0, 0.0, Color(0.62, 0.8, 1.15))
+	_roof(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), 1.5, 0.35, slate, stone)
+
+
+## A wooden house (refs: the ramshackle village): plank walls on corner and mid posts, a
+## stone footing, a dark door, shuttered windows, a bleached shingle roof, crates by the door.
+func _wood_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
+	var floor_p := at(t0.x + 0.5, t0.y + 0.5)
+	var lo := origin + Vector3(t0.x * TILE, floor_p.y, t0.y * TILE)
+	var hi := lo + Vector3(size.x * TILE, wall_h, size.y * TILE)
+	var planks := look("wood/planks_weathered_vertical", 0.0, 0.0, 0.0, Color(0.92, 0.84, 0.72))
+	planks.grime = 0.6
+	var post := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+	var footing := look("rock/stone_wall_rubble", 0.5)
+	box("house", lo - Vector3(0.05, 0.0, 0.05), Vector3(hi.x + 0.05, lo.y + 0.3, hi.z + 0.05), footing)
+	box("house", lo + Vector3(0.05, 0.3, 0.05), hi - Vector3(0.05, 0.0, 0.05), planks)
+	var ps := [lo.x, (lo.x + hi.x) * 0.5 - 0.1, hi.x - 0.2]
+	for px in ps:
+		for pz in [lo.z, hi.z - 0.2]:
+			box("house", Vector3(px, lo.y + 0.3, pz), Vector3(px + 0.2, hi.y + 0.05, pz + 0.2), post)
+	box("house", Vector3(lo.x - 0.02, hi.y - 0.18, hi.z - 0.04), Vector3(hi.x + 0.02, hi.y, hi.z + 0.06), post)  # (top plate)
+	var dark := look("", 0.0, 0.0, 0.0, Color(0.06, 0.05, 0.05))
+	var dx := lo.x + size.x * TILE * 0.32
+	box("house", Vector3(dx - 0.42, lo.y + 0.3, hi.z - 0.12), Vector3(dx + 0.42, lo.y + 1.75, hi.z + 0.02), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	box("house", Vector3(dx - 0.5, lo.y + 1.75, hi.z - 0.04), Vector3(dx + 0.5, lo.y + 1.9, hi.z + 0.08), post)  # (lintel)
+	# a window with open shutters
+	var wx := hi.x - 0.9
+	box("house", Vector3(wx - 0.3, lo.y + 1.0, hi.z - 0.12), Vector3(wx + 0.3, lo.y + 1.5, hi.z + 0.02), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	var shutter := look("wood/boards_weathered_blue", 0.0, 0.0, 0.0, Color(0.9, 0.95, 1.0))
+	box("house", Vector3(wx - 0.62, lo.y + 0.98, hi.z), Vector3(wx - 0.32, lo.y + 1.52, hi.z + 0.06), shutter)
+	box("house", Vector3(wx + 0.32, lo.y + 0.98, hi.z), Vector3(wx + 0.62, lo.y + 1.52, hi.z + 0.06), shutter)
+	# bleached shingle roof, gable ends in planks
+	var shingles := look("roof/shingles_1", 0.35, 0.0, 0.0, Color(1.15, 1.08, 0.9))
+	_roof(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), 1.1, 0.4, shingles, planks)
+	# crates and a barrel by the door
+	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.95, 0.8, 0.62))
+	box("crate", Vector3(dx + 0.6, lo.y, hi.z + 0.15), Vector3(dx + 1.2, lo.y + 0.55, hi.z + 0.75), crate)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.5, 0.7, 0.5), Vector3(dx - 0.85, lo.y, hi.z + 0.45), look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.8, 0.62, 0.45)), 0.0, 8, "barrel")
+
+
 ## Boulders and trees.
 func _props() -> void:
 	var rock := look("rock/granite_3", 0.4, 0.1, 0.05)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var spots := [Vector2(1.5, 8.0), Vector2(14.5, 9.5), Vector2(6.5, 11.5), Vector2(13.2, 2.4), Vector2(2.2, 12.3), Vector2(7.6, 4.6)]
+	var spots := [Vector2(1.5, 8.0), Vector2(14.5, 9.5), Vector2(6.5, 11.5), Vector2(11.4, 4.0), Vector2(2.2, 12.3), Vector2(7.6, 4.6)]
 	var shapes := [BrushShapes.Shape.BLOCK, BrushShapes.Shape.CYLINDER, BrushShapes.Shape.PYRAMID]
 	for i in spots.size():
 		var sp: Vector2 = spots[i]
@@ -249,7 +384,7 @@ func _props() -> void:
 			continue
 		var sz := rng.randf_range(0.5, 0.9)
 		place(shapes[i % 3], Vector3(sz, sz * 0.75, sz), at(sp.x, sp.y) - Vector3(0, 0.05, 0), rock, rng.randf_range(0, TAU), 6, "rock")
-	for t in [[Vector2(1.5, 1.5), 4.6], [Vector2(14.0, 1.0), 4.2], [Vector2(13.6, 12.5), 4.0], [Vector2(1.0, 11.0), 3.8], [Vector2(7.5, 2.0), 3.6]]:
+	for t in [[Vector2(1.5, 1.5), 4.6], [Vector2(11.0, 2.2), 3.4], [Vector2(1.0, 11.0), 3.8], [Vector2(7.5, 2.0), 3.6]]:
 		var sp: Vector2 = t[0]
 		var ts := PixelSurface.new()
 		ts.tree = true

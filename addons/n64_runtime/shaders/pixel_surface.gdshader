@@ -596,7 +596,10 @@ void fragment() {
 			}
 			sh = clamp(1.0 - (1.0 - lit_sum / 16.0) * shadow_expand, 0.0, 1.0);
 #endif
-			vec3 p = wp + wn * 0.08;
+			// (upright faces probed from clear of their own cells - two height-map cells out: under
+			// eaves the map fills a wall's cells up to the roof, and samples along the wall saw
+			// the house standing over it - black walls under overhangs)
+			vec3 p = wp + wn * (wall ? 0.2 : 0.08);
 			float occ = 0.0;
 			float cnt = 0.0;
 			for (int i = 0; i < 8; i++) {
@@ -654,7 +657,10 @@ void fragment() {
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 	if (wall) {
-		c *= wall_shade;
+		// (the sun on upright faces dimmed - the sky's light kept, a little lifted: a face
+		// away from the sun stays readable, not black)
+		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade
+			+ vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 		if (grime > 0.0) {
 			// dark streaks running down from the top, broken; a darker foot
 			float streak = vnoise(vec2(floor(lp.x / texel + lp.z / texel) * texel / 0.45, mc.y / 2.4));

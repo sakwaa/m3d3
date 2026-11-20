@@ -120,11 +120,18 @@ func build() -> void:
 			_reflect_zone = r if _reflect_zone.size == Vector2.ZERO else _reflect_zone.merge(r)
 	if _reflect_zone.size != Vector2.ZERO:
 		_reflect_zone = _reflect_zone.grow(6.0)
+	# (undersides aren't drawn but the light still needs them: without a roof's or a deck's
+	# underside the height map took the eaves for a solid column down to the ground - black
+	# walls under every overhang)
+	var undersides := PackedVector3Array()
 	for sh in shapes:
 		# (faces pointing down are never seen from above - the camera's pitch - unless the brush
 		# can show in the water's reflection)
 		if not _near_water(sh[0]):
-			sh[0] = _drop_down_faces(sh[0])
+			var kept := _drop_down_faces(sh[0])
+			if kept.size() != (sh[0] as PackedVector3Array).size():
+				undersides.append_array(_down_faces(sh[0]))
+			sh[0] = kept
 	# (faces pressed against another brush's face - where blocks touch - dropped: hidden, and
 	# their top-edge light caught through the hairline gap at the join)
 	_drop_touching(shapes)
@@ -137,6 +144,9 @@ func build() -> void:
 	shapes = shapes.filter(func(sh): return not (sh[0] as PackedVector3Array).is_empty())
 	if _all.is_empty():
 		return
+	var light_tris := _all.duplicate()
+	light_tris.append_array(undersides)
+	_light_tris = light_tris
 	# the room's maps: the brushes' bounds and a margin
 	var box := AABB(_all[0], Vector3.ZERO)
 	for v in _all:
@@ -146,12 +156,12 @@ func build() -> void:
 	box = box.grow(2.0)
 	rect = Vector4(box.position.x, box.position.z, box.size.x, box.size.z)
 	_sun = _sun_now()
-	var key := bake_key(_all, rect, _sun, data)
+	var key := bake_key(light_tris, rect, _sun, data)
 	var stored: Dictionary = data.get(&"pixel_bake") if data.get(&"pixel_bake") is Dictionary else {}
 	if stored.get("key", -1) == key:
 		light = stored
 	else:
-		light = _bake(_all, rect, _sun)
+		light = _bake(light_tris, rect, _sun)
 		light["key"] = key
 		if Engine.is_editor_hint() or OS.get_environment("PIXEL_STORE_BAKE") != "":
 			data.set(&"pixel_bake", light)  # (kept with the level: saved by the build)
@@ -917,6 +927,20 @@ static func _drop_down_faces(tris: PackedVector3Array) -> PackedVector3Array:
 				and absf(tris[t].y - lo) < 0.01 and absf(tris[t + 1].y - lo) < 0.01 and absf(tris[t + 2].y - lo) < 0.01:
 			continue
 		out.append_array([tris[t], tris[t + 1], tris[t + 2]])
+	return out
+
+
+## The faces _drop_down_faces drops (the underside at the brush's lowest level).
+static func _down_faces(tris: PackedVector3Array) -> PackedVector3Array:
+	var lo := INF
+	for v in tris:
+		lo = minf(lo, v.y)
+	var out := PackedVector3Array()
+	for t in range(0, tris.size() - 2, 3):
+		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
+		if n.length_squared() > 1e-12 and n.normalized().y > 0.9 \
+				and absf(tris[t].y - lo) < 0.01 and absf(tris[t + 1].y - lo) < 0.01 and absf(tris[t + 2].y - lo) < 0.01:
+			out.append_array([tris[t], tris[t + 1], tris[t + 2]])
 	return out
 
 
