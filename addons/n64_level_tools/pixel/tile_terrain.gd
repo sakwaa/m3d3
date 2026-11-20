@@ -10,8 +10,8 @@ extends Resource
 ## Edited in the editor with Pixel Tools' tile brushes (raise, lower, paint a kind).
 ## The grid's corner is the brush's origin; x along +X, z along +Z.
 
-enum Kind { GRASS, PATH, DIRT, SAND, STONE }
-const KIND_NAMES := ["Grass", "Path", "Dirt", "Sand", "Stone"]
+enum Kind { GRASS, PATH, DIRT, SAND, STONE, WATER }
+const KIND_NAMES := ["Grass", "Path", "Dirt", "Sand", "Stone", "Water"]
 ## Flooded tiles' look (a river bed), whatever their kind.
 const BED := 99
 
@@ -111,8 +111,16 @@ func water_y() -> float:
 	return water_level * step - water_drop
 
 
+## A tile's water surface (metres): a Water tile's a step over its own floor (a stream on an
+## upper tier), else the terrain's water level.
+func water_y_at(c: Vector2i) -> float:
+	if kind_at(c) == Kind.WATER:
+		return (height_at(c) + 1) * step - water_drop
+	return water_y()
+
+
 func flooded(c: Vector2i) -> bool:
-	return height_at(c) < water_level
+	return height_at(c) < water_level or kind_at(c) == Kind.WATER
 
 
 ## The look of a kind: the terrain's own, else the default.
@@ -137,7 +145,7 @@ static func default_look(k: int) -> PixelSurface:
 			s.image = "rock/cobblestone_square"
 			s.moss = 0.15
 		Kind.DIRT:
-			s.image = "ground/brown_earth_1"
+			s.image = "ground/dirt_ground"
 		Kind.SAND:
 			s.image = "ground/sand_2"
 		Kind.STONE:
@@ -166,7 +174,7 @@ func quads() -> Dictionary:
 			var z0 := z * tile
 			var x1 := x0 + tile
 			var z1 := z0 + tile
-			add.call(k, [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)])
+			add.call(k, [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), y])
 			# sides: down to each lower neighbour (the room's edge: to the base), a quad per step
 			for nb in [[Vector2i(1, 0), Vector3(x1, 0, z0), Vector3(x1, 0, z1)], [Vector2i(-1, 0), Vector3(x0, 0, z1), Vector3(x0, 0, z0)],
 					[Vector2i(0, 1), Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector2i(0, -1), Vector3(x0, 0, z0), Vector3(x1, 0, z0)]]:
@@ -189,22 +197,44 @@ func quads() -> Dictionary:
 				for i in ys.size() - 1:
 					var hi := ys[i]
 					var lw := ys[i + 1]
-					add.call(k, [Vector3(a.x, hi, a.z), Vector3(b.x, hi, b.z), Vector3(b.x, lw, b.z), Vector3(a.x, lw, a.z)])
+					add.call(k, [Vector3(a.x, hi, a.z), Vector3(b.x, hi, b.z), Vector3(b.x, lw, b.z), Vector3(a.x, lw, a.z), y])
 	return out
 
 
-## The water surface's quads (brush space): over each flooded tile.
-func water_quads() -> Array:
-	var out := []
-	if water_level <= 0:
-		return out
-	var y := water_y()
+## The water surfaces' quads (brush space), by height: {y: [quads]} over each flooded tile.
+func water_quads() -> Dictionary:
+	var out := {}
 	for z in size.y:
 		for x in size.x:
-			if flooded(Vector2i(x, z)):
+			var c := Vector2i(x, z)
+			if flooded(c):
+				var y := water_y_at(c)
 				var x0 := x * tile
 				var z0 := z * tile
-				out.append([Vector3(x0, y, z0), Vector3(x0 + tile, y, z0), Vector3(x0 + tile, y, z0 + tile), Vector3(x0, y, z0 + tile)])
+				if not out.has(y):
+					out[y] = []
+				out[y].append([Vector3(x0, y, z0), Vector3(x0 + tile, y, z0), Vector3(x0 + tile, y, z0 + tile), Vector3(x0, y, z0 + tile)])
+	return out
+
+
+## Where water spills down to lower water: [middle of the edge (brush space, at the upper
+## surface), direction it falls (x / z unit), drop (metres), width] per edge.
+func falls() -> Array:
+	var out := []
+	for z in size.y:
+		for x in size.x:
+			var c := Vector2i(x, z)
+			if not flooded(c):
+				continue
+			var y := water_y_at(c)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + d
+				if not inside(n) or not flooded(n):
+					continue
+				var ny := water_y_at(n)
+				if ny < y - 0.05:
+					var mid := Vector3((x + 0.5 + d.x * 0.5) * tile, y, (z + 0.5 + d.y * 0.5) * tile)
+					out.append([mid, Vector3(d.x, 0, d.y), y - ny, tile])
 	return out
 
 
@@ -231,6 +261,8 @@ static func _outward(q: Array) -> Vector3:
 	if absf(n.y) > 0.5:
 		return Vector3.UP
 	return Vector3(n.x, 0.0, n.z).normalized()
+
+
 
 
 ## Triangles of quads (Godot's front faces: clockwise seen from outside).

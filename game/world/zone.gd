@@ -66,6 +66,11 @@ signal room_changed(room: Room)
 @export_range(0.0, 1.0, 0.05) var local_weather_chance := 0.75
 ## Cloud banks rolling through (WeatherPreset.cloud_banks): 0..1, or -1 = the weather's.
 @export_range(-1.0, 1.0, 0.05) var cloud_banks := -1.0
+@export_group("Pixel art")
+## The pixel-art camera's view height here (metres; 0: the project's n64/pixel_art/view_height)
+## - a close tactics map, a wide overworld. Pixel rooms draw their textures a texel per game
+## pixel at it.
+@export_range(0.0, 60.0, 0.25, "suffix:m") var pixel_view_height := 0.0
 @export_group("Intro")
 ## The first time the player arrives (Majora's Mask style): a camera pan over the area and
 ## its name as a title card. Plays once (its cutscene's "seen" flag).

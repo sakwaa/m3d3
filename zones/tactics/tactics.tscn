@@ -14,6 +14,7 @@ background_mode = 2
 script = ExtResource("1_wa5sw")
 zone_id = &"tactics"
 display_name = "Tactics"
+pixel_view_height = 10.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")
@@ -28,5 +29,5 @@ script = ExtResource("3_p5ggp")
 data = ExtResource("4_jijjx")
 
 [node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.200000, 1.200000, -8.400000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.280000, 1.800000, -3.000000)
 script = ExtResource("5_qk6jr")

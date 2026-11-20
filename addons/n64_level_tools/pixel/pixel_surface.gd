@@ -56,6 +56,11 @@ var converted: Texture2D
 ## Tree: the brush's box becomes a tree - a bark trunk up to about half its height and a
 ## canopy of lumpy leaf blobs filling the rest (leaf clusters, stepped light, a ragged leafy
 ## silhouette); `color` tints the leaves. The canopy shadows the room like any geometry.
+## The grass cap's lip: how far it spills down the sides (metres).
+@export_range(0.05, 1.5, 0.01, "suffix:m") var cap_depth := 0.3:
+	set(v):
+		cap_depth = v
+		emit_changed()
 ## Tile terrain: the brush is a tactics-map ground on a grid (TileTerrain: heights and kinds
 ## per tile, a look per kind, water below a level); its polygons are made from it.
 @export var terrain: TileTerrain:

@@ -257,6 +257,14 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## at the height of its border): a town, not an island over the sky. Off: a diorama on the
 ## backdrop.
 @export var pixel_ground_skirt := false
+## The room's grade on the pixel stage: saturation and exposure (negative: the stage's own),
+## a vignette (0 none .. 1 strong).
+@export var pixel_grade := Vector3(-1.0, -1.0, 0.0)
+## Upright faces' light (1 as lit; lower: cliff sides falling into shade, a strategy map's deep
+## sides).
+@export_range(0.2, 1.0, 0.05) var pixel_wall_shade := 1.0
+## The room's base fading into darkness over this many metres above its lowest point (0 off).
+@export_range(0.0, 10.0, 0.1, "suffix:m") var pixel_base_fade := 0.0
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

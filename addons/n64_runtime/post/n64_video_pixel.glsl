@@ -84,6 +84,8 @@ layout(push_constant, std430) uniform Params {
 // Objects' inner lines (lit-edge highlights, creases, bevels) - 1 as the room's, 0 none
 // (characters as flat colour blocks inside their outline).
 #define OBJECT_DETAIL px.v[11].x
+// A room's vignette: the picture's corners darkened (0 none .. 1 strong).
+#define VIGNETTE px.v[11].y
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
 // Surface code of pixel-art grass (pixel_grass.gdshader): unused by levels (0..47) and
@@ -776,6 +778,13 @@ void shade_block(ivec2 xy) {
 	// The hour's light as a palette shift: its hue, its darkness eased up to night_floor.
 	vec3 hue = TIME_TINT / max(max(TIME_TINT.r, max(TIME_TINT.g, TIME_TINT.b)), 1e-3);
 	c *= mix(vec3(1.0), hue, 0.6) * mix(NIGHT_FLOOR, 1.0, tl);
+	if (VIGNETTE > 0.0) {
+		// (in steps of a few tones over a stable ordered dither: pixel art, not a smooth fade)
+		vec2 uvv = (vec2(xy) + 0.5) / vec2(bsize()) - 0.5;
+		float vg = smoothstep(0.32, 0.78, length(uvv * vec2(1.15, 1.0)));
+		float stepped = floor(vg * 4.0 + (magic(xy) - 0.5)) / 4.0;
+		c *= 1.0 - VIGNETTE * clamp(stepped, 0.0, 1.0);
+	}
 	if (p.temporal2.z > 2.5) {
 		// (debug: which surface won each block - red its tag, green its depth, blue edge type)
 		c = vec3(code < 0.0 ? 0.0 : (code + 1.0) / 40.0, fract(d / 8.0), edge_at(xy) / 4.0);

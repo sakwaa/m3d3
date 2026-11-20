@@ -23,6 +23,10 @@ uniform float step_size = 0.2;
 // Pattern texel in metres.
 uniform float texel = 0.0416667;
 uniform float brush_id = 7.0;
+// Upright faces' light (the room's pixel_wall_shade) and the room's base fading into the dark
+// (fade: from y .. to y; zero: off).
+uniform float wall_shade = 1.0;
+uniform vec2 fade = vec2(0.0);
 // The lightning flash (0..1, DynamicSky): everything lit by it at once.
 global uniform float n64_pixel_flash;
 // The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
@@ -637,6 +641,15 @@ void fragment() {
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
+	if (wall) {
+		c *= wall_shade;
+	}
+	if (fade.y > fade.x) {
+		// (in a few dithered steps: the cliffs go down into the dark)
+		// (by height: mc is the texture grid - on a top its y is the depth, not the height)
+		float fv = clamp((floor(wp.y / texel) * texel - fade.x) / (fade.y - fade.x), 0.0, 1.0);
+		c *= floor(fv * 5.0 + bayer(tx)) / 5.0;
+	}
 	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
 		// rain on the ground: wet (a shade darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second

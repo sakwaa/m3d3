@@ -217,7 +217,9 @@ func _update_reflection() -> void:
 		var mat: ShaderMaterial = w[0]
 		mat.set_shader_parameter(&"reflection", _refl_vp.get_texture())
 		mat.set_shader_parameter(&"refl_view_proj", vp)
-		mat.set_shader_parameter(&"has_reflection", true)
+		# (mirrored at the first water's height: water at other heights - a stream on an upper
+		# tier - would show it misplaced)
+		mat.set_shader_parameter(&"has_reflection", absf(float(w[1]) - float(_water[0][1])) < 0.01)
 
 
 func _exit_tree() -> void:
@@ -396,6 +398,7 @@ func _publish() -> void:
 		px.bands = 0
 		px.outline = float(cfg.get("outline", 0.3))
 		px.facet = 0.0
+		PixelArt.room_grade = cfg.get("grade", Vector3(-1.0, -1.0, 0.0))
 		if pal:
 			ProjectSettings.set_setting("n64/pixel_art/use_palette", true)
 			px.palette = pal

@@ -11,7 +11,7 @@ func _ready() -> void:
 	var b := PixelEdit.terrain_brush(data)
 	_check("terrain brush found", b != null)
 	var tt: TileTerrain = b.pixel.terrain
-	var c := Vector2i(16, 4)
+	var c := Vector2i(5, 11)
 	var at := b.transform * Vector3((c.x + 0.5) * tt.tile, 0.0, (c.y + 0.5) * tt.tile)
 	var h0 := tt.height_at(c)
 	var faces0 := b.face_counts.size()

@@ -128,6 +128,27 @@ static func _tint() -> Color:
 	return t.lerp(Color(1.1, 1.12, 1.25), clampf(flash, 0.0, 1.0))
 
 
+## The pixel-art camera's view height (metres): the current zone's pixel_view_height, else
+## the project's n64/pixel_art/view_height.
+static func view_height(tree: SceneTree, zone: Node = null) -> float:
+	if zone == null and tree:
+		zone = tree.current_scene
+	var zh = zone.get(&"pixel_view_height") if zone else null
+	if zh != null and float(zh) > 0.0:
+		return float(zh)
+	return float(ProjectSettings.get_setting("n64/pixel_art/view_height", 20.0))
+
+
+## A game pixel's size (metres) at that view height (n64/render/target_lines rows).
+static func pixel_size(tree: SceneTree, zone: Node = null) -> float:
+	return view_height(tree, zone) / maxf(float(ProjectSettings.get_setting("n64/render/target_lines", 360)), 1.0)
+
+
+## A room's grade (PixelRoomView sets it per room): saturation, exposure (negative: the
+## stage's own), vignette strength.
+static var room_grade := Vector3(-1.0, -1.0, 0.0)
+
+
 ## The pixel-art camera is on (project n64/pixel_art/camera).
 static func active() -> bool:
 	return bool(ProjectSettings.get_setting("n64/pixel_art/camera", false))
@@ -139,9 +160,9 @@ static func active() -> bool:
 func ubo(light_view: Vector3, has_depth: bool, view_up := Vector3.UP) -> PackedFloat32Array:
 	var t := shadow_tint.srgb_to_linear()
 	return PackedFloat32Array([outline, outline_depth, maxf(object_outline, 0.01) if outline_objects else 0.0, highlight,
-		float(bands), band_soft, shadow_amount, saturation,
+		float(bands), band_soft, shadow_amount, saturation if room_grade.x < 0.0 else room_grade.x,
 		t.r, t.g, t.b, 1.0 if show_edges else 0.0,
-		flatten, float(flatten_radius), exposure, float(resolve),
+		flatten, float(flatten_radius), exposure if room_grade.y < 0.0 else room_grade.y, float(resolve),
 		light_view.x, light_view.y, light_view.z, crease,
 		crease_threshold, coverage_own, 1.0 if has_depth else 0.0, dither,
 		facet, float(facet_steps), facet_ambient, float(_palette_lab().size()),
@@ -149,7 +170,7 @@ func ubo(light_view: Vector3, has_depth: bool, view_up := Vector3.UP) -> PackedF
 		1.0 if cleanup else 0.0, night_floor, view_up.x, view_up.y,
 		_lin(_tint()).r, _lin(_tint()).g, _lin(_tint()).b, view_up.z,
 		ramp_bell, bevel, 1.0 if thin_rescue else 0.0, 1.0 if form_rules else 0.0,
-		object_detail, 0.0, 0.0, 0.0]) + _palette_block()
+		object_detail, room_grade.z, 0.0, 0.0]) + _palette_block()
 
 
 var _pal_src: Texture2D

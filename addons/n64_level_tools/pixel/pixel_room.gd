@@ -23,7 +23,9 @@ const BAKE_VERSION := 4
 var _grass_count := 0
 var _patch_noise: FastNoiseLite
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
-var _water_top := -INF  # (the highest water surface: ground above it isn't in the water)
+var _water_top := -INF
+var _texel := 1.0 / 24.0  # (a texel per game pixel at the zone's view height)
+var _fade := Vector2.ZERO  # (the highest water surface: ground above it isn't in the water)
 var _reflect_zone := Rect2()  # water footprints grown by how far a reflection can come from
 static func attach(level: LevelRoot) -> PixelRoom:
 	var room := PixelRoom.new()
@@ -48,7 +50,8 @@ func build() -> void:
 	_refl_cam = null
 	_refl_next = 0.0
 	var data := root.data
-	cfg = {sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
+	_texel = PixelArt.pixel_size(null, _zone())
+	cfg = {grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao}
 	_hide_level_meshes(true)
@@ -67,11 +70,15 @@ func build() -> void:
 			var by_kind := tt.quads()
 			for k in by_kind:
 				shapes.append([TileTerrain.triangles(by_kind[k], b.transform), b, i, tt.look(k)])
-			var wq := tt.water_quads()
-			if not wq.is_empty():
+			var wqs := tt.water_quads()
+			var wys := wqs.keys()
+			wys.sort_custom(func(p, q): return wqs[p].size() > wqs[q].size())  # (the biggest first: it reflects)
+			for wy in wys:
 				var ws := PixelSurface.new()
 				ws.water = true
-				shapes.append([TileTerrain.triangles(wq, b.transform), b, i, ws])
+				if tt.looks.size() > TileTerrain.Kind.WATER and tt.looks[TileTerrain.Kind.WATER]:
+					ws.color = tt.looks[TileTerrain.Kind.WATER].color
+				shapes.append([TileTerrain.triangles(wqs[wy], b.transform), b, i, ws])
 			continue
 		if b.pixel and b.pixel.tree:
 			var parts := _tree_parts(b, i)
@@ -134,6 +141,8 @@ func build() -> void:
 	var box := AABB(_all[0], Vector3.ZERO)
 	for v in _all:
 		box = box.expand(v)
+	# (the base fading into darkness: from its lowest point up pixel_base_fade metres)
+	_fade = Vector2(box.position.y, box.position.y + data.pixel_base_fade) if data.pixel_base_fade > 0.0 else Vector2.ZERO
 	box = box.grow(2.0)
 	rect = Vector4(box.position.x, box.position.z, box.size.x, box.size.z)
 	_sun = _sun_now()
@@ -220,6 +229,11 @@ func build() -> void:
 			var o := b.transform.origin
 			var f0 := Color(o.x, o.y, o.z, -yaw)
 			var f1 := Color(lo, hi, 0.0, 0.0)
+			# (a tile terrain's faces: each its own tile's top for the grass lip - found from the
+			# face itself, after the touching faces were dropped)
+			var tops := PackedFloat32Array()
+			if b.pixel and b.pixel.terrain:
+				tops = _tile_tops(tris, b)
 			# (packed arrays out of a Dictionary are copies: appended to, then put back)
 			var gt: PackedVector3Array = g.tris
 			var g0: PackedColorArray = g.c0
@@ -227,9 +241,10 @@ func build() -> void:
 			var gu: PackedVector2Array = g.uv2
 			gt.append_array(tris)
 			gu.append_array(uv2)
-			for v in tris:
+			for vi in tris.size():
 				g0.append(f0)
-				g1.append(f1)
+				# (a tile terrain's faces: each its own tile's top for the grass lip)
+				g1.append(Color(lo, tops[vi], 0.0, 0.0) if vi < tops.size() else f1)
 			g.tris = gt
 			g.c0 = g0
 			g.c1 = g1
@@ -303,6 +318,37 @@ func _painted(b: LevelBrush) -> bool:
 		if b.get_face_layer_set(f) == 0 and (b.transform.basis * b.get_face_normal(f)).normalized().y >= 0.5:
 			return true
 	return false
+
+
+## Each triangle corner's tile top (level space) for a tile terrain's faces: the tile just
+## inside the face (behind it, for a side).
+static func _tile_tops(tris: PackedVector3Array, b: LevelBrush) -> PackedFloat32Array:
+	var tt: TileTerrain = b.pixel.terrain
+	var inv := b.transform.affine_inverse()
+	var out := PackedFloat32Array()
+	out.resize(tris.size())
+	for t in range(0, tris.size() - 2, 3):
+		var cen := inv * ((tris[t] + tris[t + 1] + tris[t + 2]) / 3.0)
+		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])  # (into the solid)
+		n = (inv.basis * n).normalized()
+		var top: float
+		if absf(n.y) > 0.5:
+			top = cen.y
+		else:
+			top = tt.top_y(tt.tile_at(cen + Vector3(n.x, 0, n.z) * tt.tile * 0.25))
+		var wy := (b.transform * Vector3(0, top, 0)).y
+		out[t] = wy
+		out[t + 1] = wy
+		out[t + 2] = wy
+	return out
+
+
+## The zone the room is in (its pixel_view_height), or null.
+func _zone() -> Node:
+	var z: Node = root
+	while z and z.get(&"pixel_view_height") == null:
+		z = z.get_parent()
+	return z
 
 
 ## The painted layers' key: their masks (set 0, the ground's), changed when any is.
@@ -585,6 +631,11 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 		mat.set_shader_parameter(&"use_cap_tex", true)
 	mat.set_shader_parameter(&"base_y", lo)
 	mat.set_shader_parameter(&"top_y", hi)
+	mat.set_shader_parameter(&"texel", _texel)
+	mat.set_shader_parameter(&"wall_shade", data.pixel_wall_shade)
+	mat.set_shader_parameter(&"fade", _fade)
+	if spec:
+		mat.set_shader_parameter(&"cap_depth", spec.cap_depth)
 	var px = _pixel_art()
 	mat.set_shader_parameter(&"resolve", float(px.resolve) if px else 2.0)
 	mat.set_shader_parameter(&"blur_radius", data.pixel_shadow_blur)
@@ -742,6 +793,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		mm.set_instance_custom_data(i, Color(0.0, 1.0 if own else 0.0, 1.0 if lifted[i] else 0.0, float(sprite)))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
+	mat.set_shader_parameter(&"texel", _texel)
 	mat.set_shader_parameter(&"ground_tex", img)
 	mat.set_shader_parameter(&"ground_tint", spec.color if not spec.cap else Color.WHITE)
 	var lift := data.pixel_cap_lift
@@ -817,6 +869,7 @@ func _add_water(tris: PackedVector3Array, spec: PixelSurface, top: float, index:
 		return
 	var mat := ShaderMaterial.new()
 	mat.shader = WATER_SHADER
+	mat.set_shader_parameter(&"texel", _texel)
 	if spec.color != Color.WHITE:
 		mat.set_shader_parameter(&"water_color", spec.color)
 	mat.set_shader_parameter(&"water_y", top)
