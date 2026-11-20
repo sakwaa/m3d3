@@ -43,7 +43,8 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 					mesh = _sculpt(m.skin, skel)
 				"wanderer":
 					# ("wanderer:bare": the body alone - no poncho, no hood)
-					mesh = _wanderer(m.skin, skel, parts.size() > 1 and parts[1] == "bare")
+					# ("wanderer:down": the hood down, bunched up behind the head, hair showing)
+					mesh = _wanderer(m.skin, skel, parts.size() > 1 and parts[1] == "bare", parts.size() > 1 and parts[1] == "down")
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -687,7 +688,7 @@ const WANDERER := {
 }
 
 
-static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
+static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := false) -> ArrayMesh:
 	var bind := {}
 	for bi in skin.get_bind_count():
 		var bone := skin.get_bind_bone(bi)
@@ -745,9 +746,23 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), C.eye, hb)
 	if bare:
 		return b.mesh()
-	# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
-	var open := deg_to_rad(52.0)
-	b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.16], [0.1, 0.17, 0.18], [0.2, 0.175, 0.185], [0.29, 0.155, 0.17], [0.35, 0.1, 0.12], [0.39, 0.03, 0.05]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
+	if hood_down:
+		# hair: a cap tipped back (the brow above the eyes, lower behind), and the back of
+		# the head down to the nape
+		b.loft(Vector3(0, 1.56, 0.0), Vector3(0, 1, 0.35), [[-0.03, 0.137, 0.142], [0.04, 0.138, 0.143], [0.1, 0.12, 0.125], [0.14, 0.08, 0.085], [0.165, 0.03, 0.03]], C.hair, hb, 10, 0.0, TAU, true, true)
+		b.loft(Vector3(0, 1.43, 0.015), Vector3.UP, [[0.0, 0.1, 0.115], [0.08, 0.128, 0.137], [0.15, 0.132, 0.14]], C.hair, hb, 10, PI * 0.5 - 1.35, PI * 0.5 + 1.35, false, true)
+		# the hood down: a loose collar of cloth round the neck, wide open at the front,
+		# leaning back and standing up behind the head to a soft peak (on the neck, so it
+		# doesn't turn with the head)
+		var nb: int = bi_of.call("neck")
+		var op := deg_to_rad(62.0)
+		b.loft(Vector3(0, 1.36, 0.05), Vector3(0, 1, 0.5), [[0.0, 0.12, 0.12], [0.06, 0.165, 0.15], [0.14, 0.175, 0.14], [0.22, 0.15, 0.11], [0.28, 0.1, 0.07]], C.cloak, nb, 14, -PI * 0.5 + op, PI * 1.5 - op, false, true)
+		# the peak: the hood's crown folded up behind the head
+		b.loft(Vector3(0, 1.5, 0.17), Vector3(0, 1, 0.3), [[0.0, 0.14, 0.085], [0.06, 0.12, 0.07], [0.11, 0.075, 0.05], [0.14, 0.03, 0.025], [0.15, 0.008, 0.008]], C.cloak, nb, 8, 0.0, TAU, true, true)
+	else:
+		# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
+		var open := deg_to_rad(52.0)
+		b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.16], [0.1, 0.17, 0.18], [0.2, 0.175, 0.185], [0.29, 0.155, 0.17], [0.35, 0.1, 0.12], [0.39, 0.03, 0.05]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
 
 	# -- the poncho ---------------------------------------------------------------------------
 	var xl: float = org.call("thigh_L").x
