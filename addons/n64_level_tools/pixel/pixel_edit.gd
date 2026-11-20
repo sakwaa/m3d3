@@ -126,3 +126,66 @@ static func paint_grass(data: LevelData, at: Vector3, radius: float, erase: bool
 	spots.append(Vector4(at.x, at.y, at.z, radius))
 	data.pixel_grass_spots = spots
 	return true
+
+
+enum Tile { RAISE, LOWER, LEVEL, PAINT }
+
+## The tile-terrain brush under a level-space point (or the first one), or null.
+static func terrain_brush(data: LevelData, hit_brush: LevelBrush = null) -> LevelBrush:
+	if hit_brush and hit_brush.pixel and hit_brush.pixel.terrain:
+		return hit_brush
+	for b in data.brushes:
+		if b and b.pixel and b.pixel.terrain:
+			return b
+	return null
+
+
+## A tile edit round a level-space point: tiles whose middle is within `radius` (metres; at
+## least the one under it) raised / lowered by `amount` steps, levelled to `level`, or painted
+## `kind`. `done` (tile -> true) keeps a drag from touching a tile twice in one stroke.
+## The brush's polygons are rebuilt. True if anything changed.
+static func tile_edit(b: LevelBrush, at: Vector3, radius: float, mode: Tile, amount := 1, level := 0, kind := 0, done := {}) -> bool:
+	var tt: TileTerrain = b.pixel.terrain
+	var lp := b.transform.affine_inverse() * at
+	var centre := tt.tile_at(lp)
+	var reach := maxi(int(ceil(radius / tt.tile)), 0)
+	var changed := false
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var c := centre + Vector2i(dx, dz)
+			if not tt.inside(c) or done.has(c):
+				continue
+			var mid := Vector2((c.x + 0.5) * tt.tile, (c.y + 0.5) * tt.tile)
+			if c != centre and mid.distance_to(Vector2(lp.x, lp.z)) > radius:
+				continue
+			done[c] = true
+			var h := tt.height_at(c)
+			match mode:
+				Tile.RAISE:
+					tt.set_tile(c, h + amount)
+				Tile.LOWER:
+					tt.set_tile(c, h - amount)
+				Tile.LEVEL:
+					tt.set_tile(c, level)
+				Tile.PAINT:
+					tt.set_tile(c, h, kind)
+			changed = true
+	if changed:
+		tt.build_into(b)
+	return changed
+
+
+## A new tile terrain (16 x 16 tiles, 2 steps tall) with its corner snapped to the grid near
+## `at` (level space), added to `data`.
+static func add_terrain(data: LevelData, at: Vector3) -> LevelBrush:
+	var tt := TileTerrain.new()
+	var b := LevelBrush.new()
+	b.tag = &"tile_terrain"
+	var s := PixelSurface.new()
+	s.terrain = tt
+	b.pixel = s
+	b.transform = Transform3D(Basis.IDENTITY, Vector3(snappedf(at.x - tt.size.x * tt.tile * 0.5, tt.tile), 0.0,
+		snappedf(at.z - tt.size.y * tt.tile * 0.5, tt.tile)))
+	tt.build_into(b)
+	data.brushes.append(b)
+	return b

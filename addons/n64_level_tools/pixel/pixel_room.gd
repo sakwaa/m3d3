@@ -61,6 +61,18 @@ func build() -> void:
 		if b == null or b.vertices.is_empty() or b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY \
 				or b.prop != null or b.rope_style != null or root.is_brush_hidden(b):
 			continue
+		if b.pixel and b.pixel.terrain:
+			# (tile terrain: its faces by kind, each its look; the flooded tiles' water surface)
+			var tt: TileTerrain = b.pixel.terrain
+			var by_kind := tt.quads()
+			for k in by_kind:
+				shapes.append([TileTerrain.triangles(by_kind[k], b.transform), b, i, tt.look(k)])
+			var wq := tt.water_quads()
+			if not wq.is_empty():
+				var ws := PixelSurface.new()
+				ws.water = true
+				shapes.append([TileTerrain.triangles(wq, b.transform), b, i, ws])
+			continue
 		if b.pixel and b.pixel.tree:
 			var parts := _tree_parts(b, i)
 			shapes.append([parts[0], b, i, parts[2]])
@@ -229,7 +241,8 @@ func build() -> void:
 		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
 			or (data.pixel_grass_mode == 1 and b.shape == BrushShapes.Shape.GRID))
 		if data.pixel_grass and grows:
-			_add_grass(tris, spec, code, hi, cap_img, sh[2])
+			# (a tile terrain: every tile's top is a top, not only the highest)
+			_add_grass(tris, spec, code, -INF if b.pixel and b.pixel.terrain else hi, cap_img, sh[2])
 	for gk in merged:
 		var g: Dictionary = merged[gk]
 		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1, g.uv2)
@@ -651,7 +664,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		n = n.normalized()
 		if absf(n.y) < 0.55:
 			continue  # (sides: no grass)
-		var on_top := absf(maxf(a.y, maxf(b.y, c.y)) - top) < 0.05
+		var on_top := top == -INF or absf(maxf(a.y, maxf(b.y, c.y)) - top) < 0.05
 		if spec.cap and not spec.image.begins_with("grass/") and not on_top:
 			continue
 		# (placed by context below: the area's candidates, most dropped on the open lawn)

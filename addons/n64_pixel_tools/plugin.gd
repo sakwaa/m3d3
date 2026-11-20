@@ -21,8 +21,13 @@ var _inspector: EditorInspectorPlugin
 var _moss_button: OptionButton
 var _moss_radius := 0.6
 ## Brush modes (the 3D view's toolbar menu).
-enum Mode { OFF, MOSS, RAISE, LOWER, SMOOTH, FLATTEN, GRASS, ERASE_GRASS, POND }
-var _radius := {Mode.MOSS: 0.6, Mode.RAISE: 1.5, Mode.LOWER: 1.5, Mode.SMOOTH: 1.5, Mode.FLATTEN: 1.5, Mode.GRASS: 1.0, Mode.ERASE_GRASS: 1.0, Mode.POND: 4.0}
+enum Mode { OFF, MOSS, RAISE, LOWER, SMOOTH, FLATTEN, GRASS, ERASE_GRASS, POND, TILE_NEW, TILE_RAISE, TILE_LOWER, TILE_LEVEL, TILE_PAINT }
+var _radius := {Mode.MOSS: 0.6, Mode.RAISE: 1.5, Mode.LOWER: 1.5, Mode.SMOOTH: 1.5, Mode.FLATTEN: 1.5, Mode.GRASS: 1.0, Mode.ERASE_GRASS: 1.0, Mode.POND: 4.0,
+	Mode.TILE_RAISE: 0.0, Mode.TILE_LOWER: 0.0, Mode.TILE_LEVEL: 0.0, Mode.TILE_PAINT: 0.0}
+const TILE_MODES := [Mode.TILE_NEW, Mode.TILE_RAISE, Mode.TILE_LOWER, Mode.TILE_LEVEL, Mode.TILE_PAINT]
+var _kind_button: OptionButton
+var _tiles_done := {}  # (this stroke's tiles: a drag raises each once)
+var _level_to := 0
 var _flatten_at := Vector3.ZERO
 var _before := {}  # (stroke undo: property -> value before)
 var _painting := false
@@ -37,11 +42,18 @@ func _enter_tree() -> void:
 	add_inspector_plugin(_inspector)
 	_moss_button = OptionButton.new()
 	for label in ["Pixel brush: off", "Moss (Shift erases)", "Raise ground", "Lower ground", "Smooth ground", "Flatten ground",
-			"Grass in", "Grass out", "Pond (click)"]:
+			"Grass in", "Grass out", "Pond (click)", "New tile terrain (click)", "Tile raise (Shift: 2)", "Tile lower (Shift: 2)",
+			"Tile level (to the first)", "Tile paint kind"]:
 		_moss_button.add_item(label)
 	_moss_button.tooltip_text = "Pixel-art room brushes (LevelRoot selected). Drag to paint / sculpt; the ground is the grid brush under the cursor. Pond: click to place one. [ / ] change the radius."
 	_moss_button.flat = true
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _moss_button)
+	_kind_button = OptionButton.new()
+	for k in TileTerrain.KIND_NAMES:
+		_kind_button.add_item(k)
+	_kind_button.tooltip_text = "Tile paint: the kind of tile painted."
+	_kind_button.flat = true
+	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _kind_button)
 	EditorInterface.get_inspector().property_edited.connect(_on_property_edited)
 	EditorInterface.get_resource_filesystem().filesystem_changed.connect(_update_library)
 	_update_library.call_deferred()
@@ -51,6 +63,8 @@ func _exit_tree() -> void:
 	remove_inspector_plugin(_inspector)
 	remove_control_from_container(CONTAINER_SPATIAL_EDITOR_MENU, _moss_button)
 	_moss_button.queue_free()
+	remove_control_from_container(CONTAINER_SPATIAL_EDITOR_MENU, _kind_button)
+	_kind_button.queue_free()
 	if EditorInterface.get_inspector().property_edited.is_connected(_on_property_edited):
 		EditorInterface.get_inspector().property_edited.disconnect(_on_property_edited)
 	var fs := EditorInterface.get_resource_filesystem()
@@ -94,7 +108,11 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 	if mode == Mode.OFF or _root == null or _root.data == null or not _root.data.pixel_mode:
 		return AFTER_GUI_INPUT_PASS
 	if event is InputEventKey and (event as InputEventKey).pressed and ((event as InputEventKey).keycode in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT]):
-		_radius[mode] = maxf(0.2, _radius[mode] * (0.8 if (event as InputEventKey).keycode == KEY_BRACKETLEFT else 1.25))
+		if mode in TILE_MODES:
+			# (tiles: whole tiles round the one under the cursor)
+			_radius[mode] = maxf(0.0, _radius.get(mode, 0.0) + (-1.2 if (event as InputEventKey).keycode == KEY_BRACKETLEFT else 1.2))
+		else:
+			_radius[mode] = maxf(0.2, _radius[mode] * (0.8 if (event as InputEventKey).keycode == KEY_BRACKETLEFT else 1.25))
 		print("Pixel Tools: radius %.2f m" % _radius[mode])
 		return AFTER_GUI_INPUT_STOP
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -110,7 +128,7 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 			_painting = false
 			_end_stroke(mode)
 		return AFTER_GUI_INPUT_STOP
-	if event is InputEventMouseMotion and _painting and mode != Mode.POND:
+	if event is InputEventMouseMotion and _painting and mode != Mode.POND and mode != Mode.TILE_NEW:
 		var hit := _hit(camera, (event as InputEventMouseMotion).position)
 		if not hit.is_empty():
 			_apply(mode, hit, (event as InputEventMouseMotion).shift_pressed)
@@ -144,12 +162,21 @@ func _begin_stroke(mode: Mode) -> void:
 			_before[[_root.data, &"pixel_moss_spots"]] = _root.data.pixel_moss_spots.duplicate()
 		Mode.GRASS, Mode.ERASE_GRASS:
 			_before[[_root.data, &"pixel_grass_spots"]] = _root.data.pixel_grass_spots.duplicate()
-		Mode.POND:
+		Mode.POND, Mode.TILE_NEW:
 			_before[[_root.data, &"brushes"]] = _root.data.brushes.duplicate()
 	if mode in [Mode.RAISE, Mode.LOWER, Mode.SMOOTH, Mode.FLATTEN, Mode.POND]:
 		for b in _root.data.brushes:
 			if b and b.shape == BrushShapes.Shape.GRID:
 				_before[[b, &"vertices"]] = b.vertices.duplicate()
+	_tiles_done = {}
+	if mode in TILE_MODES and mode != Mode.TILE_NEW:
+		for b in _root.data.brushes:
+			if b and b.pixel and b.pixel.terrain:
+				var tt: TileTerrain = b.pixel.terrain
+				_before[[tt, &"heights"]] = tt.heights.duplicate()
+				_before[[tt, &"kinds"]] = tt.kinds.duplicate()
+				for prop in [&"vertices", &"face_indices", &"face_counts"]:
+					_before[[b, prop]] = (b.get(prop) as Variant).duplicate()
 
 
 func _apply(mode: Mode, hit: Dictionary, shift: bool) -> void:
@@ -174,6 +201,20 @@ func _apply(mode: Mode, hit: Dictionary, shift: bool) -> void:
 			if g:
 				PixelEdit.add_pond(_root.data, g, Vector2(p.x, p.z), r)
 				_root.call(&"_mark_dirty", g) if _root.has_method(&"_mark_dirty") else null
+		Mode.TILE_NEW:
+			var nb := PixelEdit.add_terrain(_root.data, p)
+			_root.call(&"_mark_dirty", nb) if _root.has_method(&"_mark_dirty") else null
+		Mode.TILE_RAISE, Mode.TILE_LOWER, Mode.TILE_LEVEL, Mode.TILE_PAINT:
+			var tb := PixelEdit.terrain_brush(_root.data, hit.brush)
+			if tb == null:
+				return
+			var tt: TileTerrain = tb.pixel.terrain
+			if _tiles_done.is_empty():
+				_level_to = tt.height_at(tt.tile_at(tb.transform.affine_inverse() * p))
+			var tm: PixelEdit.Tile = {Mode.TILE_RAISE: PixelEdit.Tile.RAISE, Mode.TILE_LOWER: PixelEdit.Tile.LOWER,
+				Mode.TILE_LEVEL: PixelEdit.Tile.LEVEL, Mode.TILE_PAINT: PixelEdit.Tile.PAINT}[mode]
+			if PixelEdit.tile_edit(tb, p, r, tm, 2 if shift else 1, _level_to, _kind_button.selected, _tiles_done):
+				_root.call(&"_mark_dirty", tb) if _root.has_method(&"_mark_dirty") else null
 	_root.queue_pixel_room()
 
 
@@ -186,7 +227,7 @@ func _end_stroke(mode: Mode) -> void:
 		var obj: Object = key[0]
 		var prop: StringName = key[1]
 		var now = obj.get(prop)
-		ur.add_do_property(obj, prop, now.duplicate() if now is Array or now is PackedVector3Array or now is PackedVector4Array else now)
+		ur.add_do_property(obj, prop, now.duplicate() if now is Array or now is PackedVector3Array or now is PackedVector4Array or now is PackedInt32Array or now is PackedByteArray else now)
 		ur.add_undo_property(obj, prop, _before[key])
 	ur.add_do_method(_root, &"queue_pixel_room")
 	ur.add_undo_method(_root, &"queue_pixel_room")

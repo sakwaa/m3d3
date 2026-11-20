@@ -28,8 +28,7 @@ var kind := {}  # Vector2i -> GRASS / STONE / BED
 func _ready() -> void:
 	data = LevelData.new()
 	_layout()
-	_columns()
-	_water()
+	_terrain()
 	_bridge()
 	_stairs()
 	_ruin()
@@ -97,7 +96,31 @@ func _look(k: int) -> PixelSurface:
 	return s
 
 
-## A column per tile, from BASE to its top. (One per tile, not merged rectangles: a big
+## The ground as one tile-terrain brush (TileTerrain): the layout's heights and kinds, the
+## river's tiles (height 0) flooded below water level 1.
+func _terrain() -> void:
+	var tt := TileTerrain.new()
+	tt.size = Vector2i(W, D)
+	tt.tile = TILE
+	tt.step = STEP
+	tt.base = BASE
+	tt.water_level = 1
+	tt.water_drop = STEP - WATER_Y
+	for z in D:
+		for x in W:
+			var c := Vector2i(x, z)
+			tt.set_tile(c, h[c], TileTerrain.Kind.PATH if kind[c] == STONE else TileTerrain.Kind.GRASS)
+	var b := LevelBrush.new()
+	b.tag = &"tile_terrain"
+	var s := PixelSurface.new()
+	s.terrain = tt
+	b.pixel = s
+	b.transform = Transform3D(Basis.IDENTITY, tile_pos(Vector2i(0, 0)) - Vector3(TILE * 0.5, 0.0, TILE * 0.5))
+	tt.build_into(b)
+	data.brushes.append(b)
+
+
+## (the earlier per-tile columns, kept for comparison) A column per tile, from BASE to its top. (One per tile, not merged rectangles: a big
 ## block's edge met two small ones' corners mid-way - T-junctions - and hairline cracks there
 ## showed the grass lip of the hidden walls inside as light seams. Faces two equal neighbours
 ## press together are dropped by the pixel room; the same look draws as one mesh.)

@@ -56,6 +56,16 @@ var converted: Texture2D
 ## Tree: the brush's box becomes a tree - a bark trunk up to about half its height and a
 ## canopy of lumpy leaf blobs filling the rest (leaf clusters, stepped light, a ragged leafy
 ## silhouette); `color` tints the leaves. The canopy shadows the room like any geometry.
+## Tile terrain: the brush is a tactics-map ground on a grid (TileTerrain: heights and kinds
+## per tile, a look per kind, water below a level); its polygons are made from it.
+@export var terrain: TileTerrain:
+	set(v):
+		if terrain and terrain.changed.is_connected(emit_changed):
+			terrain.changed.disconnect(emit_changed)
+		terrain = v
+		if terrain:
+			terrain.changed.connect(emit_changed)
+		emit_changed()
 @export var tree := false:
 	set(v):
 		tree = v
