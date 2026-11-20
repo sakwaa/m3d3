@@ -45,6 +45,8 @@ func _ready() -> void:
 	data.pixel_wall_shade = 0.6
 	data.pixel_base_fade = 2.2
 	data.pixel_grade = Vector3(1.4, 0.95, 0.6)  # (saturation, exposure, vignette)
+	data.pixel_bevel = 0.6
+	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
 	print("tactics level: ", error_string(ResourceSaver.save(data, LEVEL, ResourceSaver.FLAG_COMPRESS)), " brushes ", data.brushes.size())
@@ -69,6 +71,8 @@ func _terrain() -> void:
 	grass.cap = true
 	grass.cap_depth = 0.55
 	grass.moss = 0.35
+	grass.cap_wear = 0.45
+	grass.grime = 0.7
 	looks[G] = grass
 	var water := PixelSurface.new()
 	water.color = Color(0.2, 0.38, 0.78)
@@ -94,8 +98,6 @@ func _terrain() -> void:
 				k = WA
 			if (x == 9 or x == 10) and h > 0:
 				k = P  # (the path)
-			if k == G and ((x + z * 3) % 7 == 0) and h in [2, 3]:
-				k = DI  # (worn patches)
 			tt.set_tile(Vector2i(x, z), h, k)
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"
@@ -170,6 +172,7 @@ func place(shape: BrushShapes.Shape, size: Vector3, p: Vector3, s: PixelSurface,
 ## bank's height, the arch traced by thin slices under it, parapets, a step up to the north.
 func _bridge() -> void:
 	var stone := look("rock/stone_blocks_granite", 0.3)
+	stone.grime = 0.5
 	var x0 := origin.x + 9 * TILE
 	var x1 := x0 + 2 * TILE
 	var za := origin.z + 7 * TILE
@@ -220,6 +223,7 @@ func _deck() -> void:
 ## broken lower at its south end.
 func _gatehouse() -> void:
 	var s := look("rock/stone_blocks_granite", 0.5, 0.25, 0.015)
+	s.grime = 0.8
 	var y := 7 * STEP
 	var x := origin.x + 4.0 * TILE + 0.15
 	var z0 := origin.z
@@ -260,8 +264,8 @@ func _waterfalls() -> void:
 		var drop: float = f[2]
 		var ps := PropSpec.new()
 		ps.kind = PropSpec.Kind.WATERFALL
-		ps.settings = {height = drop, width = float(f[3]) * 0.9, strands = 3, lean = 0.0, foam_radius = 1.0,
-			color = Color(0.75, 0.86, 1.0), opacity = 0.9}
+		ps.settings = {height = drop, width = float(f[3]), strands = 1, lean = 0.0, foam_radius = 0.9,
+			color = Color(0.2, 0.38, 0.78), pixel_style = true}
 		var br := LevelBrush.new()
 		br.tag = &"prop"
 		br.hand_edited = true

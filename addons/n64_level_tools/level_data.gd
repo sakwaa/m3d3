@@ -265,6 +265,13 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(0.2, 1.0, 0.05) var pixel_wall_shade := 1.0
 ## The room's base fading into darkness over this many metres above its lowest point (0 off).
 @export_range(0.0, 10.0, 0.1, "suffix:m") var pixel_base_fade := 0.0
+## Worn ground on grass tops (PixelSurface.cap_wear): the image showing through (library id).
+@export var pixel_wear_image := "ground/dirt_ground"
+## The pixel stage's bevel: a pixel inside each silhouette lit on edges facing the light,
+## shaded on the others (blocks read as bevelled; 0 off).
+@export_range(0.0, 1.0, 0.05) var pixel_bevel := 0.0
+## The view's background behind the room (alpha 0: the sky): a strategy map's dark void.
+@export var pixel_backdrop := Color(0, 0, 0, 0)
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

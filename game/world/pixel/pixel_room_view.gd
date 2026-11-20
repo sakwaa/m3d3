@@ -399,9 +399,24 @@ func _publish() -> void:
 		px.outline = float(cfg.get("outline", 0.3))
 		px.facet = 0.0
 		PixelArt.room_grade = cfg.get("grade", Vector3(-1.0, -1.0, 0.0))
+		px.bevel = float(cfg.get("bevel", 0.0))
 		if pal:
 			ProjectSettings.set_setting("n64/pixel_art/use_palette", true)
 			px.palette = pal
+	_apply_backdrop()
+
+
+## The room's backdrop (LevelData.pixel_backdrop): the view's background a flat colour
+## instead of the sky (the environment copied, so the zone's own stays as it is).
+func _apply_backdrop() -> void:
+	var bd: Color = cfg.get("backdrop", Color(0, 0, 0, 0))
+	if bd.a <= 0.0 or Engine.is_editor_hint() or not is_inside_tree():
+		return
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var e := (we as WorldEnvironment).environment
+		if e and e.background_mode != Environment.BG_COLOR:
+			e.background_mode = Environment.BG_COLOR
+			e.background_color = Color(bd.r, bd.g, bd.b)
 
 
 static var _globals := {}

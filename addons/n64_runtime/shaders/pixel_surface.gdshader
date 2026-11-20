@@ -65,6 +65,11 @@ uniform float cap_slope = 0.55;
 uniform sampler2D cap_tex : source_color, filter_nearest, repeat_enable;
 uniform vec3 cap_color : source_color = vec3(0.36, 0.52, 0.2);
 uniform bool use_cap_tex = false;
+// Worn patches on the grass top (PixelSurface.cap_wear), the bare earth showing through.
+uniform float cap_wear = 0.0;
+uniform sampler2D wear_tex : source_color, filter_nearest, repeat_enable;
+// Grime streaks on upright faces (PixelSurface.grime).
+uniform float grime = 0.0;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
 uniform sampler2D room_height : filter_nearest, repeat_disable;
@@ -500,6 +505,13 @@ void fragment() {
 		if (!wall && wn.y > cap_slope) {
 			col = (use_cap_tex ? image_at(cap_tex, tx) : cap_color) * cap_top_tint;
 			s = 0.0;
+			if (cap_wear > 0.0) {
+				// (irregular blobs - two scales of noise, the edge ragged per texel)
+				float wv = vnoise(mc.xy / 1.7 + 7.3) * 0.65 + vnoise(mc.xy / 0.55 + 2.1) * 0.35;
+				if (wv + (hash(tx + 3.0) - 0.5) * 0.08 > 1.0 - cap_wear * 0.55) {
+					col = image_at(wear_tex, tx);
+				}
+			}
 		} else if (wall && below >= 0.0 && below < jag * cap) {
 			col = use_cap_tex ? image_at(cap_tex, tx) : cap_color;
 			s = 0.0;
@@ -643,6 +655,13 @@ void fragment() {
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 	if (wall) {
 		c *= wall_shade;
+		if (grime > 0.0) {
+			// dark streaks running down from the top, broken; a darker foot
+			float streak = vnoise(vec2(floor(lp.x / texel + lp.z / texel) * texel / 0.45, mc.y / 2.4));
+			float drip = step(0.62 - grime * 0.15, streak) * step(0.4, hash(vec2(floor((lp.x + lp.z) / texel), floor(mc.y / (texel * 3.0)))));
+			float foot = 1.0 - clamp((mc.y - base_h) / 0.9, 0.0, 1.0);
+			c *= 1.0 - grime * (0.22 * drip + 0.25 * floor(foot * 3.0 + bayer(tx)) / 3.0);
+		}
 	}
 	if (fade.y > fade.x) {
 		// (in a few dithered steps: the cliffs go down into the dark)

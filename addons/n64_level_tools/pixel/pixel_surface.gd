@@ -61,6 +61,18 @@ var converted: Texture2D
 	set(v):
 		cap_depth = v
 		emit_changed()
+## Worn patches on the grass top (0 none .. 1 most): irregular blobs where the room's wear
+## image (LevelData.pixel_wear_image - bare earth) shows through.
+@export_range(0.0, 1.0, 0.05) var cap_wear := 0.0:
+	set(v):
+		cap_wear = v
+		emit_changed()
+## Grime on upright faces (0 none .. 1 heavy): dark streaks running down from the top, a
+## darker foot - weathered cliffs and walls.
+@export_range(0.0, 1.0, 0.05) var grime := 0.0:
+	set(v):
+		grime = v
+		emit_changed()
 ## Tile terrain: the brush is a tactics-map ground on a grid (TileTerrain: heights and kinds
 ## per tile, a look per kind, water below a level); its polygons are made from it.
 @export var terrain: TileTerrain:

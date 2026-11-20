@@ -47,6 +47,13 @@ extends Node3D
 		_rebuild()
 
 const SHADER := preload("res://game/world/props/n64_waterfall.gdshader")
+const PIXEL_SHADER := preload("res://game/world/props/pixel_waterfall.gdshader")
+## Drawn for a pixel-art room: an opaque curtain in game-pixel texels, streaks stepping at
+## 24 fps, a white lip and churned foot (pixel_waterfall.gdshader).
+@export var pixel_style := false:
+	set(v):
+		pixel_style = v
+		_rebuild()
 
 
 func _ready() -> void:
@@ -102,15 +109,17 @@ func _strand(x: float, w: float, h: float, s: float) -> void:
 		st.add_index(a + 1); st.add_index(a + 3); st.add_index(a + 2)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _mat(false, s, h / 3.0)
+	mi.material_override = _mat(false, s, h / 3.0, h, w)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta(&"waterfall_part", true)
 	add_child(mi, false, INTERNAL_MODE_BACK)
 
 
-func _mat(foam: bool, s: float, repeats: float) -> ShaderMaterial:
+func _mat(foam: bool, s: float, repeats: float, h := 1.0, w := 1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = PIXEL_SHADER if pixel_style else SHADER
+	m.set_shader_parameter(&"height", h)
+	m.set_shader_parameter(&"width", w if not foam else foam_radius * 2.0)
 	m.set_shader_parameter(&"color", color)
 	m.set_shader_parameter(&"opacity", opacity)
 	m.set_shader_parameter(&"speed", speed)
