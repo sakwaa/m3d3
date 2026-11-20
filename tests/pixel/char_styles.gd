@@ -23,6 +23,8 @@ static func apply(actor: Node, style: String) -> void:
 					mesh = _puppet(src, m.skin, skel)
 				"cloak":
 					mesh = _puppet(src, m.skin, skel, true)
+				"hero":
+					mesh = _hero(m.skin, skel)
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -41,7 +43,7 @@ static func apply(actor: Node, style: String) -> void:
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)
 		# (the stock face's eye blocks: the puppet draws its own)
-		if parts[0] == "puppet" or parts[0] == "cloak":
+		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero":
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
 
@@ -336,3 +338,106 @@ static func _puppet(src: Dictionary, skin: Skin, skel: Skeleton3D, cloak := fals
 			half *= Vector3(1.15, 1.0, 1.15)
 		bld.box(rest, centre, half, col, bi)
 	return bld.mesh()
+
+
+# ---- hero (from a pixel-art reference: ~2.8 heads, spiky hair, vest, gloves, boots) --------
+# Built in the rig's rest space, part by part; pair with a short-legged build
+# (BUILD="1.05,1.0,1.0,1.0,0.72,1.0,1.0,1.0,0.1").
+
+const HERO := {
+	# (darker and richer than the reference's own pixels: the pixel stage lights the tops a
+	# step up - the slate hair came out pale grey from above)
+	hair = Color("161822"), hair_hi = Color("2a3043"), skin = Color("d3966c"), eye = Color("15141c"),
+	shirt = Color("d6cdbb"), vest = Color("43281c"), belt = Color("2a1a14"),
+	glove = Color("5a3523"), pants = Color("5f6b32"), boot = Color("4e2e1f"),
+}
+
+
+static func _hero(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
+	var bind := {}  # bone name -> [bind index, rest transform (mesh space)]
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		bind[nm] = [bi, skin.get_bind_pose(bi).affine_inverse()]
+	var b := Builder.new()
+	var C := HERO
+	var aab := func(bone: String, lo: Vector3, hi: Vector3, col: Color) -> void:
+		b.box(Transform3D.IDENTITY, (lo + hi) * 0.5, (hi - lo) * 0.5, col, bind[bone][0])
+	# a limb segment: from t0 to t1 (0..1) of the way from this bone to the next, w x d thick
+	var seg := func(bone: String, child: String, t0: float, t1: float, w: float, d: float, col: Color, extend := 0.0) -> void:
+		var o: Vector3 = (bind[bone][1] as Transform3D).origin
+		var e: Vector3 = (bind[child][1] as Transform3D).origin if child != "" else o
+		var dir := (e - o).normalized() if child != "" else Vector3.DOWN
+		var length := o.distance_to(e) if child != "" else extend
+		var y := dir
+		var x := (Vector3.RIGHT - y * y.x).normalized()
+		var z := x.cross(y)
+		var mid := o + dir * length * (t0 + t1) * 0.5
+		b.box(Transform3D(Basis(x, y, z), mid), Vector3.ZERO, Vector3(w * 0.5, length * (t1 - t0) * 0.5, d * 0.5), col, bind[bone][0])
+
+	# head: a big block, the face low on it; hair a mass over the crown and back, a fringe
+	var head_start := b.v.size()
+	aab.call("head", Vector3(-0.17, 1.31, -0.16), Vector3(0.17, 1.66, 0.16), C.skin)
+	aab.call("head", Vector3(-0.19, 1.57, -0.13), Vector3(0.19, 1.76, 0.19), C.hair)      # crown
+	aab.call("head", Vector3(-0.185, 1.37, 0.05), Vector3(0.185, 1.6, 0.195), C.hair)     # back
+	for sx in [-1.0, 1.0]:
+		aab.call("head", Vector3(minf(sx * 0.165, sx * 0.195), 1.43, -0.07), Vector3(maxf(sx * 0.165, sx * 0.195), 1.62, 0.17), C.hair)  # sides
+		aab.call("head", Vector3(minf(sx * 0.17, sx * 0.19), 1.45, -0.03), Vector3(maxf(sx * 0.17, sx * 0.19), 1.52, 0.03), C.skin)    # ears
+	aab.call("head", Vector3(-0.18, 1.58, -0.185), Vector3(0.12, 1.66, -0.15), C.hair)    # fringe
+	aab.call("head", Vector3(-0.18, 1.5, -0.185), Vector3(-0.09, 1.6, -0.15), C.hair)     # a lock down the brow
+	aab.call("head", Vector3(-0.1, 1.72, -0.12), Vector3(0.05, 1.77, 0.12), C.hair_hi)    # crown highlight
+	# spikes: tapered blocks fanning up and back from the crown
+	# spikes: chunky tapered tufts sweeping up and back from the crown (+x euler tilts back:
+	# models face -Z), a couple flicking out at the sides
+	var spikes := [
+		[Vector3(-0.1, 1.72, -0.02), Vector3(0.55, 0.0, 0.35), 0.17, 0.085],
+		[Vector3(0.03, 1.74, 0.0), Vector3(0.7, 0.0, -0.1), 0.2, 0.09],
+		[Vector3(0.13, 1.71, 0.02), Vector3(0.6, 0.0, -0.55), 0.15, 0.08],
+		[Vector3(-0.08, 1.68, 0.14), Vector3(1.2, 0.0, 0.25), 0.16, 0.085],
+		[Vector3(0.09, 1.68, 0.14), Vector3(1.15, 0.0, -0.3), 0.15, 0.08],
+		[Vector3(0.0, 1.58, 0.19), Vector3(1.6, 0.0, 0.0), 0.13, 0.08],
+		[Vector3(-0.19, 1.64, 0.02), Vector3(0.4, 0.0, 1.15), 0.1, 0.06],
+		[Vector3(0.19, 1.64, 0.04), Vector3(0.4, 0.0, -1.15), 0.1, 0.06],
+	]
+	for sp in spikes:
+		var xf := Transform3D(Basis.from_euler(sp[1]), sp[0])
+		var h: float = sp[2] * 0.5
+		var w: float = sp[3]
+		b.frustum(xf, Vector3(0, h, 0), h, Vector2(w * 0.5, w * 0.5), Vector2(0.01, 0.01), C.hair, bind["head"][0])
+	for sx in [-1.0, 1.0]:
+		aab.call("head", Vector3(sx * 0.07 - 0.022, 1.45, -0.172), Vector3(sx * 0.07 + 0.022, 1.52, -0.158), C.eye)  # eyes
+	# (the head turned up to the camera, as pixel artists draw it: the overhead view shows the
+	# face, not just the crown) - about the neck
+	var tilt := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(18.0)), Vector3.ZERO)
+	var pivot := Vector3(0.0, 1.36, 0.0)
+	for i in range(head_start, b.v.size()):
+		b.v[i] = pivot + tilt * (b.v[i] - pivot)
+		b.n[i] = tilt.basis * b.n[i]
+	aab.call("neck", Vector3(-0.05, 1.29, -0.05), Vector3(0.05, 1.34, 0.05), C.skin)
+	# torso: shirt, the open vest over it (front panels apart, back, sides), belt, trousers
+	aab.call("chest", Vector3(-0.15, 1.05, -0.09), Vector3(0.15, 1.33, 0.09), C.shirt)
+	aab.call("chest", Vector3(-0.158, 1.04, 0.06), Vector3(0.158, 1.32, 0.1), C.vest)
+	for sx in [-1.0, 1.0]:
+		aab.call("chest", Vector3(minf(sx * 0.04, sx * 0.158), 1.0, -0.1), Vector3(maxf(sx * 0.04, sx * 0.158), 1.3, -0.07), C.vest)
+		aab.call("chest", Vector3(minf(sx * 0.13, sx * 0.16), 1.02, -0.09), Vector3(maxf(sx * 0.13, sx * 0.16), 1.31, 0.09), C.vest)
+	aab.call("spine", Vector3(-0.14, 0.91, -0.085), Vector3(0.14, 1.06, 0.085), C.shirt)
+	aab.call("hips", Vector3(-0.148, 0.86, -0.095), Vector3(0.148, 0.92, 0.095), C.belt)
+	aab.call("hips", Vector3(-0.14, 0.76, -0.088), Vector3(0.14, 0.87, 0.088), C.pants)
+	# arms: sleeves, brown cuffs, big gloves
+	for sd in ["L", "R"]:
+		seg.call("upper_arm_" + sd, "forearm_" + sd, -0.05, 1.0, 0.105, 0.105, C.shirt)
+		seg.call("forearm_" + sd, "hand_" + sd, 0.0, 0.5, 0.1, 0.1, C.shirt)
+		seg.call("forearm_" + sd, "hand_" + sd, 0.5, 1.0, 0.125, 0.125, C.glove)
+		var ho: Vector3 = (bind["hand_" + sd][1] as Transform3D).origin
+		var fo: Vector3 = (bind["forearm_" + sd][1] as Transform3D).origin
+		var hd := (ho - fo).normalized()
+		var hy := hd
+		var hx := (Vector3.RIGHT - hy * hy.x).normalized()
+		b.box(Transform3D(Basis(hx, hy, hx.cross(hy)), ho + hd * 0.06), Vector3.ZERO, Vector3(0.07, 0.07, 0.06), C.glove, bind["hand_" + sd][0])
+		# legs: trousers, tall boots
+		seg.call("thigh_" + sd, "shin_" + sd, 0.0, 1.0, 0.135, 0.14, C.pants)
+		seg.call("shin_" + sd, "foot_" + sd, 0.0, 0.45, 0.125, 0.13, C.pants)
+		seg.call("shin_" + sd, "foot_" + sd, 0.42, 1.0, 0.14, 0.15, C.boot)
+		var fx: float = (bind["foot_" + sd][1] as Transform3D).origin.x
+		aab.call("foot_" + sd, Vector3(fx - 0.075, -0.005, -0.17), Vector3(fx + 0.075, 0.11, 0.08), C.boot)
+	return b.mesh()
