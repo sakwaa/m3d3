@@ -376,10 +376,26 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 		if not String(n.name).contains("Upscale"):
 			n.visible = false
 	var d: CameraDirector = p.director
+	if v.size() > 2:
+		d.pixel_turn(int(v[2]) - d._px_step)
+	# BUILD / STYLE as for stills (the player's build, then re-made on its rig)
+	if OS.get_environment("BUILD") != "":
+		p.set_meta(&"pixel_build", Array(OS.get_environment("BUILD").split_floats(",")))
+		var skel := (p as Node).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		for rv in get_tree().root.find_children("*", "Node3D", true, false):
+			if rv.has_method(&"_apply_proportions"):
+				rv.call(&"_apply_proportions", p, skel)
+				break
+	if OS.get_environment("STYLE") != "":
+		load("res://tests/pixel/char_styles.gd").apply(p, OS.get_environment("STYLE"))
+	for i in 30:
+		await get_tree().process_frame
 	var turn := OS.get_environment("MOTION") == "turn"
 	if turn:
 		d.pixel_turn(1)
-	for f in 48:
+	# (MOTION_FRAMES=n: how many frames - 48 by default)
+	var frames := int(OS.get_environment("MOTION_FRAMES")) if OS.get_environment("MOTION_FRAMES") != "" else 48
+	for f in frames:
 		if not turn:
 			# MOTION_DIR="x,z": the stick (camera-relative, full = run); else a slow diagonal walk
 			if OS.get_environment("MOTION_DIR") != "":
