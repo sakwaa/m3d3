@@ -118,16 +118,15 @@ func _strand(x: float, w: float, h: float, s: float) -> void:
 	add_child(mi, false, INTERNAL_MODE_BACK)
 
 
-## The pixel style's strand: a sharp right angle - a flat lip of water running over the edge
-## (0.25 m back along -Z at the top), then a straight sheet down just off the face. UV.y runs
-## 0 at the lip's back to 1 at the foot (the lip its first metres).
+## The pixel style's strand: a straight sheet down just off the face from the edge (the
+## stream's surface runs to it - a sharp right angle). UV.y runs 0 at the top to 1 at the foot.
 func _pixel_strand(x: float, w: float, h: float, s: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lip := 0.25
-	var off := 0.04
+	var lip := 0.0
+	var off := 0.01  # (flush with the edge: any gap showed the bed's side under the water's edge)
 	var total := lip + h
-	var rows := [[Vector3(0, h + 0.01, -lip), 0.0], [Vector3(0, h + 0.01, off), lip / total], [Vector3(0, 0, off), 1.0]]
+	var rows := [[Vector3(0, h + 0.004, -lip), 0.0], [Vector3(0, h + 0.004, off), lip / total], [Vector3(0, 0, off), 1.0]]
 	for r: Array in rows:
 		var p: Vector3 = r[0]
 		st.set_uv(Vector2(0.0, r[1]))

@@ -67,10 +67,8 @@ void fragment() {
 			c = dark;
 		}
 		// the lip: a thin highlight where it turns over
-		if (down > -tx && down < tx * 2.0) {
-			c = light;
-		} else if (down <= -tx) {
-			c = sheet;
+		if (down < tx) {
+			c = light;  // (one pixel where it turns over the edge)
 		}
 		// the foot: a few white splash pixels
 		float land = height - along;

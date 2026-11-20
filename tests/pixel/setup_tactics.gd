@@ -409,8 +409,8 @@ func _waterfalls() -> void:
 		var br := LevelBrush.new()
 		br.tag = &"prop"
 		br.hand_edited = true
-		# (its foot at the lower water, a little out from the edge; it falls towards its +Z)
-		br.transform = Transform3D(Basis.looking_at(-dir, Vector3.UP), mid + dir * 0.12 - Vector3(0, drop, 0))
+		# (its foot at the lower water, right at the edge; it falls towards its +Z)
+		br.transform = Transform3D(Basis.looking_at(-dir, Vector3.UP), mid - Vector3(0, drop, 0))
 		br.prop = ps
 		data.brushes.append(br)
 
