@@ -170,15 +170,24 @@ func _update_reflection() -> void:
 		_refl_vp.size = want
 	# the main camera mirrored across y = h (kept right-handed: x flipped too - the shader
 	# projects through this camera, so the picture's handedness doesn't matter)
-	# (the camera as it's drawn this frame - interpolated - not its last physics position)
-	var xf := cam.get_global_transform_interpolated()
+	# (the camera where it's drawn: the pixel camera is placed on the grid each frame)
+	var xf := cam.global_transform
 	var m := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
 	var o: Vector3 = xf.origin
 	o.y = 2.0 * h - o.y
 	var z: Vector3 = m.call(xf.basis.z)
 	var y: Vector3 = m.call(xf.basis.y)
 	var x := y.cross(z)
-	_refl_cam.global_transform = Transform3D(Basis(x, y, z).orthonormalized(), o)
+	var rb := Basis(x, y, z).orthonormalized()
+	# (on the game-pixel grid along its own right / up, as the main camera is: from anywhere in
+	# between, each water pixel read the tree's picture at a slightly different place every
+	# frame - its reflection shimmered as the camera moved)
+	var gpx := cam.size / maxf(vs.y, 1.0) if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
+	if gpx > 0.0:
+		var ox := o.dot(rb.x)
+		var oy := o.dot(rb.y)
+		o += rb.x * (roundf(ox / gpx) * gpx - ox) + rb.y * (roundf(oy / gpx) * gpx - oy)
+	_refl_cam.global_transform = Transform3D(rb, o)
 	_refl_cam.projection = cam.projection
 	_refl_cam.size = cam.size
 	_refl_cam.near = cam.near
