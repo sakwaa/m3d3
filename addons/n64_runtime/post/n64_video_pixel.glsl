@@ -91,6 +91,10 @@ layout(push_constant, std430) uniform Params {
 // Surface code of glowing pixels (n64_actor `glow`: eyes): their own colour as drawn - no
 // edges, bands, palette or hour's tint (they stay lit at night).
 #define GLOW_CODE 58.0
+// Surface code of pixel-art leaves (pixel_surface PX_LEAVES): a tree's blobs are one crown -
+// no outline where one stands a little in front of another (up to LEAF_DEPTH metres).
+#define LEAF_CODE 59.0
+#define LEAF_DEPTH 0.9
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
 #define GRAZING 0.17
@@ -376,6 +380,9 @@ void mark_edges(ivec2 xy) {
 				continue;  // (grass in front or behind, a glowing eye: no edge against it)
 			}
 			float gap = dist(n.z) - d;
+			if (code == LEAF_CODE && n.y == LEAF_CODE && abs(gap) < LEAF_DEPTH) {
+				continue;  // (blob in front of blob, in one crown)
+			}
 			bool other_obj = OUTLINE_OBJECTS > 0.0 && n.y != code && (is_object(code) || is_object(n.y));
 			if (gap > tol || n.y < 0.0 || (other_obj && gap > tol * 0.25)) {
 				t = 1.0;  // (we're the nearer surface: the outline is ours)

@@ -487,6 +487,10 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 		mat.set_shader_parameter(&"edge_light", 0.0)
 		mat.set_shader_parameter(&"base", Color(0.36, 0.55, 0.22) * spec.color)
 		mat.set_shader_parameter(&"use_tex", false)
+		var cb := AABB(tris[0], Vector3.ZERO)
+		for v in tris:
+			cb = cb.expand(v)
+		mat.set_shader_parameter(&"canopy_center", cb.get_center() - Vector3(0.0, cb.size.y * 0.15, 0.0))
 	mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
 	mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 	mat.set_shader_parameter(&"brush_id", code)

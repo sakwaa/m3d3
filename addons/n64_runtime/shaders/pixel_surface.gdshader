@@ -23,6 +23,9 @@ uniform float step_size = 0.2;
 // Pattern texel in metres.
 uniform float texel = 0.0416667;
 uniform float brush_id = 7.0;
+// Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
+uniform vec3 canopy_center = vec3(0.0);
+uniform float canopy_blend = 0.7;
 // The face's image (a converted N64 texture, one texel per pattern texel) x tint, instead of
 // base + pattern.
 uniform sampler2D pix_tex : source_color, filter_nearest, repeat_enable;
@@ -282,6 +285,12 @@ void fragment() {
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
+#ifdef PX_LEAVES
+	// (the crown read as one shape: each blob's facing pulled towards the canopy's own, out
+	// from its centre - its light, and the normals the pixel stage's creases read)
+	wn = normalize(mix(wn, normalize(wp - canopy_center + vec3(0.0, 1e-3, 0.0)), canopy_blend));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+#endif
 	// (the water's reflection camera - mirrored, its up axis pointing down - draws only what
 	// stands above the water)
 	if (INV_VIEW_MATRIX[1].y < 0.0 && wp.y < n64_water_clip) {
@@ -629,5 +638,9 @@ void fragment() {
 #endif
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
+#if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 59.0);  // (LEAF_CODE in the pixel stage: one crown)
+#else
 	N64_COVERAGE_BRUSH(brush_id);
+#endif
 }
