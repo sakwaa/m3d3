@@ -1014,6 +1014,7 @@ func _on_action(action: StringName) -> void:
 		&"machine_water": _place_prop(PropSpec.Kind.MACHINE_WATER)
 		&"noria": _place_prop(PropSpec.Kind.NORIA)
 		&"machine_door": _place_prop(PropSpec.Kind.MACHINE_DOOR)
+		&"floor_switch": _place_prop(PropSpec.Kind.FLOOR_SWITCH)
 		&"waterfall": _place_prop(PropSpec.Kind.WATERFALL)
 		&"light_shaft": _place_prop(PropSpec.Kind.LIGHT_SHAFT)
 		&"ambience": _place_prop(PropSpec.Kind.AMBIENCE)

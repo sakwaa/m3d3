@@ -164,6 +164,12 @@ void vertex() {
 	N64_SNAP_MODEL;
 }
 
+// Pixel-art rooms (PixelRoom: n64_actor's): the room's floor light, height map, rect, sun.
+global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
+global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
+global uniform vec4 n64_pixel_room_rect;
+global uniform vec3 n64_pixel_sun;
+
 void fragment() {
 	float dis_glow = 0.0;
 	if (dissolve > 0.0) {
@@ -248,6 +254,27 @@ void fragment() {
 		EMISSION += glow_color.rgb * glow_color.a * tex_a;
 	}
 	ALBEDO = albedo;
+	if (n64_pixel_room_rect.z > 0.0) {
+		// In a pixel-art room (props: a push block, a gate, a plate): lit as the room is - its
+		// sun in three steps, warm sun / cool sky, the room's shadow from the floor or top under
+		// it (n64_actor's light, without the actor's rim or foot darkening). No engine light
+		// reaches a pixel room: lit by it, they came out near black.
+		vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
+		vec2 ruv2 = (wpos.xz - n64_pixel_room_rect.xy) / n64_pixel_room_rect.zw;
+		float lit = 1.0;
+		if (ruv2.x > 0.0 && ruv2.y > 0.0 && ruv2.x < 1.0 && ruv2.y < 1.0) {
+			vec4 hm = texture(n64_pixel_room_height, ruv2);
+			vec4 lm = texture(n64_pixel_room_light, ruv2);
+			bool on_top = abs(hm.r - wpos.y) < abs(hm.g - wpos.y) && wpos.y > hm.b;
+			lit = on_top ? lm.b : lm.r;
+		}
+		float ndl = max(dot(wn, normalize(n64_pixel_sun)), 0.0) * lit;
+		float tone = ndl > 0.5 ? 1.0 : (ndl > 0.18 ? 0.62 : 0.34);
+		vec3 light = vec3(0.78, 0.86, 1.0) * 0.36 * 1.15 * (wn.y > 0.7 ? 1.25 : 1.0) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
+		EMISSION += albedo * light;
+		ALBEDO = vec3(0.0);
+	}
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	if (prim_fog >= 0.0) {
 		FOG = vec4(n64_fog_color.rgb, clamp(prim_fog, 0.0, 1.0));

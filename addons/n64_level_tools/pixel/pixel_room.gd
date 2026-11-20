@@ -172,7 +172,7 @@ func build() -> void:
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
-		if data.pixel_ground_skirt and b.shape == BrushShapes.Shape.GRID:
+		if data.pixel_ground_skirt and not (spec and (spec.tree or spec.water)):  # (any brush: a ground slab as well as a grid)
 			var ga := 0.0
 			for t in range(0, tris.size() - 2, 3):
 				var cr := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])

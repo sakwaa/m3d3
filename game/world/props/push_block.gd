@@ -370,7 +370,18 @@ func _walled(at: Vector3) -> bool:
 	q.transform = Transform3D(global_basis.orthonormalized(), at + Vector3.UP * (size.y * 0.5 + 0.05))
 	q.collision_mask = _body.collision_mask
 	q.exclude = _exclude()
-	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(q, 1).is_empty():
+		return true
+	# (swept from where it is too: a block's-size solid - a pillar, another block's cell - built
+	# as a triangle mesh has no face crossing the smaller test box sitting wholly inside it,
+	# so the overlap alone missed it and the block stepped into the pillar)
+	var from := Transform3D(q.transform.basis, pos + Vector3.UP * (size.y * 0.5 + 0.05))
+	if from.origin.distance_to(q.transform.origin) < 0.01:
+		return false
+	q.transform = from
+	q.motion = at - pos
+	return space.cast_motion(q)[0] < 1.0
 
 
 ## The bottom's corners (just inside) and middle, at `at`.
