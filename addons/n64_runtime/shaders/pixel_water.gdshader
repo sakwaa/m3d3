@@ -57,21 +57,24 @@ void fragment() {
 	// light (the floor's baked sun at the water's level)
 	float sh = 1.0;
 	float near_obj = 0.0;
+	float wall_d = 99.0;
 	if (room_rect.z > 0.0) {
 		vec2 ruv = (wp.xz - room_rect.xy) / room_rect.zw;
 		vec4 lm = texture(room_light, ruv);
 		vec4 hm = texture(room_height, ruv);
 		sh = abs(hm.g - wp.y) <= abs(hm.r - wp.y) ? lm.r : lm.b;
-		// foam: a solid ring round anything standing out of the water - its width (1 to 2
-		// texels) breathing at 12 fps, never broken
-		float reach = texel * (1.6 + 0.6 * sin(t * 2.0 + hash(floor(wp.xz / 0.5)) * 6.28));
+		// how far (texels, up to 6) to anything standing out of the water - a wall, a bank,
+		// a post: the foam line, the dark band beside it
 		for (int i = 0; i < 12; i++) {
 			float a = float(i) * 0.5236;
-			for (int k = 1; k <= 2; k++) {
-				vec2 o = vec2(cos(a), sin(a)) * reach * float(k) * 0.5;
+			for (int k = 1; k <= 6; k++) {
+				if (float(k) >= wall_d) {
+					break;
+				}
+				vec2 o = vec2(cos(a), sin(a)) * texel * float(k);
 				vec4 h2 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
 				if (h2.r > water_y + 0.12) {
-					near_obj = 1.0;
+					wall_d = float(k);
 				}
 			}
 		}
@@ -122,6 +125,18 @@ void fragment() {
 		col = mix(col, vec3(0.9, 0.95, 0.92) * light, 0.6);
 	} else if (shore > 0.5) {
 		col = mix(col, water_color * light * 1.15, 0.5);  // (shallows, a touch lighter)
+	}
+	// where it meets stone: a broken white foam line a texel or two wide (dashes drifting at
+	// 24 fps), and the water a shade darker in a band just beyond it
+	if (wall_d < 99.0) {
+		float along = floor(dot(tx, vec2(0.7071, -0.7071)) / 3.0);
+		float dash = hash(vec2(along, floor(t * 3.0)));
+		float width = 1.0 + floor(hash(vec2(along, 3.0)) * 2.0);
+		if (wall_d <= width && dash > 0.22) {
+			col = mix(col, vec3(0.92, 0.97, 1.0) * mix(0.75, 1.0, sh), 0.8);
+		} else if (wall_d <= width + 2.0) {
+			col *= 0.78;
+		}
 	}
 	// foam round what stands in it
 	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);

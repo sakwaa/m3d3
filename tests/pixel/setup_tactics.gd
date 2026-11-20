@@ -197,6 +197,24 @@ func _bridge() -> void:
 	for xs in [x0 - 0.1, x1 - 0.12]:
 		box("bridge", Vector3(xs, deck, za + 0.1), Vector3(xs + 0.22, deck + 0.5, zc - 0.4), stone)
 		box("bridge", Vector3(xs, deck, zc + 0.4), Vector3(xs + 0.22, deck + 0.5, zb - 0.1), stone)
+	# string course under the parapets, a hair proud, lighter
+	var trim := look("rock/stone_blocks_granite", 0.0, 0.0, 0.0, Color(1.25, 1.22, 1.15))
+	for xs in [x0 - 0.16, x1 + 0.04]:
+		box("bridge", Vector3(xs, deck - 0.34, za), Vector3(xs + 0.12, deck - 0.24, zb), trim)
+	# the arch's ring of stones on both faces, following the curve
+	var ring := 9
+	for i in ring:
+		var a0 := PI * float(i) / ring
+		var a1 := PI * float(i + 1) / ring
+		var am := (a0 + a1) * 0.5
+		var pz := zc - cos(am) * (r + 0.06)
+		var py := -0.2 + sin(am) * (deck - 0.55 + 0.06)
+		for xs in [x0 - 0.06, x1 - 0.06]:
+			box("bridge", Vector3(xs, py - 0.1, pz - 0.11), Vector3(xs + 0.12, py + 0.1, pz + 0.11), trim)
+	# a pointed cutwater on each face at the river's middle, upstream and down
+	for side in [-1.0, 1.0]:
+		var cw := place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.75, 0.5), Vector3(x0 - 0.05 if side < 0.0 else x1 + 0.05, -0.4, zc), stone, PI * 0.25, 1, "bridge")
+		cw.pixel = stone
 	place(BrushShapes.Shape.STAIRS, Vector3(2 * TILE, STEP, TILE * 0.6), Vector3((x0 + x1) * 0.5, deck, za - TILE * 0.3), look("rock/cobblestone_square", 0.2), 0.0, 2, "steps")
 
 
@@ -239,6 +257,17 @@ func _gatehouse() -> void:
 	box("gate", Vector3(x, y, z0 + 4.4), Vector3(x + 0.6, y + 1.6, z0 + 6.0), s)
 	var dark := look("", 0.0, 0.0, 0.0, Color(0.05, 0.04, 0.05))
 	box("gate", Vector3(x + 0.25, y, z0 + 2.4), Vector3(x + 0.35, y + 2.3, z0 + 3.6), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	# stepped buttresses on the east face, either side of the door
+	for bz in [z0 + 1.6, z0 + 4.4]:
+		box("gate", Vector3(x + 0.6, y, bz - 0.3), Vector3(x + 1.0, y + 1.2, bz + 0.3), s)
+		box("gate", Vector3(x + 0.6, y + 1.2, bz - 0.3), Vector3(x + 0.8, y + 2.2, bz + 0.3), s)
+	# coping and crenellations along the tall middle
+	var cap := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.2, 1.18, 1.12))
+	box("gate", Vector3(x - 0.06, y + 3.0, z0 + 1.6), Vector3(x + 0.66, y + 3.12, z0 + 4.4), cap)
+	var mz := z0 + 1.65
+	while mz < z0 + 4.3:
+		box("gate", Vector3(x, y + 3.12, mz), Vector3(x + 0.6, y + 3.45, mz + 0.35), s)
+		mz += 0.6
 
 
 ## A roof over a footprint (level space, lo..hi corners at eave height): a gable of two slopes
@@ -333,6 +362,18 @@ func _stone_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
 	for wx in [lo.x + 0.75, hi.x - 0.75]:
 		_arch_opening(wx - 0.25, wx + 0.25, lo.y + 1.0, lo.y + 1.6, hi.z, 0.3, trim, dark)
 		box("house", Vector3(wx - 0.36, lo.y + 0.92, hi.z), Vector3(wx + 0.36, lo.y + 1.0, hi.z + 0.12), trim)  # (sill)
+	# corner buttresses on the front, stepped
+	for bx in [lo.x + 0.05, hi.x - 0.45]:
+		box("house", Vector3(bx, lo.y, hi.z), Vector3(bx + 0.4, lo.y + 1.3, hi.z + 0.35), stone)
+		box("house", Vector3(bx, lo.y + 1.3, hi.z), Vector3(bx + 0.4, lo.y + 2.0, hi.z + 0.18), stone)
+	# a lean-to porch roof over the door on two brackets
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.62, 0.48, 0.36))
+	var py := lo.y + 2.05
+	for bx in [dx - 0.75, dx + 0.65]:
+		box("house", Vector3(bx, py - 0.45, hi.z), Vector3(bx + 0.1, py - 0.05, hi.z + 0.55), wood)
+	var porch := look("roof/shingles_3", 0.1, 0.0, 0.0, Color(0.62, 0.8, 1.15))
+	porch.contrast = 1.0
+	place(BrushShapes.Shape.RAMP, Vector3(1.8, 0.35, 0.75), Vector3(dx, py - 0.05, hi.z + 0.38), porch, 0.0, 1, "roof")
 	# the slate roof
 	var slate := look("roof/shingles_3", 0.15, 0.0, 0.0, Color(0.62, 0.8, 1.15))
 	slate.contrast = 1.0

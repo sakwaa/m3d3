@@ -522,10 +522,35 @@ void fragment() {
 	float below = top_h - mc.y;  // (walls: metres under the brush's top, on the texel grid)
 #ifdef PX_CAP
 	if (cap > 0.0) {
-		float jag = (vnoise(vec2(mc.x / 0.35, 3.0)) * 0.7 + hash(vec2(tx.x, 5.0)) * 0.3) * cap_depth * 1.6;
+		// (torn turf: the lip's depth swings along the edge - long tongues of grass hanging
+		// down, bites where it's torn back to the rock - not an even fringe)
+		float tear = vnoise(vec2(mc.x / 0.9, 11.0));
+		float jag = (vnoise(vec2(mc.x / 0.35, 3.0)) * 0.6 + hash(vec2(tx.x, 5.0)) * 0.25 + tear * tear * 1.1) * cap_depth * 1.3;
+		if (tear < 0.22) {
+			jag *= 0.25;  // (torn back to the rock)
+		}
 		if (!wall && wn.y > cap_slope) {
 			col = (use_cap_tex ? image_at(cap_tex, tx) : cap_color) * cap_top_tint;
 			s = 0.0;
+			// bites in the top: near a drop, the grass torn back in irregular triangles of rock
+			if (room_rect.z > 0.0) {
+				float drop_d = 99.0;
+				for (int i = 0; i < 4; i++) {
+					vec2 dir = vec2(i == 0 ? 1.0 : (i == 1 ? -1.0 : 0.0), i == 2 ? 1.0 : (i == 3 ? -1.0 : 0.0));
+					for (int k = 1; k <= 8; k++) {
+						vec2 quv = room_uv(wp.xz + dir * texel * float(k));
+						if (!in_room(quv) || texture(room_height, quv).r < wp.y - 0.3) {
+							drop_d = min(drop_d, float(k));
+							break;
+						}
+					}
+				}
+				float along = vnoise(vec2((mc.x + mc.y) / 0.5, 2.0));
+				float bite = (along > 0.62 ? (along - 0.62) * 22.0 : 0.0) + (hash(tx + 7.0) - 0.5) * 1.2;
+				if (drop_d < 99.0 && drop_d <= bite) {
+					col = image_soft(pix_tex, tx) * tint;  // (the rock showing through)
+				}
+			}
 			if (cap_wear > 0.0) {
 				// (irregular blobs - two scales of noise, the edge ragged per texel)
 				float wv = vnoise(mc.xy / 1.7 + 7.3) * 0.65 + vnoise(mc.xy / 0.55 + 2.1) * 0.35;
