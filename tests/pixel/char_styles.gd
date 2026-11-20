@@ -8,6 +8,9 @@ extends RefCounted
 
 static func apply(actor: Node, style: String) -> void:
 	var parts := style.split(":")
+	if OS.get_environment("STYLE_LIST") != "":
+		for g in actor.find_children("*", "GeometryInstance3D", true, false):
+			print("STYLE geo ", actor.get_path_to(g), " ", (g as GeometryInstance3D).visible, " ", g.get_class())
 	if parts[0] == "paper":
 		_paper(actor)
 		return
@@ -30,6 +33,8 @@ static func apply(actor: Node, style: String) -> void:
 					mesh = _hero(m.skin, skel)
 				"sculpt":
 					mesh = _sculpt(m.skin, skel)
+				"wanderer":
+					mesh = _wanderer(m.skin, skel)
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -44,11 +49,21 @@ static func apply(actor: Node, style: String) -> void:
 					mesh = cb.mesh()
 				_:
 					return
-			mesh.surface_set_material(0, m.mesh.surface_get_material(0))
+			var mat := m.get_active_material(0)
+			if parts[0] == "wanderer" and mat is ShaderMaterial:
+				m.set_surface_override_material(0, null)
+				# (lit from the screen's upper left, as a sprite is drawn - the sun's often
+				# overhead, leaving a cloak's upright sides all one tone)
+				mat = mat.duplicate()
+				(mat as ShaderMaterial).set_shader_parameter(&"key_view", float(OS.get_environment("KEY_VIEW")) if OS.get_environment("KEY_VIEW") != "" else 1.0)
+				# (from the left and above, little towards the viewer: lit left, shaded right)
+				var kd := OS.get_environment("KEY_DIR").split_floats(",") if OS.get_environment("KEY_DIR") != "" else PackedFloat64Array([-0.8, 0.5, 0.3])
+				(mat as ShaderMaterial).set_shader_parameter(&"key_dir", Vector3(kd[0], kd[1], kd[2]))
+			mesh.surface_set_material(0, mat)
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)
 		# (the stock face's eye blocks: the puppet draws its own)
-		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero" or parts[0] == "sculpt":
+		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero" or parts[0] == "sculpt" or parts[0] == "wanderer":
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
 
@@ -90,6 +105,12 @@ class Builder:
 	var b := PackedInt32Array()
 	var w := PackedFloat32Array()
 	var uv := PackedVector2Array()
+	## When set, a vertex's binds come from weigh(position) -> [4 bind indices, 4 weights]
+	## (cloth spread over several bones) instead of the one `bind`.
+	var weigh := Callable()
+	## How far a smooth loft's normals tip with its taper (0: upright, the sides banded by the
+	## sun alone; 1: true to the shape - a bell then all faces the high sun).
+	var smooth_tilt := 1.0
 
 	func quad(p: Array, nor: Vector3, col: Color, bind: int) -> void:
 		for k in [0, 2, 1, 0, 3, 2]:  # (Godot's front faces: clockwise seen from outside)
@@ -97,8 +118,13 @@ class Builder:
 			n.append(nor)
 			c.append(col)
 			uv.append(Vector2.ZERO)
-			b.append_array([bind, 0, 0, 0])
-			w.append_array([1.0, 0.0, 0.0, 0.0])
+			if weigh.is_valid():
+				var bw: Array = weigh.call(p[k])
+				b.append_array(bw[0])
+				w.append_array(bw[1])
+			else:
+				b.append_array([bind, 0, 0, 0])
+				w.append_array([1.0, 0.0, 0.0, 0.0])
 
 	## A box (local centre/half size) placed by xf, its faces outward.
 	func box(xf: Transform3D, centre: Vector3, half: Vector3, col: Color, bind: int) -> void:
@@ -143,7 +169,31 @@ class Builder:
 	## A lofted tube: rings along `dir` from `o` (rings: [t (metres along), rx, rz]), each an
 	## ellipse across the axis, `sides` points round (from angle a0 to a1: a part ring - open
 	## shapes, an open vest - is drawn both sides), capped at the ends when whole. Flat faces.
-	func loft(o: Vector3, dir: Vector3, rings: Array, col: Color, bind: int, sides := 8, a0 := 0.0, a1 := TAU, caps := true) -> void:
+	func loft(o: Vector3, dir: Vector3, rings: Array, col: Color, bind: int, sides := 8, a0 := 0.0, a1 := TAU, caps := true, smooth := false) -> void:
+		var start := v.size()
+		_loft(o, dir, rings, col, bind, sides, a0, a1, caps)
+		if smooth:
+			# (round, not faceted: each vertex's normal out from the axis, tipped by the taper -
+			# the pixel stage then shades it in bands, not crease lines)
+			var y := dir.normalized()
+			for i in range(start, v.size()):
+				var rel := v[i] - o
+				var radial := rel - y * rel.dot(y)
+				if radial.length() < 0.02:
+					n[i] = y if n[i].dot(y) > 0.0 else -y
+					continue
+				var along := rel.dot(y)
+				var slope := 0.0
+				for r in rings.size() - 1:
+					var t0: float = rings[r][0]
+					var t1: float = rings[r + 1][0]
+					if (along - t0) * (along - t1) <= 1e-6 and absf(t1 - t0) > 1e-5:
+						slope = -((float(rings[r + 1][1]) - float(rings[r][1])) / (t1 - t0))
+						break
+				var nn := (radial.normalized() + y * slope * smooth_tilt).normalized()
+				n[i] = nn if n[i].dot(nn) >= 0.0 else -nn
+
+	func _loft(o: Vector3, dir: Vector3, rings: Array, col: Color, bind: int, sides := 8, a0 := 0.0, a1 := TAU, caps := true) -> void:
 		var y := dir.normalized()
 		var x := (Vector3.RIGHT - y * y.x)
 		if x.length() < 0.1:
@@ -588,6 +638,93 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 		b.loft(sh + out, ft - sh, [[sl * 0.42, 0.112, 0.118], [sl * 0.5, 0.115, 0.12], [sl * 0.8, 0.1, 0.105], [sl + 0.02, 0.1, 0.11]], C.boot, bi_of.call("shin_" + sd), 8)
 		# the boot's foot: heel to a rounded toe
 		b.loft(Vector3(ft.x + out.x, 0.06, 0.08), Vector3.FORWARD, [[0.0, 0.08, 0.06], [0.1, 0.09, 0.065], [0.22, 0.085, 0.055], [0.27, 0.06, 0.04]], C.boot, bi_of.call("foot_" + sd), 8)
+	return b.mesh()
+
+
+# ---- wanderer: a small hooded figure in a long cloak (an isometric pixel-art reference) ------
+# The cloak a bell from the shoulders to mid-shin, its cloth weighted chest -> hips -> thighs so
+# the hem swings with the stride; a short mantle over the shoulders (the lighter band the top
+# light catches); a dark hood, the face a sliver in it; dark legs below. No arms - they're
+# inside the cloak.
+
+const WANDERER := {
+	cloak = Color("b33a22"), mantle = Color("b33a22"), lining = Color("3e1712"),
+	hood = Color("2a2d3a"), face = Color("b08a72"), legs = Color("23252f"), boot = Color("1b1c24"),
+}
+
+
+static func _wanderer(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
+	var bind := {}
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		bind[nm] = [bi, skin.get_bind_pose(bi).affine_inverse()]
+	var b := Builder.new()
+	var C := WANDERER
+	b.smooth_tilt = 0.3
+	var org := func(bone: String) -> Vector3:
+		return (bind[bone][1] as Transform3D).origin
+	var bi_of := func(bone: String) -> int:
+		return int(bind[bone][0])
+
+	# legs: slim and dark, only the shins really show
+	for sd in ["L", "R"]:
+		var th: Vector3 = org.call("thigh_" + sd)
+		var sh: Vector3 = org.call("shin_" + sd)
+		var ft: Vector3 = org.call("foot_" + sd)
+		b.loft(th, sh - th, [[-0.02, 0.085, 0.085], [th.distance_to(sh), 0.065, 0.07]], C.legs, bi_of.call("thigh_" + sd), 6)
+		var sl := sh.distance_to(ft)
+		b.loft(sh, ft - sh, [[0.0, 0.065, 0.07], [sl * 0.6, 0.06, 0.065], [sl + 0.02, 0.07, 0.075]], C.legs, bi_of.call("shin_" + sd), 6)
+		b.loft(Vector3(ft.x, 0.05, 0.06), Vector3.FORWARD, [[0.0, 0.065, 0.05], [0.12, 0.07, 0.05], [0.2, 0.05, 0.035]], C.boot, bi_of.call("foot_" + sd), 6)
+
+	# the cloak's cloth: chest at the shoulders, spine, hips, then more and more the nearer
+	# thigh towards the hem
+	var xl: float = org.call("thigh_L").x
+	var xr: float = org.call("thigh_R").x
+	var ch: int = bi_of.call("chest")
+	var sp: int = bi_of.call("spine")
+	var hp: int = bi_of.call("hips")
+	var tl: int = bi_of.call("thigh_L")
+	var tr: int = bi_of.call("thigh_R")
+	b.weigh = func(p: Vector3) -> Array:
+		if p.y >= 1.12:
+			return [[ch, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]]
+		if p.y >= 0.95:
+			var a := (p.y - 0.95) / 0.17
+			return [[ch, sp, 0, 0], [a, 1.0 - a, 0.0, 0.0]]
+		if p.y >= 0.82:
+			var a := (p.y - 0.82) / 0.13
+			return [[sp, hp, 0, 0], [a, 1.0 - a, 0.0, 0.0]]
+		var leg := clampf((0.82 - p.y) / 0.4, 0.0, 1.0) * 0.6
+		var t := clampf((p.x - xl) / (xr - xl), 0.0, 1.0)
+		return [[hp, tl, tr, 0], [1.0 - leg, leg * (1.0 - t), leg * t, 0.0]]
+	# (rings: height, half width, half depth; the lower rings trail back a little)
+	var bell := [[1.36, 0.09, 0.08], [1.3, 0.17, 0.14], [1.16, 0.22, 0.17], [0.96, 0.26, 0.2], [0.74, 0.28, 0.215], [0.54, 0.275, 0.21], [0.44, 0.25, 0.19]]
+	var rings := []
+	for r in bell:
+		rings.append([float(r[0]) - 0.44, r[1], r[2]])
+	b.loft(Vector3(0, 0.44, 0.02), Vector3.UP, rings, C.cloak, -1, 14, 0.0, TAU, false, true)
+	# its inside, darker (seen up under the hem)
+	var inner := []
+	for r in bell.slice(3):
+		inner.append([float(r[0]) - 0.44, float(r[1]) - 0.012, float(r[2]) - 0.012])
+	var at := b.v.size()
+	b.loft(Vector3(0, 0.44, 0.02), Vector3.UP, inner, C.lining, -1, 12, 0.0, TAU, false)
+	for i in range(at, b.v.size(), 3):  # (turned inward)
+		var tmp := b.v[i + 1]
+		b.v[i + 1] = b.v[i + 2]
+		b.v[i + 2] = tmp
+		for k in 3:
+			b.n[i + k] = -b.n[i + k]
+	# the mantle over the shoulders
+	b.loft(Vector3(0, 1.08, 0.01), Vector3.UP, [[0.0, 0.265, 0.205], [0.08, 0.25, 0.195], [0.2, 0.2, 0.165], [0.27, 0.12, 0.11], [0.3, 0.095, 0.09]], C.mantle, -1, 14, 0.0, TAU, false, true)
+	b.weigh = Callable()
+
+	# the hood: a rounded cowl set back on the head, a soft peak behind; the face a sliver
+	var hb: int = bi_of.call("head")
+	b.box(Transform3D.IDENTITY, Vector3(0, 1.46, -0.12), Vector3(0.075, 0.06, 0.04), C.face, hb)
+	b.loft(Vector3(0, 1.34, 0.03), Vector3.UP, [[0.0, 0.12, 0.12], [0.07, 0.145, 0.15], [0.17, 0.15, 0.16], [0.26, 0.125, 0.14], [0.32, 0.07, 0.09], [0.35, 0.02, 0.03]], C.hood, hb, 10, 0.0, TAU, true, true)
+	b.loft(Vector3(0, 1.58, 0.1), Vector3(0, 0.5, 1.0), [[0.0, 0.07, 0.07], [0.09, 0.01, 0.01]], C.hood, hb, 6)
 	return b.mesh()
 
 

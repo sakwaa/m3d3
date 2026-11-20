@@ -51,6 +51,10 @@ instance uniform float fade : hint_range(0.0, 1.0) = 1.0;
 // Pixel-art rooms: the light's steps (3: light, mid, shade and a rim; 2: lit and shade, no
 // rim - flat colour blocks).
 instance uniform float pixel_tones = 3.0;
+// In a pixel-art room: how far the light's direction is the sprite artist's fixed key (key_dir,
+// in view space - from the screen's upper left) rather than the room's sun. 0 = the sun.
+uniform float key_view = 0.0;
+uniform vec3 key_dir = vec3(-0.55, 0.55, 0.6);
 uniform bool fade_noise = false;
 varying N64_SHADE vec2 n64_fogv;
 varying N64_SHADE vec3 n64_fog_tintv;
@@ -145,7 +149,7 @@ void fragment() {
 			lit = on_top ? lm.b : lm.r;
 			floor_y = on_top ? hm.r : hm.g;
 		}
-		vec3 sd = normalize(n64_pixel_sun);
+		vec3 sd = normalize(mix(normalize(n64_pixel_sun), normalize((INV_VIEW_MATRIX * vec4(key_dir, 0.0)).xyz), key_view));
 		float ndl = max(dot(wn, sd), 0.0) * lit;
 		float tone = ndl > 0.5 ? 1.0 : (ndl > 0.18 ? 0.62 : 0.34);
 		float rim = (wn.y > 0.55 && lit > 0.6) ? 0.14 : 0.0;
@@ -154,7 +158,8 @@ void fragment() {
 			rim = 0.0;
 		}
 		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
-		vec3 light = vec3(0.78, 0.86, 1.0) * (0.36 * 1.15 + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
+		// (with the sprite key: less sky fill, more key - its tones spread as a sprite's ramp)
+		vec3 light = vec3(0.78, 0.86, 1.0) * (mix(0.36 * 1.15, 0.2, key_view) + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * mix(1.15 * 0.64, 1.0, key_view) * tone;
 		ALBEDO = vec3(0.0);
 		EMISSION = albedo * light * contact * (1.0 + rim);
 	}
