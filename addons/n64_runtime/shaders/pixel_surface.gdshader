@@ -244,6 +244,13 @@ vec3 paint_layer(vec3 col, float m, float thr, float mode, sampler2D img, vec3 c
 }
 #endif
 
+#ifdef PX_LEAVES
+// Whether a leaf texel at `q` stays at this facing (the canopy's ragged edge where it turns away).
+bool leaf_kept(vec3 q, float facing) {
+	return !(facing < 0.3 && vnoise(q.xz * 3.2 + vec2(q.y * 2.7, -q.y * 1.9)) < 0.5 + facing);
+}
+#endif
+
 vec2 room_uv(vec2 xz) {
 	return (xz - room_rect.xy) / room_rect.zw;
 }
@@ -392,8 +399,15 @@ void fragment() {
 	vec3 vdir = normalize(INV_VIEW_MATRIX[2].xyz);
 	float facing = dot(wn, vdir);
 	vec3 lq = floor(wp / texel) * texel;
-	float lnz = vnoise(lq.xz * 3.2 + vec2(lq.y * 2.7, -lq.y * 1.9));
-	if (facing < 0.3 && lnz < 0.5 + facing) {
+	// (the ragged edge decided with the neighbours on screen too: a leaf pixel with at most one
+	// leaf beside it goes - it floated as a speck, outlined dark - and a gap with three or
+	// more leaves round it is filled)
+	vec3 rgt = INV_VIEW_MATRIX[0].xyz * texel;
+	vec3 upv = INV_VIEW_MATRIX[1].xyz * texel;
+	bool here = leaf_kept(lq, facing);
+	int around = int(leaf_kept(floor((wp + rgt) / texel) * texel, facing)) + int(leaf_kept(floor((wp - rgt) / texel) * texel, facing))
+		+ int(leaf_kept(floor((wp + upv) / texel) * texel, facing)) + int(leaf_kept(floor((wp - upv) / texel) * texel, facing));
+	if ((here && around <= 1) || (!here && around < 3)) {
 		discard;
 	}
 	// clusters: blobs ~0.25 m (cellular), lit on their sun-facing side, dark under

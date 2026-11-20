@@ -303,7 +303,9 @@ void resolve_block(ivec2 b) {
 		float best_d = dist(raws[best]);
 		int pick = -1;
 		for (int k = 0; k < n; k++) {
-			if (k == best || codes[k] < 0.0 || dist(raws[k]) > best_d - OUTLINE_DEPTH) {
+			// (not leaves: a crown's edge slivers aren't a rope to keep whole - they came out as
+			// lone pixels beside it, outlined dark)
+			if (k == best || codes[k] < 0.0 || codes[k] == LEAF_CODE || dist(raws[k]) > best_d - OUTLINE_DEPTH) {
 				continue;
 			}
 			if (pick >= 0 && raws[k] <= raws[pick]) {
