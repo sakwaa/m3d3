@@ -90,6 +90,9 @@ func _rebuild() -> void:
 
 ## One ribbon from (x, h, -lean·h/height) down to (x, 0, 0), bowed out a little mid-fall.
 func _strand(x: float, w: float, h: float, s: float) -> void:
+	if pixel_style:
+		_pixel_strand(x, w, h, s)
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 6
@@ -110,6 +113,36 @@ func _strand(x: float, w: float, h: float, s: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _mat(false, s, h / 3.0, h, w)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta(&"waterfall_part", true)
+	add_child(mi, false, INTERNAL_MODE_BACK)
+
+
+## The pixel style's strand: a sharp right angle - a flat lip of water running over the edge
+## (0.25 m back along -Z at the top), then a straight sheet down just off the face. UV.y runs
+## 0 at the lip's back to 1 at the foot (the lip its first metres).
+func _pixel_strand(x: float, w: float, h: float, s: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lip := 0.25
+	var off := 0.04
+	var total := lip + h
+	var rows := [[Vector3(0, h + 0.01, -lip), 0.0], [Vector3(0, h + 0.01, off), lip / total], [Vector3(0, 0, off), 1.0]]
+	for r: Array in rows:
+		var p: Vector3 = r[0]
+		st.set_uv(Vector2(0.0, r[1]))
+		st.add_vertex(Vector3(x - w * 0.5, p.y, p.z))
+		st.set_uv(Vector2(1.0, r[1]))
+		st.add_vertex(Vector3(x + w * 0.5, p.y, p.z))
+	for i in 2:
+		var a := i * 2
+		st.add_index(a); st.add_index(a + 1); st.add_index(a + 2)
+		st.add_index(a + 1); st.add_index(a + 3); st.add_index(a + 2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := _mat(false, s, 1.0, total, w)
+	m.set_shader_parameter(&"lip", lip)
+	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta(&"waterfall_part", true)
 	add_child(mi, false, INTERNAL_MODE_BACK)
