@@ -55,6 +55,7 @@ static func wall_cell_for(r: Vector4) -> float:
 	return maxf(WALL_CELL, maxf(r.z, r.w) / 320.0)
 static var _variants := {}
 var _bake_sun := Vector3.ZERO
+var _paint_tex: ImageTexture
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
 @export_storage var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
@@ -92,6 +93,7 @@ func _apply_light() -> void:
 		_wall_tex.create(Image.FORMAT_RF, layers[0].get_width(), layers[0].get_height(), layers.size(), false, layers)
 		_grid_min = light.grid_min
 		_grid_dims = light.grid_dims
+	_paint_tex = ImageTexture.create_from_image(cfg.paint) if cfg.get("paint") is Image else null
 	for m in _materials:
 		_set_light(m)
 
@@ -117,6 +119,18 @@ func _set_light(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter(&"room_light", _light_tex)
 	mat.set_shader_parameter(&"room_rect", rect)
 	mat.set_shader_parameter(&"sun", _sun)
+	if _paint_tex:
+		# the ground's painted layers (PX_PAINT): the top-down map and each layer's look
+		mat.set_shader_parameter(&"paint_map", _paint_tex)
+		var layers: Array = cfg.get("paint_layers", [])
+		var modes := Vector4(-1, -1, -1, -1)
+		for l in mini(layers.size(), 4):
+			var L: Array = layers[l]
+			if L[0]:
+				mat.set_shader_parameter(StringName("paint_tex%d" % l), L[0])
+			mat.set_shader_parameter(StringName("paint_col%d" % l), L[1])
+			modes[l] = -1.0 if not L[3] else (float(L[2]) + (2.0 if L[0] else 0.0))
+		mat.set_shader_parameter(&"paint_modes", modes)
 
 
 ## The mirrored camera for the first water height: a SubViewport at the game's resolution

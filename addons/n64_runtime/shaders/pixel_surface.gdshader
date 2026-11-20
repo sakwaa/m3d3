@@ -96,6 +96,22 @@ uniform vec3 brush_origin = vec3(0.0);
 // part's frame - CUSTOM0 origin xyz and inverse turn about the vertical, CUSTOM1 its height
 // range - in place of brush_inv / brush_origin / base_y / top_y.
 uniform bool vertex_frame = false;
+#ifdef PX_PAINT
+// The ground's painted layers (PixelRoom: dirt paths, paving): a top-down map over the room
+// (RGBA: layers 0-3), each layer's pixel image and colour, and its mode (-1 off; 0 over in its
+// colour, 1 multiplied in its colour, 2 over as its image, 3 multiplied as its image).
+uniform sampler2D paint_map : filter_nearest, repeat_disable;
+uniform sampler2D paint_tex0 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D paint_tex1 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D paint_tex2 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D paint_tex3 : source_color, filter_nearest, repeat_enable;
+uniform vec3 paint_col0 : source_color = vec3(1.0);
+uniform vec3 paint_col1 : source_color = vec3(1.0);
+uniform vec3 paint_col2 : source_color = vec3(1.0);
+uniform vec3 paint_col3 : source_color = vec3(1.0);
+uniform vec4 paint_modes = vec4(-1.0);
+
+#endif
 varying flat vec4 v_frame;
 varying flat vec2 v_range;
 
@@ -186,6 +202,17 @@ vec3 image_at(sampler2D img, vec2 t) {
 	ivec2 q = ivec2(int(mod(t.x, float(sz.x))), int(mod(-t.y - 1.0, float(sz.y))));
 	return texelFetch(img, q, 0).rgb;
 }
+
+#ifdef PX_PAINT
+// A layer over `col` where its mask beats the edge threshold.
+vec3 paint_layer(vec3 col, float m, float thr, float mode, sampler2D img, vec3 c, vec2 t) {
+	if (mode < 0.0 || m <= thr) {
+		return col;
+	}
+	vec3 lc = mode >= 2.0 ? image_at(img, t) * c : c;
+	return (mode == 1.0 || mode == 3.0) ? col * lc * 1.5 : lc;
+}
+#endif
 
 vec2 room_uv(vec2 xz) {
 	return (xz - room_rect.xy) / room_rect.zw;
@@ -279,6 +306,21 @@ void fragment() {
 		col = image_at(pix_tex, tx) * tint;
 		s = 0.0;
 	}
+#ifdef PX_PAINT
+	if (!wall && wn.y > 0.5) {
+		vec2 puv = room_uv(wp.xz);
+		if (in_room(puv)) {
+			vec4 pm = texture(paint_map, puv);
+			// (ragged pixel edges: the threshold wanders with clumpy noise over the texel grid)
+			vec2 tq = floor(wp.xz / texel);
+			float thr = 0.3 + 0.4 * vnoise(tq * 0.21) + 0.12 * (hash(tq) - 0.5);
+			col = paint_layer(col, pm.r, thr, paint_modes.x, paint_tex0, paint_col0, tx);
+			col = paint_layer(col, pm.g, thr, paint_modes.y, paint_tex1, paint_col1, tx);
+			col = paint_layer(col, pm.b, thr, paint_modes.z, paint_tex2, paint_col2, tx);
+			col = paint_layer(col, pm.a, thr, paint_modes.w, paint_tex3, paint_col3, tx);
+		}
+	}
+#endif
 #ifdef PX_LEAVES
 	// leaves: clusters a few texels across, each a tone step; a ragged leafy silhouette where
 	// the canopy turns away from the camera

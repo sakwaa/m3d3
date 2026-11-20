@@ -131,6 +131,15 @@ func build() -> void:
 		light["key"] = key
 		if Engine.is_editor_hint() or OS.get_environment("PIXEL_STORE_BAKE") != "":
 			data.set(&"pixel_bake", light)  # (kept with the level: saved by the build)
+	# the ground's painted layers (dirt paths, paving) as one top-down map
+	var pk := _paint_key()
+	cfg.erase("paint")
+	if pk != 0:
+		if light.get("paint_key", -1) != pk:
+			light["paint"] = _bake_paint(rect)
+			light["paint_key"] = pk
+		cfg.paint = light.paint
+		cfg.paint_layers = _paint_layers()
 	_apply_light()
 	var cap_img := PixelSurface.load_image(data.pixel_cap_image)
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
@@ -159,9 +168,11 @@ func build() -> void:
 			continue
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
-		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
+		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
 		var feats := _features(spec, tris)
+		if cfg.has("paint") and _painted(b):
+			feats.append("PX_PAINT")
 		var yaw := _yaw_of(b)
 		if not (spec and spec.tree) and not is_nan(yaw):
 			# merged: every part drawn alike in one mesh, its frame and height range per vertex
@@ -214,6 +225,161 @@ func build() -> void:
 	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d %s, built in %d ms" % [root.name, shapes.size(),
 		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(),
 		"stored" if stored.get("key", -1) == key else "baked", Time.get_ticks_msec() - t0])
+
+
+## Whether a painted layer covers the ground at `p` (one that lays its own look over it:
+## dirt, paving - tufts don't grow there).
+func _on_paint(p: Vector3) -> bool:
+	var img = cfg.get("paint")
+	if not img is Image:
+		return false
+	var pimg := img as Image
+	var x := int((p.x - rect.x) / rect.z * pimg.get_width())
+	var z := int((p.z - rect.y) / rect.w * pimg.get_height())
+	if x < 0 or z < 0 or x >= pimg.get_width() or z >= pimg.get_height():
+		return false
+	var c := pimg.get_pixel(x, z)
+	var layers: Array = cfg.get("paint_layers", [])
+	for l in mini(layers.size(), 4):
+		if layers[l][3] and layers[l][2] == 0 and c[l] > 0.5:
+			return true
+	return false
+
+
+## Whether the brush has painted ground (masks of the default set on upward faces).
+func _painted(b: LevelBrush) -> bool:
+	for f in b.masked_faces():
+		if b.get_face_layer_set(f) == 0 and (b.transform.basis * b.get_face_normal(f)).normalized().y >= 0.5:
+			return true
+	return false
+
+
+## The painted layers' key: their masks (set 0, the ground's), changed when any is.
+func _paint_key() -> int:
+	var data := root.data
+	if data.layers.is_empty():
+		return 0
+	var parts := [rect, data.layers.size()]
+	for bi in data.brushes.size():
+		var b: LevelBrush = data.brushes[bi]
+		if b == null or b.prop != null:
+			continue
+		for f in b.masked_faces():
+			if b.get_face_layer_set(f) != 0:
+				continue
+			for l in mini(data.layers.size(), 4):
+				var m := b.get_face_mask(f, l)
+				if m:
+					parts.append(hash([bi, f, l, m.get_data()]))
+	return hash(parts) if parts.size() > 2 else 0
+
+
+## The ground's painted layers as a top-down map over the room `r` (RGBA: layers 0-3, each
+## the most painted of the faces over a cell): the masks of upward faces, read through each
+## face's planar frame as the paint atlas does.
+func _bake_paint(r: Vector4) -> Image:
+	var data := root.data
+	var cell := maxf(CELL, maxf(r.z, r.w) / 2048.0)
+	var w := maxi(int(ceil(r.z / cell)), 1)
+	var h := maxi(int(ceil(r.w / cell)), 1)
+	var buf := PackedByteArray()
+	buf.resize(w * h * 4)
+	var nl := mini(data.layers.size(), 4)
+	for b in data.brushes:
+		if b == null or b.prop != null or b.rope_style != null or b.masked_faces().is_empty():
+			continue
+		var src := b.get_triangle_positions()
+		var tf := b.get_triangle_faces()
+		var by_face := {}
+		for t in tf.size():
+			if not by_face.has(tf[t]):
+				by_face[tf[t]] = []
+			by_face[tf[t]].append(t)
+		var xf := b.transform
+		for f in b.masked_faces():
+			if b.get_face_layer_set(f) != 0 or not by_face.has(f):
+				continue
+			var nloc := b.get_face_normal(f)
+			if (xf.basis * nloc).normalized().y < 0.5:
+				continue  # (walls: not the ground's map)
+			var masks := []
+			var any := false
+			for l in nl:
+				var m := b.get_face_mask(f, l)
+				if m and m.get_format() != Image.FORMAT_L8:
+					m = m.duplicate()
+					m.convert(Image.FORMAT_L8)
+				masks.append([m.get_data(), m.get_width(), m.get_height()] if m else null)
+				any = any or m != null
+			if not any:
+				continue
+			var fr := b.get_face_planar_rect(f)
+			var fsize := fr.size.max(Vector2(0.0001, 0.0001))
+			for t in by_face[f]:
+				var la: Vector3 = src[t * 3]
+				var lb: Vector3 = src[t * 3 + 1]
+				var lc: Vector3 = src[t * 3 + 2]
+				var A := xf * la
+				var B := xf * lb
+				var C := xf * lc
+				var a2 := Vector2(A.x, A.z)
+				var b2 := Vector2(B.x, B.z)
+				var c2 := Vector2(C.x, C.z)
+				var area := (b2 - a2).cross(c2 - a2)
+				if absf(area) < 1e-9:
+					continue
+				var x0 := clampi(int(floor((minf(a2.x, minf(b2.x, c2.x)) - r.x) / cell)), 0, w - 1)
+				var x1 := clampi(int(ceil((maxf(a2.x, maxf(b2.x, c2.x)) - r.x) / cell)), 0, w - 1)
+				var z0 := clampi(int(floor((minf(a2.y, minf(b2.y, c2.y)) - r.y) / cell)), 0, h - 1)
+				var z1 := clampi(int(ceil((maxf(a2.y, maxf(b2.y, c2.y)) - r.y) / cell)), 0, h - 1)
+				for z in range(z0, z1 + 1):
+					for x in range(x0, x1 + 1):
+						var p := Vector2(r.x + (x + 0.5) * cell, r.y + (z + 0.5) * cell)
+						var u := (c2 - b2).cross(p - b2) / area
+						var v := (a2 - c2).cross(p - c2) / area
+						var ww := 1.0 - u - v
+						if u < -0.001 or v < -0.001 or ww < -0.001:
+							continue
+						var lp := la * u + lb * v + lc * ww
+						var tt := (PolyUtil.planar_uv(lp, nloc) - fr.position) / fsize
+						var k := (z * w + x) * 4
+						for l in nl:
+							var m = masks[l]
+							if m == null:
+								continue
+							var mw: int = m[1]
+							var mh: int = m[2]
+							var px := clampi(int(tt.x * mw), 0, mw - 1)
+							var py := clampi(int(tt.y * mh), 0, mh - 1)
+							var val: int = (m[0] as PackedByteArray)[py * mw + px]
+							if val > buf[k + l]:
+								buf[k + l] = val
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, buf)
+
+
+## The painted layers' looks for the shader: [pixel image or null, colour, mode (0 over, 1
+## multiply), on] per layer - the texture's pixel image when the library has one, else its
+## average colour; a layer without a texture is its shade colour.
+func _paint_layers() -> Array:
+	var out := []
+	for l in mini(root.data.layers.size(), 4):
+		var pl: PaintLayer = root.data.layers[l]
+		var id := ""
+		var col := pl.tint
+		var conv: Texture2D = null
+		if pl.texture:
+			var tid := _library_id(pl.texture)
+			if tid != "" and PixelSurface.load_image(tid) != null:
+				id = tid
+			else:
+				conv = _convert(pl.texture)
+				if conv == null:
+					col = _average_colour(pl.texture) * pl.tint
+		else:
+			col = pl.get_shade()
+		var mode := 1 if pl.blend == PaintLayer.Blend.MULTIPLY else 0
+		out.append([conv if conv else (PixelSurface.load_image(id) if id != "" else null), col, mode, pl.enabled and pl.opacity > 0.0])
+	return out
 
 
 ## A part with its own mesh and material (trees; brushes tilted off the vertical).
@@ -281,7 +447,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	var data := root.data
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	var img := PixelSurface.load_image(spec.image) if spec else null
+	var img: Texture2D = (spec.converted if spec.converted else PixelSurface.load_image(spec.image)) if spec else null
 	mat.set_shader_parameter(&"use_tex", img != null)
 	if img:
 		mat.set_shader_parameter(&"pix_tex", img)
@@ -405,6 +571,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			var paint := _grass_paint(p)
 			if paint < 0.0:
 				continue  # (painted out)
+			if _on_paint(p):
+				continue  # (a painted path, paving)
 			var aff := _grass_affinity(hm, cx, cz, p.y, cell)
 			if data.pixel_grass_mode == 1:
 				# patches: big drifts of grass over the open ground, pebbles between
@@ -888,14 +1056,87 @@ func _auto_look(b: LevelBrush, tex: int) -> PixelSurface:
 		return _auto_cache[key]
 	var spec := PixelSurface.new()
 	if t:
-		var path := t.resource_path
-		var id := path.trim_prefix("res://textures/").get_basename() if path.begins_with("res://textures/") else ""
-		if id != "" and PixelSurface.load_image(id) != null:
+		# (a TextureLook: the level's colouring of a base texture - its palette and colour)
+		var look := t as TextureLook
+		var base: Texture2D = look.texture if look and look.texture else t
+		var id := _library_id(base)
+		var pix: Texture2D = PixelSurface.load_image(id) if id != "" else null
+		if pix == null:
+			pix = _convert(base)
+		if look and pix and look.palette.size() >= 2:
+			spec.converted = _recolour(pix, look.palette)
+		elif pix and id != "" and PixelSurface.load_image(id) != null:
 			spec.image = id
 		else:
-			spec.color = _average_colour(t)
+			spec.converted = pix
+		if look:
+			spec.color = look.color
+		if spec.converted == null and spec.image == "":
+			spec.color = _average_colour(base) * (look.color if look else Color.WHITE)
 	_auto_cache[key] = spec
 	return spec
+
+
+## A pixel image recoloured through a look's palette (dark .. light): each texel's
+## lightness, stretched over the image's range, picks along the palette's stops.
+static func _recolour(tex: Texture2D, palette: PackedColorArray) -> Texture2D:
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var lo := 1.0
+	var hi := 0.0
+	for y in img.get_height():
+		for x in img.get_width():
+			var l := img.get_pixel(x, y).get_luminance()
+			lo = minf(lo, l)
+			hi = maxf(hi, l)
+	var span := maxf(hi - lo, 1e-3)
+	var n := palette.size() - 1
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			var k := clampf((c.get_luminance() - lo) / span, 0.0, 1.0) * n
+			var i := mini(int(k), n - 1)
+			var out := palette[i].lerp(palette[i + 1], k - i)
+			out.a = c.a
+			img.set_pixel(x, y, out)
+	return ImageTexture.create_from_image(img)
+
+
+## A texture's id in the pixel library (its folder's name and its own, as the library's
+## upkeep files them), or "" for one outside res://textures (embedded in a level).
+static func _library_id(t: Texture2D) -> String:
+	var path := t.resource_path
+	if not path.begins_with("res://textures/") or path.contains("::"):
+		return ""
+	return path.get_base_dir().get_file().path_join(path.get_file().get_basename())
+
+
+static var _converter: RefCounted
+static var _converted := {}
+
+## A texture with no pixel image in the library (an awning, a door, one embedded in the level)
+## converted here as the library's are (PixelTextureConvert), kept for the session.
+static func _convert(t: Texture2D) -> Texture2D:
+	if _converted.has(t):
+		return _converted[t]
+	var img := t.get_image()
+	var out: Texture2D = null
+	if img:
+		img = img.duplicate()
+		if img.is_compressed():
+			img.decompress()
+		if _converter == null and ResourceLoader.exists("res://addons/n64_pixel_tools/PixelTextureConvert.cs"):
+			_converter = load("res://addons/n64_pixel_tools/PixelTextureConvert.cs").new()
+		if _converter:
+			var nm := t.resource_path.get_file().get_basename()
+			out = ImageTexture.create_from_image(_converter.Convert(img, _converter.KindOf(nm)))
+	_converted[t] = out
+	return out
 
 
 static func _average_colour(t: Texture2D) -> Color:

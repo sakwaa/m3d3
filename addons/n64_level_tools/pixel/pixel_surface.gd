@@ -10,6 +10,10 @@ enum Pattern { NONE, BRICK, PLANKS, SHINGLES, COBBLES, SPECKLE, STONE }
 
 const LIBRARY := "res://game/pixel/textures"
 
+## A pixel image made at build time (a converted level's texture with no library image) -
+## used in place of `image`; not saved.
+var converted: Texture2D
+
 ## Library image, "folder/name" (e.g. "brick/brick_2"); empty: the pattern on `color`.
 @export var image := "":
 	set(v):
