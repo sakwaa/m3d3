@@ -713,7 +713,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		return out
 	b.loft(Vector3(0, 0.71, 0), Vector3.UP, sq.call([[0.0, 0.035, 0.035], [0.05, 0.1, 0.09], [0.12, 0.138, 0.112], [0.2, 0.136, 0.11], [0.26, 0.108, 0.1]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
 	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.108, 0.1], [0.08, 0.104, 0.098], [0.19, 0.128, 0.11]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
-	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.11], [0.1, 0.165, 0.13], [0.19, 0.205, 0.138], [0.245, 0.2, 0.13], [0.28, 0.12, 0.1], [0.3, 0.05, 0.05]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.11], [0.1, 0.165, 0.13], [0.18, 0.2, 0.138], [0.225, 0.18, 0.11], [0.26, 0.1, 0.075], [0.29, 0.05, 0.05]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
 	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055, 0.05], [0.12, 0.05, 0.05]], C.skin, bi_of.call("neck"), 6)
 	for sd in ["L", "R"]:
 		var ua: Vector3 = org.call("upper_arm_" + sd)
@@ -724,7 +724,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 		var q1 := PI * 0.25
 		var ul := ua.distance_to(fa)
 		var fl := fa.distance_to(ha)
-		b.loft(ua, fa - ua, [[-0.04, 0.05, 0.05], [0.02, 0.07, 0.068], [ul * 0.6, 0.06, 0.058], [ul + 0.02, 0.05, 0.048]], C.suit, bi_of.call("upper_arm_" + sd), 4, q1, q1 + TAU, true, true)
+		b.loft(ua, fa - ua, [[0.0, 0.045, 0.045], [0.04, 0.066, 0.064], [ul * 0.6, 0.06, 0.058], [ul + 0.02, 0.05, 0.048]], C.suit, bi_of.call("upper_arm_" + sd), 4, q1, q1 + TAU, true, true)
 		b.loft(fa, ha - fa, [[-0.02, 0.05, 0.048], [fl * 0.6, 0.043, 0.041], [fl + 0.01, 0.038, 0.036]], C.suit, bi_of.call("forearm_" + sd), 4, q1, q1 + TAU, true, true)
 		b.loft(ha, ha - fa, [[-0.01, 0.038, 0.036], [0.05, 0.034, 0.032], [0.08, 0.024, 0.022], [0.095, 0.01, 0.01]], C.suit, bi_of.call("hand_" + sd), 4, q1, q1 + TAU, true, true)
 		# legs: each a soft upside-down pyramid - broad at the hip, tapering down the shin
@@ -788,7 +788,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 	var cols := 28
 	var hem_side := 0.98
 	var hem_mid := 0.6
-	var top := [[1.42, 0.085, 0.08], [1.385, 0.15, 0.125], [1.335, 0.25, 0.165], [1.27, 0.315, 0.19]]
+	var top := [[1.42, 0.085, 0.08], [1.385, 0.16, 0.14], [1.335, 0.25, 0.19], [1.27, 0.315, 0.2]]
 	var fall := [0.0, 0.3, 0.6, 0.82, 0.86, 1.0]  # (down the hang: the stripe 0.82-0.86, then the border)
 	var grid := []  # rows of points
 	for r in top:
