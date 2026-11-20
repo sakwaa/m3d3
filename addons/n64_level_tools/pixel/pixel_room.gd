@@ -51,7 +51,7 @@ func build() -> void:
 	_refl_next = 0.0
 	var data := root.data
 	_texel = PixelArt.pixel_size(null, _zone())
-	cfg = {fx = Vector2(data.pixel_bloom, data.pixel_edge_blur), bevel = data.pixel_bevel, backdrop = data.pixel_backdrop, grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
+	cfg = {fx = Vector2(data.pixel_bloom, data.pixel_soften), bevel = data.pixel_bevel, backdrop = data.pixel_backdrop, grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao}
 	_hide_level_meshes(true)

@@ -147,7 +147,7 @@ static func pixel_size(tree: SceneTree, zone: Node = null) -> float:
 ## A room's grade (PixelRoomView sets it per room): saturation, exposure (negative: the
 ## stage's own), vignette strength.
 static var room_grade := Vector3(-1.0, -1.0, 0.0)
-## A room's glow and soft frame edges (PixelRoomView sets them): bloom, edge blur.
+## A room's glow and texture softening (PixelRoomView sets them): bloom, soften.
 static var room_fx := Vector2.ZERO
 
 

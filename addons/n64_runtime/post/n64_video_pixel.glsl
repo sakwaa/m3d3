@@ -87,10 +87,10 @@ layout(push_constant, std430) uniform Params {
 // A room's vignette: the picture's corners darkened (0 none .. 1 strong).
 #define VIGNETTE px.v[11].y
 // A room's glow: bright pixels bleeding light into those round them, in a few stepped tones
-// (0 off); and the frame's edges going soft (a tilt-shift diorama; 0 off). Worked out per
-// pixel-art pixel, so the picture stays crisp pixels.
+// (0 off); and its textures softened (0 off .. 1 a full neighbour blend, within each surface).
+// Worked out per pixel-art pixel, so the picture stays crisp pixels.
 #define BLOOM px.v[11].z
-#define EDGE_BLUR px.v[11].w
+#define SOFTEN px.v[11].w
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -843,19 +843,25 @@ void stabilise(ivec2 xy) {
 vec3 finish_block(ivec2 b) {
 	vec3 c = imageLoad(bout, b).rgb;
 	ivec2 bs = bsize();
-	if (EDGE_BLUR > 0.0) {
-		vec2 uvv = (vec2(b) + 0.5) / vec2(bs) - 0.5;
-		float k = smoothstep(0.28, 0.72, length(uvv * vec2(1.0, 1.25))) * EDGE_BLUR;
-		k = floor(k * 3.0 + magic(b) * 0.999) / 3.0;  // (three steps over a stable dither)
-		if (k > 0.0) {
-			vec3 acc = vec3(0.0);
-			for (int j = -2; j <= 2; j++) {
-				for (int i = -2; i <= 2; i++) {
-					acc += imageLoad(bout, clamp(b + ivec2(i, j), ivec2(0), bs - 1)).rgb;
-				}
+	if (SOFTEN > 0.0) {
+		// (each pixel blended a little with its neighbours on the same surface - textures
+		// softened, outlines and object edges kept: a neighbour of another surface or depth
+		// doesn't count)
+		vec4 hi = binfo_at(b);
+		float d = dist(hi.z);
+		vec3 acc = c;
+		float n = 1.0;
+		const ivec2 N8[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, 1), ivec2(1, -1), ivec2(-1, -1));
+		for (int k = 0; k < 8; k++) {
+			ivec2 q = clamp(b + N8[k], ivec2(0), bs - 1);
+			vec4 ni = binfo_at(q);
+			if (ni.y == hi.y && abs(dist(ni.z) - d) < OUTLINE_DEPTH && hi.y >= 0.0) {
+				float w = k < 4 ? 1.0 : 0.5;
+				acc += imageLoad(bout, q).rgb * w;
+				n += w;
 			}
-			c = mix(c, acc / 25.0, clamp(k, 0.0, 1.0));
 		}
+		c = mix(c, acc / n, SOFTEN);
 	}
 	if (BLOOM > 0.0) {
 		vec3 glow = vec3(0.0);
