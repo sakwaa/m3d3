@@ -209,6 +209,8 @@ var _cube_importer: EditorImportPlugin
 
 
 func _enter_tree() -> void:
+	if not N64VideoOut._engine_has_coverage():
+		push_warning("N64 Level Tools: this editor is a stock Godot (no engine/patches): Play and Build & Play run without the coverage pass - pixel-art rooms lose their outlines, highlights and palette. Open the project with the patched build (tools/engine/build.sh).")
 	fence_edit = FenceEditor.new(self)
 	_export_plugin = preload("res://addons/n64_level_tools/export/n64_export_plugin.gd").new()
 	_texture_inspector = preload("res://addons/n64_level_tools/ui/n64_texture_inspector.gd").new()

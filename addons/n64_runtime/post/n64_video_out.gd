@@ -523,6 +523,11 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	# Coverage AA: MSAA on and the engine patch present (the shaders write coverage).
 	var samples: int = [1, 2, 4, 8][clampi(buffers.get_msaa_3d(), 0, 3)]
 	var cov := edges and edge_coverage and samples > 1 and _engine_has_coverage()
+	if pixel and not _engine_has_coverage() and not _warned_unpatched:
+		# (the pixel stage reads every pixel's surface from the coverage pass: without it all
+		# of them are "sky" - no outlines, highlights or palette)
+		_warned_unpatched = true
+		push_warning("N64VideoOut: this Godot has no coverage built-ins (engine/patches) - the pixel-art stage draws no outlines, highlights or palette. Run with the patched engine (tools/engine/build.sh).")
 	var e := PackedFloat32Array([size.x, size.y, edge_aa, edge_threshold, 1.0 if edge_divot else 0.0,
 		1.0 if edge_show else 0.0, edge_crease, 1.0 if cov else 0.0]).to_byte_array()
 	var up := edge_upscale > 1.0 and cov
@@ -865,6 +870,9 @@ static func colour_matrix(vision: int) -> Array[Vector3]:
 
 ## Whether this Godot has the coverage built-ins (engine/patches/0001-coverage-builtins):
 ## our builds carry the build name "m3d3" (tools/engine/build.sh); official ones "official".
+static var _warned_unpatched := false
+
+
 static func _engine_has_coverage() -> bool:
 	var build := String(Engine.get_version_info().get("build", "official"))
 	return build.begins_with("m3d3") or build == "custom_build"

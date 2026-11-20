@@ -269,6 +269,43 @@ func _update_library() -> void:
 	if done > 0:
 		print("Pixel Tools: %d texture(s) converted into the pixel library." % done)
 		EditorInterface.get_resource_filesystem().scan.call_deferred()
+	_keep_lossless.call_deferred()
+
+
+## Pixel images keep their exact texels: lossless, no mipmaps, 3D detection off. Godot's
+## "detect 3D" turns a texture first used on a 3D surface into VRAM-compressed with mipmaps
+## (the palette's colours shift, texels smear); any pixel image found that way is set back
+## and reimported. (tools/pixel/fix_imports.py does the same outside the editor.)
+func _keep_lossless() -> void:
+	var fix := PackedStringArray()
+	for imp in _imports(LIBRARY.get_base_dir()):
+		var text := FileAccess.get_file_as_string(imp)
+		if not (text.contains("compress/mode=1") or text.contains("compress/mode=2") or text.contains("mipmaps/generate=true") or text.contains("detect_3d/compress_to=1")):
+			continue
+		var cf := ConfigFile.new()
+		if cf.load(imp) != OK:
+			continue
+		cf.set_value("params", "compress/mode", 0)
+		cf.set_value("params", "mipmaps/generate", false)
+		cf.set_value("params", "detect_3d/compress_to", 0)
+		cf.save(imp)
+		fix.append(imp.trim_suffix(".import"))
+	if not fix.is_empty():
+		print("Pixel Tools: %d pixel image(s) set back to lossless (no mipmaps, no 3D detection)." % fix.size())
+		EditorInterface.get_resource_filesystem().reimport_files(fix)
+
+
+static func _imports(dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for sub in d.get_directories():
+		out.append_array(_imports(dir.path_join(sub)))
+	for f in d.get_files():
+		if f.ends_with(".png.import"):
+			out.append(dir.path_join(f))
+	return out
 
 
 static func _sources(dir: String) -> PackedStringArray:
