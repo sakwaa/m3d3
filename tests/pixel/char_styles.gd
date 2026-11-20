@@ -42,7 +42,8 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 				"sculpt":
 					mesh = _sculpt(m.skin, skel)
 				"wanderer":
-					mesh = _wanderer(m.skin, skel)
+					# ("wanderer:bare": the body alone - no poncho, no hood)
+					mesh = _wanderer(m.skin, skel, parts.size() > 1 and parts[1] == "bare")
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -686,7 +687,7 @@ const WANDERER := {
 }
 
 
-static func _wanderer(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
+static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false) -> ArrayMesh:
 	var bind := {}
 	for bi in skin.get_bind_count():
 		var bone := skin.get_bind_bone(bi)
@@ -733,6 +734,8 @@ static func _wanderer(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], C.skin, hb, 10, 0.0, TAU, true, true)
 	for sx in [-1.0, 1.0]:
 		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), C.eye, hb)
+	if bare:
+		return b.mesh()
 	# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
 	var open := deg_to_rad(52.0)
 	b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.16], [0.1, 0.17, 0.18], [0.2, 0.175, 0.185], [0.29, 0.155, 0.17], [0.35, 0.1, 0.12], [0.39, 0.03, 0.05]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)

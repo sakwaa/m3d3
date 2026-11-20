@@ -3,7 +3,7 @@ extends Node3D
 # actor editor shows it)
 func _ready() -> void:
 	for k in 3:
-		var sc: Node3D = (load("res://characters/wanderer_preview.tscn") as PackedScene).instantiate()
+		var sc: Node3D = (load(OS.get_environment("SCENE") if OS.get_environment("SCENE") != "" else "res://characters/wanderer_preview.tscn") as PackedScene).instantiate()
 		add_child(sc)
 		if OS.get_environment("REST") != "":
 			(sc as ActorModel).data.pose = {}

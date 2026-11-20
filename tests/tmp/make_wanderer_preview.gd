@@ -4,9 +4,9 @@ extends SceneTree
 func _init() -> void:
 	var src: Node = (load("res://characters/player_model.tscn") as PackedScene).instantiate()
 	var model := ActorModel.new()
-	model.name = "WandererPreview"
+	model.name = OS.get_environment("PNAME") if OS.get_environment("PNAME") != "" else "WandererPreview"
 	model.data = (src.get("data") as Resource).duplicate(true)
-	model.preview_style = "wanderer"
+	model.preview_style = OS.get_environment("PSTYLE") if OS.get_environment("PSTYLE") != "" else "wanderer"
 	root.add_child(model)
 	await process_frame
 	model.rebuild()
@@ -23,5 +23,5 @@ func _init() -> void:
 	print("POSE ", model.data.pose)
 	var ps := PackedScene.new()
 	ps.pack(model)
-	print("SAVE ", ResourceSaver.save(ps, "res://characters/wanderer_preview.tscn"))
+	print("SAVE ", ResourceSaver.save(ps, OS.get_environment("POUT") if OS.get_environment("POUT") != "" else "res://characters/wanderer_preview.tscn"))
 	quit()
