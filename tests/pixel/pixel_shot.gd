@@ -264,11 +264,21 @@ func _ready() -> void:
 			(p as Node).remove_meta(&"pixel_face")
 			for i in 4:
 				await get_tree().process_frame
+		if OS.get_environment("BUILD") != "":
+			# BUILD="height,head,limbs,torso,legs": the player's pixel build (meta pixel_build)
+			var bv := OS.get_environment("BUILD").split_floats(",")
+			p.set_meta(&"pixel_build", Array(bv))
+			var skel := (p as Node).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+			for rv in get_tree().root.find_children("*", "Node3D", true, false):
+				if rv.has_method(&"_apply_proportions"):
+					rv.call(&"_apply_proportions", p, skel)
+					break
 		if OS.get_environment("FACE_CAM") != "":
-			# FACE_CAM=1: the player's model turned to face the camera (models face -Z)
+			# FACE_CAM=1: the player's model turned to face the camera (models face -Z);
+			# FACE_TURN=radians turns it on from there (0.8: three-quarter)
 			var body := (p as Node).get_node_or_null(^"Body") as Node3D
 			if body:
-				body.global_rotation.y = d._px_yaw + PI + float(OS.get_environment("FACE_CAM")) * 0.0
+				body.global_rotation.y = d._px_yaw + PI + float(OS.get_environment("FACE_TURN"))
 			for i in 6:
 				await get_tree().process_frame
 		if OS.get_environment("HIDE_PLAYER") != "":

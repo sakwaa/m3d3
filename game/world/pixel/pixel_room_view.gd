@@ -504,6 +504,15 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	# (anyone with a head bone: the actor's own meta "pixel_proportions", else the default -
 	# townspeople read as thin as the plain model otherwise, beside a player built up)
 	var pr: Vector3 = actor.get_meta(&"pixel_proportions", PROPORTIONS)
+	# (meta "pixel_build": [height, head, limbs, torso, legs] - the fuller set: torso width and
+	# leg length too; it wins over pixel_proportions)
+	var build: Array = actor.get_meta(&"pixel_build", [])
+	var torso := 1.0
+	var legs := 1.0
+	if build.size() >= 5:
+		pr = Vector3(build[0], build[1], build[2])
+		torso = build[3]
+		legs = build[4]
 	var model := skel.get_parent() as Node3D
 	if model:
 		model.scale = Vector3.ONE * pr.x
@@ -518,8 +527,20 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 			var cap := cs.shape as CapsuleShape3D
 			cap.height = float(cs.get_meta(&"pixel_height")) * pr.x
 			cs.position.y = cap.height * 0.5
-	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3.ONE * pr.y)
+	# The torso narrowed at the hips (the belt and pelvis with it) - everything under them
+	# inherits that, so the head and limbs are scaled back by it to keep their own widths.
+	var inv := 1.0 / maxf(torso, 0.01)
+	var hips := skel.find_bone("hips")
+	if hips >= 0:
+		skel.set_bone_pose_scale(hips, Vector3(torso, 1.0, torso))
+		# (legs longer: the hips go up by what the legs gained, so the feet stay on the ground)
+		var rest := skel.get_bone_rest(hips)
+		skel.set_bone_pose_position(hips, rest.origin + Vector3(0.0, rest.origin.y * (legs - 1.0), 0.0))
+	skel.set_bone_pose_scale(skel.find_bone("head"), Vector3(pr.y * inv, pr.y, pr.y * inv))
 	for bn in LIMB_BONES:
 		var bi := skel.find_bone(bn)
-		if bi >= 0:
-			skel.set_bone_pose_scale(bi, Vector3(pr.z, 1.0, pr.z))
+		if bi < 0:
+			continue
+		var w := pr.z * (inv if bn.begins_with("upper_arm") or bn.begins_with("thigh") else 1.0)
+		# (legs longer: thighs scaled along their length - the shins follow)
+		skel.set_bone_pose_scale(bi, Vector3(w, legs if bn.begins_with("thigh") else 1.0, w))
