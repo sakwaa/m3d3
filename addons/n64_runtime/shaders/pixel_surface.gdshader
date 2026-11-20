@@ -291,8 +291,12 @@ float hard_shadow(vec3 p0, vec3 sd, float jit) {
 
 void fragment() {
 	// This pixel-art pixel's centre on this triangle's plane (exact for the orthographic camera).
-	vec2 blk = floor(FRAGCOORD.xy / resolve);
-	vec2 d = (blk + 0.5) * resolve - FRAGCOORD.xy;
+	// (the water's reflection camera - mirrored, its up axis pointing down - renders one pixel
+	// per game pixel: blocks of `resolve` there paired its pixels two by two, the pairing
+	// flipped each time it moved an odd pixel, and the reflected leaf clusters shimmered)
+	float rsv = INV_VIEW_MATRIX[1].y < 0.0 ? 1.0 : resolve;
+	vec2 blk = floor(FRAGCOORD.xy / rsv);
+	vec2 d = (blk + 0.5) * rsv - FRAGCOORD.xy;
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);

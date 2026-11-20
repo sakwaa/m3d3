@@ -196,6 +196,14 @@ func _ready() -> void:
 		RenderingServer.global_shader_parameter_set(&"n64_debug_baked", 1.0)
 	if OS.get_environment("NOLOCK") != "":
 		PixelArt.audit_unlocked = true
+	if OS.get_environment("WATER_SET") != "":
+		# WATER_SET="wobble=0,glints=0": pixel-water settings, this run only.
+		for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+			if m and m.shader and m.shader.resource_path.ends_with("pixel_water.gdshader"):
+				for kv in OS.get_environment("WATER_SET").split(","):
+					var two := kv.split("=")
+					m.set_shader_parameter(StringName(two[0]), str_to_var(two[1]))
 	if OS.get_environment("FLASH") != "":
 		# FLASH=0..1: a lightning flash held (DynamicSky stopped from clearing it).
 		for ds in get_tree().root.find_children("*", "WorldEnvironment", true, false):
