@@ -391,6 +391,36 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 	for i in 30:
 		await get_tree().process_frame
 	print("MOTION start ", p.global_position)
+	if OS.get_environment("MOTION") == "facings":
+		# MOTION=facings: the player turned to 8 facings (45 degree steps round from facing the
+		# camera, counter-clockwise on screen) by a brief nudge of the stick, then standing - one
+		# still each, f_0..f_7
+		var cam := get_viewport().get_camera_3d()
+		var fwd := Vector3(cam.global_basis.z.x, 0.0, cam.global_basis.z.z).normalized()
+		var right := Vector3(cam.global_basis.x.x, 0.0, cam.global_basis.x.z).normalized()
+		# (FACINGS_WALK="x,y,frames": first walk there - x right, y toward the camera - to
+		# open ground)
+		if OS.get_environment("FACINGS_WALK") != "":
+			var fw := OS.get_environment("FACINGS_WALK").split_floats(",")
+			for i in int(fw[2]):
+				p.intent.move = right * fw[0] + fwd * fw[1]  # (set each frame: input clears it)
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+			p.intent.move = Vector3.ZERO
+		for k in 8:
+			var a := TAU * k / 8.0
+			for i in 10:
+				p.intent.move = (fwd * cos(a) + right * sin(a)) * 0.2
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+			p.intent.move = Vector3.ZERO
+			for i in 40:
+				await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join("f_%d.png" % k))
+			print("FACING ", k, " ", p.global_position)
+		return
 	var turn := OS.get_environment("MOTION") == "turn"
 	if turn:
 		d.pixel_turn(1)
