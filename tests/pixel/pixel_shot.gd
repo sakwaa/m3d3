@@ -298,6 +298,10 @@ func _ready() -> void:
 					var two := pair.split(":")
 					cm[two[0]] = two[1]
 				p.set_meta(&"pixel_colors", cm)
+				# (the model was recoloured once already, with the defaults: again, from those -
+				# keys of colours the defaults changed are those colours' new values)
+				for m in (p as Node).find_children("*", "MeshInstance3D", true, false):
+					m.remove_meta(&"pixel_recoloured")
 			if OS.get_environment("TONES") != "":
 				p.set_meta(&"pixel_tones", float(OS.get_environment("TONES")))
 			if OS.get_environment("ARM_TUCK") != "":
@@ -307,6 +311,14 @@ func _ready() -> void:
 				if rv.has_method(&"_apply_proportions"):
 					rv.call(&"_apply_proportions", p, skel)
 					break
+		if OS.get_environment("STYLE") != "" and not (p as Node).has_meta(&"shot_styled"):
+			# STYLE="voxel:0.07" / "puppet": the player re-made on its rig (tests/pixel/
+			# char_styles.gd), once (each spot again re-made the re-made one), after COLORS /
+			# BUILD (its parts take the recoloured colours)
+			load("res://tests/pixel/char_styles.gd").apply(p, OS.get_environment("STYLE"))
+			(p as Node).set_meta(&"shot_styled", true)
+			for i in 4:
+				await get_tree().process_frame
 		if OS.get_environment("FACE_CAM") != "":
 			# FACE_CAM=1: the player's model turned to face the camera (models face -Z);
 			# FACE_TURN=radians turns it on from there (0.8: three-quarter)
