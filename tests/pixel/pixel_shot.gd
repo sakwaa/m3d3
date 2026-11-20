@@ -366,8 +366,20 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 		d.pixel_turn(1)
 	for f in 48:
 		if not turn:
-			p.intent.move = Vector3(0.35, 0.0, 0.2)
-			p.set(&"_walk_scale", 0.25)
+			# MOTION_DIR="x,z": the stick (camera-relative, full = run); else a slow diagonal walk
+			if OS.get_environment("MOTION_DIR") != "":
+				# ("right" / "left": along the screen)
+				var cr := get_viewport().get_camera_3d().global_basis.x
+				cr = Vector3(cr.x, 0.0, cr.z).normalized()
+				match OS.get_environment("MOTION_DIR"):
+					"right": p.intent.move = cr
+					"left": p.intent.move = -cr
+					_:
+						var md := OS.get_environment("MOTION_DIR").split_floats(",")
+						p.intent.move = Vector3(md[0], 0.0, md[1])
+			else:
+				p.intent.move = Vector3(0.35, 0.0, 0.2)
+				p.set(&"_walk_scale", 0.25)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var every := OS.get_environment("EVERY") != ""

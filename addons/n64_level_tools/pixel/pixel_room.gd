@@ -23,6 +23,7 @@ const BAKE_VERSION := 4
 var _grass_count := 0
 var _patch_noise: FastNoiseLite
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)
+var _water_top := -INF  # (the highest water surface: ground above it isn't in the water)
 var _reflect_zone := Rect2()  # water footprints grown by how far a reflection can come from
 static func attach(level: LevelRoot) -> PixelRoom:
 	var room := PixelRoom.new()
@@ -42,6 +43,7 @@ func build() -> void:
 	_water.clear()
 	_water_rects.clear()
 	_water_tris = PackedVector2Array()
+	_water_top = -INF
 	_refl_vp = null
 	_refl_cam = null
 	_refl_next = 0.0
@@ -154,6 +156,7 @@ func build() -> void:
 			_water_rects.append(r.grow(0.1))
 			for v in tr:
 				_water_tris.append(Vector2(v.x, v.z))
+				_water_top = maxf(_water_top, v.y)
 	var merged := {}  # [look, moss, features] -> {mat, tris, c0, c1, index}
 	var ground_area := {}  # look key -> [upward area, look] (the skirt's look)
 	for sh in shapes:
@@ -760,6 +763,10 @@ func _on_shore(p: Vector3) -> bool:
 
 
 func _in_water(p: Vector3) -> bool:
+	# (only below its surface: ground standing up out of a water body spanning a whole room -
+	# a tactics map's river under its tiers - grows grass)
+	if p.y > _water_top + 0.02:
+		return false
 	var q := Vector2(p.x, p.z)
 	for r in _water_rects:
 		if r.has_point(q):
