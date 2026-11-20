@@ -15,6 +15,7 @@ uniform float height = 3.0;  // (the strand's length along its UV.y, lip include
 uniform float width = 1.0;
 uniform float lip = 0.0;     // (metres of the length lying flat over the edge)
 uniform bool foam = false;
+uniform bool spray = false;  // (foam: an upright band of froth at the foot)
 uniform float fps = 24.0;
 global uniform float n64_time;
 global uniform float n64_pixel_metres;
@@ -30,7 +31,17 @@ void fragment() {
 	vec3 mid = mix(color.rgb, vec3(0.62, 0.78, 1.0), 0.5);
 	vec3 white = vec3(0.95, 0.97, 1.0);
 	vec3 c;
-	if (foam) {
+	if (foam && spray) {
+		// clumps of froth bubbling up the band, thinning towards its top
+		vec2 q = floor(vec2(UV.x * width, (1.0 - UV.y) * height) / tx);
+		float rise = (1.0 - UV.y);
+		float clump = hash(floor(q / vec2(2.0, 2.0)) + floor(t * 8.0) * 0.31 + seed);
+		float edge = min(UV.x, 1.0 - UV.x) * width;
+		if (clump < rise * 1.3 - 0.05 || edge < tx * hash(vec2(q.y, floor(t * 8.0))) * 2.0) {
+			discard;
+		}
+		c = clump > 0.7 ? white : mix(white, mid, 0.45);
+	} else if (foam) {
 		vec2 p = UV * 2.0 - 1.0;
 		vec2 q = floor(UV * width / tx);
 		float blob = hash(floor(q / 2.0) + floor(t * 6.0) * 0.17 + seed);

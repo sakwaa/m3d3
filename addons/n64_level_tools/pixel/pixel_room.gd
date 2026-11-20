@@ -112,7 +112,9 @@ func build() -> void:
 	_reflect_zone = Rect2()
 	for sh in shapes:
 		var wb: LevelBrush = sh[1]
-		if wb.pixel and wb.pixel.water and not (sh[0] as PackedVector3Array).is_empty():
+		# (the shape's own look: a tile terrain's water comes as a look of its own)
+		var wspec: PixelSurface = sh[3] if sh.size() > 3 else wb.pixel
+		if wspec and wspec.water and not (sh[0] as PackedVector3Array).is_empty():
 			var tr: PackedVector3Array = sh[0]
 			var r := Rect2(Vector2(tr[0].x, tr[0].z), Vector2.ZERO)
 			for v in tr:
@@ -179,7 +181,8 @@ func build() -> void:
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
 	for sh in shapes:
 		var wb: LevelBrush = sh[1]
-		if wb.pixel and wb.pixel.water:
+		var wspec2: PixelSurface = sh[3] if sh.size() > 3 else wb.pixel
+		if wspec2 and wspec2.water:
 			var tr: PackedVector3Array = sh[0]
 			var r := Rect2(Vector2(tr[0].x, tr[0].z), Vector2.ZERO)
 			for v in tr:
@@ -632,7 +635,9 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)
 	mat.set_shader_parameter(&"cap", 1.0 if spec and spec.cap else 0.0)
 	var lift := data.pixel_cap_lift
-	mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * 1.0, lift * 0.98, lift * 0.9))
+	var ct := data.pixel_cap_tint
+	mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * ct.r, lift * 0.98 * ct.g, lift * 0.9 * ct.b))
+	mat.set_shader_parameter(&"cap_tint", Vector3(ct.r, ct.g, ct.b))
 	if moss_img:
 		mat.set_shader_parameter(&"moss_tex", moss_img)
 		mat.set_shader_parameter(&"use_moss_tex", true)
@@ -810,7 +815,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"texel", _texel)
 	mat.set_shader_parameter(&"ground_tex", img)
-	mat.set_shader_parameter(&"ground_tint", spec.color if not spec.cap else Color.WHITE)
+	mat.set_shader_parameter(&"ground_tint", spec.color if not spec.cap else data.pixel_cap_tint)
 	var lift := data.pixel_cap_lift
 	mat.set_shader_parameter(&"top_tint", Vector3(lift, lift * 0.98, lift * 0.9))
 	mat.set_shader_parameter(&"brush_id", code)
@@ -885,6 +890,7 @@ func _add_water(tris: PackedVector3Array, spec: PixelSurface, top: float, index:
 	var mat := ShaderMaterial.new()
 	mat.shader = WATER_SHADER
 	mat.set_shader_parameter(&"texel", _texel)
+	mat.set_shader_parameter(&"reflect_strength", root.data.pixel_reflection)
 	if spec.color != Color.WHITE:
 		mat.set_shader_parameter(&"water_color", spec.color)
 	mat.set_shader_parameter(&"water_y", top)

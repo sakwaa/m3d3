@@ -71,6 +71,7 @@ uniform sampler2D wear_tex : source_color, filter_nearest, repeat_enable;
 // Grime streaks on upright faces (PixelSurface.grime).
 uniform float grime = 0.0;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
+uniform vec3 cap_tint = vec3(1.0);  // (the room's grass colour, on the lip too)
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
 uniform sampler2D room_height : filter_nearest, repeat_disable;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
@@ -537,7 +538,7 @@ void fragment() {
 				float drop_d = 99.0;
 				for (int i = 0; i < 4; i++) {
 					vec2 dir = vec2(i == 0 ? 1.0 : (i == 1 ? -1.0 : 0.0), i == 2 ? 1.0 : (i == 3 ? -1.0 : 0.0));
-					for (int k = 1; k <= 8; k++) {
+					for (int k = 1; k <= 14; k++) {
 						vec2 quv = room_uv(wp.xz + dir * texel * float(k));
 						if (!in_room(quv) || texture(room_height, quv).r < wp.y - 0.3) {
 							drop_d = min(drop_d, float(k));
@@ -545,8 +546,8 @@ void fragment() {
 						}
 					}
 				}
-				float along = vnoise(vec2((mc.x + mc.y) / 0.5, 2.0));
-				float bite = (along > 0.62 ? (along - 0.62) * 22.0 : 0.0) + (hash(tx + 7.0) - 0.5) * 1.2;
+				float along = vnoise(vec2((mc.x + mc.y) / 0.7, 2.0)) * 0.75 + vnoise(vec2((mc.x - mc.y) / 0.3, 8.0)) * 0.25;
+				float bite = (along > 0.5 ? (along - 0.5) * 34.0 : 0.0) + (hash(tx + 7.0) - 0.5) * 1.5;
 				if (drop_d < 99.0 && drop_d <= bite) {
 					col = image_soft(pix_tex, tx) * tint;  // (the rock showing through)
 				}
@@ -559,7 +560,7 @@ void fragment() {
 				}
 			}
 		} else if (wall && below >= 0.0 && below < jag * cap) {
-			col = use_cap_tex ? image_at(cap_tex, tx) : cap_color;
+			col = (use_cap_tex ? image_at(cap_tex, tx) : cap_color) * cap_tint;
 			s = 0.0;
 			if (below > jag * cap - texel * 1.5) {
 				col *= 0.72;  // (the lip's shaded underside)

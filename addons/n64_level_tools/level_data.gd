@@ -294,6 +294,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(1.0, 1.4, 0.01) var pixel_cap_lift := 1.12
 ## Grass caps' and moss's images (library ids, PixelSurface.image).
 @export var pixel_cap_image := "grass/157_green_grass"
+## The grass caps' (and their tufts') colour, multiplied (a deeper, cooler moss: below 1).
+@export var pixel_cap_tint := Color.WHITE
+## How much the water shows its reflection (0 none .. 1 a mirror): lower keeps its own blue.
+@export_range(0.0, 1.0, 0.05) var pixel_reflection := 0.88
 @export var pixel_moss_image := "grass/moss_patch"
 ## The room's palette on the pixel stage (Pixel Tools: Build palette); none: the stage's own.
 @export var pixel_palette: Texture2D

@@ -44,9 +44,12 @@ func _ready() -> void:
 	data.pixel_grass_density = 2.8
 	data.pixel_outline = 0.5
 	data.pixel_ao = 1.0
-	data.pixel_wall_shade = 0.6
+	data.pixel_wall_shade = 0.5
+	data.pixel_sun = Vector3(-0.62, 0.62, 0.48)  # (lower: longer shadows, a lit and a dark side)
+	data.pixel_cap_tint = Color(0.66, 0.78, 0.76)  # (a deeper, cooler moss)
+	data.pixel_reflection = 0.45  # (the river keeps its deep blue)
 	data.pixel_base_fade = 2.2
-	data.pixel_grade = Vector3(1.4, 0.95, 0.6)  # (saturation, exposure, vignette)
+	data.pixel_grade = Vector3(1.2, 0.95, 0.6)  # (saturation, exposure, vignette)
 	data.pixel_bevel = 0.6
 	data.pixel_soften = 0.5
 	data.pixel_texture_contrast = 0.75  # (mortar and cracks out of black; roofs keep theirs)
@@ -73,6 +76,7 @@ func _terrain() -> void:
 	looks.resize(WA + 1)
 	var grass := PixelSurface.new()
 	grass.image = "rock/stone_blocks_granite"  # (masonry cliffs under the grass)
+	grass.color = Color(0.94, 0.94, 0.96)  # (greyer stone - a cooler tint went teal in the palette)
 	grass.cap = true
 	grass.cap_depth = 0.55
 	grass.moss = 0.35
@@ -103,7 +107,7 @@ func _terrain() -> void:
 				k = WA
 			if (x == 9 or x == 10) and h > 0:
 				k = P  # (the path)
-			tt.set_tile(Vector2i(x, z), h, k)
+			tt.set_tile(Vector2i(x, z), h + 1 if h > 0 else 0, k)  # (the land a step higher: the river deeper, the bridge's arch room)
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"
 	var s := PixelSurface.new()
@@ -182,7 +186,7 @@ func _bridge() -> void:
 	var x1 := x0 + 2 * TILE
 	var za := origin.z + 7 * TILE
 	var zb := origin.z + 10 * TILE
-	var deck := 2 * STEP
+	var deck := 3 * STEP
 	box("bridge", Vector3(x0 - 0.1, deck - 0.3, za), Vector3(x1 + 0.1, deck, zb), stone)
 	var zc := (za + zb) * 0.5
 	var r := (zb - za) * 0.5 - 0.15
@@ -223,17 +227,17 @@ func _bridge() -> void:
 func _deck() -> void:
 	var wood := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.85, 0.72, 0.6))
 	var post := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.7, 0.58, 0.48))
-	var y := 3 * STEP
+	var y := 4 * STEP
 	var xa := origin.x + 12 * TILE
 	var xb := origin.x + 16 * TILE
 	var za := origin.z + 6 * TILE
 	var zb := origin.z + 7 * TILE + 0.5
 	box("deck", Vector3(xa, y - 0.18, za), Vector3(xb, y, zb), wood)
 	for px in [xa + 0.15, (xa + xb) * 0.5, xb - 0.35]:
-		box("deck", Vector3(px, -0.4, zb - 0.35), Vector3(px + 0.2, y - 0.18, zb - 0.15), post)
+		box("deck", Vector3(px, -0.6, zb - 0.35), Vector3(px + 0.2, y - 0.18, zb - 0.15), post)
 		box("deck", Vector3(px, y, zb - 0.15), Vector3(px + 0.15, y + 0.7, zb), post)
 	box("deck", Vector3(xa + 0.1, y + 0.55, zb - 0.15), Vector3(xb - 0.1, y + 0.68, zb - 0.02), post)
-	place(BrushShapes.Shape.STAIRS, Vector3(1.0, 2 * STEP, 1.6), Vector3(xa - 0.8, STEP, origin.z + 6.5 * TILE), wood, -PI * 0.5, 4, "steps")
+	place(BrushShapes.Shape.STAIRS, Vector3(1.0, 2 * STEP, 1.6), Vector3(xa - 0.8, 2 * STEP, origin.z + 6.5 * TILE), wood, -PI * 0.5, 4, "steps")
 	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.95, 0.8, 0.62))
 	box("crate", Vector3(xb - 1.4, y, za + 0.15), Vector3(xb - 0.7, y + 0.7, za + 0.85), crate)
 	box("crate", Vector3(xb - 0.7, y, za + 0.1), Vector3(xb - 0.1, y + 0.6, za + 0.7), crate)
@@ -247,7 +251,7 @@ func _deck() -> void:
 func _gatehouse() -> void:
 	var s := look("rock/stone_blocks_granite", 0.5, 0.25, 0.015)
 	s.grime = 0.8
-	var y := 7 * STEP
+	var y := 8 * STEP
 	var x := origin.x + 4.0 * TILE + 0.15
 	var z0 := origin.z
 	box("gate", Vector3(x, y, z0 + 0.2), Vector3(x + 0.6, y + 2.0, z0 + 1.6), s)

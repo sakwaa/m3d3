@@ -75,6 +75,19 @@ func _rebuild() -> void:
 		var x := (float(k) + 0.5) / strands * width - width * 0.5 + rng.randf_range(-0.2, 0.2) * width / strands
 		var h := height * (rng.randf_range(0.82, 1.0) if strands > 1 else 1.0)
 		_strand(x, w, h, rng.randf() * 10.0)
+	if foam_radius > 0.0 and pixel_style:
+		# (spray: an upright band of white froth at the foot, a little in front of the sheet)
+		var sp := MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(width + 0.3, 0.45)
+		sp.mesh = sq
+		var sm := _mat(true, 0.0, 1.0, 0.45, width + 0.3)
+		sm.set_shader_parameter(&"spray", true)
+		sp.material_override = sm
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.position = Vector3(0, 0.12, 0.07)
+		sp.set_meta(&"waterfall_part", true)
+		add_child(sp, false, INTERNAL_MODE_BACK)
 	if foam_radius > 0.0:
 		var f := MeshInstance3D.new()
 		var q := QuadMesh.new()

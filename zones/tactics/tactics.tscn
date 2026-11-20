@@ -29,5 +29,5 @@ script = ExtResource("3_p5ggp")
 data = ExtResource("4_jijjx")
 
 [node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.280000, 1.800000, -3.000000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.280000, 2.400000, -3.000000)
 script = ExtResource("5_qk6jr")

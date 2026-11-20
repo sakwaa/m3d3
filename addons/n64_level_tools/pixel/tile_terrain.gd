@@ -264,6 +264,18 @@ func water_quads() -> Dictionary:
 				if not out.has(y):
 					out[y] = []
 				out[y].append([Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)])
+				# (a fall's notch: the lower water carried in under it - else a dark gap at its foot)
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					if not is_fall(c, d):
+						continue
+					var ly := water_y_at(c + d)
+					var e := Vector3(x * tile, 0, z * tile) + Vector3(tile, 0, tile) * 0.5 + Vector3(d.x, 0, d.y) * tile * 0.5
+					var lat := Vector3(d.y, 0, d.x) * tile * 0.5
+					var back := -Vector3(d.x, 0, d.y) * fall_inset
+					if not out.has(ly):
+						out[ly] = []
+					out[ly].append([Vector3(e.x + lat.x, ly, e.z + lat.z), Vector3(e.x - lat.x, ly, e.z - lat.z),
+						Vector3(e.x - lat.x + back.x, ly, e.z - lat.z + back.z), Vector3(e.x + lat.x + back.x, ly, e.z + lat.z + back.z)])
 	return out
 
 

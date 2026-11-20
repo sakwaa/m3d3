@@ -63,6 +63,10 @@ void fragment() {
 		vec4 lm = texture(room_light, ruv);
 		vec4 hm = texture(room_height, ruv);
 		sh = abs(hm.g - wp.y) <= abs(hm.r - wp.y) ? lm.r : lm.b;
+		// (water under a deck or a bridge - something overhead: no foam line, no band)
+		if (hm.b > water_y + 0.05 && hm.b < hm.r - 0.01) {
+			wall_d = 0.0;
+		}
 		// how far (texels, up to 6) to anything standing out of the water - a wall, a bank,
 		// a post: the foam line, the dark band beside it
 		for (int i = 0; i < 12; i++) {
@@ -73,7 +77,10 @@ void fragment() {
 				}
 				vec2 o = vec2(cos(a), sin(a)) * texel * float(k);
 				vec4 h2 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
-				if (h2.r > water_y + 0.12) {
+				// (standing down into the water, not overhead: under a bridge or a deck the map's
+				// top is the deck, with open space between it and the water - no foam there)
+				bool overhead = h2.b > water_y + 0.05 && h2.g < water_y + 0.05;
+				if (h2.r > water_y + 0.12 && !overhead) {
 					wall_d = float(k);
 				}
 			}
@@ -128,13 +135,13 @@ void fragment() {
 	}
 	// where it meets stone: a broken white foam line a texel or two wide (dashes drifting at
 	// 24 fps), and the water a shade darker in a band just beyond it
-	if (wall_d < 99.0) {
+	if (wall_d > 0.5 && wall_d < 99.0) {
 		float along = floor(dot(tx, vec2(0.7071, -0.7071)) / 3.0);
 		float dash = hash(vec2(along, floor(t * 3.0)));
 		float width = 1.0 + floor(hash(vec2(along, 3.0)) * 2.0);
-		if (wall_d <= width && dash > 0.22) {
+		if (wall_d <= 1.0 && dash > 0.45) {
 			col = mix(col, vec3(0.92, 0.97, 1.0) * mix(0.75, 1.0, sh), 0.8);
-		} else if (wall_d <= width + 2.0) {
+		} else if (wall_d <= 3.0) {
 			col *= 0.78;
 		}
 	}
