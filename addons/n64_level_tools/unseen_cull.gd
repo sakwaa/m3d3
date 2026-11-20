@@ -47,7 +47,7 @@ static func ortho() -> Dictionary:
 		return {}
 	var lines := maxf(float(ProjectSettings.get_setting("n64/render/target_lines", 270)), 1.0)
 	var height := float(ProjectSettings.get_setting("n64/pixel_art/view_height", 20.0))
-	return {pitch = deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 35.0))),
+	return {pitch = deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0))),
 		metres = height / lines * ORTHO_PIXEL_SHARE}
 
 ## Each triangle's id rides in UV.x (exact as a float; 0 = blocks, never counted) and

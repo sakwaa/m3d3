@@ -502,7 +502,7 @@ func _pixel_camera(delta: float) -> void:
 	var steps := maxi(int(ProjectSettings.get_setting("n64/pixel_art/yaw_steps", 8)), 1)
 	var start := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/start_yaw", 180.0)))
 	var height := PixelArt.view_height(get_tree())
-	var tilt := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 35.0)))
+	var tilt := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0)))
 	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
 	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
 	var follow := float(ProjectSettings.get_setting("n64/pixel_art/follow_time", 0.12))
