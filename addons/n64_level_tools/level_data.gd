@@ -270,6 +270,9 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## The pixel stage's bevel: a pixel inside each silhouette lit on edges facing the light,
 ## shaded on the others (blocks read as bevelled; 0 off).
 @export_range(0.0, 1.0, 0.05) var pixel_bevel := 0.0
+## The textures' contrast (1 as drawn; lower: their darkest lines - mortar, cracks - lifted
+## towards the mid tones, a softer grade).
+@export_range(0.3, 1.5, 0.05) var pixel_texture_contrast := 1.0
 ## The view's background behind the room (alpha 0: the sky): a strategy map's dark void.
 @export var pixel_backdrop := Color(0, 0, 0, 0)
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).

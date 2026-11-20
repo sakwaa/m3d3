@@ -643,6 +643,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	mat.set_shader_parameter(&"top_y", hi)
 	mat.set_shader_parameter(&"texel", _texel)
 	mat.set_shader_parameter(&"wall_shade", data.pixel_wall_shade)
+	mat.set_shader_parameter(&"tex_contrast", data.pixel_texture_contrast)
 	mat.set_shader_parameter(&"fade", _fade)
 	if spec:
 		mat.set_shader_parameter(&"cap_depth", spec.cap_depth)

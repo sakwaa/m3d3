@@ -240,10 +240,25 @@ float pattern_steps(vec2 t) {
 }
 
 // An image's texel at pattern texel `t` (wrapping; image rows run down, t.y up).
+// The room's texture contrast (LevelData.pixel_texture_contrast): each texel's lightness
+// pulled towards a mid tone - mortar lines and cracks lifted out of black, lights kept.
+uniform float tex_contrast = 1.0;
+
 vec3 image_at(sampler2D img, vec2 t) {
 	ivec2 sz = textureSize(img, 0);
 	ivec2 q = ivec2(int(mod(t.x, float(sz.x))), int(mod(-t.y - 1.0, float(sz.y))));
-	return texelFetch(img, q, 0).rgb;
+	vec3 c = texelFetch(img, q, 0).rgb;
+	if (tex_contrast != 1.0) {
+		float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+		float pivot = 0.32;
+		float l2 = max(pivot + (l - pivot) * tex_contrast, 0.0);
+		// (darks lifted more than lights are pulled down: the shadows of the texture open up)
+		if (l < pivot) {
+			l2 = pivot - (pivot - l) * tex_contrast * tex_contrast;
+		}
+		c *= l2 / l;
+	}
+	return c;
 }
 
 #if defined(PX_PAINT) || defined(PX_FACEPAINT)
