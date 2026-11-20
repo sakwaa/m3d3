@@ -8,6 +8,9 @@ extends RefCounted
 
 static func apply(actor: Node, style: String) -> void:
 	var parts := style.split(":")
+	if parts[0] == "paper":
+		_paper(actor)
+		return
 	for sk in actor.find_children("*", "Skeleton3D", true, false):
 		var skel := sk as Skeleton3D
 		for mi in skel.find_children("*", "MeshInstance3D", false, false):
@@ -586,3 +589,91 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 		# the boot's foot: heel to a rounded toe
 		b.loft(Vector3(ft.x + out.x, 0.06, 0.08), Vector3.FORWARD, [[0.0, 0.08, 0.06], [0.1, 0.09, 0.065], [0.22, 0.085, 0.055], [0.27, 0.06, 0.04]], C.boot, bi_of.call("foot_" + sd), 8)
 	return b.mesh()
+
+
+# ---- paper: a 2D paper doll cut from the reference sprite ---------------------------------
+# The 3D body hidden; each part of the sprite a flat card pinned to its bone at the joint,
+# facing the camera and turning in the screen's plane with the bone (tests/pixel/
+# paper_part.gdshader), mirrored when the figure faces left. Sprite tests/pixel/paper_ref.png
+# (the reference, background keyed out), 272 x 506; its legs (hip to sole) 145 px.
+
+const PAPER_PARTS := [
+	# [bone, rect x0 y0 x1 y1 (sprite px), joint (px), down: "child" / "down", child, layer,
+	#  the segment's length in the sprite (joint to the next joint, px; 0: not stretched)]
+	["thigh_R", Vector4(92, 330, 150, 405), Vector2(126, 334), "child", "shin_R", 0.0, 70.0],
+	["thigh_L", Vector4(150, 330, 210, 405), Vector2(174, 334), "child", "shin_L", 0.0, 70.0],
+	["shin_R", Vector4(56, 400, 128, 480), Vector2(108, 404), "child", "foot_R", 0.004, 64.0],
+	["shin_L", Vector4(140, 400, 208, 480), Vector2(166, 404), "child", "foot_L", 0.004, 64.0],
+	["hips", Vector4(100, 318, 200, 372), Vector2(150, 322), "down", "", 0.01, 0.0],
+	["spine", Vector4(110, 214, 192, 322), Vector2(150, 306), "down", "", 0.02, 0.0],
+	["upper_arm_R", Vector4(54, 226, 110, 300), Vector2(98, 240), "child", "forearm_R", 0.03, 58.0],
+	["upper_arm_L", Vector4(192, 236, 232, 300), Vector2(200, 248), "child", "forearm_L", 0.03, 50.0],
+	["forearm_R", Vector4(36, 290, 100, 374), Vector2(86, 298), "child", "hand_R", 0.035, 50.0],
+	["forearm_L", Vector4(192, 290, 244, 366), Vector2(206, 298), "child", "hand_L", 0.035, 44.0],
+	["head", Vector4(52, 64, 246, 228), Vector2(152, 214), "down", "", 0.06, 0.0],
+]
+
+
+static func _paper(actor: Node) -> void:
+	var img := Image.load_from_file(ProjectSettings.globalize_path("res://tests/pixel/paper_ref.png"))
+	var tex := ImageTexture.create_from_image(img)
+	var iw := float(img.get_width())
+	var ih := float(img.get_height())
+	var shader: Shader = load("res://tests/pixel/paper_part.gdshader")
+	for sk in actor.find_children("*", "Skeleton3D", true, false):
+		var skel := sk as Skeleton3D
+		for mi in skel.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).visible = false
+		var mi0: MeshInstance3D = null
+		for mi in skel.find_children("*", "MeshInstance3D", false, false):
+			if (mi as MeshInstance3D).skin:
+				mi0 = mi
+		var skin := mi0.skin if mi0 else null
+		var rest := {}
+		for bi in skel.get_bone_count():
+			rest[skel.get_bone_name(bi)] = skel.get_bone_global_rest(bi)
+		# metres per sprite pixel: the sprite (410 px, crown to sole) drawn 1.8 m tall; each limb
+		# card stretched along its bone to reach the next joint (the rig's lengths, as built)
+		var spx := 1.8 / 410.0
+		var gscale := skel.global_transform.basis.get_scale().x
+		var doll := Node3D.new()
+		doll.set_script(load("res://tests/pixel/paper_doll.gd"))
+		doll.name = "PaperDoll"
+		skel.add_child(doll)
+		doll.set("skel", skel)
+		var list: Array[GeometryInstance3D] = []
+		var scale := skel.global_transform.basis.get_scale().x
+		for p in PAPER_PARTS:
+			var bone: String = p[0]
+			var bi := skel.find_bone(bone)
+			if bi < 0:
+				continue
+			var r: Vector4 = p[1]
+			var j: Vector2 = p[2]
+			var rb: Transform3D = rest[bone]
+			var down := Vector3.DOWN
+			if p[3] == "child":
+				down = ((rest[p[4]] as Transform3D).origin - rb.origin).normalized()
+			var att := BoneAttachment3D.new()
+			att.bone_name = bone
+			skel.add_child(att)
+			var card := MeshInstance3D.new()
+			card.mesh = QuadMesh.new()
+			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			card.extra_cull_margin = 4.0
+			var m := ShaderMaterial.new()
+			m.shader = shader
+			m.set_shader_parameter(&"tex", tex)
+			m.set_shader_parameter(&"uv_rect", Vector4(r.x / iw, r.y / ih, (r.z - r.x) / iw, (r.w - r.y) / ih))
+			var stretch := 1.0
+			if float(p[6]) > 0.0 and p[4] != "":
+				var blen := skel.get_bone_global_pose(bi).origin.distance_to(skel.get_bone_global_pose(skel.find_bone(p[4])).origin) * gscale
+				stretch = clampf(blen / (float(p[6]) * spx), 0.5, 2.5)
+			m.set_shader_parameter(&"size", Vector2((r.z - r.x) * spx, (r.w - r.y) * spx * stretch))
+			m.set_shader_parameter(&"pivot", Vector2((j.x - r.x) / (r.z - r.x), (j.y - r.y) / (r.w - r.y)))
+			m.set_shader_parameter(&"axis_local", rb.basis.inverse() * down)
+			m.set_shader_parameter(&"layer", float(p[5]) * scale)
+			card.material_override = m
+			att.add_child(card)
+			list.append(card)
+		doll.set("parts", list)
