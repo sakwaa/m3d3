@@ -56,50 +56,14 @@ void fragment() {
 
 	// light (the floor's baked sun at the water's level)
 	float sh = 1.0;
-	float near_obj = 0.0;
-	float wall_d = 99.0;
 	if (room_rect.z > 0.0) {
 		vec2 ruv = (wp.xz - room_rect.xy) / room_rect.zw;
 		vec4 lm = texture(room_light, ruv);
 		vec4 hm = texture(room_height, ruv);
 		sh = abs(hm.g - wp.y) <= abs(hm.r - wp.y) ? lm.r : lm.b;
-		// (water under a deck or a bridge - something overhead: no foam line, no band)
-		if (hm.b > water_y + 0.05 && hm.b < hm.r - 0.01) {
-			wall_d = 0.0;
-		}
-		// how far (texels, up to 6) to anything standing out of the water - a wall, a bank,
-		// a post: the foam line, the dark band beside it
-		for (int i = 0; i < 12; i++) {
-			float a = float(i) * 0.5236;
-			for (int k = 1; k <= 6; k++) {
-				if (float(k) >= wall_d) {
-					break;
-				}
-				vec2 o = vec2(cos(a), sin(a)) * texel * float(k);
-				vec4 h2 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
-				// (standing down into the water, not overhead: under a bridge or a deck the map's
-				// top is the deck, with open space between it and the water - no foam there)
-				bool overhead = h2.b > water_y + 0.05 && h2.g < water_y + 0.05;
-				if (h2.r > water_y + 0.12 && !overhead) {
-					wall_d = float(k);
-				}
-			}
-		}
 	}
-	// the shore: the bank rising out of the water within a texel or two
-	float shore = 0.0;
-	if (room_rect.z > 0.0) {
-		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.785398;
-			for (int k = 1; k <= 2; k++) {
-				vec2 o = vec2(cos(a), sin(a)) * texel * float(k);
-				vec4 h3 = texture(room_height, (wp.xz + o - room_rect.xy) / room_rect.zw);
-				// (no water above that cell: its top is the bank, above the water)
-				float bank = abs(h3.r - water_y) > 0.004 && h3.r < water_y + 0.12 && h3.r > water_y - 0.02 ? 1.0 : 0.0;
-				shore = max(shore, bank * (k == 1 ? 1.0 : 0.6));
-			}
-		}
-	}
+	// (the foam line where the water meets a wall, a bank or a post is drawn by the pixel
+	// stage - n64_video_pixel: found on the picture, so it follows the edge pixel by pixel)
 	vec3 sd = normalize(sun);
 	vec3 light = ambient * sky_tint * 1.2 + sun_tint * (1.0 - ambient) * sd.y * mix(0.45, 1.0, sh);
 	vec3 col = mix(deep_color, water_color, 0.6 + 0.4 * sh) * light;
@@ -127,25 +91,8 @@ void fragment() {
 	if (glints > 0.0 && gh < 0.035 * glints && within < 2.0 + floor(gh * 120.0)) {
 		col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
 	}
-	// the shore line: a thin light rim where the water meets the bank
-	if (shore > 0.9) {
-		col = mix(col, vec3(0.9, 0.95, 0.92) * light, 0.6);
-	} else if (shore > 0.5) {
-		col = mix(col, water_color * light * 1.15, 0.5);  // (shallows, a touch lighter)
-	}
-	// where it meets stone: a broken white foam line a texel or two wide (dashes drifting at
-	// 24 fps), and the water a shade darker in a band just beyond it
-	if (wall_d > 0.5 && wall_d < 99.0) {
-		float along = floor(dot(tx, vec2(0.7071, -0.7071)) / 3.0);
-		float dash = hash(vec2(along, floor(t * 3.0)));
-		float width = 1.0 + floor(hash(vec2(along, 3.0)) * 2.0);
-		if (wall_d <= 1.0 && dash > 0.45) {
-			col = mix(col, vec3(0.92, 0.97, 1.0) * mix(0.75, 1.0, sh), 0.8);
-		} else if (wall_d <= 3.0) {
-			col *= 0.78;
-		}
-	}
 	// foam round what stands in it
+	float near_obj = 0.0;
 	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 	for (int i = 0; i < 4; i++) {
 		if (cs[i].w <= 0.0 || cs[i].y > water_y || cs[i].y < water_y - 1.2) {

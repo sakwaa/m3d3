@@ -99,6 +99,8 @@ layout(push_constant, std430) uniform Params {
 #define GRASS_CODE 56.0
 // Surface code of pixel-art water (pixel_water.gdshader): its own palette slots.
 #define WATER_CODE 57.0
+// How near in depth (metres) something beside the water must be to meet it (foam there).
+#define WATER_FOAM_DEPTH 0.5
 // Surface code of glowing pixels (n64_actor `glow`: eyes): their own colour as drawn - no
 // edges, bands, palette or hour's tint (they stay lit at night).
 #define GLOW_CODE 58.0
@@ -484,6 +486,12 @@ float edge_thin(ivec2 xy) {
 	return t;
 }
 
+// Something standing in the water at a water pixel of depth d: drawn, not water, about as
+// near as the water (an overhead deck is far nearer than the water seen beside it).
+bool meets_water(vec4 n, float d) {
+	return n.y >= 0.0 && n.y != WATER_CODE && n.y != GLOW_CODE && abs(dist(n.z) - d) < WATER_FOAM_DEPTH;
+}
+
 // Stage 2: the look, per block.
 void shade_block(ivec2 xy) {
 	vec3 c = imageLoad(bcol, xy).rgb;
@@ -496,10 +504,35 @@ void shade_block(ivec2 xy) {
 	float d = dist(here.z);
 	bool tagged = code >= 0.0;
 	const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+	bool foamed = false;
+	if (code == WATER_CODE && dot(bnormal(xy), VIEW_UP) > 0.7) {
+		// Foam where the water meets what stands in it (a wall's foot, a bank, a post): a water
+		// pixel beside a drawn pixel of something else at about its own depth - the line where
+		// the two meet, found on the picture itself, so it follows the edge pixel by pixel (no
+		// sawtooth from a coarser map). Overhead things (a deck, a bridge's underside) are far
+		// nearer than the water seen beside them: no foam. A thin pixel-art line: the water
+		// pixel just under the edge, or beside it where the edge stands upright (a 2:1 edge
+		// gets one pixel a column, not a beaded double line). Flat water only (a fall's sheet
+		// is water too).
+		bool up = meets_water(binfo_at(xy + ivec2(0, -1)), d);
+		bool side = false;
+		for (int k = 0; k < 2; k++) {
+			ivec2 sx = ivec2(k == 0 ? 1 : -1, 0);
+			if (meets_water(binfo_at(xy + sx), d) && meets_water(binfo_at(xy + sx + ivec2(0, -1)), d)
+					&& meets_water(binfo_at(xy + sx + ivec2(0, 1)), d)) {
+				side = true;
+			}
+		}
+		if (up || side) {
+			float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+			c = mix(c, vec3(0.92, 0.97, 1.0) * clamp(lum * 3.0, 0.6, 1.0), 0.95);
+			foamed = true;  // (no outline over it: the line is the foam)
+		}
+	}
 	vec3 L = normalize(LIGHT);
 	// Edges: marked by stage 1 (region boundaries, one owner each), thinned here.
 	float etype = edge_thin(xy);
-	bool rim = etype == 1.0 && OUTLINE > 0.0;
+	bool rim = etype == 1.0 && OUTLINE > 0.0 && !foamed;
 	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
 	// shaded by which way that edge faces against the light on screen.
 	float bevel = 0.0;
