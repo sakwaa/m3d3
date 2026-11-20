@@ -63,6 +63,14 @@ func build() -> void:
 			shapes.append([parts[0], b, i, parts[2]])
 			shapes.append([parts[1], b, i, parts[3]])
 			continue
+		if data.pixel_auto_looks and b.pixel == null:
+			# (a converted level: the brush's faces by texture, each its own look)
+			for part in _auto_parts(b):
+				var pt: PackedVector3Array = part[0]
+				if b.shape == BrushShapes.Shape.GRID and b.segments > 8:
+					pt = _merge_flat(pt)
+				shapes.append([pt, b, i, part[1]])
+			continue
 		var bt := _brush_triangles(b, false)
 		if b.pixel and b.pixel.no_top:
 			var hi := -INF
@@ -136,6 +144,7 @@ func build() -> void:
 			_water_rects.append(r.grow(0.1))
 			for v in tr:
 				_water_tris.append(Vector2(v.x, v.z))
+	var merged := {}  # [look, moss, features] -> {mat, tris, c0, c1, index}
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
@@ -148,26 +157,45 @@ func build() -> void:
 		if spec and spec.water:
 			_add_water(tris, spec, hi, sh[2], cap_img, moss_img, lo)
 			continue
-		var mat := _material(spec, lo, hi, cap_img, moss_img)
-		if spec and spec.tree:
-			# (leaves: no wall soft factors; their own light steps in the shader)
-			mat.set_shader_parameter(&"soft", 0.0)
-			mat.set_shader_parameter(&"edge_light", 0.0)
-			mat.set_shader_parameter(&"base", Color(0.36, 0.55, 0.22) * spec.color)
-			mat.set_shader_parameter(&"use_tex", false)
-		mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
-		mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
 		var look_key := [spec.image, spec.color, spec.pattern, spec.cap] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
-		mat.set_shader_parameter(&"brush_id", code)
-		mat.shader = shader_variant(_features(spec, tris))
-		_add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % sh[2], tris, mat, spec != null and spec.tree)
+		var feats := _features(spec, tris)
+		var yaw := _yaw_of(b)
+		if not (spec and spec.tree) and not is_nan(yaw):
+			# merged: every part drawn alike in one mesh, its frame and height range per vertex
+			var gk := [look_key, spec.moss if spec else 0.0, feats]
+			if not merged.has(gk):
+				var gm := _material(spec, lo, hi, cap_img, moss_img)
+				gm.set_shader_parameter(&"brush_id", code)
+				gm.set_shader_parameter(&"vertex_frame", true)
+				gm.shader = shader_variant(feats)
+				merged[gk] = {mat = gm, tris = PackedVector3Array(), c0 = PackedColorArray(), c1 = PackedColorArray(), index = sh[2]}
+			var g: Dictionary = merged[gk]
+			var o := b.transform.origin
+			var f0 := Color(o.x, o.y, o.z, -yaw)
+			var f1 := Color(lo, hi, 0.0, 0.0)
+			# (packed arrays out of a Dictionary are copies: appended to, then put back)
+			var gt: PackedVector3Array = g.tris
+			var g0: PackedColorArray = g.c0
+			var g1: PackedColorArray = g.c1
+			gt.append_array(tris)
+			for v in tris:
+				g0.append(f0)
+				g1.append(f1)
+			g.tris = gt
+			g.c0 = g0
+			g.c1 = g1
+		else:
+			_add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img)
 		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
 			or (data.pixel_grass_mode == 1 and b.shape == BrushShapes.Shape.GRID))
 		if data.pixel_grass and grows:
 			_add_grass(tris, spec, code, hi, cap_img, sh[2])
+	for gk in merged:
+		var g: Dictionary = merged[gk]
+		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1)
 	for i in data.pixel_signs.size():
 		_add_sign(data.pixel_signs[i], i)
 	if not _water.is_empty():
@@ -186,6 +214,33 @@ func build() -> void:
 	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d %s, built in %d ms" % [root.name, shapes.size(),
 		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(),
 		"stored" if stored.get("key", -1) == key else "baked", Time.get_ticks_msec() - t0])
+
+
+## A part with its own mesh and material (trees; brushes tilted off the vertical).
+func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface, index: int, lo: float, hi: float, code: float,
+		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D) -> void:
+	var mat := _material(spec, lo, hi, cap_img, moss_img)
+	if spec and spec.tree:
+		# (leaves: no wall soft factors; their own light steps in the shader)
+		mat.set_shader_parameter(&"soft", 0.0)
+		mat.set_shader_parameter(&"edge_light", 0.0)
+		mat.set_shader_parameter(&"base", Color(0.36, 0.55, 0.22) * spec.color)
+		mat.set_shader_parameter(&"use_tex", false)
+	mat.set_shader_parameter(&"brush_inv", b.transform.basis.orthonormalized().inverse())
+	mat.set_shader_parameter(&"brush_origin", b.transform.origin)
+	mat.set_shader_parameter(&"brush_id", code)
+	mat.shader = shader_variant(feats)
+	_add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % index, tris, mat, spec != null and spec.tree)
+
+
+## The brush's turn about the vertical (radians) when that's all its rotation; NAN when it's
+## tilted (it keeps a material of its own).
+static func _yaw_of(b: LevelBrush) -> float:
+	var basis := b.transform.basis.orthonormalized()
+	var yaw := atan2(basis.x.z * -1.0, basis.x.x)
+	if not basis.is_equal_approx(Basis(Vector3.UP, yaw)):
+		return NAN
+	return yaw
 
 
 ## What a bake depends on: a stored bake with the same key is used as it is.
@@ -264,12 +319,20 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	return mat
 
 
-func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := false) -> MeshInstance3D:
+func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := false, c0 := PackedColorArray(),
+		c1 := PackedColorArray()) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0 if smooth else -1)
-	for v in tris:
-		st.add_vertex(v)
+	if not c0.is_empty():
+		# (merged parts: CUSTOM0 the part's origin and inverse turn, CUSTOM1 its height range)
+		st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+		st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	for i in tris.size():
+		if not c0.is_empty():
+			st.set_custom(0, c0[i])
+			st.set_custom(1, c1[i])
+		st.add_vertex(tris[i])
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = n
@@ -292,6 +355,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	var hm: Image = light.height
 	var w := hm.get_width()
 	var h := hm.get_height()
+	var cell := rect.z / float(w)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = index * 7919 + 17
 	var roots: Array[Vector3] = []
@@ -325,8 +389,8 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 				u = 1.0 - u
 				v = 1.0 - v
 			var p := a + (b - a) * u + (c - a) * v
-			var cx := int((p.x - rect.x) / CELL)
-			var cz := int((p.z - rect.y) / CELL)
+			var cx := int((p.x - rect.x) / cell)
+			var cz := int((p.z - rect.y) / cell)
 			if cx < 0 or cz < 0 or cx >= w or cz >= h:
 				continue
 			var m := hm.get_pixel(cx, cz)
@@ -336,12 +400,12 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 			# along a drop-off (a rim) - within ~0.6 m; the open lawn keeps the odd sprig
 			if _in_water(p) or _on_shore(p):
 				continue
-			if _near_drop(hm, cx, cz, p.y, 2):
+			if _near_drop(hm, cx, cz, p.y, maxi(roundi(0.17 / cell), 1)):
 				continue  # (a front rim: the rows pulled into the ground would hang over the face)
 			var paint := _grass_paint(p)
 			if paint < 0.0:
 				continue  # (painted out)
-			var aff := _grass_affinity(hm, cx, cz, p.y)
+			var aff := _grass_affinity(hm, cx, cz, p.y, cell)
 			if data.pixel_grass_mode == 1:
 				# patches: big drifts of grass over the open ground, pebbles between
 				var pn := _patch_noise.get_noise_2d(p.x, p.z)
@@ -384,9 +448,9 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 		mm.set_instance_transform(i, Transform3D(Basis(side, up, side.cross(up)), roots[i]))
 		# (cells: 0-3 blades, 4-7 leafy clumps, 8-11 sprigs in their own colour)
-		var cell := (rng.randi_range(0, 3) + (8 if kinds[i] == 0 else (4 if kinds[i] == 2 else 0)))
+		var sprite := (rng.randi_range(0, 3) + (8 if kinds[i] == 0 else (4 if kinds[i] == 2 else 0)))
 		var own := kinds[i] == 0 or data.pixel_grass_own_colour
-		mm.set_instance_custom_data(i, Color(0.0, 1.0 if own else 0.0, 1.0 if lifted[i] else 0.0, float(cell)))
+		mm.set_instance_custom_data(i, Color(0.0, 1.0 if own else 0.0, 1.0 if lifted[i] else 0.0, float(sprite)))
 	var mat := ShaderMaterial.new()
 	mat.shader = GRASS_SHADER
 	mat.set_shader_parameter(&"ground_tex", img)
@@ -496,7 +560,10 @@ static func _drop_down_faces(tris: PackedVector3Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for t in range(0, tris.size() - 2, 3):
 		var n := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])
-		if n.length_squared() > 1e-12 and absf(n.normalized().y) > 0.9 \
+		# (facing down: Godot's front faces wind clockwise, so (b - a) x (c - a) points into the
+		# solid - up, for a face looking down. Not the sign-blind test: a part that is all flat
+		# top - a ground's faces of one texture - lost its whole top as "the bottom")
+		if n.length_squared() > 1e-12 and n.normalized().y > 0.9 \
 				and absf(tris[t].y - lo) < 0.01 and absf(tris[t + 1].y - lo) < 0.01 and absf(tris[t + 2].y - lo) < 0.01:
 			continue
 		out.append_array([tris[t], tris[t + 1], tris[t + 2]])
@@ -678,14 +745,15 @@ static func _near_drop(hm: Image, cx: int, cz: int, y: float, r: int) -> bool:
 ## something standing higher (a wall, a block, a rock, a step up) - blades (kind 1); near a
 ## drop-off (a rim with nothing under it at this height, the room's edge) - leafy clumps
 ## (kind 2); within ~0.6 m, falling off further out. The open lawn: the odd sprig (kind 0).
-static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector3:
+static func _grass_affinity(hm: Image, cx: int, cz: int, y: float, cell: float) -> Vector3:
 	var w := hm.get_width()
 	var h := hm.get_height()
 	var best := 99.0
 	var kind := 0
-	const R := 8  # (cells: 8 / 12 m)
-	for dz in range(-R, R + 1, 2):
-		for dx in range(-R, R + 1, 2):
+	var R := maxi(roundi(0.67 / cell), 2)  # (cells: about 0.67 m)
+	var st := maxi(R / 4, 1)
+	for dz in range(-R, R + 1, st):
+		for dx in range(-R, R + 1, st):
 			var x := cx + dx
 			var z := cz + dz
 			var d := sqrt(float(dx * dx + dz * dz))
@@ -706,7 +774,7 @@ static func _grass_affinity(hm: Image, cx: int, cz: int, y: float) -> Vector3:
 	if best > R:
 		return Vector3(0.03, 0.0, 99.0)
 	# (z: the distance in metres to whatever it gathers against)
-	return Vector3(lerpf(1.0, 0.15, best / R), float(kind), best * CELL)
+	return Vector3(lerpf(1.0, 0.15, best / R), float(kind), best * cell)
 
 
 ## A sign: a card the image's size (texel_size per pixel), a hair off the wall, the image
@@ -759,8 +827,11 @@ func _hide_level_meshes(hide: bool) -> void:
 ## brushes subdivided and displaced.
 func _brush_triangles(b: LevelBrush, roughen := true) -> PackedVector3Array:
 	var src := b.get_triangle_positions()
+	var tf := b.get_triangle_faces()
 	var out := PackedVector3Array()
 	for t in range(0, src.size() - 2, 3):
+		if not _face_drawn(b, tf[t / 3] if t / 3 < tf.size() else 0):
+			continue
 		# (the brush's winding is the other way round from Godot's front faces; corners on a
 		# 1/1024 m grid - exact in floats - so edges two brushes share are bit-identical and
 		# rasterise without hairline cracks between them)
@@ -768,6 +839,81 @@ func _brush_triangles(b: LevelBrush, roughen := true) -> PackedVector3Array:
 			out.append(((b.transform * src[t + k]) * 1024.0).round() / 1024.0)
 	var rough := b.pixel.rough if b.pixel else 0.0
 	return _roughen(out, rough, b.pixel.chip) if roughen and rough > 0.0 else out
+
+
+## Whether a face is drawn up close: not collision-only, not a far stand-in (a house's
+## simplified far shell lies over its near faces).
+static func _face_drawn(b: LevelBrush, f: int) -> bool:
+	return b.face_visual(f) and not b.get_face_lod(f) in [LevelBrush.LOD_FAR, LevelBrush.LOD_DETAIL_FAR]
+
+
+## A brush without a PixelSurface in a converted level (LevelData.pixel_auto_looks): its
+## drawn faces grouped by texture, each [triangles, look].
+func _auto_parts(b: LevelBrush) -> Array:
+	var src := b.get_triangle_positions()
+	var tf := b.get_triangle_faces()
+	var groups := {}  # texture id -> triangles
+	for t in range(0, src.size() - 2, 3):
+		var f: int = tf[t / 3] if t / 3 < tf.size() else 0
+		if not _face_drawn(b, f):
+			continue
+		var tex := b.get_face_texture(f)
+		if not groups.has(tex):
+			groups[tex] = PackedVector3Array()
+		var g: PackedVector3Array = groups[tex]
+		for k in [0, 2, 1]:
+			g.append(((b.transform * src[t + k]) * 1024.0).round() / 1024.0)
+		groups[tex] = g
+	var out := []
+	for tex in groups:
+		out.append([groups[tex], _auto_look(b, tex)])
+	return out
+
+
+var _auto_cache := {}
+
+## A texture's look: its converted pixel image when the library has one (same folder and
+## name as under res://textures), else a flat colour - the texture's average.
+func _auto_look(b: LevelBrush, tex: int) -> PixelSurface:
+	var t: Texture2D = null
+	var data := root.data
+	if tex >= 0 and tex < data.textures.size():
+		t = data.textures[tex]
+	elif b.material is ShaderMaterial:
+		t = (b.material as ShaderMaterial).get_shader_parameter(&"albedo_texture") as Texture2D
+	elif b.material is BaseMaterial3D:
+		t = (b.material as BaseMaterial3D).albedo_texture
+	var key: Variant = t if t else &"none"
+	if _auto_cache.has(key):
+		return _auto_cache[key]
+	var spec := PixelSurface.new()
+	if t:
+		var path := t.resource_path
+		var id := path.trim_prefix("res://textures/").get_basename() if path.begins_with("res://textures/") else ""
+		if id != "" and PixelSurface.load_image(id) != null:
+			spec.image = id
+		else:
+			spec.color = _average_colour(t)
+	_auto_cache[key] = spec
+	return spec
+
+
+static func _average_colour(t: Texture2D) -> Color:
+	var img := t.get_image()
+	if img == null:
+		return Color(0.55, 0.55, 0.52)
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(4, 4, Image.INTERPOLATE_BILINEAR)
+	var sum := Color(0, 0, 0, 0)
+	for y in 4:
+		for x in 4:
+			sum += img.get_pixel(x, y)
+	var c := sum / 16.0
+	c.a = 1.0
+	return c
 
 
 ## Drops every triangle wholly pressed against another brush's triangle facing the other

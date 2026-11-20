@@ -92,6 +92,17 @@ uniform int debug_view = 0;
 // neighbouring blocks).
 uniform mat3 brush_inv = mat3(1.0);
 uniform vec3 brush_origin = vec3(0.0);
+// Merged parts (PixelRoom: several brushes drawn alike in one mesh): each vertex carries its
+// part's frame - CUSTOM0 origin xyz and inverse turn about the vertical, CUSTOM1 its height
+// range - in place of brush_inv / brush_origin / base_y / top_y.
+uniform bool vertex_frame = false;
+varying flat vec4 v_frame;
+varying flat vec2 v_range;
+
+void vertex() {
+	v_frame = CUSTOM0;
+	v_range = CUSTOM1.xy;
+}
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
 // x1, z1). The faces get a foam line where they meet the water.
 uniform float water_line = -1e9;
@@ -224,8 +235,20 @@ void fragment() {
 	}
 	bool wall = abs(wn.y) <= 0.7;
 	// (the pattern's frame: the brush's own, turned back)
-	vec3 lp = brush_inv * (wp - brush_origin) + brush_origin;
-	vec3 ln = normalize(brush_inv * wn);
+	mat3 binv = brush_inv;
+	vec3 borg = brush_origin;
+	float base_h = base_y;
+	float top_h = top_y;
+	if (vertex_frame) {
+		float ca = cos(v_frame.w);
+		float sa = sin(v_frame.w);
+		binv = mat3(vec3(ca, 0.0, -sa), vec3(0.0, 1.0, 0.0), vec3(sa, 0.0, ca));
+		borg = v_frame.xyz;
+		base_h = v_range.x;
+		top_h = v_range.y;
+	}
+	vec3 lp = binv * (wp - borg) + borg;
+	vec3 ln = normalize(binv * wn);
 	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
 	vec2 tx = floor(uv / texel + 0.013);
@@ -301,7 +324,7 @@ void fragment() {
 	}
 	if ((moss > 0.0 || painted > 0.0) && !sign_card) {
 		float n = vnoise(mc / 0.7) * 0.6 + vnoise(mc / 0.23 + 17.0) * 0.4;
-		float where = max(clamp(wn.y, 0.0, 1.0) * 0.85, 1.0 - clamp((wp.y - base_y) / max(moss_height, 0.01), 0.0, 1.0));
+		float where = max(clamp(wn.y, 0.0, 1.0) * 0.85, 1.0 - clamp((wp.y - base_h) / max(moss_height, 0.01), 0.0, 1.0));
 		float cov = max(moss * where, painted * 1.1) * (0.25 + 1.1 * n);
 		if (cov + (bayer(tx) - 0.5) * 2.0 * moss_fringe > 0.5) {
 			col = use_moss_tex ? image_at(moss_tex, tx) : moss_color;
@@ -334,7 +357,7 @@ void fragment() {
 		}
 	}
 #endif
-	float below = top_y - mc.y;  // (walls: metres under the brush's top, on the texel grid)
+	float below = top_h - mc.y;  // (walls: metres under the brush's top, on the texel grid)
 #ifdef PX_CAP
 	if (cap > 0.0) {
 		float jag = (vnoise(vec2(mc.x / 0.35, 3.0)) * 0.7 + hash(vec2(tx.x, 5.0)) * 0.3) * cap_depth * 1.6;
@@ -469,7 +492,7 @@ void fragment() {
 	// soft factors: walls darker toward their base, lit along the top edge
 	float f = 1.0;
 	if (wall && soft > 0.0) {
-		float hgt = max(mc.y - base_y, 0.0);
+		float hgt = max(mc.y - base_h, 0.0);
 		f *= mix(1.0, mix(0.72, 1.0, smoothstep(0.0, 2.5, hgt)) * mix(0.8, 1.0, smoothstep(0.0, 0.35, hgt)), soft);
 	}
 	if (wall && edge_light > 0.0 && below >= 0.0 && below < texel * 1.01) {

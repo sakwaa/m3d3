@@ -249,6 +249,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## sun shadows, ambient occlusion, a two-layer height map so overhangs stay open beneath),
 ## the room's palette on the pixel stage. Collision stays the build's.
 @export var pixel_mode := false
+## Brushes without a PixelSurface take their looks from their faces' textures: each texture
+## its converted pixel image (game/pixel/textures, by the texture's path), else a flat colour
+## (the texture's average). For converting a built level; off: such brushes draw plain.
+@export var pixel_auto_looks := false
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

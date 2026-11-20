@@ -585,6 +585,12 @@ func get_triangle_positions() -> PackedVector3Array:
 	return out
 
 
+## Each triangle's face (get_triangle_positions' order).
+func get_triangle_faces() -> PackedInt32Array:
+	_ensure_cache()
+	return _tri_faces.duplicate()
+
+
 ## Triangles that block light / AO: the drawn, near faces.
 func get_occluder_triangle_positions() -> PackedVector3Array:
 	if face_bake.is_empty() and not (LOD_FAR in face_lod or LOD_DETAIL_FAR in face_lod):

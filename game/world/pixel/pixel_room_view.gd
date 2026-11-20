@@ -42,6 +42,17 @@ var _grid_min := Vector4.ZERO  # xyz corner, w cell
 var _grid_dims := Vector3.ONE
 ## The wall grid's cell (metres).
 const WALL_CELL := 0.25
+
+
+## The light maps' cells for a room `r` (x, z, width, depth): CELL, coarser for a big room
+## (the height map at most 1024 cells a side - a 140 m town at 1/7 m; the blur hides it).
+static func cell_for(r: Vector4) -> float:
+	return maxf(CELL, maxf(r.z, r.w) / 1024.0)
+
+
+## The wall grid's cells: WALL_CELL, coarser for a big room (at most 320 a side).
+static func wall_cell_for(r: Vector4) -> float:
+	return maxf(WALL_CELL, maxf(r.z, r.w) / 320.0)
 static var _variants := {}
 var _bake_sun := Vector3.ZERO
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
@@ -55,16 +66,17 @@ var _refl_cam: Camera3D
 ## The floor maps and the upright faces' grid (a dictionary of Images, storable).
 func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3) -> Dictionary:
 	var baker = load("res://game/world/pixel/PixelLightBaker.cs").new()
-	var out: Dictionary = baker.Bake(tris, r, CELL, sun, float(cfg.blur), float(cfg.expand), 1.6, float(cfg.ao))
+	var out: Dictionary = baker.Bake(tris, r, cell_for(r), sun, float(cfg.blur), float(cfg.expand), 1.6, float(cfg.ao))
 	var lo := INF
 	var hi := -INF
 	for v in tris:
 		lo = minf(lo, v.y)
 		hi = maxf(hi, v.y)
-	var gmin := Vector3(r.x, lo - WALL_CELL, r.y)
-	var dims := Vector3i(int(ceil(r.z / WALL_CELL)), int(ceil((hi - lo) / WALL_CELL)) + 3, int(ceil(r.w / WALL_CELL)))
-	out["wall"] = baker.BakeWallGrid(tris, gmin, WALL_CELL, dims, sun, float(cfg.blur), float(cfg.expand))
-	out["grid_min"] = Vector4(gmin.x, gmin.y, gmin.z, WALL_CELL)
+	var wc := wall_cell_for(r)
+	var gmin := Vector3(r.x, lo - wc, r.y)
+	var dims := Vector3i(int(ceil(r.z / wc)), int(ceil((hi - lo) / wc)) + 3, int(ceil(r.w / wc)))
+	out["wall"] = baker.BakeWallGrid(tris, gmin, wc, dims, sun, float(cfg.blur), float(cfg.expand))
+	out["grid_min"] = Vector4(gmin.x, gmin.y, gmin.z, wc)
 	out["grid_dims"] = Vector3(dims.x, dims.y, dims.z)
 	return out
 
