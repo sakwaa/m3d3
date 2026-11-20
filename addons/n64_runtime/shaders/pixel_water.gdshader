@@ -4,7 +4,7 @@ render_mode specular_disabled, cull_disabled;
 // under the room's light (shadows fall on it), over a reflection: the room drawn by a
 // camera mirrored across the water plane (exact for the orthographic camera - actors, grass,
 // anything moving reflect too), each game pixel projecting its own point into that picture.
-// The reflection wobbles in whole-pixel row shifts at 12 fps; white dashes glint and drift;
+// The reflection wobbles in whole-pixel row shifts at 24 fps; white dashes glint and drift;
 // foam lines ring whatever stands in the water; rain sets ripple rings going.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
@@ -18,7 +18,7 @@ uniform bool has_reflection = false;
 uniform float texel = 0.0416667;
 uniform float resolve = 2.0;
 uniform float water_y = 0.0;
-uniform float fps = 12.0;
+uniform float fps = 24.0;
 uniform float wobble = 1.0;      // pixels
 uniform float glints = 1.0;
 uniform sampler2D room_height : filter_nearest, repeat_disable;

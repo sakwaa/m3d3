@@ -21,8 +21,8 @@ const GRASS_LAYER := 1 << 17
 ## reflection camera draws only the second (plus actors and anything not the room's).
 const ROOM_LAYER := 1 << 15
 const REFLECT_LAYER := 1 << 16
-## Reflections re-rendered this many times a second (the water's own 12 fps wobble).
-const REFLECT_FPS := 12.0
+## Reflections re-rendered this many times a second (as the water's 24 fps wobble and the characters).
+const REFLECT_FPS := 24.0
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Following the time of day: rebake when the sun has turned this far (degrees).
@@ -150,6 +150,10 @@ func _update_reflection() -> void:
 		_refl_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_refl_vp.msaa_3d = Viewport.MSAA_DISABLED
 		_refl_cam = Camera3D.new()
+		# (placed exactly where its matrix says: interpolated between physics ticks, the picture
+		# it rendered and the matrix the water reads it with disagreed while the camera moved -
+		# the reflection slid along with the player)
+		_refl_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_refl_vp.add_child(_refl_cam)
 		add_child(_refl_vp)
 	# (re-rendered at REFLECT_FPS: the camera and the shaders' matrix move only with it, so
@@ -166,7 +170,8 @@ func _update_reflection() -> void:
 		_refl_vp.size = want
 	# the main camera mirrored across y = h (kept right-handed: x flipped too - the shader
 	# projects through this camera, so the picture's handedness doesn't matter)
-	var xf := cam.global_transform
+	# (the camera as it's drawn this frame - interpolated - not its last physics position)
+	var xf := cam.get_global_transform_interpolated()
 	var m := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
 	var o: Vector3 = xf.origin
 	o.y = 2.0 * h - o.y
