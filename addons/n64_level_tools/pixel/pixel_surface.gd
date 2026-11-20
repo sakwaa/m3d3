@@ -67,6 +67,12 @@ var converted: Texture2D
 	set(v):
 		cap_wear = v
 		emit_changed()
+## This look's texture contrast (as LevelData.pixel_texture_contrast; negative: the room's) -
+## roof shingles keeping their dark gaps while masonry softens.
+@export_range(-1.0, 1.5, 0.05) var contrast := -1.0:
+	set(v):
+		contrast = v
+		emit_changed()
 ## Grime on upright faces (0 none .. 1 heavy): dark streaks running down from the top, a
 ## darker foot - weathered cliffs and walls.
 @export_range(0.0, 1.0, 0.05) var grime := 0.0:

@@ -204,7 +204,7 @@ func build() -> void:
 			continue
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
-		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted, spec.cap_wear, spec.grime, spec.cap_depth] if spec else ["plain"]
+		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted, spec.cap_wear, spec.grime, spec.cap_depth, spec.contrast] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
 		if data.pixel_ground_skirt and not (spec and (spec.tree or spec.water)):  # (any brush: a ground slab as well as a grid)
 			var ga := 0.0
@@ -643,7 +643,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	mat.set_shader_parameter(&"top_y", hi)
 	mat.set_shader_parameter(&"texel", _texel)
 	mat.set_shader_parameter(&"wall_shade", data.pixel_wall_shade)
-	mat.set_shader_parameter(&"tex_contrast", data.pixel_texture_contrast)
+	mat.set_shader_parameter(&"tex_contrast", spec.contrast if spec and spec.contrast >= 0.0 else data.pixel_texture_contrast)
 	mat.set_shader_parameter(&"fade", _fade)
 	if spec:
 		mat.set_shader_parameter(&"cap_depth", spec.cap_depth)

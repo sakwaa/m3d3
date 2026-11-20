@@ -48,6 +48,7 @@ func _ready() -> void:
 	data.pixel_base_fade = 2.2
 	data.pixel_grade = Vector3(1.4, 0.95, 0.6)  # (saturation, exposure, vignette)
 	data.pixel_bevel = 0.6
+	data.pixel_texture_contrast = 0.75  # (mortar and cracks out of black; roofs keep theirs)
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
@@ -332,6 +333,7 @@ func _stone_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
 		box("house", Vector3(wx - 0.36, lo.y + 0.92, hi.z), Vector3(wx + 0.36, lo.y + 1.0, hi.z + 0.12), trim)  # (sill)
 	# the slate roof
 	var slate := look("roof/shingles_3", 0.15, 0.0, 0.0, Color(0.62, 0.8, 1.15))
+	slate.contrast = 1.0
 	_roof(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), 1.5, 0.35, slate, stone)
 
 
@@ -341,7 +343,7 @@ func _wood_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
 	var floor_p := at(t0.x + 0.5, t0.y + 0.5)
 	var lo := origin + Vector3(t0.x * TILE, floor_p.y, t0.y * TILE)
 	var hi := lo + Vector3(size.x * TILE, wall_h, size.y * TILE)
-	var planks := look("wood/planks_weathered_vertical", 0.0, 0.0, 0.0, Color(0.92, 0.84, 0.72))
+	var planks := look("wood/planks_weathered_vertical", 0.0, 0.0, 0.0, Color(1.35, 1.12, 0.85))
 	planks.grime = 0.6
 	var post := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
 	var footing := look("rock/stone_wall_rubble", 0.5)
@@ -364,6 +366,7 @@ func _wood_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
 	box("house", Vector3(wx + 0.32, lo.y + 0.98, hi.z), Vector3(wx + 0.62, lo.y + 1.52, hi.z + 0.06), shutter)
 	# bleached shingle roof, gable ends in planks
 	var shingles := look("roof/shingles_1", 0.35, 0.0, 0.0, Color(1.15, 1.08, 0.9))
+	shingles.contrast = 1.0
 	_roof(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), 1.1, 0.4, shingles, planks)
 	# crates and a barrel by the door
 	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.95, 0.8, 0.62))
