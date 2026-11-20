@@ -38,6 +38,9 @@ func _ready() -> void:
 		ProjectSettings.set_setting("n64/pixel_art/yaw_steps", int(OS.get_environment("YAW_STEPS")))
 	var zone: Node = (load(path) as PackedScene).instantiate()
 	zone.set(&"intro", false)
+	if OS.get_environment("ZONE_VIEW") != "":
+		# ZONE_VIEW=m: the zone's own pixel-camera view height, this run only (rooms built for it)
+		zone.set(&"pixel_view_height", float(OS.get_environment("ZONE_VIEW")))
 	if OS.get_environment("NOFOG") != "":
 		zone.set(&"fog", null)
 	if OS.get_environment("LEVEL_OVERRIDE") != "":
