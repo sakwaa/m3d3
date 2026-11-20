@@ -49,6 +49,7 @@ func _ready() -> void:
 	data.pixel_grade = Vector3(1.4, 0.95, 0.6)  # (saturation, exposure, vignette)
 	data.pixel_bevel = 0.6
 	data.pixel_texture_contrast = 0.75  # (mortar and cracks out of black; roofs keep theirs)
+	data.pixel_wear_image = "ground/brown_earth_2"  # (a dull earth: dirt_ground went orange)
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
@@ -343,7 +344,7 @@ func _wood_house(t0: Vector2, size: Vector2, wall_h: float) -> void:
 	var floor_p := at(t0.x + 0.5, t0.y + 0.5)
 	var lo := origin + Vector3(t0.x * TILE, floor_p.y, t0.y * TILE)
 	var hi := lo + Vector3(size.x * TILE, wall_h, size.y * TILE)
-	var planks := look("wood/planks_weathered_vertical", 0.0, 0.0, 0.0, Color(1.35, 1.12, 0.85))
+	var planks := look("wood/wood_weathered_grey", 0.0, 0.0, 0.0, Color(1.45, 1.38, 1.3))  # (lifted, near neutral: no paint flecks)
 	planks.grime = 0.6
 	var post := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
 	var footing := look("rock/stone_wall_rubble", 0.5)
