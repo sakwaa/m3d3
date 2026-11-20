@@ -27,6 +27,12 @@ uniform float brush_id = 7.0;
 // base + pattern.
 uniform sampler2D pix_tex : source_color, filter_nearest, repeat_enable;
 uniform bool use_tex = false;
+// Anti-tiling for organic images (grass, earth, gravel - PixelRoom sets it): each tile-sized
+// cell of the texel grid takes the image at its own offset (and maybe mirrored), the cells'
+// borders wandering with noise so their grid doesn't show; and a broad drift of the tone in
+// a few steps (patches a few metres across, lighter and darker) - the N64's variation layer.
+uniform float anti_tile = 0.0;
+uniform float tone_drift = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
 // Moss: coverage from noise, near the ground and on upward faces, cut against a 4 x 4 dither
 // at texel scale (hard pixel edges, a short dithered fringe).
@@ -324,7 +330,23 @@ void fragment() {
 	} else
 #endif
 	if (use_tex) {
-		col = image_at(pix_tex, tx) * tint;
+		vec2 st = tx;
+		if (anti_tile > 0.0) {
+			vec2 ts = vec2(textureSize(pix_tex, 0));
+			// (ragged cell borders: the lookup point pushed by clumpy noise before it's binned)
+			vec2 wob = (vec2(vnoise(tx * 0.09), vnoise(tx * 0.09 + 31.7)) - 0.5) * ts * 0.6;
+			vec2 cell = floor((tx + wob) / ts);
+			st = tx + floor(vec2(hash(cell + 0.37), hash(cell + 5.11)) * ts);
+			if (hash(cell + 9.3) < 0.5) {
+				st.x = -st.x;  // (mirrored)
+			}
+		}
+		col = image_at(pix_tex, st) * tint;
+		if (tone_drift > 0.0) {
+			// (patches ~4 m across, three tones: lighter, as is, darker)
+			float dv = vnoise(tx * texel / 4.0) * 0.7 + vnoise(tx * texel / 1.6 + 13.0) * 0.3;
+			col *= 1.0 + tone_drift * (dv > 0.62 ? 1.0 : (dv < 0.38 ? -1.0 : 0.0));
+		}
 		s = 0.0;
 	}
 #ifdef PX_PAINT

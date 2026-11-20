@@ -252,6 +252,16 @@ func build() -> void:
 		"stored" if stored.get("key", -1) == key else "baked", Time.get_ticks_msec() - t0])
 
 
+## Whether a look is organic ground (grass, moss, earth, mud, gravel, sand): its image's
+## repeat is broken up (anti_tile, tone_drift).
+static func _organic(spec: PixelSurface) -> bool:
+	var nm := spec.image if spec.image != "" else (spec.converted.resource_path if spec.converted else "")
+	for w in ["grass", "moss", "sand", "gravel", "ground_cover", "mud", "earth", "dirt", "soil"]:
+		if nm.contains(w):
+			return true
+	return spec.image.begins_with("ground/") or spec.image.begins_with("grass/")
+
+
 ## Whether a painted layer covers the ground at `p` (one that lays its own look over it:
 ## dirt, paving - tufts don't grow there).
 func _on_paint(p: Vector3) -> bool:
@@ -537,6 +547,10 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	if img:
 		mat.set_shader_parameter(&"pix_tex", img)
 		mat.set_shader_parameter(&"tint", spec.color)
+		if _organic(spec):
+			# (grass, earth, gravel: the repeat broken - offset cells, a drifting tone)
+			mat.set_shader_parameter(&"anti_tile", 1.0)
+			mat.set_shader_parameter(&"tone_drift", 0.07)
 	mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
 	mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
 	mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)
