@@ -48,6 +48,7 @@ func _ready() -> void:
 	data.pixel_base_fade = 2.2
 	data.pixel_grade = Vector3(1.4, 0.95, 0.6)  # (saturation, exposure, vignette)
 	data.pixel_bevel = 0.6
+	data.pixel_soften = 0.5
 	data.pixel_texture_contrast = 0.75  # (mortar and cracks out of black; roofs keep theirs)
 	data.pixel_wear_image = "ground/brown_earth_2"  # (a dull earth: dirt_ground went orange)
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
@@ -403,7 +404,7 @@ func _waterfalls() -> void:
 		var drop: float = f[2]
 		var ps := PropSpec.new()
 		ps.kind = PropSpec.Kind.WATERFALL
-		ps.settings = {height = drop, width = float(f[3]), strands = 1, lean = 0.0, foam_radius = 0.9,
+		ps.settings = {height = drop, width = float(f[3]), strands = 1, lean = 0.0, foam_radius = 0.6,
 			color = Color(0.2, 0.38, 0.78), pixel_style = true}
 		var br := LevelBrush.new()
 		br.tag = &"prop"

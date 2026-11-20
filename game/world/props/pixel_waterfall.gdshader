@@ -33,35 +33,48 @@ void fragment() {
 	if (foam) {
 		vec2 p = UV * 2.0 - 1.0;
 		vec2 q = floor(UV * width / tx);
-		float blob = hash(floor(q / 3.0) + floor(t * 6.0) * 0.17 + seed);
-		if (length(p) > 0.95 - blob * 0.2) {
+		float blob = hash(floor(q / 2.0) + floor(t * 6.0) * 0.17 + seed);
+		if (length(p) > 0.55 - blob * 0.15 || blob < 0.55) {
 			discard;
 		}
-		c = blob > 0.4 ? white : mid;
+		c = mix(white, mid, 0.3);
 	} else {
+		// (after a calm pixel-art fall: a smooth sheet, a lighter left edge and a darker right
+		// one, a few long soft streaks drifting down; a thin highlight where it turns over the
+		// lip and a few white splash pixels at its foot - no noise)
 		float along = UV.y * height;                 // (metres from the lip's back)
 		float down = along - lip;                    // (metres down the face; < 0 on the lip)
+		float cols = max(floor(width / tx), 3.0);
 		float gx = floor(UV.x * width / tx);
-		float col = floor(gx / 2.0);                 // (streak columns two texels wide)
-		float sp = speed * (0.85 + hash(vec2(col, seed)) * 0.3);
-		// (long vertical runs: each column its own phase and length)
-		float period = 0.7 + hash(vec2(col, seed + 9.0)) * 0.6;
-		float v = (floor(along / tx) * tx - t * sp) / period + hash(vec2(col, seed + 3.0)) * 3.0;
-		float streak = fract(v);
-		c = streak < 0.34 ? mid : (streak < 0.4 ? white : deep);
-		// (the edge's outer columns a shade lighter: the sheet's rounded sides)
-		float cols = floor(width / tx);
-		if (gx < 1.0 || gx > cols - 2.0) {
-			c = mix(c, mid, 0.6);
+		vec3 sheet = mix(color.rgb, vec3(0.62, 0.8, 1.0), 0.45);
+		vec3 light = mix(sheet, vec3(0.86, 0.95, 1.0), 0.55);
+		vec3 dark = mix(color.rgb, sheet, 0.35);
+		c = sheet;
+		// long streaks: a few columns, each a long lighter run sliding down
+		float col = floor(gx / 2.0);
+		if (hash(vec2(col, seed + 5.0)) < 0.45) {
+			float period = 1.6 + hash(vec2(col, seed + 9.0)) * 1.2;
+			float v = fract((floor(along / tx) * tx - t * speed * 0.6) / period + hash(vec2(col, seed + 3.0)));
+			if (v < 0.55) {
+				c = mix(sheet, light, 0.6);
+			}
 		}
-		// the lip and the first texels over the edge: white foam, a little ragged on its lower line
-		if (down < tx * (2.0 + floor(hash(vec2(gx, 7.0)) * 2.0))) {
-			c = down < 0.0 ? mix(white, mid, step(0.7, hash(vec2(gx, floor(along / tx) + floor(t * 12.0))))) : white;
+		// edges: light left, dark right
+		if (gx < 1.0) {
+			c = light;
+		} else if (gx > cols - 2.0) {
+			c = dark;
 		}
-		// where it lands: a churned band
+		// the lip: a thin highlight where it turns over
+		if (down > -tx && down < tx * 2.0) {
+			c = light;
+		} else if (down <= -tx) {
+			c = sheet;
+		}
+		// the foot: a few white splash pixels
 		float land = height - along;
-		if (land < tx * (4.0 + floor(hash(vec2(gx, floor(t * 12.0))) * 3.0))) {
-			c = hash(vec2(gx, floor(along / tx) + floor(t * 12.0))) > 0.3 ? white : mid;
+		if (land < tx * 2.0 && hash(vec2(gx, floor(t * 8.0))) > 0.55) {
+			c = vec3(0.92, 0.97, 1.0);
 		}
 	}
 	ALBEDO = c;  // (unshaded: the colour as it is)
