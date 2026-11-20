@@ -5,6 +5,9 @@ func _ready() -> void:
 	for k in 3:
 		var sc: Node3D = (load("res://characters/wanderer_preview.tscn") as PackedScene).instantiate()
 		add_child(sc)
+		if OS.get_environment("REST") != "":
+			(sc as ActorModel).data.pose = {}
+			(sc as ActorModel).apply_pose()
 		sc.position.x = k * 1.1
 		sc.rotation.y = [PI, PI * 0.5, 0.0][k]
 	var cam := Camera3D.new()

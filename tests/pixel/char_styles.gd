@@ -134,6 +134,27 @@ class Builder:
 				b.append_array([bind, 0, 0, 0])
 				w.append_array([1.0, 0.0, 0.0, 0.0])
 
+	## A quad of cloth with its own vertex normals (smooth), outside `col`, inside `inner` -
+	## faced by its normals (the outside is where they point).
+	func quad_smooth(q: Array, ns: Array, col: Color, inner: Color) -> void:
+		var fn: Vector3 = ((q[1] - q[0]) as Vector3).cross(q[3] - q[0])
+		var avg: Vector3 = ns[0] + ns[1] + ns[2] + ns[3]
+		var p := q
+		var pn := ns
+		# (as _face: quad() gives the outside when the cross above points outward)
+		if fn.dot(avg) < 0.0:
+			p = [q[0], q[3], q[2], q[1]]
+			pn = [ns[0], ns[3], ns[2], ns[1]]
+		var at := v.size()
+		quad(p, Vector3.UP, col, 0)
+		for k in 6:
+			n[at + k] = pn[[0, 2, 1, 0, 3, 2][k]]
+		# the inside: reversed, normals in
+		at = v.size()
+		quad([p[0], p[3], p[2], p[1]], Vector3.UP, inner, 0)
+		for k in 6:
+			n[at + k] = -([pn[0], pn[3], pn[2], pn[1]][[0, 2, 1, 0, 3, 2][k]] as Vector3)
+
 	## A box (local centre/half size) placed by xf, its faces outward.
 	func box(xf: Transform3D, centre: Vector3, half: Vector3, col: Color, bind: int) -> void:
 		var axes := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
@@ -649,15 +670,19 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 	return b.mesh()
 
 
-# ---- wanderer: a small hooded figure in a long cloak (an isometric pixel-art reference) ------
-# The cloak a bell from the shoulders to mid-shin, its cloth weighted chest -> hips -> thighs so
-# the hem swings with the stride; a short mantle over the shoulders (the lighter band the top
-# light catches); a dark hood, the face a sliver in it; dark legs below. No arms - they're
-# inside the cloak.
+# ---- wanderer: a hooded poncho over a dark suit (an isometric pixel-art figure + a poncho
+# photo) -------------------------------------------------------------------------------------
+# The poncho a draped sheet: from the neck over the shoulders, its sides hanging over the
+# upper arms to the elbows (the forearms come out below), front and back longer, to the upper
+# thigh; a light stripe and a dark border at the hem. Its cloth is weighted: the middle to the
+# chest / spine / hips (the hem a little to the thighs, so it sways with the stride), the
+# sides to the upper arms - raise the arms (a T-pose) and the sides lift with them. The hood
+# is the same cloth, open at the face. Under it a dark suit: sleeves, gloves... legs, boots.
 
 const WANDERER := {
-	cloak = Color("b33a22"), mantle = Color("b33a22"), lining = Color("3e1712"),
-	hood = Color("2a2d3a"), face = Color("b08a72"), legs = Color("23252f"), boot = Color("1b1c24"),
+	cloak = Color("b33a22"), border = Color("7c2416"), stripe = Color("d8b98c"), lining = Color("4a1a12"),
+	suit = Color("2a2d3a"), boot = Color("1b1c24"), skin = Color("c99572"), hair = Color("1f1a1c"),
+	eye = Color("15141c"),
 }
 
 
@@ -675,18 +700,44 @@ static func _wanderer(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 	var bi_of := func(bone: String) -> int:
 		return int(bind[bone][0])
 
-	# legs: slim and dark, only the shins really show
+	# -- the suit: torso, arms, gloves, legs, boots ---------------------------------------
+	b.loft(Vector3(0, 0.82, 0), Vector3.UP, [[0.0, 0.15, 0.1], [0.12, 0.14, 0.095]], C.suit, bi_of.call("hips"), 8)
+	b.loft(Vector3(0, 0.94, 0), Vector3.UP, [[0.0, 0.14, 0.095], [0.2, 0.15, 0.1]], C.suit, bi_of.call("spine"), 8)
+	b.loft(Vector3(0, 1.12, 0), Vector3.UP, [[0.0, 0.15, 0.1], [0.14, 0.17, 0.11], [0.2, 0.09, 0.08]], C.suit, bi_of.call("chest"), 8)
+	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055, 0.05], [0.12, 0.05, 0.05]], C.skin, bi_of.call("neck"), 6)
 	for sd in ["L", "R"]:
+		var ua: Vector3 = org.call("upper_arm_" + sd)
+		var fa: Vector3 = org.call("forearm_" + sd)
+		var ha: Vector3 = org.call("hand_" + sd)
+		# arms as the legs: soft tapering pyramids, broad at the shoulder, a blunt tip for a
+		# hand (its own small piece, so it still turns with the wrist)
+		var q1 := PI * 0.25
+		var ul := ua.distance_to(fa)
+		var fl := fa.distance_to(ha)
+		b.loft(ua, fa - ua, [[-0.04, 0.05, 0.05], [0.02, 0.07, 0.068], [ul * 0.6, 0.06, 0.058], [ul + 0.02, 0.05, 0.048]], C.suit, bi_of.call("upper_arm_" + sd), 4, q1, q1 + TAU, true, true)
+		b.loft(fa, ha - fa, [[-0.02, 0.05, 0.048], [fl * 0.6, 0.043, 0.041], [fl + 0.01, 0.038, 0.036]], C.suit, bi_of.call("forearm_" + sd), 4, q1, q1 + TAU, true, true)
+		b.loft(ha, ha - fa, [[-0.01, 0.038, 0.036], [0.05, 0.034, 0.032], [0.08, 0.024, 0.022], [0.095, 0.01, 0.01]], C.suit, bi_of.call("hand_" + sd), 4, q1, q1 + TAU, true, true)
+		# legs: each a soft upside-down pyramid - broad at the hip, tapering down the shin
+		# to a narrow blunt end; no feet (the thigh and shin pieces meet at the knee)
 		var th: Vector3 = org.call("thigh_" + sd)
 		var sh: Vector3 = org.call("shin_" + sd)
 		var ft: Vector3 = org.call("foot_" + sd)
-		b.loft(th, sh - th, [[-0.02, 0.085, 0.085], [th.distance_to(sh), 0.065, 0.07]], C.legs, bi_of.call("thigh_" + sd), 6)
+		var tlen := th.distance_to(sh)
 		var sl := sh.distance_to(ft)
-		b.loft(sh, ft - sh, [[0.0, 0.065, 0.07], [sl * 0.6, 0.06, 0.065], [sl + 0.02, 0.07, 0.075]], C.legs, bi_of.call("shin_" + sd), 6)
-		b.loft(Vector3(ft.x, 0.05, 0.06), Vector3.FORWARD, [[0.0, 0.065, 0.05], [0.12, 0.07, 0.05], [0.2, 0.05, 0.035]], C.boot, bi_of.call("foot_" + sd), 6)
+		var q0 := PI * 0.25
+		b.loft(th, sh - th, [[-0.05, 0.075, 0.07], [0.02, 0.11, 0.1], [tlen * 0.55, 0.095, 0.088], [tlen + 0.02, 0.072, 0.068]], C.suit, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
+		b.loft(sh, ft - sh, [[-0.02, 0.074, 0.07], [sl * 0.5, 0.064, 0.06], [sl, 0.054, 0.05], [sl + 0.04, 0.05, 0.046], [sl + 0.065, 0.034, 0.032], [sl + 0.075, 0.012, 0.012]], C.suit, bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
 
-	# the cloak's cloth: chest at the shoulders, spine, hips, then more and more the nearer
-	# thigh towards the hem
+	# -- the head: face, hair at the brow, eyes -----------------------------------------------
+	var hb: int = bi_of.call("head")
+	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], C.skin, hb, 10, 0.0, TAU, true, true)
+	for sx in [-1.0, 1.0]:
+		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), C.eye, hb)
+	# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
+	var open := deg_to_rad(52.0)
+	b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.16], [0.1, 0.17, 0.18], [0.2, 0.175, 0.185], [0.29, 0.155, 0.17], [0.35, 0.1, 0.12], [0.39, 0.03, 0.05]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
+
+	# -- the poncho ---------------------------------------------------------------------------
 	var xl: float = org.call("thigh_L").x
 	var xr: float = org.call("thigh_R").x
 	var ch: int = bi_of.call("chest")
@@ -694,45 +745,84 @@ static func _wanderer(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 	var hp: int = bi_of.call("hips")
 	var tl: int = bi_of.call("thigh_L")
 	var tr: int = bi_of.call("thigh_R")
+	var al: int = bi_of.call("upper_arm_L")
+	var ar: int = bi_of.call("upper_arm_R")
 	b.weigh = func(p: Vector3) -> Array:
-		if p.y >= 1.12:
-			return [[ch, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]]
-		if p.y >= 0.95:
-			var a := (p.y - 0.95) / 0.17
-			return [[ch, sp, 0, 0], [a, 1.0 - a, 0.0, 0.0]]
-		if p.y >= 0.82:
-			var a := (p.y - 0.82) / 0.13
-			return [[sp, hp, 0, 0], [a, 1.0 - a, 0.0, 0.0]]
-		var leg := clampf((0.82 - p.y) / 0.4, 0.0, 1.0) * 0.6
-		var t := clampf((p.x - xl) / (xr - xl), 0.0, 1.0)
-		return [[hp, tl, tr, 0], [1.0 - leg, leg * (1.0 - t), leg * t, 0.0]]
-	# (rings: height, half width, half depth; the lower rings trail back a little)
-	var bell := [[1.36, 0.09, 0.08], [1.3, 0.17, 0.14], [1.16, 0.22, 0.17], [0.96, 0.26, 0.2], [0.74, 0.28, 0.215], [0.54, 0.275, 0.21], [0.44, 0.25, 0.19]]
-	var rings := []
-	for r in bell:
-		rings.append([float(r[0]) - 0.44, r[1], r[2]])
-	b.loft(Vector3(0, 0.44, 0.02), Vector3.UP, rings, C.cloak, -1, 14, 0.0, TAU, false, true)
-	# its inside, darker (seen up under the hem)
-	var inner := []
-	for r in bell.slice(3):
-		inner.append([float(r[0]) - 0.44, float(r[1]) - 0.012, float(r[2]) - 0.012])
-	var at := b.v.size()
-	b.loft(Vector3(0, 0.44, 0.02), Vector3.UP, inner, C.lining, -1, 12, 0.0, TAU, false)
-	for i in range(at, b.v.size(), 3):  # (turned inward)
-		var tmp := b.v[i + 1]
-		b.v[i + 1] = b.v[i + 2]
-		b.v[i + 2] = tmp
-		for k in 3:
-			b.n[i + k] = -b.n[i + k]
-	# the mantle over the shoulders
-	b.loft(Vector3(0, 1.08, 0.01), Vector3.UP, [[0.0, 0.265, 0.205], [0.08, 0.25, 0.195], [0.2, 0.2, 0.165], [0.27, 0.12, 0.11], [0.3, 0.095, 0.09]], C.mantle, -1, 14, 0.0, TAU, false, true)
+		# the middle: chest down to hips, the hem partly the thighs
+		var mids := []  # [bind, weight]
+		if p.y >= 1.1:
+			mids = [[ch, 1.0]]
+		elif p.y >= 0.95:
+			var a := (p.y - 0.95) / 0.15
+			mids = [[ch, a], [sp, 1.0 - a]]
+		else:
+			var leg := clampf((0.95 - p.y) / 0.35, 0.0, 1.0) * 0.35
+			var t := clampf((p.x - xl) / (xr - xl), 0.0, 1.0)
+			mids = [[sp, 0.3 * (1.0 - leg)], [hp, 0.7 * (1.0 - leg)], [tl, leg * (1.0 - t)], [tr, leg * t]]
+		# the sides: over the upper arm (most of the way: the arm swings it, not all of it)
+		var side := clampf((absf(p.x) - 0.15) / 0.13, 0.0, 1.0) * 0.85
+		var arm := al if p.x < 0.0 else ar
+		var bs := [arm, 0, 0, 0]
+		var ws := [side, 0.0, 0.0, 0.0]
+		var k := 1
+		for m in mids:
+			if k < 4:
+				bs[k] = m[0]
+				ws[k] = float(m[1]) * (1.0 - side)
+				k += 1
+		return [bs, ws]
+	# the sheet as a grid: columns round (angle a: x = cos a, z = sin a; front -Z), rows from
+	# the neck down; each column hangs to its own hem height - the sides (over the arms) short
+	var cols := 28
+	var hem_side := 0.98
+	var hem_mid := 0.6
+	var top := [[1.42, 0.085, 0.08], [1.385, 0.15, 0.125], [1.335, 0.25, 0.165], [1.27, 0.315, 0.19]]
+	var fall := [0.0, 0.3, 0.6, 0.82, 0.86, 1.0]  # (down the hang: the stripe 0.82-0.86, then the border)
+	var grid := []  # rows of points
+	for r in top:
+		var row := []
+		for j in cols:
+			var a := TAU * j / cols
+			row.append(Vector3(cos(a) * float(r[1]), float(r[0]), sin(a) * float(r[2]) + 0.01))
+		grid.append(row)
+	for f in fall:
+		var row := []
+		for j in cols:
+			var a := TAU * j / cols
+			var yh := hem_side - (hem_side - hem_mid) * pow(absf(sin(a)), 1.4)
+			var y := lerpf(1.22, yh, f)
+			var rx := lerpf(0.33, 0.355, f)
+			var rz := lerpf(0.195, 0.235, f)
+			row.append(Vector3(cos(a) * rx, y, sin(a) * rz + 0.01 + f * 0.015))
+		grid.append(row)
+	# smooth normals: across the row x down the column (outward)
+	var nrm := []
+	for i in grid.size():
+		var nr := []
+		for j in cols:
+			var p: Vector3 = grid[i][j]
+			var across: Vector3 = grid[i][(j + 1) % cols] - grid[i][(j - 1 + cols) % cols]
+			var down: Vector3 = grid[mini(i + 1, grid.size() - 1)][j] - grid[maxi(i - 1, 0)][j]
+			var n := across.cross(down).normalized()
+			var out := Vector3(p.x, 0.0, p.z - 0.01)
+			if n.dot(out) < 0.0:
+				n = -n
+			# (tipped towards upright, as the other lofts: the sprite light bands the sides)
+			n = (n - Vector3.UP * n.y * (1.0 - b.smooth_tilt)).normalized()
+			nr.append(n)
+		nrm.append(nr)
+	var top_rows := top.size()
+	for i in grid.size() - 1:
+		var col: Color = C.cloak
+		if i >= top_rows:
+			var f0: float = fall[i - top_rows]
+			col = C.stripe if f0 >= 0.82 and f0 < 0.86 else (C.border if f0 >= 0.86 else C.cloak)
+		for j in cols:
+			var j2 := (j + 1) % cols
+			var q := [grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]]
+			var qn := [nrm[i][j], nrm[i][j2], nrm[i + 1][j2], nrm[i + 1][j]]
+			b.quad_smooth(q, qn, col, C.lining)
 	b.weigh = Callable()
-
-	# the hood: a rounded cowl set back on the head, a soft peak behind; the face a sliver
-	var hb: int = bi_of.call("head")
-	b.box(Transform3D.IDENTITY, Vector3(0, 1.46, -0.12), Vector3(0.075, 0.06, 0.04), C.face, hb)
-	b.loft(Vector3(0, 1.34, 0.03), Vector3.UP, [[0.0, 0.12, 0.12], [0.07, 0.145, 0.15], [0.17, 0.15, 0.16], [0.26, 0.125, 0.14], [0.32, 0.07, 0.09], [0.35, 0.02, 0.03]], C.hood, hb, 10, 0.0, TAU, true, true)
-	b.loft(Vector3(0, 1.58, 0.1), Vector3(0, 0.5, 1.0), [[0.0, 0.07, 0.07], [0.09, 0.01, 0.01]], C.hood, hb, 6)
 	return b.mesh()
 
 
