@@ -404,7 +404,7 @@ func _waterfalls() -> void:
 		var drop: float = f[2]
 		var ps := PropSpec.new()
 		ps.kind = PropSpec.Kind.WATERFALL
-		ps.settings = {height = drop, width = float(f[3]), strands = 1, lean = 0.0, foam_radius = 0.6,
+		ps.settings = {height = drop, width = float(f[3]) - 0.02, strands = 1, lean = 0.0, foam_radius = 0.6,
 			color = Color(0.2, 0.38, 0.78), pixel_style = true}
 		var br := LevelBrush.new()
 		br.tag = &"prop"

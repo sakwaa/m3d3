@@ -48,6 +48,12 @@ const BED := 99
 	set(v):
 		looks = v
 		emit_changed()
+## How far a waterfall is set back into its cliff (metres): the notch it falls in, the stone
+## either side standing in front of the water.
+@export_range(0.0, 0.6, 0.01, "suffix:m") var fall_inset := 0.18:
+	set(v):
+		fall_inset = v
+		emit_changed()
 @export_storage var heights := PackedInt32Array()
 @export_storage var kinds := PackedByteArray()
 
@@ -170,11 +176,18 @@ func quads() -> Dictionary:
 			var c := Vector2i(x, z)
 			var k := BED if flooded(c) else kind_at(c)
 			var y := top_y(c)
-			var x0 := x * tile
-			var z0 := z * tile
-			var x1 := x0 + tile
-			var z1 := z0 + tile
+			# (a fall's side is notched: the tile's top and face set back by fall_inset there)
+			var cut := {}
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if is_fall(c, d):
+					cut[d] = fall_inset
+			var x0: float = x * tile + cut.get(Vector2i(-1, 0), 0.0)
+			var z0: float = z * tile + cut.get(Vector2i(0, -1), 0.0)
+			var x1: float = x * tile + tile - cut.get(Vector2i(1, 0), 0.0)
+			var z1: float = z * tile + tile - cut.get(Vector2i(0, 1), 0.0)
 			add.call(k, [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), y])
+			for d: Vector2i in cut:
+				_notch(c, d, add)
 			# sides: down to each lower neighbour (the room's edge: to the base), a quad per step
 			for nb in [[Vector2i(1, 0), Vector3(x1, 0, z0), Vector3(x1, 0, z1)], [Vector2i(-1, 0), Vector3(x0, 0, z1), Vector3(x0, 0, z0)],
 					[Vector2i(0, 1), Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector2i(0, -1), Vector3(x0, 0, z0), Vector3(x1, 0, z0)]]:
@@ -184,6 +197,7 @@ func quads() -> Dictionary:
 					continue
 				var a: Vector3 = nb[1]
 				var b: Vector3 = nb[2]
+
 				# (split at the step heights - a neighbour across may break the wall at any of them)
 				var ys: Array[float] = [y]
 				var s := floorf((y - 0.001) / step) * step
@@ -201,6 +215,40 @@ func quads() -> Dictionary:
 	return out
 
 
+## A notch's sides and floor (a fall's slot, `d` from tile `c`): the neighbours either side
+## exposed down the slot's depth (their kind's look), the lower neighbour's floor carried in.
+func _notch(c: Vector2i, d: Vector2i, add: Callable) -> void:
+	var n := c + d
+	var lo := top_y(n)
+	var y := top_y(c)
+	var lat := Vector2i(d.y, d.x)  # (across the fall)
+	var e := Vector3(c.x * tile, 0, c.y * tile) + Vector3(tile, 0, tile) * 0.5 + Vector3(d.x, 0, d.y) * tile * 0.5  # (the edge's middle)
+	var back := -Vector3(d.x, 0, d.y) * fall_inset
+	for sgn in [-1, 1]:
+		var m: Vector2i = c + lat * int(sgn)
+		var mk: int = BED if (inside(m) and flooded(m)) else kind_at(m)
+		var top: float = minf(top_y(m), maxf(y, water_y_at(c))) if inside(m) else y
+		if top <= lo + 0.001:
+			continue
+		var side: Vector3 = Vector3(lat.x, 0, lat.y) * float(sgn) * tile * 0.5
+		var p0 := e + side
+		var p1 := e + side + back
+		var q := [Vector3(p0.x, top, p0.z), Vector3(p1.x, top, p1.z), Vector3(p1.x, lo, p1.z), Vector3(p0.x, lo, p0.z), top,
+			-Vector3(lat.x, 0, lat.y) * float(sgn)]
+		add.call(mk, q)
+	# the floor of the slot at the lower neighbour's height
+	var a := e + Vector3(lat.x, 0, lat.y) * tile * 0.5
+	var b := e - Vector3(lat.x, 0, lat.y) * tile * 0.5
+	add.call(BED if flooded(n) else kind_at(n), [Vector3(a.x, lo, a.z), Vector3(b.x, lo, b.z), Vector3(b.x + back.x, lo, b.z + back.z),
+		Vector3(a.x + back.x, lo, a.z + back.z), lo, Vector3.UP])
+
+
+## Whether water spills from tile `c` over its `d` side to lower water (a fall there).
+func is_fall(c: Vector2i, d: Vector2i) -> bool:
+	var n := c + d
+	return fall_inset > 0.0 and flooded(c) and inside(n) and flooded(n) and water_y_at(n) < water_y_at(c) - 0.05
+
+
 ## The water surfaces' quads (brush space), by height: {y: [quads]} over each flooded tile.
 func water_quads() -> Dictionary:
 	var out := {}
@@ -209,11 +257,13 @@ func water_quads() -> Dictionary:
 			var c := Vector2i(x, z)
 			if flooded(c):
 				var y := water_y_at(c)
-				var x0 := x * tile
-				var z0 := z * tile
+				var x0 := x * tile + (fall_inset if is_fall(c, Vector2i(-1, 0)) else 0.0)
+				var z0 := z * tile + (fall_inset if is_fall(c, Vector2i(0, -1)) else 0.0)
+				var x1 := x * tile + tile - (fall_inset if is_fall(c, Vector2i(1, 0)) else 0.0)
+				var z1 := z * tile + tile - (fall_inset if is_fall(c, Vector2i(0, 1)) else 0.0)
 				if not out.has(y):
 					out[y] = []
-				out[y].append([Vector3(x0, y, z0), Vector3(x0 + tile, y, z0), Vector3(x0 + tile, y, z0 + tile), Vector3(x0, y, z0 + tile)])
+				out[y].append([Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)])
 	return out
 
 
@@ -233,7 +283,7 @@ func falls() -> Array:
 					continue
 				var ny := water_y_at(n)
 				if ny < y - 0.05:
-					var mid := Vector3((x + 0.5 + d.x * 0.5) * tile, y, (z + 0.5 + d.y * 0.5) * tile)
+					var mid := Vector3((x + 0.5 + d.x * 0.5) * tile, y, (z + 0.5 + d.y * 0.5) * tile) - Vector3(d.x, 0, d.y) * fall_inset
 					out.append([mid, Vector3(d.x, 0, d.y), y - ny, tile])
 	return out
 
@@ -257,6 +307,8 @@ func build_into(b: LevelBrush) -> void:
 ## A quad's outward normal: up for a top, else away from its tile ((b - a) x (a-low - a)
 ## points out for the side quads as they're made).
 static func _outward(q: Array) -> Vector3:
+	if q.size() > 5:
+		return q[5]  # (given: a notch's sides)
 	var n := ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[3] as Vector3) - (q[0] as Vector3))
 	if absf(n.y) > 0.5:
 		return Vector3.UP
