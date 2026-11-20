@@ -1,0 +1,59 @@
+class_name PixelPosture
+extends SkeletonModifier3D
+## A standing posture laid over whatever the animation poses (pixel-art characters - a
+## stiff, dead-upright body read as a post side-on): the legs slanting back from the hips
+## (the feet behind them), the body tipped forward from the waist up, the neck and head
+## straightening out of it so the face is level.
+## Each tilt is about the model's own left-right axis (not a bone's: an animation that turns
+## the hips - a battle stance - would turn a bone's axis with it), scaled by `strength`.
+
+## How much of the posture (0 none, 1 the standing reference).
+@export_range(0.0, 2.0, 0.05) var strength := 1.0
+
+## Bone -> degrees about the model's left-right axis (+: its top tips back, away from the
+## facing; the model faces -Z). Applied down the hierarchy, each on top of its parent's.
+const TILTS := [
+	["thigh_L", -7.0],
+	["thigh_R", -7.0],
+	["spine", -8.0],
+	["chest", -3.0],
+	["neck", 6.0],
+	["head", 5.0],
+]
+## Bones held at the orientation the animation gave them.
+const HELD := []
+
+
+func _process_modification() -> void:
+	var skel := get_skeleton()
+	if skel == null or strength <= 0.0:
+		return
+	# (the legs' orientation in model space before the pelvis moves)
+	var held := {}
+	for bn: String in HELD:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			held[bi] = _global_basis(skel, bi)
+	for t: Array in TILTS:
+		var bi := skel.find_bone(t[0])
+		if bi < 0:
+			continue
+		var parent := _global_basis(skel, skel.get_bone_parent(bi))
+		var local := Basis(skel.get_bone_pose_rotation(bi))
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(float(t[1]) * strength))
+		# (L' = P^-1 * R * P * L: the bone turned about the model's axis, in its parent's frame)
+		var turned := parent.inverse() * tilt * parent * local
+		skel.set_bone_pose_rotation(bi, turned.orthonormalized().get_rotation_quaternion())
+	for bi: int in held:
+		var parent := _global_basis(skel, skel.get_bone_parent(bi))
+		skel.set_bone_pose_rotation(bi, (parent.inverse() * held[bi]).orthonormalized().get_rotation_quaternion())
+
+
+## A bone's orientation in the skeleton's space from the current poses (rotations only; -1:
+## the skeleton's own frame).
+static func _global_basis(skel: Skeleton3D, bi: int) -> Basis:
+	var b := Basis.IDENTITY
+	while bi >= 0:
+		b = Basis(skel.get_bone_pose_rotation(bi)) * b
+		bi = skel.get_bone_parent(bi)
+	return b

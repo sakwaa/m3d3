@@ -393,8 +393,9 @@ const HAIR_COLOR := Color(0.33, 0.2, 0.12)
 ## scale, head scale, limb thickness.
 const PROPORTIONS := Vector3(1.15, 1.2, 1.25)
 ## The build a humanoid takes without its own (meta "pixel_build" / "pixel_proportions"):
-## height, head, limbs, torso, legs - slender, long-legged (the player's).
-const BUILD := [1.18, 1.0, 0.85, 0.82, 1.06]
+## height, head, limbs, torso width, legs, torso depth, feet, limb depth, posture - slender,
+## long-legged, a body side-on, leaning a little into its stride (the player's).
+const BUILD := [1.18, 1.0, 0.85, 0.82, 1.06, 1.4, 1.3, 1.3, 1.0]
 
 
 ## Eyes for a humanoid actor (a "head" bone): two small dark blocks on the face, a game pixel
@@ -525,6 +526,16 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	var limb_depth := 1.0  # (limbs' front-to-back thickness over their width: legs side-on)
 	if build.size() >= 8:
 		limb_depth = build[7]
+	var posture := 0.0  # (PixelPosture's strength: the standing S-curve over the animation)
+	if build.size() >= 9:
+		posture = build[8]
+	var pm := skel.get_node_or_null(^"PixelPosture") as PixelPosture
+	if posture > 0.0 and pm == null:
+		pm = PixelPosture.new()
+		pm.name = "PixelPosture"
+		skel.add_child(pm)
+	if pm:
+		pm.strength = posture
 	if depth < 0.0:
 		depth = torso
 	var model := skel.get_parent() as Node3D
