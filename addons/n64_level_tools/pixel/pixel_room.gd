@@ -655,6 +655,9 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 		mat.set_shader_parameter(&"grime", spec.grime)
 		if spec.cap_wear > 0.0:
 			mat.set_shader_parameter(&"cap_wear", spec.cap_wear)
+		if spec.wall_blend > 0.0:
+			mat.set_shader_parameter(&"wall_blend", spec.wall_blend)
+		if spec.cap_wear > 0.0 or spec.wall_blend > 0.0:
 			mat.set_shader_parameter(&"wear_tex", PixelSurface.load_image(data.pixel_wear_image))
 	var px = _pixel_art()
 	mat.set_shader_parameter(&"resolve", float(px.resolve) if px else 2.0)

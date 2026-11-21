@@ -68,6 +68,9 @@ uniform bool use_cap_tex = false;
 // Worn patches on the grass top (PixelSurface.cap_wear), the bare earth showing through.
 uniform float cap_wear = 0.0;
 uniform sampler2D wear_tex : source_color, filter_nearest, repeat_enable;
+// Earth patches on upright faces (PixelSurface.wall_blend): the wear image through broad
+// noise, dithered at the edges, and a tone drift over the rest - a cliff's repeat broken up.
+uniform float wall_blend = 0.0;
 // Grime streaks on upright faces (PixelSurface.grime).
 uniform float grime = 0.0;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
@@ -397,6 +400,27 @@ void fragment() {
 			}
 		}
 		col = image_soft(pix_tex, st) * tint;
+		if (wall && wall_blend > 0.0) {
+			// (two scales of noise along the face: patches ~1.5 m with smaller bites out of
+			// their edges; the threshold wanders per texel so the edge is ragged)
+			float m = vnoise(mc / 1.4) * 0.6 + vnoise(mc / 0.5 + 23.0) * 0.3 + vnoise(mc / 0.17 + 41.0) * 0.1;
+			float thr = 0.66 - wall_blend * 0.22 + 0.05 * (hash(tx + 3.1) - 0.5);
+			// (earth where over the threshold; a band just under it half earth, a 2 x 2 dither -
+			// the pixel-art blend)
+			float bd = 0.035;
+			bool earth = m > thr || (m > thr - bd && bayer(tx) > 0.5);
+			if (earth) {
+				vec2 ts = vec2(textureSize(wear_tex, 0));
+				vec2 wob = (vec2(vnoise(tx * 0.09 + 7.0), vnoise(tx * 0.09 + 51.7)) - 0.5) * ts * 0.6;
+				vec2 cell = floor((tx + wob) / ts);
+				vec2 et = tx + floor(vec2(hash(cell + 2.37), hash(cell + 8.11)) * ts);
+				col = image_soft(wear_tex, et) * mix(vec3(1.0), tint, 0.5);
+			} else {
+				// (the stone over a broad drift: lighter and darker stretches a few metres long)
+				float dv = vnoise(mc / 2.6 + 5.0) * 0.7 + vnoise(mc / 0.9 + 19.0) * 0.3;
+				col *= 1.0 + wall_blend * 0.14 * (dv > 0.6 ? 1.0 : (dv < 0.4 ? -1.0 : 0.0));
+			}
+		}
 		if (tone_drift > 0.0) {
 			// (patches ~4 m across, three tones: lighter, as is, darker)
 			float dv = vnoise(tx * texel / 4.0) * 0.7 + vnoise(tx * texel / 1.6 + 13.0) * 0.3;

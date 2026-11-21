@@ -79,6 +79,13 @@ var converted: Texture2D
 	set(v):
 		grime = v
 		emit_changed()
+## Earth blend on upright faces (0 none .. 1 most): broad patches where the face gives way
+## to the room's wear image (LevelData.pixel_wear_image - bare earth), dithered at their edges,
+## and a drifting tone over the rest - breaks up a masonry or rock image's repeat on cliffs.
+@export_range(0.0, 1.0, 0.05) var wall_blend := 0.0:
+	set(v):
+		wall_blend = v
+		emit_changed()
 ## Tile terrain: the brush is a tactics-map ground on a grid (TileTerrain: heights and kinds
 ## per tile, a look per kind, water below a level); its polygons are made from it.
 @export var terrain: TileTerrain:

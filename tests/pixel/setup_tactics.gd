@@ -82,6 +82,7 @@ func _terrain() -> void:
 	grass.moss = 0.35
 	grass.cap_wear = 0.45
 	grass.grime = 0.7
+	grass.wall_blend = 0.6  # (earth patches over the masonry: its repeat broken up)
 	looks[G] = grass
 	var water := PixelSurface.new()
 	water.color = Color(0.2, 0.38, 0.78)
