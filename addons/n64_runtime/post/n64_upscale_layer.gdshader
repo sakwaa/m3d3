@@ -329,6 +329,34 @@ void fragment() {
 				outlined = cover > 0.5;
 			}
 		}
+		if (screen_lines && here.y == 57.0) {
+			// Foam: decided here too - a water pixel within an art pixel of something standing in
+			// the water (another surface at about the water's depth: a bank, a wall's foot, a
+			// post; not what's far in front - a deck overhead - or behind), the edge placed by
+			// coverage; white at the water's own brightness (the stage's foam)
+			float w = block;
+			int r = int(ceil(w)) + 1;
+			float dmin = 1e9;
+			for (int y = -r; y <= r; y++) {
+				for (int x = -r; x <= r; x++) {
+					ivec2 sq = clampi(sp + ivec2(x, y));
+					vec4 si = texelFetch(info_tex, sq, 0);
+					if (si.y < 0.0 || si.y == 57.0 || si.y == 58.0 || abs(si.z - here.z) > here.z * 0.006) {
+						continue;
+					}
+					float cd = length(vec2(sq) + 0.5 - pos);
+					dmin = min(dmin, max(cd - 0.5 + (1.0 - si.x), 0.0));
+				}
+			}
+			float cover = clamp((w - dmin) * factor + 0.5, 0.0, 1.0);
+			if (cover > 0.0) {
+				vec3 lin = dec(col);
+				float lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+				vec3 foam = dec(vec3(0.92, 0.97, 1.0) * clamp(lum * 3.0, 0.6, 1.0));
+				col = enc(mix(lin, foam, 0.95 * cover));
+			}
+			outlined = true;  // (the foam is the water's line)
+		}
 		if (screen_lines && here.y >= 0.0 && !outlined) {
 			// (the line this surface's blocks round here carry: lit / dark corner, foam - the
 			// outline is drawn above)
@@ -342,7 +370,7 @@ void fragment() {
 					}
 				}
 			}
-			if (lc >= 1.0 && lc < 5.0) {
+			if (lc >= 2.0 && lc < 4.0) {
 				// (how far this window pixel's point is from the edge, in render pixels: the
 				// nearest render pixel of another surface - or this one stepped well behind / in
 				// front - with the edge placed inside it by coverage: this surface reaches
