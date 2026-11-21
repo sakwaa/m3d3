@@ -14,7 +14,7 @@ background_mode = 2
 script = ExtResource("1_wa5sw")
 zone_id = &"tactics"
 display_name = "Tactics"
-pixel_view_height = 10.0
+pixel_view_height = 15.625
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")

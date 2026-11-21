@@ -16,7 +16,7 @@ const TILE := 1.2
 const STEP := 0.6
 const W := 16
 const D := 14
-const VIEW := 10.0
+const VIEW := 15.625
 
 const G := TileTerrain.Kind.GRASS
 const P := TileTerrain.Kind.PATH
@@ -503,7 +503,7 @@ func _write_scene() -> void:
 		elif l.begins_with("zone_id"):
 			l = "zone_id = &\"tactics\""
 		elif l.begins_with("display_name"):
-			l = "display_name = \"Tactics\"\npixel_view_height = %.1f" % VIEW
+			l = "display_name = \"Tactics\"\npixel_view_height = %s" % VIEW
 		out.append(l)
 	var spawn := at(9.9, 4.5)
 	var text := "\n".join(out).replace("transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)",
