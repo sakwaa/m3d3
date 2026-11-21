@@ -20,6 +20,17 @@ func _ready() -> void:
 		for kv in OS.get_environment("PROJECT_SET").split(";", false):
 			var two := kv.split("=")
 			ProjectSettings.set_setting(two[0], str_to_var(two[1]))
+	# PX_RESOLVE=n: render pixels per pixel-art pixel this run (1: rendered at the pixel size - no
+	# coverage-majority resolve); MSAA=0/2/4: the viewport's MSAA this run.
+	var rs0 := get_node_or_null(^"/root/RenderScale")
+	if OS.get_environment("PX_RESOLVE") != "" and rs0:
+		var vo0 = rs0.call(&"video_out")
+		if vo0 and vo0.get(&"pixel_art"):
+			vo0.pixel_art.resolve = int(OS.get_environment("PX_RESOLVE"))
+	if OS.get_environment("MSAA") != "":
+		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
+	if rs0 and (OS.get_environment("PX_RESOLVE") != "" or OS.get_environment("MSAA") != ""):
+		rs0.call(&"_apply")
 	if OS.get_environment("LINES") != "":
 		# LINES=n: the render's lines for this run (with RAW=1, the window's height: no pixels).
 		ProjectSettings.set_setting("n64/render/target_lines", int(OS.get_environment("LINES")))
