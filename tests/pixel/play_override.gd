@@ -54,4 +54,14 @@ func _ready() -> void:
 	if OS.get_environment("PLAYER_SCALE") != "" and ZoneManager.player and ZoneManager.player.get(&"body"):
 		# PLAYER_SCALE=0.5: the player's model drawn at that size (looks only)
 		(ZoneManager.player.get(&"_model") as Node3D).scale *= float(OS.get_environment("PLAYER_SCALE"))
+	if OS.get_environment("DUMMIES") != "":
+		# DUMMIES="x,z;x,z": combat dummies standing there (targets for ItemTargeting)
+		var space := get_viewport().world_3d.direct_space_state
+		for kv in OS.get_environment("DUMMIES").split(";", false):
+			var xz := kv.split(",")
+			var at := Vector3(float(xz[0]), 20.0, float(xz[1]))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 40.0))
+			var d := CombatDummy.new()
+			zone.add_child(d)
+			d.global_position = hit.position if not hit.is_empty() else Vector3(at.x, 0.0, at.z)
 	queue_free()

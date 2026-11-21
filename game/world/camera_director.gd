@@ -525,9 +525,11 @@ func _pixel_camera(delta: float) -> void:
 	if Input.is_action_just_pressed(&"camera_right"):
 		_px_step += 1
 	# (the two rotate keys: yaw grows counter-clockwise seen from above)
-	if InputMap.has_action(&"camera_rotate_cw") and Input.is_action_just_pressed(&"camera_rotate_cw"):
+	var it = player.get(&"item_targeting")
+	var picking: bool = it != null and bool(it.get(&"active"))  # (item targeting: the d-pad picks targets then)
+	if not picking and InputMap.has_action(&"camera_rotate_cw") and Input.is_action_just_pressed(&"camera_rotate_cw"):
 		_px_step -= 1
-	if InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
+	if not picking and InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
 		_px_step += 1
 	var want := start + TAU * _px_step / steps
 	_px_yaw = lerp_angle(_px_yaw, want, 1.0 - exp(-delta * 4.0 / maxf(turn, 0.01)))

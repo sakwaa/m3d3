@@ -67,6 +67,9 @@ const RESPAWN_TIME := 2.5
 
 var _yaw: Node3D
 var _pitch: Node3D
+## Item targeting (hold the item button: time slows, a dome, arrows over targets; let go to use
+## the item on the one picked).
+var item_targeting: ItemTargeting
 ## Picks the shot (free orbit, CameraZones) for the real camera.
 var director: CameraDirector
 
@@ -166,6 +169,9 @@ func _ready() -> void:
 	marks.letterboxed = func() -> bool: return director.z_targeting()
 	hud.add_child(marks)
 	hud.add_child(AimReticle.new(self))
+	item_targeting = ItemTargeting.new(self)
+	add_child(item_targeting)
+	hud.add_child(item_targeting.marks())
 	RenderScale.video_hud(hud)
 
 	_outline.call_deferred()
@@ -493,6 +499,14 @@ static func _ensure_input_actions() -> void:
 		trig.axis = JOY_AXIS_TRIGGER_RIGHT
 		trig.axis_value = 1.0
 		InputMap.action_add_event(&"aim", trig)
+	# Item targeting (ItemTargeting): hold to slow time and pick a target for the item, let go
+	# to use it - R, the left trigger.
+	if not InputMap.has_action(&"item_target"):
+		_add_action(&"item_target", [KEY_R], [])
+		var lt := InputEventJoypadMotion.new()
+		lt.axis = JOY_AXIS_TRIGGER_LEFT
+		lt.axis_value = 1.0
+		InputMap.action_add_event(&"item_target", lt)
 	# Pixel-art camera: a snap step round the player - clockwise / counter-clockwise as seen
 	# from above (C / Z, the d-pad's right / left).
 	_add_action(&"camera_rotate_cw", [KEY_C], [JOY_BUTTON_DPAD_RIGHT])
@@ -602,6 +616,14 @@ func drive(delta: float) -> void:
 	dir = dir.normalized() * minf(input.length(), 1.0)
 	if Input.is_action_pressed(&"walk"):
 		dir *= 0.5
+	if item_targeting and item_targeting.active:
+		# (picking a target: the stick moves the selection, the player stands; no other buttons)
+		intent.move = Vector3.ZERO
+		intent.stick = Vector2.ZERO
+		intent.hold(&"guard", false)
+		intent.hold(&"aim", false)
+		intent.hold(&"grab", false)
+		return
 	intent.move = dir
 	intent.stick = Vector2(input.x, -input.y).limit_length(1.0)
 	intent.view_right = Vector3(basis.x.x, 0.0, basis.x.z).normalized()

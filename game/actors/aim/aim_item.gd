@@ -22,6 +22,9 @@ extends Resource
 @export var knockback := 2.0
 ## How far the reticle ray looks for what's being aimed at (m).
 @export var reach := 80.0
+## Item targeting (ItemTargeting, the fixed pixel camera): the dome's radius - targets inside
+## it can be picked (metres, at the player's built size).
+@export var target_range := 9.0
 
 
 ## The projectile for one shot (an Arrow by default).
