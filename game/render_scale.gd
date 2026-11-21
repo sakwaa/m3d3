@@ -344,7 +344,7 @@ static func warp_overscan() -> float:
 	if float(ProjectSettings.get_setting("n64/pixel_art/warp_fov", 0.0)) <= 0.0 \
 			or not bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)):
 		return 1.0
-	return 1.0 + 2.0 * float(ProjectSettings.get_setting("n64/pixel_art/warp_margin", 0.12))
+	return 1.0 + 2.0 * float(ProjectSettings.get_setting("n64/pixel_art/warp_margin", 0.16))
 
 
 func _apply() -> void:
