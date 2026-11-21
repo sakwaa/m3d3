@@ -290,10 +290,36 @@ func build() -> void:
 				m.set_shader_parameter(&"water_line", _water[0][1])
 				m.set_shader_parameter(&"water_rects", rects)
 				m.set_shader_parameter(&"water_rect_count", mini(_water_rects.size(), 4))
+	if data.pixel_n64_filter:
+		_n64_filter()
 	_publish()
 	print("PixelRoom '%s': %d brushes, %d triangles, %d grass tufts, light %dx%d %s, built in %d ms" % [root.name, shapes.size(),
 		_all.size() / 3, _grass_count, (light.height as Image).get_width(), (light.height as Image).get_height(),
 		"stored" if stored.get("key", -1) == key else "baked", Time.get_ticks_msec() - t0])
+
+
+## N64 filtering (LevelData.pixel_n64_filter): every surface material samples per screen
+## pixel (3-point bilinear, mip blending), its images swapped for copies with mipmaps.
+func _n64_filter() -> void:
+	var mipped := {}
+	for m in _materials:
+		if not (m.shader == SHADER or _variants.values().has(m.shader)):
+			continue
+		m.set_shader_parameter(&"n64_filter", true)
+		for u in m.shader.get_shader_uniform_list():
+			var t = m.get_shader_parameter(u.name)
+			if t is Texture2D and not (t is ImageTexture and (t as ImageTexture).get_image().has_mipmaps()):
+				var key: int = (t as Texture2D).get_rid().get_id()
+				if not mipped.has(key):
+					var img := (t as Texture2D).get_image()
+					if img == null:
+						continue
+					img = img.duplicate()
+					if img.is_compressed():
+						img.decompress()
+					img.generate_mipmaps()
+					mipped[key] = ImageTexture.create_from_image(img)
+				m.set_shader_parameter(u.name, mipped[key])
 
 
 ## Whether a look is organic ground (grass, moss, earth, mud, gravel, sand): its image's

@@ -136,6 +136,12 @@ func _ready() -> void:
 		vo.set(&"pixel_art_debug_codes", true)  # (CODES=1: each block's winning surface)
 	if vo and OS.get_environment("RAW") != "":
 		vo.set(&"pixel_art", null)
+	if OS.get_environment("RAW") != "" or OS.get_environment("LINES") != "":
+		# (the render scale again: RenderScale worked it out at start-up, before LINES and
+		# with the pixel stage's resolve)
+		var rs := get_node_or_null(^"/root/RenderScale")
+		if rs:
+			rs.call(&"_apply")
 	if OS.get_environment("DIORAMA") != "":
 		# DIORAMA=1: the level as a floating diorama - dark backdrop (no sky, fog or far
 		# ground), a soft vignette over the picture.
@@ -346,6 +352,8 @@ func _ready() -> void:
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+		if OS.get_environment("SCALE_INFO") != "":
+			print("SCALE window ", get_window().size, " scale ", get_viewport().scaling_3d_scale, " px m ", RenderingServer.global_shader_parameter_get(&"n64_pixel_metres"))
 		if out != "":
 			get_viewport().get_texture().get_image().save_png(out.path_join("px_%d.png" % k))
 			# FRAMES=n: n more frames in a row after it (px_<k>_f<i>.png), for flicker checks;

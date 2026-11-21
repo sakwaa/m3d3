@@ -280,6 +280,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## Textures softened: each pixel blended a little with its neighbours on the same surface
 ## (outlines and object edges stay crisp; 0 off .. 1 strong).
 @export_range(0.0, 1.0, 0.05) var pixel_soften := 0.0
+## N64 texture filtering for full-resolution views of the room (pixel stage off): textures
+## sampled per screen pixel with the RDP's 3-point bilinear and mip blending (trilinear),
+## instead of whole texels at game-pixel centres.
+@export var pixel_n64_filter := false
 ## Towards the sun (the room's fixed light; ~55 degrees up keeps shadows short).
 @export var pixel_sun := Vector3(-0.5, 0.95, 0.42)
 ## Shadow blur (metres) and how much partly covered counts as shadow (1 none .. 2 a lot).

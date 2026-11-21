@@ -36,7 +36,7 @@ uniform vec3 canopy_center = vec3(0.0);
 uniform float canopy_blend = 0.7;
 // The face's image (a converted N64 texture, one texel per pattern texel) x tint, instead of
 // base + pattern.
-uniform sampler2D pix_tex : source_color, filter_nearest, repeat_enable;
+uniform sampler2D pix_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform bool use_tex = false;
 // Anti-tiling for organic images (grass, earth, gravel - PixelRoom sets it): each tile-sized
 // cell of the texel grid takes the image at its own offset (and maybe mirrored), the cells'
@@ -49,7 +49,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 // at texel scale (hard pixel edges, a short dithered fringe).
 uniform float moss = 0.0;
 uniform vec3 moss_color : source_color = vec3(0.30, 0.45, 0.16);
-uniform sampler2D moss_tex : source_color, filter_nearest, repeat_enable;
+uniform sampler2D moss_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform bool use_moss_tex = false;
 uniform float moss_height = 1.2;
 uniform float moss_fringe = 0.0;
@@ -62,12 +62,12 @@ uniform float edge_light = 0.18;
 uniform float cap = 0.0;
 uniform float cap_depth = 0.3;
 uniform float cap_slope = 0.55;
-uniform sampler2D cap_tex : source_color, filter_nearest, repeat_enable;
+uniform sampler2D cap_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec3 cap_color : source_color = vec3(0.36, 0.52, 0.2);
 uniform bool use_cap_tex = false;
 // Worn patches on the grass top (PixelSurface.cap_wear), the bare earth showing through.
 uniform float cap_wear = 0.0;
-uniform sampler2D wear_tex : source_color, filter_nearest, repeat_enable;
+uniform sampler2D wear_tex : source_color, filter_nearest_mipmap, repeat_enable;
 // Earth patches on upright faces (PixelSurface.wall_blend): the wear image through broad
 // noise, dithered at the edges, and a tone drift over the rest - a cliff's repeat broken up.
 uniform float wall_blend = 0.0;
@@ -126,10 +126,10 @@ uniform bool vertex_frame = false;
 // (RGBA: layers 0-3), each layer's pixel image and colour, and its mode (-1 off; 0 over in its
 // colour, 1 multiplied in its colour, 2 over as its image, 3 multiplied as its image).
 uniform sampler2D paint_map : filter_nearest, repeat_disable;
-uniform sampler2D paint_tex0 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D paint_tex1 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D paint_tex2 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D paint_tex3 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D paint_tex0 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D paint_tex1 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D paint_tex2 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D paint_tex3 : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec3 paint_col0 : source_color = vec3(1.0);
 uniform vec3 paint_col1 : source_color = vec3(1.0);
 uniform vec3 paint_col2 : source_color = vec3(1.0);
@@ -143,10 +143,10 @@ uniform sampler2D face_mask0 : filter_nearest, repeat_disable;
 uniform sampler2D face_mask1 : filter_nearest, repeat_disable;
 uniform sampler2D face_mask2 : filter_nearest, repeat_disable;
 uniform sampler2D face_mask3 : filter_nearest, repeat_disable;
-uniform sampler2D face_tex0 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D face_tex1 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D face_tex2 : source_color, filter_nearest, repeat_enable;
-uniform sampler2D face_tex3 : source_color, filter_nearest, repeat_enable;
+uniform sampler2D face_tex0 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D face_tex1 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D face_tex2 : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D face_tex3 : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec3 face_col0 : source_color = vec3(1.0);
 uniform vec3 face_col1 : source_color = vec3(1.0);
 uniform vec3 face_col2 : source_color = vec3(1.0);
@@ -247,16 +247,72 @@ float pattern_steps(vec2 t) {
 // pulled towards a mid tone - mortar lines and cracks lifted out of black, lights kept.
 uniform float tex_contrast = 1.0;
 
-vec3 image_at(sampler2D img, vec2 t) {
+// N64 filtering (PixelRoom sets it for LevelData.pixel_n64_filter): images sampled per screen
+// pixel - the RDP's 3-point bilinear, its mip level and blending (n64_sampling) - from the
+// texel position's fraction and footprint (fr: xy the fraction in the texel, z the RDP level
+// from the texel steps per pixel).
+uniform bool n64_filter = false;
+
+// The RDP's level (tclod) from the texel steps per screen pixel: the largest step's octave,
+// blended linearly within it.
+float rdp_lod(vec2 t_dx, vec2 t_dy) {
+	float rho = max(max(abs(t_dx.x), abs(t_dx.y)), max(abs(t_dy.x), abs(t_dy.y)));
+	if (rho <= 1.0) {
+		return 0.0;
+	}
+	float level = floor(log2(rho));
+	return level + rho / exp2(level) - 1.0;
+}
+
+// (n64_sampling's 3-point and brilinear blend, copied: its include brings globals this
+// shader declares itself)
+vec3 rdp_level(sampler2D t, vec2 uv, int level) {
+	vec2 size = max(vec2(textureSize(t, 0) >> ivec2(level)), vec2(1.0));
+	float l = float(level);
+	vec2 p = uv * size - 0.5;
+	vec2 f = fract(p);
+	vec2 i = floor(p);
+	vec3 a = textureLod(t, (i + vec2(0.5)) / size, l).rgb;
+	vec3 b = textureLod(t, (i + vec2(1.5, 0.5)) / size, l).rgb;
+	vec3 c = textureLod(t, (i + vec2(0.5, 1.5)) / size, l).rgb;
+	vec3 d = textureLod(t, (i + vec2(1.5)) / size, l).rgb;
+	if (f.x + f.y <= 1.0) {
+		return a + f.x * (b - a) + f.y * (c - a);
+	}
+	return d + (1.0 - f.x) * (c - d) + (1.0 - f.y) * (b - d);
+}
+
+vec3 rdp_sample(sampler2D t, vec2 uv, float lod) {
+	int l0 = int(floor(lod));
+	float blend = clamp((lod - float(l0) - 0.5) / 0.3 + 0.5, 0.0, 1.0);
+	if (blend <= 0.0) {
+		return rdp_level(t, uv, l0);
+	}
+	if (blend >= 1.0) {
+		return rdp_level(t, uv, l0 + 1);
+	}
+	return mix(rdp_level(t, uv, l0), rdp_level(t, uv, l0 + 1), blend);
+}
+
+vec3 image_at_f(sampler2D img, vec2 t, vec3 fr) {
 	ivec2 sz = textureSize(img, 0);
+	if (n64_filter) {
+		vec2 uv = vec2((t.x + fr.x) / float(sz.x), -(t.y + fr.y) / float(sz.y));
+		float top = floor(log2(float(max(sz.x, sz.y))));
+		return rdp_sample(img, uv, min(fr.z, top));
+	}
 	ivec2 q = ivec2(int(mod(t.x, float(sz.x))), int(mod(-t.y - 1.0, float(sz.y))));
 	return texelFetch(img, q, 0).rgb;
 }
 
+vec3 image_at(sampler2D img, vec2 t) {
+	return image_at_f(img, t, vec3(0.5, 0.5, 0.0));
+}
+
 // The surface's own image at a texel, softened by tex_contrast (grass caps, moss, wear keep
 // their full shading: the grass went one flat colour).
-vec3 image_soft(sampler2D img, vec2 t) {
-	vec3 c = image_at(img, t);
+vec3 image_soft_f(sampler2D img, vec2 t, vec3 fr) {
+	vec3 c = image_at_f(img, t, fr);
 	if (tex_contrast != 1.0) {
 		float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 		float pivot = 0.32;
@@ -268,6 +324,10 @@ vec3 image_soft(sampler2D img, vec2 t) {
 		c *= l2 / l;
 	}
 	return c;
+}
+
+vec3 image_soft(sampler2D img, vec2 t) {
+	return image_soft_f(img, t, vec3(0.5, 0.5, 0.0));
 }
 
 #if defined(PX_PAINT) || defined(PX_FACEPAINT)
@@ -322,12 +382,16 @@ float hard_shadow(vec3 p0, vec3 sd, float jit) {
 	return 1.0;
 }
 
+// (in fragment(): images read with this pixel's own fraction and level - tfr, below)
+#define image_at(a, b) image_at_f(a, b, tfr)
+#define image_soft(a, b) image_soft_f(a, b, tfr)
+
 void fragment() {
 	// This pixel-art pixel's centre on this triangle's plane (exact for the orthographic camera).
 	// (the water's reflection camera - mirrored, its up axis pointing down - renders one pixel
 	// per game pixel: blocks of `resolve` there paired its pixels two by two, the pairing
 	// flipped each time it moved an odd pixel, and the reflected leaf clusters shimmered)
-	float rsv = INV_VIEW_MATRIX[1].y < 0.0 ? 1.0 : resolve;
+	float rsv = INV_VIEW_MATRIX[1].y < 0.0 || n64_filter ? 1.0 : resolve;
 	vec2 blk = floor(FRAGCOORD.xy / rsv);
 	vec2 d = (blk + 0.5) * rsv - FRAGCOORD.xy;
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
@@ -365,6 +429,12 @@ void fragment() {
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
 	vec2 tx = floor(uv / texel + 0.013);
 	vec2 mc = (tx + 0.5) * texel;
+	// (N64 filtering: where in its texel this pixel falls, and the RDP level for its footprint)
+	vec3 tfr = vec3(0.5, 0.5, 0.0);
+	if (n64_filter) {
+		vec2 tc = uv / texel + 0.013;
+		tfr = vec3(tc - tx, rdp_lod(dFdx(tc), dFdy(tc)));
+	}
 
 #ifdef PX_PATTERN
 	float s = pattern_steps(tx);
@@ -389,6 +459,7 @@ void fragment() {
 #endif
 	if (use_tex) {
 		vec2 st = tx;
+		vec3 sfr = tfr;
 		if (anti_tile > 0.0) {
 			vec2 ts = vec2(textureSize(pix_tex, 0));
 			// (ragged cell borders: the lookup point pushed by clumpy noise before it's binned)
@@ -397,9 +468,12 @@ void fragment() {
 			st = tx + floor(vec2(hash(cell + 0.37), hash(cell + 5.11)) * ts);
 			if (hash(cell + 9.3) < 0.5) {
 				st.x = -st.x;  // (mirrored)
+				// (filtered: the fraction runs the other way - one texel over, its complement)
+				st.x -= n64_filter ? 1.0 : 0.0;
+				sfr.x = 1.0 - sfr.x;
 			}
 		}
-		col = image_soft(pix_tex, st) * tint;
+		col = image_soft_f(pix_tex, st, sfr) * tint;
 		if (wall && wall_blend > 0.0) {
 			// (two scales of noise along the face: patches ~1.5 m with smaller bites out of
 			// their edges; the threshold wanders per texel so the edge is ragged)
