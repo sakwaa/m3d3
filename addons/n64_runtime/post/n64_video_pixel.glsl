@@ -983,15 +983,19 @@ ivec2 warp_block(ivec2 b) {
 	ivec2 bs = bsize();
 	uint key = imageLoad(pwarp, b).x;
 	if (key == WARP_EMPTY) {
-		// (an empty spot: something beyond it shrank inward with distance and left it - the
-		// backdrop past the level's far edge, more of the far ground past a near ledge. Along
-		// the line out from the centre, the first block whose place on screen reaches back
-		// here is what shows)
+		// (an empty spot. Either something beyond it shrank inward with distance and left it
+		// - the backdrop past the level's far edge, more far ground past a ledge: along the
+		// line out from the centre, the block whose place on screen lands exactly here (its
+		// place crossing this spot from the inside) is what shows. Or something near the
+		// camera grew outward and uncovered it - what was behind it was never seen: the
+		// nearest placed block on the centre side of the gap stretches across, never the
+		// thing that moved away)
 		vec2 o = (vec2(b) + 0.5) / vec2(bs) * 2.0 - 1.0;
 		float ol = max(length(o), 1e-4);
 		float stp = 2.0 / (float(bs.y) * ol);
 		ivec2 outer = b;
 		bool off_edge = false;
+		float prev_m = -1.0;
 		for (float t = 1.0; t < 2.5; t += stp) {
 			ivec2 q = ivec2(floor(((o * t) * 0.5 + 0.5) * vec2(bs)));
 			if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bs))) {
@@ -1000,9 +1004,35 @@ ivec2 warp_block(ivec2 b) {
 			}
 			outer = q;
 			float raw = binfo_at(q).z;
-			float k = raw <= 0.0 ? 1.0 : WARP.x / max(WARP.x + min(dist(raw), WARP.z), 0.05);
-			if (k * t >= 1.0) {
-				return q;
+			bool sky = raw <= 0.0;
+			float m = (sky ? 1.0 : WARP.x / max(WARP.x + min(dist(raw), WARP.z), 0.05)) * t;
+			if (m >= 1.0) {
+				if (prev_m >= 0.0 && prev_m < 1.0) {
+					return q;  // (crossed onto this spot from the inside)
+				}
+				if (prev_m < 0.0 && sky) {
+					return q;  // (the backdrop stays in place)
+				}
+				if (prev_m < 0.0) {
+					break;  // (a near thing grew over here: uncovered, not shrunk - below)
+				}
+			}
+			prev_m = m;
+		}
+		if (off_edge && prev_m >= 0.0) {
+			return outer;  // (the level goes on past the rendered margin: a short stretch)
+		}
+		// (uncovered: the nearest placed block towards the centre)
+		vec2 dir = -normalize(o * vec2(bs) + 1e-4);  // (towards the centre, in blocks)
+		for (int i = 1; i < 48; i++) {
+			ivec2 qo = ivec2(floor(vec2(b) + 0.5 + dir * float(i)));
+			if (any(lessThan(qo, ivec2(0))) || any(greaterThanEqual(qo, bs))) {
+				break;
+			}
+			uint kn = imageLoad(pwarp, qo).x;
+			if (kn != WARP_EMPTY) {
+				int idx = int(kn & 0x7FFFFu);
+				return ivec2(idx % bs.x, idx / bs.x);
 			}
 		}
 		uint best = 0u;
@@ -1023,9 +1053,7 @@ ivec2 warp_block(ivec2 b) {
 			}
 		}
 		if (!found) {
-			// (the level goes on past the rendered margin: its outermost block along the line
-			// - a short stretch at the screen's edge, never a stale copy of what's inside)
-			return off_edge ? outer : b;
+			return b;
 		}
 		key = best;
 	}
