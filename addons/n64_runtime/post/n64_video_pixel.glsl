@@ -44,6 +44,9 @@ layout(push_constant, std430) uniform Params {
 	vec4 proj;     // |P00|, |P11|, P22, P32
 	vec4 temporal; // xy: where this frame's blocks were last frame (block offset), z: camera moved along the view (m), w: 1 history valid / 0 reset
 	vec4 temporal2; // x: frames a change must hold (0 off), y: depth tolerance (m), z: debug, w: 1 normal buffer bound
+	vec4 m0;        // this frame's view space -> last frame's (3 x 4 rows): each block reprojected
+	vec4 m1;
+	vec4 m2;
 } p;
 
 // (px.v layout - PixelArt.ubo())
@@ -817,13 +820,6 @@ void shade_block(ivec2 xy) {
 	// The hour's light as a palette shift: its hue, its darkness eased up to night_floor.
 	vec3 hue = TIME_TINT / max(max(TIME_TINT.r, max(TIME_TINT.g, TIME_TINT.b)), 1e-3);
 	c *= mix(vec3(1.0), hue, 0.6) * mix(NIGHT_FLOOR, 1.0, tl);
-	if (VIGNETTE > 0.0) {
-		// (in steps of a few tones over a stable ordered dither: pixel art, not a smooth fade)
-		vec2 uvv = (vec2(xy) + 0.5) / vec2(bsize()) - 0.5;
-		float vg = smoothstep(0.32, 0.78, length(uvv * vec2(1.15, 1.0)));
-		float stepped = floor(vg * 4.0 + (magic(xy) - 0.5)) / 4.0;
-		c *= 1.0 - VIGNETTE * clamp(stepped, 0.0, 1.0);
-	}
 	if (p.temporal2.z > 2.5) {
 		// (debug: which surface won each block - red its tag, green its depth, blue edge type)
 		c = vec3(code < 0.0 ? 0.0 : (code + 1.0) / 40.0, fract(d / 8.0), edge_at(xy) / 4.0);
@@ -837,7 +833,7 @@ void shade_block(ivec2 xy) {
 }
 
 // Stage 2: temporal stabiliser. A block that shows the same surface at the same depth as
-// where it was last frame (the camera moves in whole blocks: an exact lookup) hasn't moved;
+// where it was last frame (its point reprojected through last frame's camera) hasn't moved;
 // a colour change there must hold for `hold` frames before it shows (flicker - a pixel
 // toggling across a threshold - never does). A different surface or depth = real movement:
 // shown at once.
@@ -846,12 +842,18 @@ void stabilise(ivec2 xy) {
 	vec4 here = imageLoad(binfo, xy);
 	float d = dist(here.z);
 	float held = 0.0;
-	ivec2 pq = xy + ivec2(round(p.temporal.xy));
+	// (where this block's surface point was last frame: its view position through last
+	// frame's camera - per block, so under perspective each depth finds its own place)
+	vec4 v = vec4(vpos(xy), 1.0);
+	vec3 pv = vec3(dot(p.m0, v), dot(p.m1, v), dot(p.m2, v));
+	vec2 ndc = p.ortho > 0.5 ? vec2(pv.x * p.proj.x, -pv.y * p.proj.y)
+		: vec2(pv.x * p.proj.x, -pv.y * p.proj.y) / max(-pv.z, 1e-3);
+	ivec2 pq = ivec2(round((ndc * 0.5 + 0.5) * vec2(bsize()) - 0.5));
 	bool inside = all(greaterThanEqual(pq, ivec2(0))) && all(lessThan(pq, bsize()));
 	if (p.temporal.w > 0.5 && p.temporal2.x > 0.0 && inside && here.y >= 0.0) {
 		vec4 ph = imageLoad(hist_col_in, pq);
 		vec4 pi = imageLoad(hist_info_in, pq);
-		bool same = pi.x == here.y && abs((pi.y - p.temporal.z) - d) < p.temporal2.y;
+		bool same = pi.x == here.y && abs(pi.y - (-pv.z)) < p.temporal2.y;
 		if (same) {
 			if (distance(ph.rgb, c) > 0.004) {
 				held = ph.a + 1.0;
@@ -896,6 +898,15 @@ vec3 finish_block(ivec2 b) {
 			}
 		}
 		c = mix(c, acc / n, SOFTEN);
+	}
+	if (VIGNETTE > 0.0) {
+		// (in steps of a few tones over a stable ordered dither: pixel art, not a smooth fade;
+		// after the stabiliser - fixed to the screen, it would read as the world's colours
+		// changing as the camera steps, and lag)
+		vec2 uvv = (vec2(b) + 0.5) / vec2(bs) - 0.5;
+		float vg = smoothstep(0.32, 0.78, length(uvv * vec2(1.15, 1.0)));
+		float stepped = floor(vg * 4.0 + (magic(b) - 0.5)) / 4.0;
+		c *= 1.0 - VIGNETTE * clamp(stepped, 0.0, 1.0);
 	}
 	if (BLOOM > 0.0) {
 		vec3 glow = vec3(0.0);

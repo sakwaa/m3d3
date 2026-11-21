@@ -760,6 +760,10 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var cam_x := render_data.get_render_scene_data().get_cam_transform()
 	var blk := (2.0 / absf(pr.y.y)) / float(bs.y)  # (metres per block: ortho height / blocks)
 	var tmp := Vector4(0, 0, 0, 0)
+	# (this frame's view space -> last frame's: the stabiliser reprojects each block)
+	var rel := _px_prev_cam.affine_inverse() * cam_x if _px_prev_ok else Transform3D.IDENTITY
+	if _px_prev_ok and cam_x.basis.is_equal_approx(_px_prev_cam.basis) and ortho < 0.5:
+		tmp = Vector4(0, 0, 0, 1.0 if rel.origin.length() < 2.0 else 0.0)
 	if _px_prev_ok and ortho > 0.5 and cam_x.basis.is_equal_approx(_px_prev_cam.basis):
 		var dv := cam_x.origin - _px_prev_cam.origin
 		var sx := dv.dot(cam_x.basis.x) / blk
@@ -773,7 +777,10 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var bgroups := Vector3i(ceili(bs.x / 8.0), ceili(bs.y / 8.0), 1)
 	for stage in 5:
 		var params := PackedFloat32Array([size.x, size.y, float(stage), ortho, absf(pr.x.x), absf(pr.y.y), pr.z.z, pr.w.z,
-			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0]).to_byte_array()
+			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0,
+			rel.basis.x.x, rel.basis.y.x, rel.basis.z.x, rel.origin.x,
+			rel.basis.x.y, rel.basis.y.y, rel.basis.z.y, rel.origin.y,
+			rel.basis.x.z, rel.basis.y.z, rel.basis.z.z, rel.origin.z]).to_byte_array()
 		var g := groups if stage == 4 else bgroups
 		var list := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(list, _pixel_pipe)

@@ -567,14 +567,36 @@ func _pixel_camera(delta: float) -> void:
 	var y := target.dot(b.y)
 	var xs := roundf(x / px) * px
 	var ys := roundf(y / px) * px
-	view.projection = Camera3D.PROJECTION_ORTHOGONAL
-	view.size = height
-	view.near = -back
 	# (depth too: the camera's distance along the view on the same grid - else every pixel's
 	# depth shifts by a fraction as it moves, and depth-driven tones / edges / fog flicker)
 	var z := target.dot(b.z)
 	var zs := roundf(z / px) * px
-	view.global_transform = Transform3D(b, target + b.x * (xs - x) + b.y * (ys - y) + b.z * (zs - z))
+	var snapped := target + b.x * (xs - x) + b.y * (ys - y) + b.z * (zs - z)
+	# n64/pixel_art/fov > 0: a narrow perspective (Tunic-like depth) instead of orthographic -
+	# the camera that far back that view_height metres fill the view at the player (its
+	# focal depth, where the pixel grid is exact). Each surface elsewhere samples as if the
+	# camera were snapped at its own depth (n64_pixel_snap: pixel_surface), so its pattern
+	# steps whole pixels at its own parallax speed instead of crawling.
+	var fov := float(ProjectSettings.get_setting("n64/pixel_art/fov", 0.0))
+	var focal := 0.0
+	if fov > 0.0:
+		focal = height * 0.5 / tan(deg_to_rad(fov) * 0.5)
+		view.projection = Camera3D.PROJECTION_PERSPECTIVE
+		view.fov = fov
+		view.near = maxf(focal - back, 0.5)
+		view.far = focal + 400.0
+		view.global_transform = Transform3D(b, snapped + b.z * focal)
+	else:
+		view.projection = Camera3D.PROJECTION_ORTHOGONAL
+		view.size = height
+		view.near = -back
+		view.global_transform = Transform3D(b, snapped)
+	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
+	# pixel there - with the render's snapped place, the shader works out each depth's snap)
+	# (n64/pixel_art/depth_snap false: every depth sampled from the focal snap - comparisons)
+	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", true))
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap else 0.0, px))
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
 	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
 	var wt := PixelArt.world_tint

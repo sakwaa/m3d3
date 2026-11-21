@@ -29,6 +29,13 @@ uniform float wall_shade = 1.0;
 uniform vec2 fade = vec2(0.0);
 // The lightning flash (0..1, DynamicSky): everything lit by it at once.
 global uniform float n64_pixel_flash;
+// The pixel camera's snap (CameraDirector): x, y its true place across the view, z the focal
+// depth (0: orthographic - nothing to do), w a pixel at that depth; _at the render camera's
+// snapped place. Perspective: a surface at another depth is sampled as if the camera were
+// snapped on that depth's own pixel grid - its pattern steps whole pixels, never crawls.
+global uniform vec4 n64_pixel_snap;
+global uniform vec2 n64_pixel_snap_at;
+uniform bool depth_snap = true;
 // The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
 global uniform float n64_pixel_rain;
 // Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
@@ -397,6 +404,18 @@ void fragment() {
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
+	if (depth_snap && n64_pixel_snap.z > 0.0 && rsv > 1.0) {
+		// (the camera snapped on this depth's grid instead of the focal one: the sample ray
+		// shifted across the view by the difference, onto this surface's plane)
+		float zd = max(-vc.z, 0.01);
+		float pz = n64_pixel_snap.w * zd / n64_pixel_snap.z;
+		vec2 cz = round(n64_pixel_snap.xy / pz) * pz;
+		vec2 sh = cz - n64_pixel_snap_at;
+		vec3 sw = INV_VIEW_MATRIX[0].xyz * sh.x + INV_VIEW_MATRIX[1].xyz * sh.y;
+		vec3 ray = normalize(wp - CAMERA_POSITION_WORLD);
+		float dn = dot(wn, ray);
+		wp += sw - (abs(dn) > 0.05 ? dot(wn, sw) / dn : 0.0) * ray;
+	}
 #ifdef PX_LEAVES
 	vec3 blob_n = wn;  // (the blob's own facing: where its leafy edge is)
 	// (the crown read as one shape: each blob's facing pulled towards the canopy's own, out

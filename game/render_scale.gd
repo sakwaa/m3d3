@@ -62,6 +62,12 @@ func _ready() -> void:
 	process_priority = 1000
 	# (ScreenDistortion's global, in case project.godot lost it: listing the globals is
 	# editor-only, so check the setting)
+	# (the pixel camera's per-depth snap: pixel_surface reads them; added here when the
+	# project's list doesn't have them yet)
+	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap"):
+		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap_at"):
+		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap_at", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	if not ProjectSettings.has_setting("shader_globals/n64_distort"):
 		RenderingServer.global_shader_parameter_add(&"n64_distort", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 0, 0, 1))
 	var effect := load(VIDEO_OUT) as CompositorEffect if ResourceLoader.exists(VIDEO_OUT) else null
