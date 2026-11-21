@@ -34,6 +34,7 @@ layout(rgba32f, set = 0, binding = 10) uniform restrict writeonly image2D hist_i
 layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
+layout(r32ui, set = 0, binding = 14) uniform restrict uimage2D pwarp;   // blocks: the warp's splat (depth << 19 | source block)
 layout(set = 0, binding = 6, std140) uniform Px {
 	vec4 v[46];  // 12 settings, then up to 32 palette colours (OKLab), then the warp
 } px;
@@ -97,7 +98,6 @@ layout(push_constant, std430) uniform Params {
 // Perspective warp: x the virtual camera's distance in front of the focal plane (m), y / z the
 // march's near / far (m along the view), w on.
 #define WARP px.v[44]
-#define WARP_THICK 0.25
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -933,78 +933,80 @@ vec3 finish_block(ivec2 b) {
 	return c;
 }
 
-// Perspective warp: the block the orthographic picture holds for output block b as a narrow
-// perspective camera sees it - the virtual camera WARP.x metres in front of the focal plane
-// (scale 1 there), its ray through b marched through the blocks' depths, front to back, to
-// the first surface it reaches (a step about a block across, then halved down to the hit).
-// Behind an occluder's edge (unseen by the orthographic view) it lands on the occluder.
+// Perspective warp, forward: each finished block placed where a narrow perspective camera
+// (WARP.x metres in front of the focal plane, scale 1 there) sees it - across the 1 - 2 output
+// blocks it covers (near things grow) - the nearest winning each output block (depth in the
+// key's top bits). Every block shows at most once: nothing doubles. The gaps (what the
+// orthographic view never saw, behind things) are filled at the write from the farthest
+// neighbour: the background stretches a pixel or two.
+const uint WARP_EMPTY = 0xFFFFFFFFu;
+
+uint warp_key(float d, ivec2 b) {
+	float f = clamp((d - WARP.y) / max(WARP.z - WARP.y, 1e-3), 0.0, 1.0);
+	return (uint(f * 8191.0) << 19) | uint(b.y * bsize().x + b.x);
+}
+
+void warp_splat(ivec2 b) {
+	ivec2 bs = bsize();
+	bool sky = binfo_at(b).z <= 0.0;
+	float d = min(dist(binfo_at(b).z), WARP.z);  // (sky: the farthest)
+	float D = WARP.x;
+	// (its size on screen, in blocks; the backdrop stays where it is - placed as if far off
+	// it was pulled in under the scene and showed through as dark lines)
+	float k = sky ? 1.0 : D / max(D + d, 0.05);
+	vec2 ndc = (vec2(b) + 0.5) / vec2(bs) * 2.0 - 1.0;
+	vec2 oc = (ndc * k * 0.5 + 0.5) * vec2(bs);  // (its centre on screen, blocks)
+	// (a little overlap: a slanting surface's blocks, each at its own depth and scale, tile
+	// without cracks; the nearest wins where they overlap)
+	float hw = k * 0.5 + (sky ? 0.0 : 0.2);
+	ivec2 lo = ivec2(ceil(oc - hw - 0.5));
+	ivec2 hi = ivec2(floor(oc + hw - 0.5));
+	if (hi.x < lo.x) {
+		lo.x = hi.x = int(round(oc.x - 0.5));
+	}
+	if (hi.y < lo.y) {
+		lo.y = hi.y = int(round(oc.y - 0.5));
+	}
+	uint key = warp_key(d, b);
+	for (int y = lo.y; y <= hi.y; y++) {
+		for (int x = lo.x; x <= hi.x; x++) {
+			ivec2 o = ivec2(x, y);
+			if (all(greaterThanEqual(o, ivec2(0))) && all(lessThan(o, bs))) {
+				imageAtomicMin(pwarp, o, key);
+			}
+		}
+	}
+}
+
+// The source block shown at output block b (a gap: its farthest neighbour's, 2 rings out).
 ivec2 warp_block(ivec2 b) {
 	ivec2 bs = bsize();
-	vec2 ndc = (vec2(b) + 0.5) / vec2(bs) * 2.0 - 1.0;
-	vec2 s = vec2(ndc.x / p.proj.x, -ndc.y / p.proj.y);  // (metres on the focal plane)
-	float D = WARP.x;
-	float blk = 2.0 / (p.proj.y * float(bs.y));  // (a block, metres)
-	float dt = clamp(blk * D / max(length(s), 1e-3), 0.04, 2.0);
-	float t = WARP.y;
-	float prev = t;
-	ivec2 q = b;
-	bool hit = false;
-	// (behind something - in a shadow the orthographic view couldn't see into: no hit counts
-	// until the ray has come out from behind it, else it found the same thing's far side and
-	// drew it twice; never out: the thing in front, where it went behind)
-	bool shadowed = false;
-	ivec2 occluder = b;
-	for (int i = 0; i < 400 && t <= WARP.z; i++) {
-		vec2 xy = s * (D + t) / D;
-		vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
-		ivec2 qf = ivec2(floor(qn * vec2(bs)));
-		if (any(lessThan(qf, ivec2(0))) || any(greaterThanEqual(qf, bs))) {
-			// (out of the orthographic picture: nothing known there - the unwarped block,
-			// not the edge repeated off to infinity)
+	uint key = imageLoad(pwarp, b).x;
+	if (key == WARP_EMPTY) {
+		uint best = 0u;
+		bool found = false;
+		for (int r = 1; r <= 2 && !found; r++) {
+			for (int y = -r; y <= r; y++) {
+				for (int x = -r; x <= r; x++) {
+					ivec2 o = b + ivec2(x, y);
+					if (any(lessThan(o, ivec2(0))) || any(greaterThanEqual(o, bs))) {
+						continue;
+					}
+					uint kn = imageLoad(pwarp, o).x;
+					if (kn != WARP_EMPTY && (!found || (kn >> 19) > (best >> 19))) {
+						best = kn;
+						found = true;
+					}
+				}
+			}
+		}
+		if (!found) {
 			return b;
 		}
-		q = qf;
-		// (surfaces count as thin shells: a ray behind one is in its shadow - the
-		// orthographic view never saw there - and goes on to what lies beyond: the background
-		// stretches into the gap, rather than the thing in front smearing over it)
-		float ds = dist(binfo_at(q).z);
-		if (shadowed) {
-			if (t < ds) {
-				shadowed = false;  // (out from behind: what's here is in front of the ray)
-			}
-		} else if (t >= ds) {
-			if (t - ds < WARP_THICK + dt) {
-				hit = true;
-				break;
-			}
-			shadowed = true;
-			occluder = q;
-		}
-		prev = t;
-		t += dt;
+		key = best;
 	}
-	if (hit) {
-		float lo = prev;
-		float hi = t;
-		for (int k = 0; k < 6; k++) {
-			float mid = (lo + hi) * 0.5;
-			vec2 xy = s * (D + mid) / D;
-			vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
-			ivec2 qm = clamp(ivec2(floor(qn * vec2(bs))), ivec2(0), bs - 1);
-			float dm = dist(binfo_at(qm).z);
-			if (mid >= dm && mid - dm < WARP_THICK + dt) {
-				hi = mid;
-				q = qm;
-			} else {
-				lo = mid;
-			}
-		}
-	} else if (shadowed) {
-		return occluder;
-	} else if (dist(binfo_at(q).z) < WARP.z) {
-		return b;  // (nothing hit: the backdrop - the unwarped block, else wherever it ended)
-	}
-	return q;
+	int idx = int(key & 0x7FFFFu);
+	return ivec2(idx % bs.x, idx / bs.x);
 }
 
 void main() {
@@ -1024,6 +1026,14 @@ void main() {
 	} else if (p.stage < 3.5) {
 		if (all(lessThan(xy, bsize()))) {
 			stabilise(xy);
+		}
+	} else if (p.stage < 4.5) {
+		if (all(lessThan(xy, bsize()))) {
+			imageStore(pwarp, xy, uvec4(WARP_EMPTY));  // (stage 4: the warp's splat cleared)
+		}
+	} else if (p.stage < 5.5) {
+		if (all(lessThan(xy, bsize()))) {
+			warp_splat(xy);  // (stage 5)
 		}
 	} else if (all(lessThan(xy, ivec2(p.size)))) {
 		ivec2 b = xy / int(FACTOR);

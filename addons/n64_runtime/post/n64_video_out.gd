@@ -30,6 +30,7 @@ const PX_INFO := &"px_info"
 const PX_OUT := &"px_out"
 const PX_NRM := &"px_nrm"
 const PX_EDGE := &"px_edge"
+const PX_WARP := &"px_warp"  # (the perspective warp's splat: nearest depth + source block, per output block)
 const PX_HIST := [&"px_hc0", &"px_hi0", &"px_hc1", &"px_hi1"]
 const HUD_SHADER := preload("res://addons/n64_runtime/post/n64_video_hud.glsl")
 const UPSCALE_SHADER := preload("res://addons/n64_runtime/post/n64_video_upscale.glsl")
@@ -698,8 +699,10 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		if buffers.has_texture(PX_CONTEXT, PX_COL):
 			buffers.clear_context(PX_CONTEXT)  # (the resolve factor changed)
 		_px_prev_ok = false  # (new textures: no history yet)
-		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE] + PX_HIST:
+		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE, PX_WARP] + PX_HIST:
 			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+			if name == PX_WARP:
+				fmt = RenderingDevice.DATA_FORMAT_R32_UINT
 			buffers.create_texture(PX_CONTEXT, name, fmt, RenderingDevice.TEXTURE_USAGE_STORAGE_BIT,
 				RenderingDevice.TEXTURE_SAMPLES_1, bs, 1, 1, true, false)
 	var pr := render_data.get_render_scene_data().get_cam_projection()
@@ -758,6 +761,11 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		u.binding = 12 + i
 		u.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_NRM if i == 0 else PX_EDGE, view, 0, 1, 1))
 		us.append(u)
+	var uw := RDUniform.new()
+	uw.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	uw.binding = 14
+	uw.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_WARP, view, 0, 1, 1))
+	us.append(uw)
 	# History: read pair _px_hist, write the other.
 	var hr := _px_hist
 	var hw := 1 - _px_hist
@@ -787,13 +795,17 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	_px_hist = hw
 	var set := UniformSetCacheRD.get_cache(_pixel_shader, 0, us)
 	var bgroups := Vector3i(ceili(bs.x / 8.0), ceili(bs.y / 8.0), 1)
-	for stage in 5:
+	# (stages: 0 resolve, 1 edges, 2 shade, 3 stabilise, 4 / 5 the warp's clear and splat -
+	# skipped without it - 6 write)
+	for stage in 7:
+		if (stage == 4 or stage == 5) and focal <= 0.0:
+			continue
 		var params := PackedFloat32Array([size.x, size.y, float(stage), ortho, absf(pr.x.x), absf(pr.y.y), pr.z.z, pr.w.z,
 			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0,
 			rel.basis.x.x, rel.basis.y.x, rel.basis.z.x, rel.origin.x,
 			rel.basis.x.y, rel.basis.y.y, rel.basis.z.y, rel.origin.y,
 			rel.basis.x.z, rel.basis.y.z, rel.basis.z.z, rel.origin.z]).to_byte_array()
-		var g := groups if stage == 4 else bgroups
+		var g := groups if stage == 6 else bgroups
 		var list := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(list, _pixel_pipe)
 		_rd.compute_list_bind_uniform_set(list, set, 0)
