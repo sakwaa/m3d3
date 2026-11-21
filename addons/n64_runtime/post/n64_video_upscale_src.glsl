@@ -7,7 +7,7 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform restrict readonly image2D src;
 layout(rgba16f, set = 0, binding = 1) uniform restrict readonly image2D info;
-layout(rgba8, set = 0, binding = 2) uniform restrict writeonly image2D src_out;
+layout(rgba16f, set = 0, binding = 2) uniform restrict writeonly image2D src_out;  // (a: the pixel stage's per-pixel distance, perspective)
 layout(rgba16f, set = 0, binding = 3) uniform restrict writeonly image2D info_out;
 layout(push_constant, std430) uniform Params {
 	vec2 size;
@@ -25,7 +25,8 @@ void main() {
 	if (any(greaterThanEqual(xy, ivec2(p.size)))) {
 		return;
 	}
-	imageStore(src_out, xy, vec4(enc(imageLoad(src, xy).rgb), 1.0));
+	vec4 c = imageLoad(src, xy);
+	imageStore(src_out, xy, vec4(enc(c.rgb), c.a));
 	if (p.copy_info > 0.5) {
 		imageStore(info_out, xy, imageLoad(info, xy));
 	}

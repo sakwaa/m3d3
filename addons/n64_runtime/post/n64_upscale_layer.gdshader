@@ -21,6 +21,39 @@ uniform vec2 inset = vec2(0.0);
 // alpha holds each pixel's distance (m; 0 none: the backdrop). x, y the camera's true place
 // across the view, z its focal depth (0: off), w a pixel there (m).
 uniform vec4 persp_snap = vec4(0.0);
+// Perspective pixel camera with an orthographic source (mode 3): each window pixel's ray
+// through the perspective camera, tried at the distances of its block and the 4 beside it
+// (nearest first) - the first whose point the orthographic picture holds (its distance there
+// agrees) wins, and shows the orthographic pixel art there, sharp-filtered: textures, tones,
+// outlines and silhouettes glide with the stable snapped picture at window-pixel precision.
+// No hit (unseen by the orthographic camera): the perspective pass's own pixel.
+uniform bool osrc_on = false;
+uniform sampler2D osrc : filter_nearest;  // finished blocks, linear; a = distance (1e9 backdrop)
+uniform mat4 osrc_cam;   // perspective view -> world
+uniform mat4 osrc_w2o;   // world -> orthographic view
+uniform vec2 osrc_proj = vec2(1.0);
+uniform vec2 osrc_half = vec2(1.0);
+uniform float osrc_tol = 0.25;
+
+// Where on the orthographic picture (texels) the perspective ray at `ndc` meets distance `z`;
+// w: that point's distance in the orthographic view.
+vec3 osrc_at(vec2 ndc, float z) {
+	vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
+	vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
+	vec3 ov = (osrc_w2o * vec4(wp, 1.0)).xyz;
+	vec2 t = (vec2(ov.x / osrc_half.x, -ov.y / osrc_half.y) * 0.5 + 0.5) * vec2(textureSize(osrc, 0));
+	return vec3(t, -ov.z);
+}
+
+bool osrc_holds(vec2 t, float d) {
+	ivec2 os = textureSize(osrc, 0);
+	ivec2 c = ivec2(floor(t));
+	if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, os))) {
+		return false;
+	}
+	float a = texelFetch(osrc, c, 0).a;
+	return a < 1e8 && abs(a - d) < osrc_tol;
+}
 uniform vec2 shown_size = vec2(0.0);
 // Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
 // pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
@@ -278,7 +311,52 @@ void fragment() {
 				q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
 			}
 		}
-		COLOR = vec4(add_rain(add_shafts(texelFetch(TEXTURE, q * int(block), 0).rgb, vec2(q), bsz), vec2(q), bsz), 1.0);
+		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
+		if (osrc_on) {
+			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
+			vec2 ndc = posr / src_size * 2.0 - 1.0;
+			// candidates: this block's distance and its 4 neighbours', nearest first
+			float zs[5];
+			const ivec2 NB[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+			for (int k = 0; k < 5; k++) {
+				ivec2 qn = clamp(q + NB[k], ivec2(0), ivec2(bsz) - 1);
+				float z = texelFetch(TEXTURE, qn * int(block), 0).a;
+				zs[k] = z > 0.01 ? z : 1e9;
+			}
+			for (int i = 1; i < 5; i++) {
+				float v = zs[i];
+				int j = i - 1;
+				while (j >= 0 && zs[j] > v) {
+					zs[j + 1] = zs[j];
+					j--;
+				}
+				zs[j + 1] = v;
+			}
+			for (int k = 0; k < 5; k++) {
+				if (zs[k] >= 1e8 || (k > 0 && abs(zs[k] - zs[k - 1]) < 1e-3)) {
+					continue;
+				}
+				vec3 o = osrc_at(ndc, zs[k]);
+				if (osrc_holds(o.xy, o.z)) {
+					// (sharp filter: the 4 texels round it, blended only across about a window
+					// pixel at texel borders; one of another surface keeps the centre's colour)
+					vec2 tt = o.xy - 0.5;
+					vec2 i0 = floor(tt);
+					vec2 box = max(fwidth(o.xy), vec2(1e-3));
+					vec2 w = clamp((tt - i0 - 0.5) / box + 0.5, 0.0, 1.0);
+					vec3 cc = texelFetch(osrc, ivec2(floor(o.xy)), 0).rgb;
+					vec3 c4[4];
+					for (int m = 0; m < 4; m++) {
+						ivec2 tc = ivec2(i0) + ivec2(m & 1, m >> 1);
+						vec4 tx = texelFetch(osrc, clamp(tc, ivec2(0), textureSize(osrc, 0) - 1), 0);
+						c4[m] = abs(tx.a - o.z) < osrc_tol + 0.1 ? tx.rgb : cc;
+					}
+					col = enc(mix(mix(c4[0], c4[1], w.x), mix(c4[2], c4[3], w.x), w.y));
+					break;
+				}
+			}
+		}
+		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz), vec2(q), bsz), 1.0);
 	} else if (mode == 2) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks

@@ -35,8 +35,10 @@ layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
 layout(r32ui, set = 0, binding = 14) uniform restrict uimage2D pwarp;   // blocks: the warp's splat (depth << 19 | source block)
+layout(rgba32f, set = 0, binding = 15) uniform restrict image2D bfinal;  // blocks: this pass's finished colour, a = distance (1e9 backdrop)
+layout(rgba32f, set = 0, binding = 16) uniform restrict readonly image2D ofinal;  // the orthographic source pass's bfinal
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[46];  // 12 settings, then up to 32 palette colours (OKLab), then the warp
+	vec4 v[53];  // 12 settings, up to 32 palette colours (OKLab), the warp, the ortho source
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -98,6 +100,9 @@ layout(push_constant, std430) uniform Params {
 // Perspective warp: x the virtual camera's distance in front of the focal plane (m), y / z the
 // march's near / far (m along the view), w on.
 #define WARP px.v[44]
+// Orthographic source (perspective camera): x on, y / z the source view's half width / height
+// (m), w depth tolerance (m); 47-49 world -> source view rows; 50-52 this view -> world rows.
+#define OSRC px.v[46]
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -1061,6 +1066,32 @@ ivec2 warp_block(ivec2 b) {
 	return ivec2(idx % bs.x, idx / bs.x);
 }
 
+// The perspective picture's colour taken from the orthographic source pass (pixel art made by
+// the snapped orthographic camera - stable as it moves): this block's surface point found in
+// the source picture; the source's finished pixel shows where it holds the same surface (its
+// distance agrees), else this pass's own. Textures, tones and outlines come from a picture
+// pinned to the world in whole pixels: they move with it, never flick.
+vec3 ortho_colour(ivec2 b, vec3 c) {
+	float raw = binfo_at(b).z;
+	if (raw <= 0.0) {
+		return c;
+	}
+	vec4 v = vec4(vpos(b), 1.0);
+	vec4 w = vec4(dot(px.v[50], v), dot(px.v[51], v), dot(px.v[52], v), 1.0);
+	vec3 ov = vec3(dot(px.v[47], w), dot(px.v[48], w), dot(px.v[49], w));
+	ivec2 os = imageSize(ofinal);
+	vec2 n = vec2(ov.x / OSRC.y, -ov.y / OSRC.z) * 0.5 + 0.5;
+	ivec2 q = ivec2(floor(n * vec2(os)));
+	if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, os))) {
+		return c;
+	}
+	vec4 o = imageLoad(ofinal, q);
+	if (o.a < 1e8 && abs(o.a - (-ov.z)) < OSRC.w) {
+		return o.rgb;
+	}
+	return c;
+}
+
 void main() {
 	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
 	if (p.stage < 0.5) {
@@ -1097,6 +1128,16 @@ void main() {
 			float raw = binfo_at(wb).z;
 			ad = raw <= 0.0 ? 0.0 : min(dist(raw), 1000.0);
 		}
-		imageStore(color, xy, vec4(finish_block(wb), ad));  // (stage 3)
+		vec3 fc = finish_block(wb);
+		if (all(equal(xy % int(FACTOR), ivec2(0)))) {
+			float raw0 = binfo_at(b).z;
+			// (a = distance - negative in front of an orthographic camera at the player; the
+			// backdrop 1e9)
+			imageStore(bfinal, b, vec4(fc, raw0 <= 0.0 ? 1e9 : dist(raw0)));
+		}
+		if (OSRC.x > 0.5) {
+			fc = ortho_colour(b, fc);
+		}
+		imageStore(color, xy, vec4(fc, ad));  // (stage 3)
 	}
 }

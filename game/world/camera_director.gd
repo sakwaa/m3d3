@@ -105,6 +105,14 @@ var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
 var _px_mark_left := 0
 var _px_mark_t := 0.0
 var _px_marked: Node  # (the scene whose level materials have their pattern strength set)
+## Perspective pixel camera, n64/pixel_art/ortho_source: a second, orthographic camera (in its
+## own SubViewport on the same world) renders the pixel art as the orthographic mode does -
+## snapped, stable - and the perspective pass shows its finished colours (N64VideoOut.
+## ortho_source). ortho_margin: how much further it sees each side (perspective sees more
+## far away).
+var _os_vp: SubViewport
+var _os_cam: Camera3D
+var _os_fx: N64VideoOut
 
 ## Pixel art: ground textures that are noise (grass, dirt, gravel, sand, moss) show as flat
 ## colour - their pattern would only speckle; structured ones (shingles, paving, planks,
@@ -593,6 +601,7 @@ func _pixel_camera(delta: float) -> void:
 		view.size = height * ov
 		view.near = -back
 		view.global_transform = Transform3D(b, snapped)
+	_ortho_source(fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true)), b, snapped, height, px, back)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
 	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
@@ -630,6 +639,61 @@ func _pixel_camera(delta: float) -> void:
 ## Turns the pixel-art camera a snap step (+1 clockwise seen from above).
 func pixel_turn(step: int) -> void:
 	_px_step += step
+
+
+func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: float, back: float) -> void:
+	var vo := RenderScale.video_out() as N64VideoOut
+	RenderScale.osrc = null
+	if not on or vo == null:
+		if vo:
+			vo.ortho_source = null
+		if _os_vp:
+			_os_vp.queue_free()
+			_os_vp = null
+			_os_cam = null
+			_os_fx = null
+		return
+	var margin := float(ProjectSettings.get_setting("n64/pixel_art/ortho_margin", 0.15))
+	var res := RenderScale.pixel_resolve()
+	var render := Vector2(get_window().size) * get_viewport().scaling_3d_scale
+	var rows := roundf(render.y / float(res))
+	# (the same pixel size: whole blocks, margin more each way)
+	var blocks := Vector2i(roundi(render.x / float(res) * (1.0 + 2.0 * margin)), roundi(rows * (1.0 + 2.0 * margin)))
+	if _os_vp == null:
+		_os_vp = SubViewport.new()
+		_os_vp.name = "OrthoSource"
+		_os_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_os_vp.msaa_3d = get_viewport().msaa_3d
+		_os_vp.positional_shadow_atlas_size = 0
+		_os_cam = Camera3D.new()
+		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_os_cam.cull_mask = view.cull_mask
+		_os_vp.add_child(_os_cam)
+		_os_fx = vo.duplicate() as N64VideoOut
+		_os_fx.edge_upscale = 0.0
+		_os_fx.upscale_screen = false
+		_os_fx.ortho_source = null
+		var comp := Compositor.new()
+		comp.compositor_effects = [_os_fx]
+		_os_cam.compositor = comp
+		add_child(_os_vp)
+		_os_cam.current = true
+	if _os_vp.size != blocks * res:
+		_os_vp.size = blocks * res
+	_os_fx.pixel_offset = Vector2.ZERO
+	_os_cam.size = px * float(blocks.y)
+	_os_cam.near = -back
+	_os_cam.far = back + 400.0
+	_os_cam.global_transform = Transform3D(b, snapped)
+	vo.ortho_source = _os_fx
+	# (the screen layer's per-window-pixel lookup: both cameras as they render this frame)
+	var aspect := render.x / maxf(render.y, 1.0)
+	var p11 := 1.0 / tan(deg_to_rad(view.fov) * 0.5)
+	RenderScale.osrc = _os_fx
+	RenderScale.osrc_cam = view.global_transform
+	RenderScale.osrc_proj = Vector2(p11 / aspect, p11)
+	RenderScale.osrc_w2o = _os_cam.global_transform.affine_inverse()
+	RenderScale.osrc_half = Vector2(_os_cam.size * 0.5 * float(blocks.x) / float(blocks.y), _os_cam.size * 0.5)
 
 
 func _mark_patterns() -> void:

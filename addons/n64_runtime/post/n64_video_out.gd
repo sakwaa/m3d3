@@ -30,6 +30,7 @@ const PX_INFO := &"px_info"
 const PX_OUT := &"px_out"
 const PX_NRM := &"px_nrm"
 const PX_EDGE := &"px_edge"
+const PX_FINAL := &"px_final"  # (finished blocks, a = distance: what an ortho source hands on)
 const PX_WARP := &"px_warp"  # (the perspective warp's splat: nearest depth + source block, per output block)
 const PX_HIST := [&"px_hc0", &"px_hi0", &"px_hc1", &"px_hi1"]
 const HUD_SHADER := preload("res://addons/n64_runtime/post/n64_video_hud.glsl")
@@ -281,6 +282,13 @@ var _pixel_pipe: RID
 var _px_ubo: RID
 var _px_hist := 0  # (which history pair is read this frame)
 var _px_prev_cam := Transform3D()
+## Perspective pixel camera: the orthographic pass whose finished pixel art this one shows
+## (CameraDirector sets it; null: none). Its last frame: final_rid (blocks), last_cam,
+## last_half (view half width / height, m).
+var ortho_source: N64VideoOut
+var final_rid := RID()
+var last_cam := Transform3D()
+var last_half := Vector2.ONE
 var _px_prev_ok := false
 var _up_retired := []  # [rid, frames left]: replaced upscale textures, freed once nothing draws them
 
@@ -354,7 +362,7 @@ func _setup() -> void:
 	_tprep_pipe = _rd.compute_pipeline_create(_tprep_shader)
 	_pixel_shader = _rd.shader_create_from_spirv(PIXEL_SHADER.get_spirv())
 	_pixel_pipe = _rd.compute_pipeline_create(_pixel_shader)
-	_px_ubo = _rd.uniform_buffer_create(46 * 16)  # (PixelArt.ubo() + the perspective warp)
+	_px_ubo = _rd.uniform_buffer_create(53 * 16)  # (PixelArt.ubo() + the perspective warp + the ortho source)
 
 
 ## The looks to show, as [[ScreenLook, weight]] (weights already include each look's
@@ -699,11 +707,14 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		if buffers.has_texture(PX_CONTEXT, PX_COL):
 			buffers.clear_context(PX_CONTEXT)  # (the resolve factor changed)
 		_px_prev_ok = false  # (new textures: no history yet)
-		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE, PX_WARP] + PX_HIST:
-			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE, PX_WARP, PX_FINAL] + PX_HIST:
+			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or name == PX_FINAL or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 			if name == PX_WARP:
 				fmt = RenderingDevice.DATA_FORMAT_R32_UINT
-			buffers.create_texture(PX_CONTEXT, name, fmt, RenderingDevice.TEXTURE_USAGE_STORAGE_BIT,
+			var usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
+			if name == PX_FINAL:
+				usage |= RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT  # (the screen layer samples an ortho source's)
+			buffers.create_texture(PX_CONTEXT, name, fmt, usage,
 				RenderingDevice.TEXTURE_SAMPLES_1, bs, 1, 1, true, false)
 	var pr := render_data.get_render_scene_data().get_cam_projection()
 	var ortho := 1.0 if is_equal_approx(pr.w.w, 1.0) else 0.0
@@ -723,7 +734,20 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var focal := (1.0 / absf(pr.y.y)) / ov / tan(deg_to_rad(wfov) * 0.5) if wfov > 0.0 and ortho > 0.5 else 0.0
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0, 0.0, 0.0, 0.0, 0.0]))
-	_rd.buffer_update(_px_ubo, 0, 46 * 16, ubo_data.to_byte_array())
+	# The orthographic source (perspective only): its finished blocks, where its camera was.
+	var src := ortho_source
+	var src_ok := src != null and ortho < 0.5 and src.final_rid.is_valid() and _rd.texture_is_valid(src.final_rid)
+	var cam_now := render_data.get_render_scene_data().get_cam_transform()
+	if src_ok:
+		var wo := src.last_cam.affine_inverse()  # (world -> source view)
+		ubo_data.append_array(PackedFloat32Array([1.0, src.last_half.x, src.last_half.y, float(ProjectSettings.get_setting("n64/pixel_art/ortho_tolerance", 0.25))]))
+		for r in 3:
+			ubo_data.append_array(PackedFloat32Array([wo.basis.x[r], wo.basis.y[r], wo.basis.z[r], wo.origin[r]]))
+		for r in 3:
+			ubo_data.append_array(PackedFloat32Array([cam_now.basis.x[r], cam_now.basis.y[r], cam_now.basis.z[r], cam_now.origin[r]]))
+	else:
+		ubo_data.resize(53 * 4)
+	_rd.buffer_update(_px_ubo, 0, 53 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]
 	var us := []
@@ -766,6 +790,16 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	uw.binding = 14
 	uw.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_WARP, view, 0, 1, 1))
 	us.append(uw)
+	var own_final := buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1)
+	for i in 2:
+		var uf := RDUniform.new()
+		uf.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		uf.binding = 15 + i
+		uf.add_id(own_final if i == 0 or not src_ok else src.final_rid)
+		us.append(uf)
+	final_rid = own_final
+	last_cam = cam_now
+	last_half = Vector2(1.0 / absf(pr.x.x), 1.0 / absf(pr.y.y))
 	# History: read pair _px_hist, write the other.
 	var hr := _px_hist
 	var hw := 1 - _px_hist
@@ -1016,7 +1050,7 @@ func _ensure_upscale_src(size: Vector2i) -> void:
 		var usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
 			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		var f := RDTextureFormat.new()
-		f.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+		f.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT  # (a: distance, for the screen layer)
 		f.width = size.x
 		f.height = size.y
 		f.usage_bits = usage
