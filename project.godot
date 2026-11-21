@@ -233,6 +233,18 @@ n64_pixel_snap_part={
 "type": "float",
 "value": 0.0
 }
+n64_pixel_layers={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_layers_ref={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_pixel_layers_centre={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 n64_unbaked_light={
 "type": "float",
 "value": 0.0

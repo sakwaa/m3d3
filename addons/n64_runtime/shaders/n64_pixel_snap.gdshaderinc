@@ -31,6 +31,44 @@ vec4 n64_depth_snap(vec4 view_pos) {
 	return view_pos;
 }
 
+// Parallax layers (n64/pixel_art/layers, orthographic camera): the world cut into N slabs of
+// depth (fixed in the world, layer_range / N thick); everything anchored in a slab - a part's
+// group centre, a terrain tile's column, an actor's origin - is moved as one, by where a
+// layer_fov perspective would put that slab's depth: (room centre - focus) x (scale - 1), in
+// whole pixels. Inside a slab everything stays orthographic (rigid, no shimmer); slabs at
+// different depths step at different speeds (the parallax).
+// n64_pixel_layers: x the perspective's focal distance (m), y a slab's thickness (m), z a pixel
+// (m), w 1 on. n64_pixel_layers_ref: xyz the focus (the camera's target, world); w unused.
+// n64_pixel_layers_centre: the room's centre (world) - the expansion's centre.
+global uniform vec4 n64_pixel_layers;
+global uniform vec4 n64_pixel_layers_ref;
+global uniform vec4 n64_pixel_layers_centre;
+
+bool n64_layers_on() {
+	return n64_pixel_layers.w > 0.5;
+}
+
+// The view-space shift (xy, m) of everything anchored at `anchor` (world). `view`: VIEW_MATRIX.
+vec2 n64_layer_offset(vec3 anchor, mat4 view) {
+	vec3 centre = n64_pixel_layers_centre.xyz;
+	vec3 row_z = vec3(view[0][2], view[1][2], view[2][2]);  // (world -> view z)
+	float d = -dot(row_z, anchor);
+	float dp = -dot(row_z, n64_pixel_layers_ref.xyz);
+	float t = max(n64_pixel_layers.y, 0.01);
+	float dz = (floor(d / t) + 0.5) * t - dp;  // (the slab's middle, past the focus)
+	float f = n64_pixel_layers.x;
+	float s = f / max(f + dz, 1.0);
+	vec2 c = (mat3(view) * (centre - n64_pixel_layers_ref.xyz)).xy;
+	float px = max(n64_pixel_layers.z, 1e-4);
+	return round(c * (s - 1.0) / px) * px;
+}
+
+// A view-space position moved with its anchor's slab (layers on), else as n64_part_snap.
+vec4 n64_layer_pos(vec4 view_pos, vec3 anchor, mat4 view) {
+	view_pos.xy += n64_layer_offset(anchor, view);
+	return view_pos;
+}
+
 // A view-space position of a part whose origin is at `origin_view` (view space): with
 // part_snap, shifted by the origin's depth's snap (the whole part alike); else per vertex.
 vec4 n64_part_snap(vec4 view_pos, vec3 origin_view) {

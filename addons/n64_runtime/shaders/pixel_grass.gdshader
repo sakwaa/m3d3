@@ -90,7 +90,8 @@ void vertex() {
 	vec3 v = rv + vec3(tex.x * px, (tex.y - sink_px) * px, 0.0);
 	right_w = normalize(INV_VIEW_MATRIX[0].xyz) * px;
 	// the quad's vertices straight into view space (MODELVIEW bypassed)
-	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
+	// (parallax layers: the tuft moves with its root's slab)
+	POSITION = PROJECTION_MATRIX * vec4(v + vec3(n64_layers_on() ? n64_layer_offset(root, VIEW_MATRIX) : vec2(0.0), 0.0), 1.0);
 	// sway: stepped at sway_fps, gusts from scrolling noise, a little phase per tuft
 	float t = floor(n64_time * sway_fps) / sway_fps;
 	vec2 dir = normalize(wind.xy);

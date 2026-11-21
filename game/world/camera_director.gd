@@ -588,6 +588,18 @@ func _pixel_camera(delta: float) -> void:
 	# camera were snapped at its own depth (n64_pixel_snap: pixel_surface), so its pattern
 	# steps whole pixels at its own parallax speed instead of crawling.
 	var fov := float(ProjectSettings.get_setting("n64/pixel_art/fov", 0.0))
+	# n64/pixel_art/layers > 0: parallax layers instead - the orthographic camera, the world
+	# cut into that many slabs of depth (layer_range metres in all), each moved whole by where a
+	# layer_fov perspective would put it (n64_pixel_snap.gdshaderinc n64_layer_offset)
+	var layers := int(ProjectSettings.get_setting("n64/pixel_art/layers", 0))
+	if layers > 0:
+		fov = 0.0
+		var lfov := float(ProjectSettings.get_setting("n64/pixel_art/layer_fov", 15.0))
+		var lrange := float(ProjectSettings.get_setting("n64/pixel_art/layer_range", 30.0))
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4(height * 0.5 / tan(deg_to_rad(lfov) * 0.5), lrange / layers, px, 1.0))
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(target.x, target.y, target.z, 0.0))
+	else:
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4.ZERO)
 	var focal := 0.0
 	if fov > 0.0:
 		focal = height * 0.5 / tan(deg_to_rad(fov) * 0.5)

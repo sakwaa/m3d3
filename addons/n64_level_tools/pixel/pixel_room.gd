@@ -199,6 +199,9 @@ func build() -> void:
 	# Part snap (n64/pixel_art/part_snap): touching parts snapped as one (their group's centre)
 	var groups := _snap_groups(shapes)
 	var group_of: Dictionary = groups[0]
+	# Parallax layers (n64/pixel_art/layers): each face's anchor - its group's centre, a terrain
+	# tile's column, else its brush's middle - in CUSTOM1.zw (x; y and z packed)
+	var layered := int(ProjectSettings.get_setting("n64/pixel_art/layers", 0)) > 0
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
 		var b: LevelBrush = sh[1]
@@ -253,6 +256,7 @@ func build() -> void:
 			var f0 := Color(o.x, o.y, o.z, -yaw)
 			var sg := float(group_of.get(sh, 0))
 			var f1 := Color(lo, hi, sg, 0.0)
+			var anchors := _layer_anchors(tris, b, (groups[1] as PackedVector4Array)[int(sg) - 1] if sg > 0.0 else null) if layered else PackedVector3Array()
 			# (a tile terrain's faces: each its own tile's top for the grass lip - found from the
 			# face itself, after the touching faces were dropped)
 			var tops := PackedFloat32Array()
@@ -268,7 +272,12 @@ func build() -> void:
 			for vi in tris.size():
 				g0.append(f0)
 				# (a tile terrain's faces: each its own tile's top for the grass lip)
-				g1.append(Color(lo, tops[vi], sg, 0.0) if vi < tops.size() else f1)
+				var c1 := Color(lo, tops[vi], sg, 0.0) if vi < tops.size() else f1
+				if layered:
+					var an := anchors[vi]
+					c1.b = an.x
+					c1.a = roundf(clampf(an.y / 0.1 + 1000.0, 0.0, 2000.0)) * 4096.0 + roundf(clampf(an.z / 0.05 + 2000.0, 0.0, 4000.0))
+				g1.append(c1)
 			g.tris = gt
 			g.c0 = g0
 			g.c1 = g1
@@ -284,6 +293,9 @@ func build() -> void:
 		else:
 			var mi := _add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img, uv2, _edge_data(tris, emap) if edged else [])
 			(mi.material_override as ShaderMaterial).set_shader_parameter(&"snap_group", float(group_of.get(sh, 0)))
+			if layered:
+				var gi := int(group_of.get(sh, 0))
+				(mi.material_override as ShaderMaterial).set_shader_parameter(&"layer_anchor", _layer_anchors(tris, b, (groups[1] as PackedVector4Array)[gi - 1] if gi > 0 else null)[0])
 			if fp != null:
 				_set_face_paint(mi.material_override, fp.set)
 		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
@@ -301,6 +313,12 @@ func build() -> void:
 	for m in _materials:
 		if m.shader == SHADER or _variants.values().has(m.shader):
 			m.set_shader_parameter(&"snap_centres", groups[1])
+	if not _all.is_empty():
+		var rb := AABB(_all[0], Vector3.ZERO)
+		for v in _all:
+			rb = rb.expand(v)
+		var rc := rb.get_center()
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_centre", Vector4(rc.x, rc.y, rc.z, 0.0))
 	if not _water.is_empty():
 		var rects: Array[Vector4] = []
 		for r in _water_rects:
@@ -1253,6 +1271,35 @@ func _add_sign(sign: PixelSign, i: int) -> void:
 	mat.set_shader_parameter(&"tex_origin", Vector2(floor(u0 / sign.texel_size + 0.013), floor(a.y / sign.texel_size + 0.013)))
 	mat.set_shader_parameter(&"brush_id", 6.0)
 	_add_mesh("Sign%d" % i, PackedVector3Array([a, c, b, a, d, c]), mat)
+
+
+## Parallax layers: per vertex of `tris`, its face's anchor (world) - the group's centre when
+## it's in one; a terrain face its tile column (the tile's middle at its top: a column's top
+## and sides in one slab, so the ground only parts along tile edges); else the brush's middle.
+func _layer_anchors(tris: PackedVector3Array, b: LevelBrush, group) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(tris.size())
+	var tt: TileTerrain = b.pixel.terrain if b.pixel else null
+	var mid := Vector3.ZERO
+	if group != null:
+		mid = Vector3(group.x, group.y, group.z)
+	elif not tris.is_empty():
+		var bx := AABB(tris[0], Vector3.ZERO)
+		for v in tris:
+			bx = bx.expand(v)
+		mid = bx.get_center()
+	var inv := b.transform.affine_inverse()
+	for t in range(0, tris.size() - 2, 3):
+		var a := mid
+		if tt and group == null:
+			var cen := inv * ((tris[t] + tris[t + 1] + tris[t + 2]) / 3.0)
+			var n := (inv.basis * (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t])).normalized()  # (into the solid)
+			var c := tt.tile_at(cen + Vector3(n.x, 0.0, n.z) * tt.tile * 0.25)
+			a = b.transform * Vector3((c.x + 0.5) * tt.tile, tt.top_y(c), (c.y + 0.5) * tt.tile)
+		out[t] = a
+		out[t + 1] = a
+		out[t + 2] = a
+	return out
 
 
 ## Part snap groups: parts whose boxes touch (2 cm) - a house's walls, posts, roof and plinth -
