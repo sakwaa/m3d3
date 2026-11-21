@@ -38,11 +38,21 @@ const SWORD := preload("res://characters/props/practice_sword.tscn")  # generate
 
 ## Z-targeting.
 var lock: TargetLock
-## Sword on the back (OoT): drawn to fight, put away a while after, always while climbing.
+## Sword sheathed (on the hip, or the back as OoT): drawn to fight, put away a while after, always while climbing.
 const SHEATHE_DELAY := 3.0
 ## The sheathed sword, in the chest bone's space: grip over the right shoulder, blade
 ## down across the back to the left hip.
 const SWORD_BACK := Transform3D(Basis(Vector3.BACK, deg_to_rad(150.0)), Vector3(0.1, 0.22, 0.14))
+## Where the sword is put away: on the left hip (hips bone) or across the back (chest).
+static var sword_on_hip := true
+## The sheathed sword on the left hip, in the hips bone's space: the guard at the hip's side,
+## the grip angled up and forward, the blade hanging down and back (its flat outward).
+static func sword_hip() -> Transform3D:
+	var y := Vector3(-0.18, -0.5, 0.85).normalized()  # (the blade: down, back, a little out)
+	var z := (Vector3.LEFT - y * y.dot(Vector3.LEFT)).normalized()  # (the flat facing out)
+	var x := y.cross(z)
+	var b := Basis(x, y, z)
+	return Transform3D(b, Vector3(-0.2, -0.03, -0.08) - b.y * 0.07)  # (the guard at that point)
 var _model: Node3D
 var _sword: Node3D
 var _sheathed := false
@@ -431,7 +441,10 @@ func _sheathe(on_back: bool) -> void:
 		return
 	_sheathed = on_back
 	if on_back:
-		ActorSockets.move(_model, _sword, &"chest", SWORD_BACK)
+		if sword_on_hip:
+			ActorSockets.move(_model, _sword, &"hips", sword_hip())
+		else:
+			ActorSockets.move(_model, _sword, &"chest", SWORD_BACK)
 	else:
 		ActorSockets.move(_model, _sword, &"prop_R")
 
