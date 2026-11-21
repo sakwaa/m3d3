@@ -7,6 +7,13 @@ render_mode specular_disabled, cull_disabled;
 // The reflection wobbles in whole-pixel row shifts at 24 fps; white dashes glint and drift;
 // foam lines ring whatever stands in the water; rain sets ripple rings going.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
+#include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
+
+void vertex() {
+	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
+	// doesn't; the shift is zero without the perspective pixel camera)
+	POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+}
 
 uniform vec3 water_color : source_color = vec3(0.36, 0.68, 0.72);
 uniform vec3 deep_color : source_color = vec3(0.2, 0.46, 0.56);

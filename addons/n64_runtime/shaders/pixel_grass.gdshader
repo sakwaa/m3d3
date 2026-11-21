@@ -10,6 +10,7 @@ render_mode specular_disabled, cull_disabled, depth_prepass_alpha, depth_draw_op
 // the instance basis). Sway: whole-pixel row shifts that step ~3 times a second, gusts from
 // a noise field scrolling across the room. Same surface code as the ground: no outlines.
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
+#include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 
 global uniform float n64_water_clip;
 
@@ -78,6 +79,9 @@ void vertex() {
 	// billboard: the root in view space, snapped to the pixel grid; the quad in the camera's
 	// plane, one sprite texel per game pixel
 	vec3 rv = (VIEW_MATRIX * vec4(root, 1.0)).xyz;
+	if (n64_pixel_snap.z > 0.0) {
+		px *= max(-rv.z, 0.01) / n64_pixel_snap.z;  // (perspective: a pixel at its depth)
+	}
 	rv.xy = (round(rv.xy / px - snap_phase) + snap_phase) * px;
 	tex = vec2((UV.x - 0.5) * spr.x, UV.y * spr.y);
 	// (pulled into the ground sink_px pixels: the sprite drawn that far down the screen, so

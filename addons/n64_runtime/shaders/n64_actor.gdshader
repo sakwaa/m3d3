@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_disabled, vertex_lighting;
 // Characters / actors: lit by the scene's lights, flat colour (x optional texture), N64
 // per-vertex fog. Writes stencil 1 so ProjectedShadow never darkens the actor itself.
 stencil_mode write, compare_always, 1;
+#include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_shine.gdshaderinc"
 // Coverage code: object_id (stable ID: counted / outlined by N64VideoOut), 127 while faded.
@@ -90,6 +91,9 @@ void vertex() {
 		vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 		vp.xy = round(vp.xy / n64_pixel_metres) * n64_pixel_metres;
 		POSITION = PROJECTION_MATRIX * vp;
+	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+		// (perspective pixel camera: drawn snapped for its depth - n64_pixel_snap)
+		POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	}
 }
 

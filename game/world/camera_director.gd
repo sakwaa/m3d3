@@ -595,8 +595,8 @@ func _pixel_camera(delta: float) -> void:
 		view.global_transform = Transform3D(b, snapped)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
-	# (n64/pixel_art/depth_snap false: every depth sampled from the focal snap - comparisons)
-	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", true))
+	# (n64/pixel_art/depth_snap true: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc; off by default: measured no less flicker)
+	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", false))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap else 0.0, px))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
