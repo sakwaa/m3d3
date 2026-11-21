@@ -136,7 +136,7 @@ func _ready() -> void:
 		vo.set(&"pixel_art_debug_codes", true)  # (CODES=1: each block's winning surface)
 	if vo and OS.get_environment("RAW") != "":
 		vo.set(&"pixel_art", null)
-	if OS.get_environment("RAW") != "" or OS.get_environment("LINES") != "":
+	if OS.get_environment("RAW") != "" or OS.get_environment("LINES") != "" or OS.get_environment("PROJECT_SET") != "":
 		# (the render scale again: RenderScale worked it out at start-up, before LINES and
 		# with the pixel stage's resolve)
 		var rs := get_node_or_null(^"/root/RenderScale")

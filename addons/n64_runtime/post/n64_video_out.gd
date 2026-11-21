@@ -715,7 +715,9 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	# of the orthographic one's focal plane (the player), each output pixel's ray marched
 	# through the blocks' depths from `near` to `far` (metres along the view).
 	var wfov := float(ProjectSettings.get_setting("n64/pixel_art/warp_fov", 0.0))
-	var focal := (1.0 / absf(pr.y.y)) / tan(deg_to_rad(wfov) * 0.5) if wfov > 0.0 and ortho > 0.5 else 0.0
+	# (the shown part only: the orthographic view is rendered warp_margin bigger each side)
+	var ov := 1.0 + 2.0 * float(ProjectSettings.get_setting("n64/pixel_art/warp_margin", 0.12))
+	var focal := (1.0 / absf(pr.y.y)) / ov / tan(deg_to_rad(wfov) * 0.5) if wfov > 0.0 and ortho > 0.5 else 0.0
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0, 0.0, 0.0, 0.0, 0.0]))
 	_rd.buffer_update(_px_ubo, 0, 46 * 16, ubo_data.to_byte_array())

@@ -949,6 +949,11 @@ ivec2 warp_block(ivec2 b) {
 	float prev = t;
 	ivec2 q = b;
 	bool hit = false;
+	// (behind something - in a shadow the orthographic view couldn't see into: no hit counts
+	// until the ray has come out from behind it, else it found the same thing's far side and
+	// drew it twice; never out: the thing in front, where it went behind)
+	bool shadowed = false;
+	ivec2 occluder = b;
 	for (int i = 0; i < 400 && t <= WARP.z; i++) {
 		vec2 xy = s * (D + t) / D;
 		vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
@@ -963,9 +968,17 @@ ivec2 warp_block(ivec2 b) {
 		// orthographic view never saw there - and goes on to what lies beyond: the background
 		// stretches into the gap, rather than the thing in front smearing over it)
 		float ds = dist(binfo_at(q).z);
-		if (t >= ds && t - ds < WARP_THICK + dt) {
-			hit = true;
-			break;
+		if (shadowed) {
+			if (t < ds) {
+				shadowed = false;  // (out from behind: what's here is in front of the ray)
+			}
+		} else if (t >= ds) {
+			if (t - ds < WARP_THICK + dt) {
+				hit = true;
+				break;
+			}
+			shadowed = true;
+			occluder = q;
 		}
 		prev = t;
 		t += dt;
@@ -986,6 +999,8 @@ ivec2 warp_block(ivec2 b) {
 				lo = mid;
 			}
 		}
+	} else if (shadowed) {
+		return occluder;
 	} else if (dist(binfo_at(q).z) < WARP.z) {
 		return b;  // (nothing hit: the backdrop - the unwarped block, else wherever it ended)
 	}

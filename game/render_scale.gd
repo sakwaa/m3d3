@@ -337,6 +337,16 @@ func _process(delta: float) -> void:
 		cam.compositor = _compositor
 
 
+## The perspective warp's overscan (n64/pixel_art/warp_fov > 0 on the pixel camera): the
+## orthographic picture rendered this much bigger each way (warp_margin each side) and only
+## its middle shown, so rays at the screen's edges warp real picture (1: no warp).
+static func warp_overscan() -> float:
+	if float(ProjectSettings.get_setting("n64/pixel_art/warp_fov", 0.0)) <= 0.0 \
+			or not bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)):
+		return 1.0
+	return 1.0 + 2.0 * float(ProjectSettings.get_setting("n64/pixel_art/warp_margin", 0.12))
+
+
 func _apply() -> void:
 	var vp := get_viewport()
 	# Apple GPUs (Metal): MSAA 8x isn't real there (4x samples) and Godot's resolved depth
@@ -359,9 +369,10 @@ func _apply() -> void:
 		# so 6 per pixel) drew 305 lines for a target of 270.
 		var resolve := float(pixel_resolve())
 		if resolve > 1.0:
-			# (exactly lines render rows: + a quarter so the engine's rounding can't drop one)
+			# (exactly lines render rows: + a quarter so the engine's rounding can't drop one;
+			# the warp's overscan renders more rows at the same pixel size, the middle shown)
 			_art_factor = maxf(floorf(height / (lines / resolve)), 1.0)
-			vp.scaling_3d_scale = clampf((lines + 0.25) / height, 0.1, 1.0)
+			vp.scaling_3d_scale = clampf((roundf(lines * warp_overscan() / resolve) * resolve + 0.25) / height, 0.1, 1.0)
 		else:
 			_art_factor = 0.0
 			var factor := maxf(roundf(height / (lines / resolve)), 1.0)
@@ -382,7 +393,14 @@ func _place_picture(screen: bool, f: float) -> void:
 			_up_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return
 	var win := Vector2(get_window().size)
-	var shown := (_up_tex.get_size() * f).round()
+	# (the warp's overscan: only the picture's middle shown, whole blocks in from each side)
+	var blk := float(pixel_resolve())
+	var tb := (_up_tex.get_size() / blk).floor()
+	var sb := (tb / warp_overscan()).floor() if warp_overscan() > 1.0 else tb
+	var inset := ((tb - sb) * 0.5).floor() * blk
+	_up_mat.set_shader_parameter(&"inset", inset)
+	_up_mat.set_shader_parameter(&"shown_size", sb * blk if warp_overscan() > 1.0 else Vector2.ZERO)
+	var shown := ((sb * blk if warp_overscan() > 1.0 else _up_tex.get_size()) * f).round()
 	var at := ((win - shown) * 0.5).floor()
 	var k := get_viewport().get_visible_rect().size / win  # (window px -> canvas units)
 	_up_rect.set_anchors_preset(Control.PRESET_TOP_LEFT)

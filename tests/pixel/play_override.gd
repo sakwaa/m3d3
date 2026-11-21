@@ -9,6 +9,9 @@ func _ready() -> void:
 	for kv in OS.get_environment("PROJECT_SET").split(";", false):
 		var two := kv.split("=")
 		ProjectSettings.set_setting(two[0], str_to_var(two[1]))
+	var rs := get_node_or_null(^"/root/RenderScale")
+	if rs:
+		rs.call(&"_apply")  # (worked out at start-up, before these settings)
 	var zone: Node = (load(OS.get_environment("ZONE")) as PackedScene).instantiate()
 	var lo := OS.get_environment("LEVEL_OVERRIDE")
 	if lo != "":
