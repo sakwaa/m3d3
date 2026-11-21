@@ -92,12 +92,52 @@ void fragment() {
 			col = mix(col, r.rgb * reflect_tint, reflect_strength);
 		}
 	}
-	// glints: short white dashes drifting slowly
-	vec2 g = vec2(floor((tx.x + floor(t * 0.8)) / 6.0), tx.y);
-	float gh = hash(g + floor(t * 0.25) * 13.1);
-	float within = mod(tx.x + floor(t * 0.8), 6.0);
-	if (glints > 0.0 && gh < 0.035 * glints && within < 2.0 + floor(gh * 120.0)) {
-		col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
+	// glints: short white dashes drifting slowly - each drawn as the pixel line between its
+	// two ends' snapped screen pixels (projected from the world): every frame the same pixels
+	// for the same dash, moving whole pixels; sampled by texel they lit 0, 1 or 2 pixels as
+	// the water slid a fraction under the perspective camera (flicker)
+	if (glints > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+		// (orthographic: by texel - the camera's snap keeps them still)
+		vec2 g = vec2(floor((tx.x + floor(t * 0.8)) / 6.0), tx.y);
+		float gh = hash(g + floor(t * 0.25) * 13.1);
+		float within = mod(tx.x + floor(t * 0.8), 6.0);
+		if (gh < 0.035 * glints && within < 2.0 + floor(gh * 120.0)) {
+			col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
+		}
+	} else if (glints > 0.0) {
+		float drift = floor(t * 0.8);
+		float gx = floor((tx.x + drift) / 6.0);
+		bool lit = false;
+		for (int j = -1; j <= 1 && !lit; j++) {
+			for (int i = -1; i <= 1 && !lit; i++) {
+				vec2 g = vec2(gx + float(i), tx.y + float(j));
+				float gh = hash(g + floor(t * 0.25) * 13.1);
+				if (gh >= 0.035 * glints) {
+					continue;
+				}
+				float len = min(2.0 + floor(gh * 120.0), 6.0);  // (texels; the dash's length)
+				vec2 w0 = vec2(g.x * 6.0 - drift, g.y) * texel;
+				vec2 w1 = w0 + vec2(len - 1.0, 0.0) * texel;
+				vec4 c0 = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w0.x + texel * 0.5, wp.y, w0.y + texel * 0.5, 1.0));
+				vec4 c1 = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w1.x + texel * 0.5, wp.y, w1.y + texel * 0.5, 1.0));
+				vec2 p0 = floor((c0.xy / c0.w * 0.5 + 0.5) * VIEWPORT_SIZE / resolve);
+				vec2 p1 = floor((c1.xy / c1.w * 0.5 + 0.5) * VIEWPORT_SIZE / resolve);
+				// (Godot's clip space (Vulkan): y already down, as FRAGCOORD)
+				vec2 dd = p1 - p0;
+				if (abs(dd.x) >= abs(dd.y)) {
+					if (blk.x >= min(p0.x, p1.x) && blk.x <= max(p0.x, p1.x)) {
+						float y = p0.y + (dd.x == 0.0 ? 0.0 : (blk.x - p0.x) * dd.y / dd.x);
+						lit = round(y) == blk.y;
+					}
+				} else if (blk.y >= min(p0.y, p1.y) && blk.y <= max(p0.y, p1.y)) {
+					float x = p0.x + (blk.y - p0.y) * dd.x / dd.y;
+					lit = round(x) == blk.x;
+				}
+			}
+		}
+		if (lit) {
+			col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
+		}
 	}
 	// foam round what stands in it
 	float near_obj = 0.0;

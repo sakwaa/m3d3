@@ -549,6 +549,7 @@ void shade_block(ivec2 xy) {
 	bool tagged = code >= 0.0;
 	const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 	bool foamed = false;
+	float line_code = 0.0;  // (screen lines: this block's line - type + strength; 4 foam)
 	if (code == WATER_CODE && dot(bnormal(xy), VIEW_UP) > 0.7) {
 		// Foam where the water meets what stands in it (a wall's foot, a bank, a post): a water
 		// pixel beside a drawn pixel of something else at about its own depth - the line where
@@ -569,7 +570,11 @@ void shade_block(ivec2 xy) {
 		}
 		if (up || side) {
 			float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-			c = mix(c, vec3(0.92, 0.97, 1.0) * clamp(lum * 3.0, 0.6, 1.0), 0.95);
+			if (SCREEN_LINES > 0.5) {
+				line_code = 4.0 + clamp(lum * 3.0, 0.6, 0.99) - 0.5;  // (foam, drawn by the screen layer: its brightness)
+			} else {
+				c = mix(c, vec3(0.92, 0.97, 1.0) * clamp(lum * 3.0, 0.6, 1.0), 0.95);
+			}
 			foamed = true;  // (no outline over it: the line is the foam)
 		}
 	}
@@ -577,7 +582,6 @@ void shade_block(ivec2 xy) {
 	// Edges: marked by stage 1 (region boundaries, one owner each), thinned here.
 	float etype = edge_thin(xy);
 	bool rim = etype == 1.0 && OUTLINE > 0.0 && !foamed;
-	float line_code = 0.0;  // (screen lines: this block's line - type + strength)
 	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
 	// shaded by which way that edge faces against the light on screen.
 	float bevel = 0.0;

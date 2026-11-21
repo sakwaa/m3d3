@@ -302,7 +302,7 @@ void fragment() {
 					}
 				}
 			}
-			if (lc >= 1.0 && lc < 4.0) {
+			if (lc >= 1.0 && lc < 5.0) {
 				// (how far this window pixel's point is from the edge, in render pixels: the
 				// nearest render pixel of another surface - or this one stepped well behind / in
 				// front - with the edge placed inside it by coverage: this surface reaches
@@ -329,7 +329,9 @@ void fragment() {
 					float t = floor(lc);
 					float k = fract(lc);
 					vec3 lin = dec(col);
-					vec3 lined = t == 2.0 ? dec(min(col + vec3(k * 0.9), vec3(1.0))) : lin * pow(1.0 - k, 3.0);
+					// (4: foam - white, at the water's brightness - k + 0.5)
+					vec3 lined = t == 4.0 ? dec(vec3(0.92, 0.97, 1.0) * (k + 0.5)) * 0.95 + lin * 0.05
+						: t == 2.0 ? dec(min(col + vec3(k * 0.9), vec3(1.0))) : lin * pow(1.0 - k, 3.0);
 					col = enc(mix(lin, lined, cover));
 				}
 			}
