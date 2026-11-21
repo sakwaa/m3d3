@@ -501,6 +501,10 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on else (1 if bool(e.get(&"upscale_edge_live")) else 0))
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"screen_lines", bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)))
+		var pxa = e.get(&"pixel_art")
+		if pxa:
+			_up_mat.set_shader_parameter(&"line_outline", float(pxa.outline))
+			_up_mat.set_shader_parameter(&"line_outline_objects", float(pxa.object_outline) if pxa.outline_objects else 0.0)
 		_up_mat.set_shader_parameter(&"src_size", Vector2(_up_tex.get_size()))
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))

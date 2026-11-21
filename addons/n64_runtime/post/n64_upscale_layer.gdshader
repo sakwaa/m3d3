@@ -65,6 +65,11 @@ uniform float block = 1.0;
 // polygons' own edges (from the render-size coverage), one art pixel wide - straight lines
 // at window resolution instead of pixel-art steps.
 uniform bool screen_lines = false;
+// (the outlines decided here, from the coverage and depth: unbroken, at least an art pixel wide -
+// the stage's per-block marks broke into dots on thin parts. Strengths: PixelArt.outline, and
+// object_outline for objects - actors, props)
+uniform float line_outline = 0.3;
+uniform float line_outline_objects = 0.0;
 // Light shafts (pixel-art rooms, mode 3): x strength (0 off), y the shafts' screen angle
 // (radians, the sun's direction on screen), z time (s), w dust (0..1). Soft diagonal bands of
 // warm light and drifting dust over the picture, worked out per game pixel in a few steps.
@@ -290,14 +295,49 @@ void fragment() {
 				}
 			}
 		}
-		if (screen_lines && here.y >= 0.0) {
-			// (the line this surface's blocks round here carry - the outline first)
+		bool outlined = false;
+		if (screen_lines && here.y >= 0.0 && here.y != 56.0 && here.y != 58.0 && here.y != 57.0) {
+			// Outline: something well behind this surface (another surface farther away, the sky)
+			// - or, for an object, any other surface not in front of it - within an art pixel of
+			// this window pixel; the edge placed by coverage, as for the other lines. (Not grass
+			// tufts or glowing dots, nor leaf against leaf of a crown; depth is reversed - nearer
+			// is larger.)
+			float w = block;
+			int r = int(ceil(w)) + 1;
+			bool obj = here.y >= 64.0;
+			float dmin = 1e9;
+			for (int y = -r; y <= r; y++) {
+				for (int x = -r; x <= r; x++) {
+					ivec2 sq = clampi(sp + ivec2(x, y));
+					vec4 si = texelFetch(info_tex, sq, 0);
+					if (si.y == 56.0 || si.y == 58.0 || (here.y == 59.0 && si.y == 59.0)) {
+						continue;
+					}
+					bool behind = si.y < 0.0 || si.z < here.z * 0.99;
+					bool other_obj = obj && !same(si.y, code) && si.z <= here.z * 1.01;
+					if (behind || other_obj) {
+						float cd = length(vec2(sq) + 0.5 - pos);
+						dmin = min(dmin, max(cd - 0.5 + (1.0 - (si.y < 0.0 ? 1.0 : si.x)), 0.0));
+					}
+				}
+			}
+			float cover = clamp((w - dmin) * factor + 0.5, 0.0, 1.0);
+			if (cover > 0.0) {
+				float k = (obj ? max(line_outline_objects, line_outline) : line_outline) * 0.85;
+				vec3 lin = dec(col);
+				col = enc(mix(lin, lin * pow(1.0 - min(k, 0.95), 3.0), cover));
+				outlined = cover > 0.5;
+			}
+		}
+		if (screen_lines && here.y >= 0.0 && !outlined) {
+			// (the line this surface's blocks round here carry: lit / dark corner, foam - the
+			// outline is drawn above)
 			float lc = 0.0;
 			for (int y = -1; y <= 1; y++) {
 				for (int x = -1; x <= 1; x++) {
 					ivec2 n = clamp(q + ivec2(x, y), ivec2(0), ivec2(bsz) - 1);
 					float a = texelFetch(TEXTURE, n * int(block), 0).a;
-					if (a >= 1.0 && (lc == 0.0 || floor(a) < floor(lc)) && same(block_code(n, bsz), code)) {
+					if (a >= 2.0 && (lc == 0.0 || floor(a) < floor(lc)) && same(block_code(n, bsz), code)) {
 						lc = a;
 					}
 				}
