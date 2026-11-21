@@ -1089,6 +1089,14 @@ void main() {
 		}
 	} else if (all(lessThan(xy, ivec2(p.size)))) {
 		ivec2 b = xy / int(FACTOR);
-		imageStore(color, xy, vec4(finish_block(WARP.w > 0.5 ? warp_block(b) : b), 1.0));  // (stage 3)
+		ivec2 wb = WARP.w > 0.5 ? warp_block(b) : b;
+		// (alpha: the block's distance under perspective - the screen layer glides each depth
+		// by its own remainder; 0 the backdrop, 1 orthographic)
+		float ad = 1.0;
+		if (p.ortho < 0.5) {
+			float raw = binfo_at(wb).z;
+			ad = raw <= 0.0 ? 0.0 : min(dist(raw), 1000.0);
+		}
+		imageStore(color, xy, vec4(finish_block(wb), ad));  // (stage 3)
 	}
 }

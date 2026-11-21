@@ -33,6 +33,9 @@ var _override_left := 0.0
 ## with the video output off) layers draw normally, sharp at full resolution.
 ## Light shafts over the picture (pixel art's screen layer): strength, angle, time, dust -
 ## set each frame by a pixel-art room (PixelRoom), 0 strength off.
+## The perspective pixel camera's per-depth glide (CameraDirector): x, y its true place across
+## the view (m), z its focal depth (0: one glide for all - orthographic), w a pixel there (m).
+static var persp_snap := Vector4.ZERO
 var screen_shafts := Vector4.ZERO
 ## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
 var screen_rain := Vector4.ZERO
@@ -492,6 +495,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
+		_up_mat.set_shader_parameter(&"persp_snap", persp_snap)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)
 	else:

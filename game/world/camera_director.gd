@@ -595,10 +595,13 @@ func _pixel_camera(delta: float) -> void:
 		view.global_transform = Transform3D(b, snapped)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
-	# (n64/pixel_art/depth_snap true: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc; off by default: measured no less flicker)
+	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
+	# - and glided by its own remainder on screen (RenderScale.persp_snap): off, every depth
+	# glides at the player's rate and saws back a fraction at each camera step)
 	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", false))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap else 0.0, px))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
+	RenderScale.persp_snap = Vector4(x, y, focal if dsnap else 0.0, px)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
 	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
 	var wt := PixelArt.world_tint
