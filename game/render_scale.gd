@@ -500,6 +500,7 @@ func _show_upscale() -> void:
 		var slide_mode := 3 if slide_set == "window" else (4 if slide_set == "coverage" else 2)
 		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on else (1 if bool(e.get(&"upscale_edge_live")) else 0))
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
+		_up_mat.set_shader_parameter(&"screen_lines", bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)))
 		_up_mat.set_shader_parameter(&"src_size", Vector2(_up_tex.get_size()))
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))

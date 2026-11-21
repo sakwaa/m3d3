@@ -106,6 +106,11 @@ layout(push_constant, std430) uniform Params {
 // Baked edges (n64/pixel_art/baked_edges): x on - the room's surfaces draw their own one-pixel
 // lines (pixel_surface PX_EDGES, as the normal buffer's roughness), stage 1 takes them as they are.
 #define BAKED_EDGES px.v[45].x
+// Screen lines (n64/pixel_art/screen_lines): the one-pixel lines (outline, lit / dark corner)
+// not painted into the blocks - each block's line passed on in its alpha (type + amount:
+// 1 outline, 2 lit, 3 dark; the fraction its strength) for the screen layer to draw along the
+// polygons' own edges at window resolution (n64_upscale_layer mode 4).
+#define SCREEN_LINES px.v[45].y
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -572,6 +577,7 @@ void shade_block(ivec2 xy) {
 	// Edges: marked by stage 1 (region boundaries, one owner each), thinned here.
 	float etype = edge_thin(xy);
 	bool rim = etype == 1.0 && OUTLINE > 0.0 && !foamed;
+	float line_code = 0.0;  // (screen lines: this block's line - type + strength)
 	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
 	// shaded by which way that edge faces against the light on screen.
 	float bevel = 0.0;
@@ -783,6 +789,10 @@ void shade_block(ivec2 xy) {
 			// the room's outline)
 			float ol = is_object(code) ? max(OUTLINE_OBJECTS, OUTLINE) : OUTLINE;
 			float k = ol * mix(1.0, 0.45, clamp(facing, 0.0, 1.0)) * mix(1.0, 1.3, clamp(-facing, 0.0, 1.0));
+			line_code = 1.0 + clamp(k, 0.0, 0.99);
+			if (SCREEN_LINES > 0.5) {
+				k = 0.0;  // (drawn by the screen layer)
+			}
 			lab.x *= 1.0 - k;
 			lab.yz *= 1.0 + 0.25 * k;  // (a darker shade keeps - deepens - its hue)
 			// (no longer clamped below what's behind: that made one straight edge two tones -
@@ -790,14 +800,29 @@ void shade_block(ivec2 xy) {
 			// The outline is the object's own darker shade, the same all along the edge.)
 			lab.x = max(lab.x, 0.05);
 		} else {
-			lab.x *= 1.0 - OUTLINE;
-			lab.yz = mix(lab.yz, tint.yz, 0.35 * OUTLINE);
+			line_code = 1.0 + clamp(OUTLINE, 0.0, 0.99);
+			if (SCREEN_LINES < 0.5) {
+				lab.x *= 1.0 - OUTLINE;
+				lab.yz = mix(lab.yz, tint.yz, 0.35 * OUTLINE);
+			}
 		}
 	}
 	if (is_object(code)) {
 		bevel *= OBJECT_DETAIL;
 		lit_edge *= OBJECT_DETAIL;
 		dark_edge *= OBJECT_DETAIL;
+	}
+	if (SCREEN_LINES > 0.5) {
+		// (the lines go to the screen layer: lit / dark corners as their type and strength; no
+		// bevel - a stepped one-pixel band inside the outline)
+		if (lit_edge > 0.0 && line_code == 0.0) {
+			line_code = 2.0 + clamp(HIGHLIGHT * 0.25 * lit_edge, 0.0, 0.99);
+		} else if (dark_edge > 0.0 && line_code == 0.0) {
+			line_code = 3.0 + clamp(CREASE, 0.0, 0.99);
+		}
+		bevel = 0.0;
+		lit_edge = 0.0;
+		dark_edge = 0.0;
 	}
 	if (bevel > 0.25) {
 		lab.x = min(lab.x + BEVEL * 0.16, 1.0);
@@ -865,7 +890,7 @@ void shade_block(ivec2 xy) {
 	} else if (SHOW > 0.5) {
 		c = rim ? vec3(1.0, 0.1, 0.1) : lit_edge > 0.0 ? vec3(1.0, 0.9, 0.1) : dark_edge > 0.0 ? vec3(0.1, 0.4, 1.0) : c * 0.4;
 	}
-	imageStore(bout, xy, vec4(c, 1.0));
+	imageStore(bout, xy, vec4(c, SCREEN_LINES > 0.5 ? line_code : 1.0));
 }
 
 // Stage 2: temporal stabiliser. A block that shows the same surface at the same depth as
@@ -875,6 +900,7 @@ void shade_block(ivec2 xy) {
 // shown at once.
 void stabilise(ivec2 xy) {
 	vec3 c = imageLoad(bout, xy).rgb;
+	float line_code = imageLoad(bout, xy).a;
 	vec4 here = imageLoad(binfo, xy);
 	float d = dist(here.z);
 	float held = 0.0;
@@ -907,7 +933,7 @@ void stabilise(ivec2 xy) {
 		bool valid = p.temporal.w > 0.5 && inside && here.y >= 0.0;
 		c = held > 0.0 ? vec3(1.0, 0.0, 1.0) : (valid ? c * 0.5 : vec3(0.0, 0.8, 0.8));
 	}
-	imageStore(bout, xy, vec4(c, 1.0));
+	imageStore(bout, xy, vec4(c, line_code));
 	imageStore(hist_info_out, xy, vec4(here.y, d, 0.0, 0.0));
 }
 
@@ -1164,6 +1190,9 @@ void main() {
 		}
 		if (OSRC.x > 0.5) {
 			fc = ortho_colour(b, fc);
+		}
+		if (SCREEN_LINES > 0.5) {
+			ad = imageLoad(bout, wb).a;  // (the block's line, for the screen layer)
 		}
 		imageStore(color, xy, vec4(fc, ad));  // (stage 3)
 	}

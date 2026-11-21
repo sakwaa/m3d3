@@ -60,6 +60,11 @@ uniform vec2 shown_size = vec2(0.0);
 // blocks under it, quadratic window (t3ssel8r's sharp filter) - whole-number scales sharp,
 // fractional scales and the snapped camera's sub-pixel shift without uneven pixel widths.
 uniform float block = 1.0;
+// Screen lines (n64/pixel_art/screen_lines, mode 4): the pixel stage's lines (outline, lit /
+// dark corner - each block's in the picture's alpha: type + strength) drawn here along the
+// polygons' own edges (from the render-size coverage), one art pixel wide - straight lines
+// at window resolution instead of pixel-art steps.
+uniform bool screen_lines = false;
 // Light shafts (pixel-art rooms, mode 3): x strength (0 off), y the shafts' screen angle
 // (radians, the sun's direction on screen), z time (s), w dust (0..1). Soft diagonal bands of
 // warm light and drifting dust over the picture, worked out per game pixel in a few steps.
@@ -282,6 +287,50 @@ void fragment() {
 					if (show_edges) {
 						col = mix(col, vec3(1.0, 0.0, 0.0), 0.5);
 					}
+				}
+			}
+		}
+		if (screen_lines && here.y >= 0.0) {
+			// (the line this surface's blocks round here carry - the outline first)
+			float lc = 0.0;
+			for (int y = -1; y <= 1; y++) {
+				for (int x = -1; x <= 1; x++) {
+					ivec2 n = clamp(q + ivec2(x, y), ivec2(0), ivec2(bsz) - 1);
+					float a = texelFetch(TEXTURE, n * int(block), 0).a;
+					if (a >= 1.0 && (lc == 0.0 || floor(a) < floor(lc)) && same(block_code(n, bsz), code)) {
+						lc = a;
+					}
+				}
+			}
+			if (lc >= 1.0 && lc < 4.0) {
+				// (how far this window pixel's point is from the edge, in render pixels: the
+				// nearest render pixel of another surface - or this one stepped well behind / in
+				// front - with the edge placed inside it by coverage: this surface reaches
+				// 1 - its share into it; and this surface's own partly covered pixels - the edge
+				// at its share across them)
+				float w = block;
+				int r = int(ceil(w)) + 1;
+				float dmin = 1e9;
+				for (int y = -r; y <= r; y++) {
+					for (int x = -r; x <= r; x++) {
+						ivec2 sq = clampi(sp + ivec2(x, y));
+						vec4 si = texelFetch(info_tex, sq, 0);
+						vec2 c = vec2(sq) + 0.5;
+						float cd = length(c - pos);
+						if (!same(si.y, code) || abs(si.z - here.z) > here.z * 0.015) {
+							dmin = min(dmin, max(cd - 0.5 + (1.0 - si.x), 0.0));
+						} else if (si.x < 0.999 && cd > 0.0) {
+							dmin = min(dmin, max(cd + si.x - 0.5, 0.0));
+						}
+					}
+				}
+				float cover = clamp((w - dmin) * factor + 0.5, 0.0, 1.0);  // (the line's edge anti-aliased at window pixels)
+				if (cover > 0.0) {
+					float t = floor(lc);
+					float k = fract(lc);
+					vec3 lin = dec(col);
+					vec3 lined = t == 2.0 ? dec(min(col + vec3(k * 0.9), vec3(1.0))) : lin * pow(1.0 - k, 3.0);
+					col = enc(mix(lin, lined, cover));
 				}
 			}
 		}
