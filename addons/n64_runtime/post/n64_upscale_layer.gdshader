@@ -34,6 +34,52 @@ uniform mat4 osrc_w2o;   // world -> orthographic view
 uniform vec2 osrc_proj = vec2(1.0);
 uniform vec2 osrc_half = vec2(1.0);
 uniform float osrc_tol = 0.25;
+// Probe mode (CameraDirector probe): the source a perspective probe at the eye snapped to a
+// world grid. Every window pixel's surface point - its ray at the render's own depth there
+// (info_tex, raw reversed-Z: distance = main_pz.y / (raw + main_pz.x)) - projected into the
+// probe (world -> probe view, tan half-angles); its block taken whole (nearest) where the probe
+// saw that same surface (distance within osrc_tol) - pixel art pinned to the world, gliding at
+// window resolution. Elsewhere (what the probe can't see): this frame's own picture.
+uniform bool osrc_persp = false;
+uniform vec2 osrc_probe_half = vec2(1.0);
+uniform mat4 osrc_probe_w2v;
+uniform vec2 main_pz = vec2(0.0);
+// The other probe (moving into a new cell) and how far the screen has dissolved over to it: a
+// window pixel takes it where its 4 x 4 dither threshold is under osrc_fade.
+uniform sampler2D osrc_b : filter_nearest;
+uniform vec2 osrc_b_half = vec2(1.0);
+uniform mat4 osrc_b_w2v;
+uniform float osrc_fade = 0.0;
+
+// Probe `which` (0 shown, 1 the other)'s colour (linear) for a world point at distance check:
+// w 1 where that probe saw this surface there.
+vec4 probe_col(int which, vec3 wp) {
+	mat4 w2v = which == 0 ? osrc_probe_w2v : osrc_b_w2v;
+	vec2 half_ = which == 0 ? osrc_probe_half : osrc_b_half;
+	vec3 pv = (w2v * vec4(wp, 1.0)).xyz;
+	float d = -pv.z;
+	ivec2 sz = which == 0 ? textureSize(osrc, 0) : textureSize(osrc_b, 0);
+	vec2 t = (vec2(pv.x, -pv.y) / max(d, 1e-3) / half_ * 0.5 + 0.5) * vec2(sz);
+	ivec2 c = ivec2(floor(t));
+	if (d <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, sz))) {
+		return vec4(0.0);
+	}
+	vec4 tx = which == 0 ? texelFetch(osrc, c, 0) : texelFetch(osrc_b, c, 0);
+	return vec4(tx.rgb, tx.a < 1e8 && abs(tx.a - d) < osrc_tol ? 1.0 : 0.0);
+}
+
+float bayer4(ivec2 p) {
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[(p.x & 3) + (p.y & 3) * 4]) + 0.5) / 16.0;
+}
+
+// The probe's texel (xy) and distance (z) for a world point.
+vec3 probe_at(vec3 wp) {
+	vec3 pv = (osrc_probe_w2v * vec4(wp, 1.0)).xyz;
+	float d = -pv.z;
+	vec2 n = vec2(pv.x, -pv.y) / max(d, 1e-3) / osrc_probe_half;
+	return vec3((n * 0.5 + 0.5) * vec2(textureSize(osrc, 0)), d);
+}
 
 // Where on the orthographic picture (texels) the perspective ray at `ndc` meets distance `z`;
 // w: that point's distance in the orthographic view.
@@ -431,7 +477,26 @@ void fragment() {
 			}
 		}
 		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
-		if (osrc_on) {
+		if (osrc_on && osrc_persp) {
+			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
+			float raw = texelFetch(info_tex, clampi(ivec2(floor(posr))), 0).z;
+			if (raw > 0.0 && main_pz.y != 0.0) {
+				float z = main_pz.y / (raw + main_pz.x);
+				vec2 ndc = posr / src_size * 2.0 - 1.0;
+				vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
+				vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
+				// (dissolving into a new cell: the dither picks the probe for this window pixel;
+				// where it didn't see the surface, the other; else this frame's own picture)
+				int first = bayer4(ivec2(win)) < osrc_fade ? 1 : 0;
+				vec4 pc = probe_col(first, wp);
+				if (pc.w < 0.5 && osrc_fade > 0.0) {
+					pc = probe_col(1 - first, wp);
+				}
+				if (pc.w > 0.5) {
+					col = enc(pc.rgb);
+				}
+			}
+		} else if (osrc_on) {
 			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
 			vec2 ndc = posr / src_size * 2.0 - 1.0;
 			// candidates: this block's distance and its 4 neighbours', nearest first

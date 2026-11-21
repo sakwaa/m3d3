@@ -289,6 +289,9 @@ var ortho_source: N64VideoOut
 var final_rid := RID()
 var last_cam := Transform3D()
 var last_half := Vector2.ONE
+## Its projection's depth terms (P22, P32: raw reversed-Z depth -> distance, as the pixel
+## stage's dist()) - the screen layer turns the render's depths into distances with them.
+var last_proj := Vector2.ZERO
 var _px_prev_ok := false
 var _up_retired := []  # [rid, frames left]: replaced upscale textures, freed once nothing draws them
 
@@ -738,7 +741,10 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0, 0.0]))  # (v[45]: baked edges, screen lines)
 	# The orthographic source (perspective only): its finished blocks, where its camera was.
 	var src := ortho_source
-	var src_ok := src != null and ortho < 0.5 and src.final_rid.is_valid() and _rd.texture_is_valid(src.final_rid)
+	# (a perspective probe - RenderScale.osrc_persp - is looked up by the screen layer only: the
+	# stage's own block lookup assumes an orthographic source)
+	var src_ok := src != null and ortho < 0.5 and src.final_rid.is_valid() and _rd.texture_is_valid(src.final_rid) \
+		and not RenderScale.osrc_persp
 	var cam_now := render_data.get_render_scene_data().get_cam_transform()
 	if src_ok:
 		var wo := src.last_cam.affine_inverse()  # (world -> source view)
@@ -802,6 +808,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	final_rid = own_final
 	last_cam = cam_now
 	last_half = Vector2(1.0 / absf(pr.x.x), 1.0 / absf(pr.y.y))
+	last_proj = Vector2(pr.z.z, pr.w.z)
 	# History: read pair _px_hist, write the other.
 	var hr := _px_hist
 	var hw := 1 - _px_hist

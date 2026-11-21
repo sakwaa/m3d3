@@ -113,6 +113,16 @@ var _px_marked: Node  # (the scene whose level materials have their pattern stre
 var _os_vp: SubViewport
 var _os_cam: Camera3D
 var _os_fx: N64VideoOut
+## Probe mode's second probe (the pair alternate, texel splatting's grid / previous probes): when
+## the eye enters a new cell the idle one moves there and the screen dissolves over to it
+## (PROBE_FADE seconds, a 4 x 4 dither), then they swap. Slot 0 is _os_*.
+var _pb_vp: SubViewport
+var _pb_cam: Camera3D
+var _pb_fx: N64VideoOut
+var _pb_cell: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var _pb_cur := 0
+var _pb_fade := -1.0
+const PROBE_FADE := 0.2
 
 ## Pixel art: ground textures that are noise (grass, dirt, gravel, sand, moss) show as flat
 ## colour - their pattern would only speckle; structured ones (shingles, paving, planks,
@@ -615,7 +625,10 @@ func _pixel_camera(delta: float) -> void:
 		view.size = height * ov
 		view.near = -back
 		view.global_transform = Transform3D(b, snapped)
-	_ortho_source(fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true)), b, snapped, height, px, back)
+	# (n64/pixel_art/probe: the source a perspective probe at the eye snapped to a world grid
+	# instead - texel splatting's idea on the level's own triangles; see _ortho_source)
+	var probe := fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/probe", false))
+	_ortho_source(probe or (fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true))), b, snapped, height, px, back, probe)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
 	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
@@ -660,9 +673,24 @@ func pixel_turn(step: int) -> void:
 	_px_step += step
 
 
-func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: float, back: float) -> void:
+## The source camera (perspective pixel camera): orthographic at the player (ortho_source), or
+## with `probe` (n64/pixel_art/probe) a perspective probe - the view's own lens, probe_margin
+## wider - at the view's eye snapped to a probe_cell metre world grid: while the eye stays in a
+## cell the probe stands still, its pixel art fixed in the world; the screen layer looks every
+## window pixel's surface point up in it (RenderScale.osrc_persp).
+func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: float, back: float, probe := false) -> void:
 	var vo := RenderScale.video_out() as N64VideoOut
 	RenderScale.osrc = null
+	if not probe and _pb_vp:
+		_pb_vp.queue_free()
+		_pb_vp = null
+		_pb_cam = null
+		_pb_fx = null
+		_pb_cell = [Vector3.INF, Vector3.INF]
+		_pb_fade = -1.0
+	if not probe:
+		RenderScale.osrc_b = null
+		RenderScale.osrc_fade = 0.0
 	if not on or vo == null:
 		if vo:
 			vo.ortho_source = null
@@ -685,7 +713,7 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		_os_vp.msaa_3d = get_viewport().msaa_3d
 		_os_vp.positional_shadow_atlas_size = 0
 		_os_cam = Camera3D.new()
-		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_os_cam.projection = Camera3D.PROJECTION_PERSPECTIVE if probe else Camera3D.PROJECTION_ORTHOGONAL
 		_os_cam.cull_mask = view.cull_mask
 		_os_vp.add_child(_os_cam)
 		_os_fx = vo.duplicate() as N64VideoOut
@@ -700,15 +728,72 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 	if _os_vp.size != blocks * res:
 		_os_vp.size = blocks * res
 	_os_fx.pixel_offset = Vector2.ZERO
-	_os_cam.size = px * float(blocks.y)
-	_os_cam.near = -back
-	_os_cam.far = back + 400.0
-	_os_cam.global_transform = Transform3D(b, snapped)
+	RenderScale.osrc_persp = probe
+	if probe:
+		var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
+		var eye := view.global_transform.origin
+		var at := (eye / cell).round() * cell
+		if _pb_vp == null:
+			_pb_vp = SubViewport.new()
+			_pb_vp.name = "ProbeB"
+			_pb_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_pb_vp.msaa_3d = get_viewport().msaa_3d
+			_pb_vp.positional_shadow_atlas_size = 0
+			_pb_cam = Camera3D.new()
+			_pb_cam.cull_mask = view.cull_mask
+			_pb_vp.add_child(_pb_cam)
+			_pb_fx = vo.duplicate() as N64VideoOut
+			_pb_fx.edge_upscale = 0.0
+			_pb_fx.upscale_screen = false
+			_pb_fx.ortho_source = null
+			var comp := Compositor.new()
+			comp.compositor_effects = [_pb_fx]
+			_pb_cam.compositor = comp
+			add_child(_pb_vp)
+			_pb_cam.current = true
+		if _pb_vp.size != blocks * res:
+			_pb_vp.size = blocks * res
+		_pb_fx.pixel_offset = Vector2.ZERO
+		# (which probe shows: the current one's cell; entering another, the idle one goes there
+		# and the screen dissolves over, then they swap)
+		if _pb_cell[_pb_cur] == Vector3.INF:
+			_pb_cell[_pb_cur] = at
+		var other := 1 - _pb_cur
+		if _pb_fade < 0.0:
+			if not at.is_equal_approx(_pb_cell[_pb_cur]):
+				_pb_cell[other] = at
+				_pb_fade = 0.0
+		elif at.is_equal_approx(_pb_cell[_pb_cur]):
+			_pb_fade = -1.0  # (back in the shown cell before the dissolve finished)
+		elif not at.is_equal_approx(_pb_cell[other]):
+			_pb_cell[other] = at
+		if _pb_fade >= 0.0:
+			_pb_fade += get_process_delta_time() / PROBE_FADE
+			if _pb_fade >= 1.0:
+				_pb_cur = other
+				_pb_fade = -1.0
+		var cams: Array[Camera3D] = [_os_cam, _pb_cam]
+		for i in 2:
+			var c := cams[i]
+			c.projection = Camera3D.PROJECTION_PERSPECTIVE
+			c.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(view.fov) * 0.5) * (1.0 + 2.0 * margin)))
+			c.near = view.near
+			c.far = view.far
+			c.global_transform = Transform3D(b, _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
+		var fxs: Array[N64VideoOut] = [_os_fx, _pb_fx]
+		RenderScale.osrc_b = fxs[1 - _pb_cur]
+		RenderScale.osrc_fade = maxf(_pb_fade, 0.0)
+	else:
+		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_os_cam.size = px * float(blocks.y)
+		_os_cam.near = -back
+		_os_cam.far = back + 400.0
+		_os_cam.global_transform = Transform3D(b, snapped)
 	vo.ortho_source = _os_fx
 	# (the screen layer's per-window-pixel lookup: both cameras as they render this frame)
 	var aspect := render.x / maxf(render.y, 1.0)
 	var p11 := 1.0 / tan(deg_to_rad(view.fov) * 0.5)
-	RenderScale.osrc = _os_fx
+	RenderScale.osrc = ([_os_fx, _pb_fx][_pb_cur] if probe and _pb_fx else _os_fx)
 	RenderScale.osrc_cam = view.global_transform
 	RenderScale.osrc_proj = Vector2(p11 / aspect, p11)
 	RenderScale.osrc_w2o = _os_cam.global_transform.affine_inverse()
