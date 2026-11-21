@@ -292,6 +292,12 @@ var last_half := Vector2.ONE
 ## Its projection's depth terms (P22, P32: raw reversed-Z depth -> distance, as the pixel
 ## stage's dist()) - the screen layer turns the render's depths into distances with them.
 var last_proj := Vector2.ZERO
+## Keep the finished blocks (a probe rendered now and then - CameraDirector probe mode): each
+## render's copied into a texture of our own (final_rid then), which outlives the frames it
+## isn't drawn in - the render buffers' own don't.
+var keep_final := false
+var _kept_rid := RID()
+var _kept_size := Vector2i.ZERO
 var _px_prev_ok := false
 var _up_retired := []  # [rid, frames left]: replaced upscale textures, freed once nothing draws them
 
@@ -716,7 +722,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 				fmt = RenderingDevice.DATA_FORMAT_R32_UINT
 			var usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
 			if name == PX_FINAL:
-				usage |= RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT  # (the screen layer samples an ortho source's)
+				usage |= RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT  # (the screen layer samples an ortho source's; a kept copy)
 			buffers.create_texture(PX_CONTEXT, name, fmt, usage,
 				RenderingDevice.TEXTURE_SAMPLES_1, bs, 1, 1, true, false)
 	var pr := render_data.get_render_scene_data().get_cam_projection()
@@ -855,6 +861,19 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		_rd.compute_list_set_push_constant(list, params, params.size())
 		_rd.compute_list_dispatch(list, g.x, g.y, 1)
 		_rd.compute_list_end()
+	if keep_final:
+		if not _kept_rid.is_valid() or _kept_size != bs:
+			if _kept_rid.is_valid():
+				_rd.free_rid(_kept_rid)
+			var tf := RDTextureFormat.new()
+			tf.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+			tf.width = bs.x
+			tf.height = bs.y
+			tf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+			_kept_rid = _rd.texture_create(tf, RDTextureView.new())
+			_kept_size = bs
+		_rd.texture_copy(buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1), _kept_rid, Vector3.ZERO, Vector3.ZERO, Vector3(bs.x, bs.y, 1), 0, 0, 0, 0)
+		final_rid = _kept_rid
 
 
 ## The video tape (n64_video_tape.glsl): the picture copied aside, then read back through the

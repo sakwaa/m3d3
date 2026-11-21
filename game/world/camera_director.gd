@@ -125,7 +125,9 @@ var _pb_fade := -1.0
 const PROBE_FADE := 0.2
 var _pb_last_eye := Vector3.INF
 var _pb_wait := 0  # (frames a dissolve waits for the incoming probe's first render)
-var _pb_refresh := 0.0  # (seconds since the shown probe last rendered: redrawn every PROBE_REFRESH)
+var _pb_refresh := 0.0
+var _pb_warm := 0  # (frames both probes still redraw every frame: just made, or a new scene)
+var _pb_scene: Node  # (seconds since the shown probe last rendered: redrawn every PROBE_REFRESH)
 const PROBE_REFRESH := 2.0
 ## What the probes draw: the room's own surfaces - water, grass tufts and actors move, and come
 ## from the live frame (the probes render only when they move, PROBE_REFRESH, or turn).
@@ -647,9 +649,12 @@ func _pixel_camera(delta: float) -> void:
 	# origin's depth's snap, n64_part_snap - and no screen glide: every part already steps whole
 	# pixels)
 	var psnap := bool(ProjectSettings.get_setting("n64/pixel_art/part_snap", false))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap or psnap else 0.0, px))
+	# (n64/pixel_art/actor_snap: actors - one rigid thing each - shifted whole to their own
+	# depth's pixel grid, the level left alone: n64_pixel_snap_part 2)
+	var asnap := bool(ProjectSettings.get_setting("n64/pixel_art/actor_snap", true))
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap or psnap or asnap else 0.0, px))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_part", 1.0 if psnap else 0.0)
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_part", 1.0 if psnap else (0.0 if dsnap else (2.0 if asnap else 0.0)))
 	RenderScale.persp_snap = Vector4(x, y, focal if dsnap and not psnap else 0.0, px)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
 	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
@@ -753,13 +758,14 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		if _pb_vp == null:
 			_pb_vp = SubViewport.new()
 			_pb_vp.name = "ProbeB"
-			_pb_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_pb_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_pb_vp.msaa_3d = get_viewport().msaa_3d
 			_pb_vp.positional_shadow_atlas_size = 0
 			_pb_cam = Camera3D.new()
 			_pb_cam.cull_mask = view.cull_mask
 			_pb_vp.add_child(_pb_cam)
 			_pb_fx = vo.duplicate() as N64VideoOut
+			_pb_fx.keep_final = true
 			_pb_fx.edge_upscale = 0.0
 			_pb_fx.upscale_screen = false
 			_pb_fx.ortho_source = null
@@ -770,6 +776,9 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 			_pb_cam.current = true
 		if _pb_vp.size != blocks * res:
 			_pb_vp.size = blocks * res
+		_os_fx.keep_final = true
+		if _os_vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			_os_vp.render_target_update_mode = SubViewport.UPDATE_ONCE  # (probe mode: on demand)
 		_pb_fx.pixel_offset = Vector2.ZERO
 		# (which probe shows: the current one's cell; entering another, the idle one goes there
 		# and the screen dissolves over, then they swap)
@@ -793,6 +802,13 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		var cams: Array[Camera3D] = [_os_cam, _pb_cam]
 		var vps: Array[SubViewport] = [_os_vp, _pb_vp]
 		_pb_refresh += get_process_delta_time()
+		# (the first frames - the probes just made, or a new scene - redraw every frame: their
+		# first render caught the level half loaded, and on demand it stood like that)
+		if get_tree().current_scene != _pb_scene:
+			_pb_scene = get_tree().current_scene
+			_pb_warm = 30
+		var warm := _pb_warm > 0
+		_pb_warm = maxi(_pb_warm - 1, 0)
 		for i in 2:
 			var c := cams[i]
 			c.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -802,8 +818,9 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 			c.cull_mask = PROBE_MASK
 			c.global_transform = Transform3D(b, _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
 			# (the shown probe renders every frame - only the room: PROBE_MASK; the other only
-			# while it dissolves in. Rendered now and then, a probe's picture went stale - its
-			# render buffers aren't kept - and the dissolve broke into a hard switch)
+			# while it dissolves in. On demand - rendered when moved, kept between: keep_final -
+			# a probe's picture still changed between renders of one place (its stabiliser
+			# expects every frame) and crossings jumped; left for later)
 			vps[i].render_target_update_mode = SubViewport.UPDATE_ALWAYS if i == _pb_cur or _pb_fade >= 0.0 else SubViewport.UPDATE_DISABLED
 		var fxs: Array[N64VideoOut] = [_os_fx, _pb_fx]
 		RenderScale.osrc_b = fxs[1 - _pb_cur]
@@ -816,6 +833,8 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		RenderScale.osrc_probe_tan = tan_half
 		RenderScale.osrc_fade = maxf(_pb_fade, 0.0)
 	else:
+		_os_fx.keep_final = false
+		_os_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		_os_cam.size = px * float(blocks.y)
 		_os_cam.near = -back

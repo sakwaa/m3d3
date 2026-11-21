@@ -25,9 +25,20 @@ vec2 n64_depth_snap_offset(float depth) {
 	return n64_pixel_snap_at - round(n64_pixel_snap.xy / pz) * pz;
 }
 
-// A view-space position, drawn snapped for its depth.
+// A view-space position, drawn snapped for its depth. (n64_pixel_snap_part 2: actors only -
+// the level's surfaces stay where they are)
 vec4 n64_depth_snap(vec4 view_pos) {
+	if (n64_pixel_snap_part > 1.5) {
+		return view_pos;
+	}
 	view_pos.xy += n64_depth_snap_offset(-view_pos.z);
+	return view_pos;
+}
+
+// An actor's vertex: the whole actor shifted by the snap of its origin's depth (an actor is one
+// rigid thing - unlike the level's parts it has no neighbours to step apart from).
+vec4 n64_actor_snap(vec4 view_pos, vec3 origin_view) {
+	view_pos.xy += n64_depth_snap_offset(-origin_view.z);
 	return view_pos;
 }
 
@@ -72,6 +83,9 @@ vec4 n64_layer_pos(vec4 view_pos, vec3 anchor, mat4 view) {
 // A view-space position of a part whose origin is at `origin_view` (view space): with
 // part_snap, shifted by the origin's depth's snap (the whole part alike); else per vertex.
 vec4 n64_part_snap(vec4 view_pos, vec3 origin_view) {
+	if (n64_pixel_snap_part > 1.5) {
+		return view_pos;  // (actors only)
+	}
 	if (n64_pixel_snap_part > 0.5) {
 		view_pos.xy += n64_depth_snap_offset(-origin_view.z);
 		return view_pos;

@@ -302,6 +302,28 @@ void fragment() {
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
 		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
+		if (osrc_on && osrc_persp && here.z > 0.0 && main_pz.y != 0.0) {
+			// (probe mode here too: this window pixel's surface point - its render pixel's depth -
+			// looked up in the probe; the coverage edges and screen lines go on over it)
+			float z = main_pz.y / (here.z + main_pz.x);
+			vec2 ndc = pos / src_size * 2.0 - 1.0;
+			vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
+			vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
+			int first = 0;
+			if (osrc_fade > 0.0) {
+				vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
+				vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
+				float h = fract(sin(dot(floor(tb), vec2(12.9898, 78.233))) * 43758.5453);
+				first = h < osrc_fade ? 1 : 0;
+			}
+			vec4 pc = probe_col(first, wp);
+			if (pc.w < 0.5 && osrc_fade > 0.0) {
+				pc = probe_col(1 - first, wp);
+			}
+			if (pc.w > 0.5) {
+				col = enc(pc.rgb);
+			}
+		}
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
 			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
