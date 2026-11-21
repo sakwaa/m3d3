@@ -353,7 +353,7 @@ func _setup() -> void:
 	_tprep_pipe = _rd.compute_pipeline_create(_tprep_shader)
 	_pixel_shader = _rd.shader_create_from_spirv(PIXEL_SHADER.get_spirv())
 	_pixel_pipe = _rd.compute_pipeline_create(_pixel_shader)
-	_px_ubo = _rd.uniform_buffer_create(44 * 16)
+	_px_ubo = _rd.uniform_buffer_create(46 * 16)  # (PixelArt.ubo() + the perspective warp)
 
 
 ## The looks to show, as [[ScreenLook, weight]] (weights already include each look's
@@ -708,7 +708,17 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var has_depth := depth_rid.is_valid()
 	var cam := render_data.get_render_scene_data().get_cam_transform()
 	var lv := pixel_art.light_view.normalized() if pixel_art.light_in_view else (cam.basis.inverse() * pixel_art.light_world()).normalized()
-	_rd.buffer_update(_px_ubo, 0, 44 * 16, pixel_art.ubo(lv, has_depth, (cam.basis.inverse() * Vector3.UP).normalized()).to_byte_array())
+	var ubo_data := pixel_art.ubo(lv, has_depth, (cam.basis.inverse() * Vector3.UP).normalized())
+	ubo_data.resize(44 * 4)
+	# Perspective warp (n64/pixel_art/warp_fov > 0, orthographic only): the finished pixel art
+	# re-drawn as a narrow perspective would see it - a virtual camera `focal` metres in front
+	# of the orthographic one's focal plane (the player), each output pixel's ray marched
+	# through the blocks' depths from `near` to `far` (metres along the view).
+	var wfov := float(ProjectSettings.get_setting("n64/pixel_art/warp_fov", 0.0))
+	var focal := (1.0 / absf(pr.y.y)) / tan(deg_to_rad(wfov) * 0.5) if wfov > 0.0 and ortho > 0.5 else 0.0
+	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
+		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0, 0.0, 0.0, 0.0, 0.0]))
+	_rd.buffer_update(_px_ubo, 0, 46 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]
 	var us := []

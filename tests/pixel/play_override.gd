@@ -2,8 +2,13 @@ extends Node
 ## Plays a zone live with another level data file in place of its own (a build_bake copy -
 ## e.g. a finer lighting grid) without touching the zone. Normal control.
 ##   godot --path . tests/pixel/play_override.tscn  ZONE=res://...tscn LEVEL_OVERRIDE=/abs/or/res/path.res
+## [PROJECT_SET="n64/pixel_art/warp_fov=15.0;...": project settings, this run only;
+##  STYLE=wanderer: the player re-made in a char_styles style]
 
 func _ready() -> void:
+	for kv in OS.get_environment("PROJECT_SET").split(";", false):
+		var two := kv.split("=")
+		ProjectSettings.set_setting(two[0], str_to_var(two[1]))
 	var zone: Node = (load(OS.get_environment("ZONE")) as PackedScene).instantiate()
 	var lo := OS.get_environment("LEVEL_OVERRIDE")
 	if lo != "":
@@ -16,4 +21,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	get_tree().current_scene = zone
 	ZoneManager._adopt_current_scene(&"")
+	if OS.get_environment("STYLE") != "":
+		for i in 30:
+			await get_tree().process_frame
+		if ZoneManager.player:
+			load("res://tests/pixel/char_styles.gd").apply(ZoneManager.player, OS.get_environment("STYLE"))
 	queue_free()

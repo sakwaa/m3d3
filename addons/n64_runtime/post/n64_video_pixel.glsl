@@ -35,7 +35,7 @@ layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[44];  // 12 settings, then up to 32 palette colours (OKLab)
+	vec4 v[46];  // 12 settings, then up to 32 palette colours (OKLab), then the warp
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -94,6 +94,10 @@ layout(push_constant, std430) uniform Params {
 // Worked out per pixel-art pixel, so the picture stays crisp pixels.
 #define BLOOM px.v[11].z
 #define SOFTEN px.v[11].w
+// Perspective warp: x the virtual camera's distance in front of the focal plane (m), y / z the
+// march's near / far (m along the view), w on.
+#define WARP px.v[44]
+#define WARP_THICK 1.2
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -929,6 +933,59 @@ vec3 finish_block(ivec2 b) {
 	return c;
 }
 
+// Perspective warp: the block the orthographic picture holds for output block b as a narrow
+// perspective camera sees it - the virtual camera WARP.x metres in front of the focal plane
+// (scale 1 there), its ray through b marched through the blocks' depths, front to back, to
+// the first surface it reaches (a step about a block across, then halved down to the hit).
+// Behind an occluder's edge (unseen by the orthographic view) it lands on the occluder.
+ivec2 warp_block(ivec2 b) {
+	ivec2 bs = bsize();
+	vec2 ndc = (vec2(b) + 0.5) / vec2(bs) * 2.0 - 1.0;
+	vec2 s = vec2(ndc.x / p.proj.x, -ndc.y / p.proj.y);  // (metres on the focal plane)
+	float D = WARP.x;
+	float blk = 2.0 / (p.proj.y * float(bs.y));  // (a block, metres)
+	float dt = clamp(blk * D / max(length(s), 1e-3), 0.04, 2.0);
+	float t = WARP.y;
+	float prev = t;
+	ivec2 q = b;
+	bool hit = false;
+	for (int i = 0; i < 400 && t <= WARP.z; i++) {
+		vec2 xy = s * (D + t) / D;
+		vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
+		q = clamp(ivec2(floor(qn * vec2(bs))), ivec2(0), bs - 1);
+		// (surfaces count as shells about a metre thick: a ray further behind one than that
+		// is in its shadow - the orthographic view never saw there - and goes on to what lies
+		// beyond, so an object keeps its outline instead of smearing into a cone)
+		float ds = dist(binfo_at(q).z);
+		if (t >= ds && t - ds < WARP_THICK + dt) {
+			hit = true;
+			break;
+		}
+		prev = t;
+		t += dt;
+	}
+	if (hit) {
+		float lo = prev;
+		float hi = t;
+		for (int k = 0; k < 6; k++) {
+			float mid = (lo + hi) * 0.5;
+			vec2 xy = s * (D + mid) / D;
+			vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
+			ivec2 qm = clamp(ivec2(floor(qn * vec2(bs))), ivec2(0), bs - 1);
+			float dm = dist(binfo_at(qm).z);
+			if (mid >= dm && mid - dm < WARP_THICK + dt) {
+				hi = mid;
+				q = qm;
+			} else {
+				lo = mid;
+			}
+		}
+	} else if (dist(binfo_at(q).z) < WARP.z) {
+		return b;  // (nothing hit: the backdrop - the unwarped block, else wherever it ended)
+	}
+	return q;
+}
+
 void main() {
 	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
 	if (p.stage < 0.5) {
@@ -948,6 +1005,7 @@ void main() {
 			stabilise(xy);
 		}
 	} else if (all(lessThan(xy, ivec2(p.size)))) {
-		imageStore(color, xy, vec4(finish_block(xy / int(FACTOR)), 1.0));  // (stage 3)
+		ivec2 b = xy / int(FACTOR);
+		imageStore(color, xy, vec4(finish_block(WARP.w > 0.5 ? warp_block(b) : b), 1.0));  // (stage 3)
 	}
 }
