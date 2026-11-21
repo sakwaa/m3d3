@@ -103,6 +103,9 @@ layout(push_constant, std430) uniform Params {
 // Orthographic source (perspective camera): x on, y / z the source view's half width / height
 // (m), w depth tolerance (m); 47-49 world -> source view rows; 50-52 this view -> world rows.
 #define OSRC px.v[46]
+// Baked edges (n64/pixel_art/baked_edges): x on - the room's surfaces draw their own one-pixel
+// lines (pixel_surface PX_EDGES, as the normal buffer's roughness), stage 1 takes them as they are.
+#define BAKED_EDGES px.v[45].x
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -214,6 +217,7 @@ void resolve_block(ivec2 b) {
 	float raws[16];
 	vec3 nsum[16];
 	float wsum[16];
+	vec3 ecnt[16];  // (baked edges: the surface's samples on an outline / lit / dark line)
 	int n = 0;
 	for (int j = 0; j < f; j++) {
 		for (int i = 0; i < f; i++) {
@@ -236,6 +240,7 @@ void resolve_block(ivec2 b) {
 				raws[n] = 0.0;
 				nsum[n] = vec3(0.0);
 				wsum[n] = 0.0;
+				ecnt[n] = vec3(0.0);
 				n++;
 			}
 			weight[k] += w;
@@ -245,8 +250,16 @@ void resolve_block(ivec2 b) {
 			float seen = 1.0;
 			vec3 nq = vec3(0.0, 0.0, 1.0);
 			if (p.temporal2.w > 0.5) {
-				nq = normalize(texelFetch(normal_tex, q, 0).xyz * 2.0 - 1.0);
+				vec4 nr = texelFetch(normal_tex, q, 0);
+				nq = normalize(nr.xyz * 2.0 - 1.0);
 				seen = smoothstep(GRAZING * 0.5, GRAZING, nq.z);
+				if (BAKED_EDGES > 0.5) {
+					// (roughness * 127 / 255 for static meshes: 1 none, (t - 0.5) / 4 type t)
+					float r = nr.w * 255.0 / 127.0;
+					if (r < 0.8) {
+						ecnt[k][clamp(int(floor(r * 4.0)), 0, 2)] += 1.0;  // (0.125 outline, 0.375 lit, 0.625 dark)
+					}
+				}
 			}
 			float ws = w * max(seen, 1e-3);
 			sums[k] += imageLoad(color, q).rgb * ws;
@@ -378,7 +391,14 @@ void resolve_block(ivec2 b) {
 	}
 	imageStore(bnrm, b, vec4(length(nsum[best]) > 1e-4 ? normalize(nsum[best]) : vec3(0.0, 0.0, 1.0), p.temporal2.w));
 	imageStore(bcol, b, vec4(sums[best] / max(wsum[best], 1e-6), 1.0));
-	imageStore(binfo, b, vec4(clamp(weight[best] / float(f * f), 0.0, 1.0), codes[best], raws[best], 0.0));
+	// (baked edges: the line the winner's samples mostly lie on - the outline first, then lit,
+	// then dark - else none; w = type + 1, 0 none)
+	float be = 0.0;
+	if (BAKED_EDGES > 0.5) {
+		float half_w = weight[best] * 0.5;
+		be = ecnt[best].x > half_w ? 2.0 : (ecnt[best].y > half_w ? 3.0 : (ecnt[best].z > half_w ? 4.0 : 0.0));
+	}
+	imageStore(binfo, b, vec4(clamp(weight[best] / float(f * f), 0.0, 1.0), codes[best], raws[best], be));
 }
 
 // Stage 1: edges as boundaries between regions (exact normals, depth, tags): each boundary
@@ -392,7 +412,14 @@ void mark_edges(ivec2 xy) {
 	float t = 0.0;
 	// (GRASS_CODE: pixel-art grass sprites - no edges of their own; a tuft standing in front
 	// of the ground isn't a silhouette to outline or a step to highlight)
-	if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE) {
+	if (BAKED_EDGES > 0.5 && code >= 0.0 && !is_object(code) && code != GRASS_CODE && code != GLOW_CODE && code != LEAF_CODE && code != WATER_CODE) {
+		// (the room's surfaces drew their own lines: taken as they are - only against an
+		// object nearby, the outline goes on as before)
+		t = max(here.w - 1.0, 0.0);
+		if (t == 2.0 && HIGHLIGHT <= 0.0 || t == 3.0 && CREASE <= 0.0) {
+			t = 0.0;
+		}
+	} else if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE) {
 		const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 		vec3 L = normalize(LIGHT);
 		float d = dist(here.z);

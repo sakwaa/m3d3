@@ -158,6 +158,31 @@ varying vec2 v_uv2;
 #endif
 varying flat vec4 v_frame;
 varying flat vec2 v_range;
+#ifdef PX_EDGES
+// Baked edges (PixelRoom._edge_data): the corner's barycentric (channel i 0 on the edge opposite
+// corner i), the convex edges' bits, the faces across the edges and this face's own (packed
+// normals, -1 nothing across). The one-pixel line is drawn here and handed to the pixel stage
+// as ROUGHNESS (its edge type: the normal buffer's spare channel) - n64/pixel_art/baked_edges.
+varying vec3 v_bary;
+varying flat float v_convex;
+varying flat vec4 v_across;
+// How far apart two faces' normals must be for a crease (1 - cos; PixelArt.crease_threshold).
+uniform float edge_crease = 0.13;
+// The pixel stage's light for crease lines (PixelArt: light_view - fixed to the view - or light_dir).
+uniform vec3 line_light = vec3(-0.55, 0.65, 0.5);
+uniform bool line_light_in_view = true;
+// (debug: the lines drawn here, red outline / yellow lit / blue dark, over the colour)
+uniform bool debug_edges = false;
+
+vec3 unpack_normal(float p) {
+	vec2 e = vec2(floor(p / 2048.0), mod(p, 2048.0)) / 2047.0 * 2.0 - 1.0;
+	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+	if (n.z < 0.0) {
+		n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+	}
+	return normalize(n);
+}
+#endif
 
 void vertex() {
 	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
@@ -165,6 +190,11 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	v_frame = CUSTOM0;
 	v_range = CUSTOM1.xy;
+#ifdef PX_EDGES
+	v_bary = CUSTOM2.xyz;
+	v_convex = CUSTOM2.w;
+	v_across = CUSTOM3;
+#endif
 #ifdef PX_FACEPAINT
 	v_uv2 = UV2;
 #endif
@@ -855,6 +885,67 @@ void fragment() {
 	// one-pixel line on the water, following the edge)
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
+#ifdef PX_EDGES
+	{
+		// The block (pixel-art pixel) is on an edge's line when its centre is less than a pixel
+		// inside this face from it - the distance counted along the screen's nearer axis, so
+		// the line is one pixel thick in every row or column it crosses (a thin 8-connected
+		// line, never a fat stair). Which line: a convex edge whose other face is turned away
+		// (or edge-on) is a silhouette; a crease (faces 1 - cos > edge_crease apart, both seen)
+		// a bright line on the more lit face if convex, a dark one on the less lit if concave.
+		float et = 0.0;
+		vec3 own = unpack_normal(v_across.w);
+		vec3 L = normalize(line_light_in_view ? (INV_VIEW_MATRIX * vec4(line_light, 0.0)).xyz : line_light);
+		float lit = dot(own, L);
+		vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vc);
+		vec3 bc = v_bary + dFdx(v_bary) * d.x + dFdy(v_bary) * d.y;
+		vec3 gx = dFdx(v_bary);
+		vec3 gy = dFdy(v_bary);
+		int cv = int(v_convex + 0.5);
+		for (int i = 0; i < 3; i++) {
+			float pk = v_across[i];
+			if (pk < -1.5) {
+				// (a free edge: nothing across - outlined where the block is on it)
+				float sp = max(abs(gx[i]), abs(gy[i])) * rsv;
+				if (sp > 0.0 && bc[i] >= 0.0 && bc[i] < sp) {
+					et = 1.0;
+					break;
+				}
+				continue;
+			}
+			if (pk < 0.0) {
+				continue;
+			}
+			float step_px = max(abs(gx[i]), abs(gy[i])) * rsv;  // (barycentric per pixel-art pixel)
+			if (step_px <= 0.0 || bc[i] < 0.0 || bc[i] >= step_px) {
+				continue;
+			}
+			vec3 nq = unpack_normal(pk);
+			bool convex = ((cv >> i) & 1) == 1;
+			float fq = dot((VIEW_MATRIX * vec4(nq, 0.0)).xyz, to_eye);
+			if (convex && fq < 0.17) {
+				et = 1.0;  // (the other face hidden: an outline)
+				break;
+			}
+			if (1.0 - dot(own, nq) < edge_crease || fq < 0.17) {
+				continue;
+			}
+			float lq = dot(nq, L);
+			bool tie = pk < v_across.w;
+			if (convex && (lit > lq + 1e-3 || (abs(lit - lq) <= 1e-3 && tie))) {
+				et = max(et, 2.0);
+			} else if (!convex && (lit < lq - 1e-3 || (abs(lit - lq) <= 1e-3 && tie)) && et < 2.0) {
+				et = 3.0;
+			}
+		}
+		// (1 none; 0.125 / 0.375 / 0.625 outline / lit / dark - stored * 127 / 255 for a
+		// static mesh: n64_video_pixel's resolve reads it back)
+		ROUGHNESS = et == 0.0 ? 1.0 : et * 0.25 - 0.125;
+		if (debug_edges && et > 0.0) {
+			EMISSION = et == 1.0 ? vec3(1.0, 0.1, 0.1) : (et == 2.0 ? vec3(1.0, 0.9, 0.1) : vec3(0.1, 0.4, 1.0));
+		}
+	}
+#endif
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 59.0);  // (LEAF_CODE in the pixel stage: one crown)
 #else

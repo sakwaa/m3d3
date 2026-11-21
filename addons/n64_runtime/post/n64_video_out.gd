@@ -733,7 +733,8 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var ov := 1.0 + 2.0 * float(ProjectSettings.get_setting("n64/pixel_art/warp_margin", 0.16))
 	var focal := (1.0 / absf(pr.y.y)) / ov / tan(deg_to_rad(wfov) * 0.5) if wfov > 0.0 and ortho > 0.5 else 0.0
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
-		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0, 0.0, 0.0, 0.0, 0.0]))
+		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0,
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0, 0.0, 0.0, 0.0]))  # (v[45]: baked edges)
 	# The orthographic source (perspective only): its finished blocks, where its camera was.
 	var src := ortho_source
 	var src_ok := src != null and ortho < 0.5 and src.final_rid.is_valid() and _rd.texture_is_valid(src.final_rid)
