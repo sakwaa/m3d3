@@ -458,7 +458,10 @@ func _show_upscale() -> void:
 			_up_info.texture_rd_rid = info
 		# (pixel art: the sharp anti-aliased block upscale)
 		var px_on: bool = e.get(&"pixel_art") != null and bool(ProjectSettings.get_setting("n64/pixel_art/sharp_filter", true))
-		var slide_mode := 3 if ProjectSettings.get_setting("n64/pixel_art/slide", "window") == "window" else 2
+		# ("coverage": pixel art with coverage anti-aliasing - blocks inside, silhouettes
+		# redrawn where the polygons run, at window resolution; the layer's mode 4)
+		var slide_set := String(ProjectSettings.get_setting("n64/pixel_art/slide", "window"))
+		var slide_mode := 3 if slide_set == "window" else (4 if slide_set == "coverage" else 2)
 		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on else (1 if bool(e.get(&"upscale_edge_live")) else 0))
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"src_size", Vector2(_up_tex.get_size()))

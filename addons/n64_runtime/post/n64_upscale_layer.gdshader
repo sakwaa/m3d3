@@ -122,8 +122,131 @@ float share(ivec2 q, float code) {
 	return same(i.y, code) ? i.x : 0.0;
 }
 
+// Mode 4 (pixel art + coverage AA): a block's surface - the code holding most of its render
+// pixels' coverage.
+float block_code(ivec2 q, vec2 bsz) {
+	int b = int(block);
+	q = clamp(q, ivec2(0), ivec2(bsz) - 1);
+	float codes[16];
+	float sums[16];
+	int n = 0;
+	for (int y = 0; y < b && y < 4; y++) {
+		for (int x = 0; x < b && x < 4; x++) {
+			vec4 i = texelFetch(info_tex, clampi(q * b + ivec2(x, y)), 0);
+			float w = i.y < 0.0 ? 1.0 : max(i.x, 0.01);
+			bool found = false;
+			for (int k = 0; k < n; k++) {
+				if (same(codes[k], i.y)) {
+					sums[k] += w;
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				codes[n] = i.y;
+				sums[n] = w;
+				n++;
+			}
+		}
+	}
+	int best = 0;
+	for (int k = 1; k < n; k++) {
+		if (sums[k] > sums[best]) {
+			best = k;
+		}
+	}
+	return codes[best];
+}
+
+vec3 block_col(sampler2D pic, ivec2 q, vec2 bsz) {
+	return texelFetch(pic, clamp(q, ivec2(0), ivec2(bsz) - 1) * int(block), 0).rgb;
+}
+
+// The colour the pixel-art picture gives surface `code` near block `q`: its own block if that
+// block is the surface's, else the neighbouring block of that surface nearest `bp` (block
+// units) - found: w 1.
+vec4 surface_col(sampler2D pic, float code, ivec2 q, vec2 bp, vec2 bsz) {
+	if (same(block_code(q, bsz), code)) {
+		return vec4(block_col(pic, q, bsz), 1.0);
+	}
+	float best = 1e9;
+	vec4 r = vec4(block_col(pic, q, bsz), 0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			ivec2 d = ivec2(x, y);
+			if (d == ivec2(0)) {
+				continue;
+			}
+			ivec2 n = q + d;
+			float dist = length(vec2(n) + 0.5 - bp);
+			if (dist < best && same(block_code(n, bsz), code)) {
+				best = dist;
+				r = vec4(block_col(pic, n, bsz), 1.0);
+			}
+		}
+	}
+	return r;
+}
+
 void fragment() {
-	if (mode < 0) {
+	if (mode == 4) {
+		// Pixel art with coverage anti-aliasing: the blocks' colours, but silhouettes where the
+		// polygons really run - each window pixel takes the colour of the surface covering its
+		// render pixel (the block of that surface beside it, where its own block went to the
+		// other surface), and within a render pixel the edge is placed from its coverage share
+		// (the edge upscale's rule), the two surfaces' colours blended across it.
+		vec2 bsz = max(floor(src_size / block), vec2(1.0));
+		vec2 off = round(pixel_offset * factor) / max(factor, 1e-3);
+		vec2 win = floor(UV * src_size * factor) + 0.5;
+		vec2 pos = win / max(factor, 1e-3) + off;  // (render px)
+		ivec2 sp = clampi(ivec2(floor(pos)));
+		vec2 bp = pos / block;
+		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
+		vec4 here = texelFetch(info_tex, sp, 0);
+		float code = here.y;
+		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
+		if (here.x < 0.999 && here.y >= 0.0) {
+			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
+			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
+			float s02 = share(sp + ivec2(-1, 1), code), s12 = share(sp + ivec2(0, 1), code), s22 = share(sp + ivec2(1, 1), code);
+			vec2 g = vec2((s20 + 2.0 * s21 + s22) - (s00 + 2.0 * s01 + s02),
+				(s02 + 2.0 * s12 + s22) - (s00 + 2.0 * s10 + s20));
+			if (length(g) >= 1.5) {
+				vec2 n = normalize(g);
+				vec2 o = pos - vec2(sp) - 0.5;
+				float sd = dot(o, n) + (here.x - 0.5) / (abs(n.x) + abs(n.y));
+				float k = clamp(sd * factor + 0.5, 0.0, 1.0);
+				float best = 0.2;
+				ivec2 q2 = sp;
+				for (int y = -1; y <= 1; y++) {
+					for (int x = -1; x <= 1; x++) {
+						ivec2 d = ivec2(x, y);
+						if (d == ivec2(0)) {
+							continue;
+						}
+						float along = dot(normalize(vec2(d)), -n);
+						if (along > best && !same(texelFetch(info_tex, clampi(sp + d), 0).y, code)) {
+							best = along;
+							q2 = sp + d;
+						}
+					}
+				}
+				vec4 other = texelFetch(info_tex, clampi(q2), 0);
+				if (q2 != sp && other.z < here.z * 0.985) {
+					vec2 obp = (vec2(q2) + 0.5) / block;
+					vec4 bg = surface_col(TEXTURE, other.y, ivec2(floor(obp)), obp, bsz);
+					if (bg.w > 0.5) {
+						col = enc(mix(dec(bg.rgb), dec(col), k));
+					}
+					if (show_edges) {
+						col = mix(col, vec3(1.0, 0.0, 0.0), 0.5);
+					}
+				}
+			}
+		}
+		vec2 qf = vec2(q);
+		COLOR = vec4(add_rain(add_shafts(col, qf, bsz), qf, bsz), 1.0);
+	} else if (mode < 0) {
 		COLOR = vec4(texelFetch(TEXTURE, ivec2(FRAGCOORD.xy), 0).rgb, 1.0);
 	} else if (mode == 3) {
 		// Window-pixel slide: the picture moved by whole window pixels (the slide rounded to
