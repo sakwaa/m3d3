@@ -429,6 +429,23 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 			get_viewport().get_texture().get_image().save_png(out.path_join("f_%d.png" % k))
 			print("FACING ", k, " ", p.global_position)
 		return
+	if OS.get_environment("MOTION") == "pan":
+		# MOTION=pan PAN="x,z,speed": the player carried along a straight line at a steady
+		# speed (m/s, world x / z direction), physics off - the camera follows the whole way
+		# (a walk can stop at a wall or drop off a ledge); m_###.png every frame
+		var pv := OS.get_environment("PAN").split_floats(",") if OS.get_environment("PAN") != "" else PackedFloat64Array([1, 0, 3])
+		var dir := Vector3(pv[0], 0.0, pv[1]).normalized() * pv[2]
+		p.set_physics_process(false)  # (only its physics: the camera rig is under it)
+		var start: Vector3 = p.global_position
+		var nf := int(OS.get_environment("MOTION_FRAMES")) if OS.get_environment("MOTION_FRAMES") != "" else 90
+		for f in nf:
+			p.global_position = start + dir * (float(f) / 60.0)
+			p.reset_physics_interpolation()  # (the camera follows the interpolated place)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join("m_%03d.png" % f))
+		print("PAN end ", p.global_position)
+		return
 	var turn := OS.get_environment("MOTION") == "turn"
 	# (TURN_ACTION=camera_rotate_cw: the turns pressed as that input action instead)
 	var turn_action := OS.get_environment("TURN_ACTION")
