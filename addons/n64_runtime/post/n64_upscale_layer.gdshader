@@ -358,14 +358,11 @@ void fragment() {
 			outlined = true;  // (the foam is the water's line)
 		}
 		if (screen_lines && here.y >= 0.0 && !outlined) {
-			// Corner lines (lit / dark): placed here, along the boundary with another face at
-			// about this one's depth (a crease, not a step - steps are outlines); which kind -
-			// convex, the lit face's bright line; concave, the shaded face's dark one - from the
-			// pixel stage's marks on this surface up to 2 blocks along (it has the normals; its
-			// marks break up where the edge steps, the line here doesn't)
+			// (the line this surface's blocks round here carry: lit / dark corner, foam - the
+			// outline is drawn above)
 			float lc = 0.0;
-			for (int y = -2; y <= 2; y++) {
-				for (int x = -2; x <= 2; x++) {
+			for (int y = -1; y <= 1; y++) {
+				for (int x = -1; x <= 1; x++) {
 					ivec2 n = clamp(q + ivec2(x, y), ivec2(0), ivec2(bsz) - 1);
 					float a = texelFetch(TEXTURE, n * int(block), 0).a;
 					if (a >= 2.0 && (lc == 0.0 || floor(a) < floor(lc)) && same(block_code(n, bsz), code)) {
@@ -388,10 +385,9 @@ void fragment() {
 						vec4 si = texelFetch(info_tex, sq, 0);
 						vec2 c = vec2(sq) + 0.5;
 						float cd = length(c - pos);
-						bool near_depth = abs(si.z - here.z) <= here.z * 0.01;
-						if (si.y >= 0.0 && si.y != 56.0 && si.y != 58.0 && !same(si.y, code) && near_depth) {
+						if (!same(si.y, code) || abs(si.z - here.z) > here.z * 0.015) {
 							dmin = min(dmin, max(cd - 0.5 + (1.0 - si.x), 0.0));
-						} else if (same(si.y, code) && si.x < 0.999 && cd > 0.0) {
+						} else if (si.x < 0.999 && cd > 0.0) {
 							dmin = min(dmin, max(cd + si.x - 0.5, 0.0));
 						}
 					}
