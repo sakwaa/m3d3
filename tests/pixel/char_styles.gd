@@ -72,10 +72,61 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 			mesh.surface_set_material(0, mat)
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)
+		if parts[0] == "wanderer" and not (parts.size() > 1 and parts[1] == "bare"):
+			_wanderer_eyes(skel)
 		# (the stock face's eye blocks: the puppet draws its own)
 		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero" or parts[0] == "sculpt" or parts[0] == "wanderer":
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
+
+
+## The wanderer's eyes: a glowing cyan dot on each eye block (unlit - the pixel stage's glow
+## code makes each exactly one pixel, never toned or darkened by the hour), on the head bone.
+const WANDERER_GLOW := Color(0.55, 1.0, 1.0)
+
+
+static func _wanderer_eyes(skel: Skeleton3D) -> void:
+	var old := skel.get_node_or_null(^"WandererEyes")
+	if old:
+		old.free()
+	var skin: Skin = null
+	for mi in skel.find_children("*", "MeshInstance3D", false, false):
+		if (mi as MeshInstance3D).skin:
+			skin = (mi as MeshInstance3D).skin
+	if skin == null:
+		return
+	var bind_pose := Transform3D.IDENTITY
+	var found := false
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		if nm == "head":
+			bind_pose = skin.get_bind_pose(bi)
+			found = true
+	if not found:
+		return
+	var att := BoneAttachment3D.new()
+	att.name = "WandererEyes"
+	att.bone_name = "head"
+	skel.add_child(att)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://addons/n64_runtime/shaders/n64_actor.gdshader")
+	var col := WANDERER_GLOW
+	if OS.has_feature("editor") and OS.get_environment("EYE_GLOW") != "":
+		col = Color(OS.get_environment("EYE_GLOW"))  # (renders: try a colour)
+	mat.set_shader_parameter(&"albedo_color", col)
+	mat.set_shader_parameter(&"glow_part", true)
+	mat.set_shader_parameter(&"untextured", true)
+	var box := BoxMesh.new()
+	box.size = Vector3(0.03, 0.035, 0.004)  # (over the resolve samples' spacing: always seen)
+	for sx in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		eye.mesh = box
+		eye.material_override = mat
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# (the eye block's front, rest model space -> head bone space by the bind pose)
+		eye.transform = bind_pose * Transform3D(Basis.IDENTITY, Vector3(sx * 0.045, 1.51, -0.137))
+		att.add_child(eye)
 
 
 ## The mesh's rest triangles, colours and each vertex's main bind.
@@ -684,7 +735,7 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 const WANDERER := {
 	cloak = Color("b33a22"), border = Color("7c2416"), stripe = Color("d8b98c"), lining = Color("4a1a12"),
 	suit = Color("2a2d3a"), boot = Color("1b1c24"), skin = Color("c99572"), hair = Color("1f1a1c"),
-	eye = Color("15141c"),
+	eye = Color("1f7486"),  # (teal round the glowing dot: the glow's falloff)
 }
 
 
