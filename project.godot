@@ -229,6 +229,10 @@ n64_pixel_snap_at={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+n64_pixel_snap_part={
+"type": "float",
+"value": 0.0
+}
 n64_unbaked_light={
 "type": "float",
 "value": 0.0

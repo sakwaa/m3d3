@@ -11,6 +11,10 @@
 // n64_pixel_snap_at: the render camera's snapped place (m).
 global uniform vec4 n64_pixel_snap;
 global uniform vec2 n64_pixel_snap_at;
+// n64/pixel_art/part_snap: 1 - each part (a brush, an actor) shifted whole by the snap of its
+// origin's depth (n64_part_snap), not each vertex by its own: the part stays rigid and steps
+// whole pixels, its edges and texels keeping their phase on the pixel grid.
+global uniform float n64_pixel_snap_part;
 
 // The view-space shift for a point `depth` metres in front of the camera.
 vec2 n64_depth_snap_offset(float depth) {
@@ -25,4 +29,14 @@ vec2 n64_depth_snap_offset(float depth) {
 vec4 n64_depth_snap(vec4 view_pos) {
 	view_pos.xy += n64_depth_snap_offset(-view_pos.z);
 	return view_pos;
+}
+
+// A view-space position of a part whose origin is at `origin_view` (view space): with
+// part_snap, shifted by the origin's depth's snap (the whole part alike); else per vertex.
+vec4 n64_part_snap(vec4 view_pos, vec3 origin_view) {
+	if (n64_pixel_snap_part > 0.5) {
+		view_pos.xy += n64_depth_snap_offset(-origin_view.z);
+		return view_pos;
+	}
+	return n64_depth_snap(view_pos);
 }

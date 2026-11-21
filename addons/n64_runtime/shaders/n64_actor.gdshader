@@ -93,7 +93,7 @@ void vertex() {
 		POSITION = PROJECTION_MATRIX * vp;
 	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		// (perspective pixel camera: drawn snapped for its depth - n64_pixel_snap)
-		POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+		POSITION = PROJECTION_MATRIX * n64_part_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz);
 	}
 }
 

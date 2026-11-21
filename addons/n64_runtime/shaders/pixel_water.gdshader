@@ -12,7 +12,7 @@ render_mode specular_disabled, cull_disabled;
 void vertex() {
 	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
 	// doesn't; the shift is zero without the perspective pixel camera)
-	POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	POSITION = PROJECTION_MATRIX * n64_part_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz);
 }
 
 uniform vec3 water_color : source_color = vec3(0.36, 0.68, 0.72);

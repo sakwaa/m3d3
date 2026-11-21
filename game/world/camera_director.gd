@@ -608,9 +608,14 @@ func _pixel_camera(delta: float) -> void:
 	# - and glided by its own remainder on screen (RenderScale.persp_snap): off, every depth
 	# glides at the player's rate and saws back a fraction at each camera step)
 	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", false))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap else 0.0, px))
+	# (n64/pixel_art/part_snap: the snap per part - each brush / actor shifted whole by its
+	# origin's depth's snap, n64_part_snap - and no screen glide: every part already steps whole
+	# pixels)
+	var psnap := bool(ProjectSettings.get_setting("n64/pixel_art/part_snap", false))
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap or psnap else 0.0, px))
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
-	RenderScale.persp_snap = Vector4(x, y, focal if dsnap else 0.0, px)
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_part", 1.0 if psnap else 0.0)
+	RenderScale.persp_snap = Vector4(x, y, focal if dsnap and not psnap else 0.0, px)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
 	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
 	var wt := PixelArt.world_tint

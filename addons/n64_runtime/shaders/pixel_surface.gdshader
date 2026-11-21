@@ -122,6 +122,10 @@ uniform vec3 brush_origin = vec3(0.0);
 // part's frame - CUSTOM0 origin xyz and inverse turn about the vertical, CUSTOM1 its height
 // range - in place of brush_inv / brush_origin / base_y / top_y.
 uniform bool vertex_frame = false;
+// Part snap groups (PixelRoom._snap_groups): their centres (world); this brush's group
+// (1-based, 0 none - merged parts carry theirs in CUSTOM1.z).
+uniform vec4 snap_centres[64];
+uniform float snap_group = 0.0;
 #ifdef PX_PAINT
 // The ground's painted layers (PixelRoom: dirt paths, paving): a top-down map over the room
 // (RGBA: layers 0-3), each layer's pixel image and colour, and its mode (-1 off; 0 over in its
@@ -187,7 +191,15 @@ vec3 unpack_normal(float p) {
 void vertex() {
 	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
 	// doesn't; the shift is zero without the perspective pixel camera)
-	POSITION = PROJECTION_MATRIX * n64_depth_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	// (part_snap: the part's origin - merged parts carry it per vertex, CUSTOM0; a brush of
+	// its own has brush_origin)
+	// (and touching parts - a house's walls, posts, roof - as one: their group's centre)
+	vec3 part_origin = vertex_frame ? CUSTOM0.xyz : brush_origin;
+	int sg = int((vertex_frame ? CUSTOM1.z : snap_group) + 0.5);
+	if (sg > 0) {
+		part_origin = snap_centres[sg - 1].xyz;
+	}
+	POSITION = PROJECTION_MATRIX * n64_part_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), (VIEW_MATRIX * vec4(part_origin, 1.0)).xyz);  // (world)
 	v_frame = CUSTOM0;
 	v_range = CUSTOM1.xy;
 #ifdef PX_EDGES
@@ -897,7 +909,10 @@ void fragment() {
 		vec3 own = unpack_normal(v_across.w);
 		vec3 L = normalize(line_light_in_view ? (INV_VIEW_MATRIX * vec4(line_light, 0.0)).xyz : line_light);
 		float lit = dot(own, L);
-		vec3 to_eye = PROJECTION_MATRIX[3][3] > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vc);
+		// (the camera's forward axis, not each pixel's ray: the camera only turns in steps, so
+		// which faces count as seen stays fixed while it moves - a per-pixel ray flipped a
+		// crease halfway up a post in perspective)
+		vec3 to_eye = vec3(0.0, 0.0, 1.0);
 		vec3 bc = v_bary + dFdx(v_bary) * d.x + dFdy(v_bary) * d.y;
 		vec3 gx = dFdx(v_bary);
 		vec3 gy = dFdy(v_bary);
