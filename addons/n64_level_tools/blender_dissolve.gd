@@ -46,6 +46,9 @@ static func dissolve(data: LevelData) -> Dictionary:
 			continue
 		if b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY or b.get_face_count() < 2:
 			continue
+		if b.uses_collision_ramp():
+			continue  # (stairs with a ramp: dissolving marked them hand-edited, and a hand-edited
+			# brush gets no ramp - the build's stairs collided as their treads, 0.3 m steps)
 		if data.pixel_mode and b.pixel != null and (b.pixel.terrain != null or b.pixel.tree):
 			continue  # (pixel art draws these from their own shapes - tiles, trunk and crown - and
 			# collides with them: a dissolved mesh collided where nothing was drawn)
