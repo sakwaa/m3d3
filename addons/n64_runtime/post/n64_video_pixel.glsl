@@ -97,7 +97,7 @@ layout(push_constant, std430) uniform Params {
 // Perspective warp: x the virtual camera's distance in front of the focal plane (m), y / z the
 // march's near / far (m along the view), w on.
 #define WARP px.v[44]
-#define WARP_THICK 1.2
+#define WARP_THICK 0.25
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -952,10 +952,16 @@ ivec2 warp_block(ivec2 b) {
 	for (int i = 0; i < 400 && t <= WARP.z; i++) {
 		vec2 xy = s * (D + t) / D;
 		vec2 qn = vec2(xy.x * p.proj.x, -xy.y * p.proj.y) * 0.5 + 0.5;
-		q = clamp(ivec2(floor(qn * vec2(bs))), ivec2(0), bs - 1);
-		// (surfaces count as shells about a metre thick: a ray further behind one than that
-		// is in its shadow - the orthographic view never saw there - and goes on to what lies
-		// beyond, so an object keeps its outline instead of smearing into a cone)
+		ivec2 qf = ivec2(floor(qn * vec2(bs)));
+		if (any(lessThan(qf, ivec2(0))) || any(greaterThanEqual(qf, bs))) {
+			// (out of the orthographic picture: nothing known there - the unwarped block,
+			// not the edge repeated off to infinity)
+			return b;
+		}
+		q = qf;
+		// (surfaces count as thin shells: a ray behind one is in its shadow - the
+		// orthographic view never saw there - and goes on to what lies beyond: the background
+		// stretches into the gap, rather than the thing in front smearing over it)
 		float ds = dist(binfo_at(q).z);
 		if (t >= ds && t - ds < WARP_THICK + dt) {
 			hit = true;
