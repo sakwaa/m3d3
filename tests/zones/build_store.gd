@@ -4,7 +4,8 @@ extends Node
 ## level file's bake (meshes, decals, collision, build key), as the editor's Build & Play does
 ## (plugin._store_build). The brushes and textures stay as edited. Windowed (the bake renders).
 ##   ZONE=res://zones/....tscn tools/godot_run.sh --path . --resolution 640x360 tests/zones/build_store.tscn   (editor closed)
-## [OUT=/abs/copy.res: save the first level there instead, for LEVEL_OVERRIDE renders]
+## [OUT=/abs/copy.res: save the first level there instead, for LEVEL_OVERRIDE renders;
+##  LEVEL_IN=/abs/level.res: build that level file instead of the zone's own]
 const ExportBake := preload("res://addons/n64_level_tools/export/export_bake.gd")
 const BuildCache := preload("res://addons/n64_level_tools/export/build_cache.gd")
 
@@ -13,6 +14,11 @@ func _ready() -> void:
 	var path := OS.get_environment("ZONE")
 	var scene: Node = (load(path) as PackedScene).instantiate()
 	var roots: Array = ([scene] if scene is LevelRoot else []) + scene.find_children("*", "Node3D", true, false).filter(func(n): return n is LevelRoot)
+	if OS.get_environment("LEVEL_IN") != "":
+		# LEVEL_IN=/abs/level.res: the first level built from this file instead (with OUT: a copy)
+		for root: LevelRoot in roots:
+			root.data = ResourceLoader.load(OS.get_environment("LEVEL_IN"), "", ResourceLoader.CACHE_MODE_IGNORE)
+			break
 	# The levels as saved (the build swaps in private copies): keys and hashes from them.
 	var edited := {}
 	for root: LevelRoot in roots:

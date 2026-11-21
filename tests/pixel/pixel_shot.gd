@@ -434,7 +434,11 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 		d.pixel_turn(1)
 	# (MOTION_FRAMES=n: how many frames - 48 by default)
 	var frames := int(OS.get_environment("MOTION_FRAMES")) if OS.get_environment("MOTION_FRAMES") != "" else 48
+	# (TURN_EVERY=n with MOTION=turn: another snap step every n frames - a full circle)
+	var turn_every := int(OS.get_environment("TURN_EVERY")) if OS.get_environment("TURN_EVERY") != "" else 0
 	for f in frames:
+		if turn and turn_every > 0 and f > 0 and f % turn_every == 0:
+			d.pixel_turn(1)
 		if not turn:
 			# MOTION_DIR="x,z": the stick (camera-relative, full = run); else a slow diagonal walk
 			if OS.get_environment("MOTION_DIR") != "":

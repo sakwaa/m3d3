@@ -38,6 +38,7 @@ func _ready() -> void:
 	_stone_house(Vector2(12.2, 0.3), Vector2(3.4, 2.9), 2.6)
 	_wood_house(Vector2(12.3, 11.05), Vector2(3.4, 2.4), 2.1)
 	_props()
+	_vines()
 	_waterfalls()
 	data.pixel_mode = true
 	data.pixel_cap_lift = 1.0
@@ -57,8 +58,12 @@ func _ready() -> void:
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
-	print("tactics level: ", error_string(ResourceSaver.save(data, LEVEL, ResourceSaver.FLAG_COMPRESS)), " brushes ", data.brushes.size())
-	_write_scene()
+	# (LEVEL_OUT=/abs/copy.res: the level saved there instead, the zone scene left alone - a
+	# copy to try with build_store LEVEL_IN / pixel_shot LEVEL_OVERRIDE while the editor's open)
+	var out := OS.get_environment("LEVEL_OUT")
+	print("tactics level: ", error_string(ResourceSaver.save(data, out if out != "" else LEVEL, ResourceSaver.FLAG_COMPRESS)), " brushes ", data.brushes.size())
+	if out == "":
+		_write_scene()
 	get_tree().quit()
 
 
@@ -440,6 +445,20 @@ func _props() -> void:
 		var ts := PixelSurface.new()
 		ts.tree = true
 		place(BrushShapes.Shape.CYLINDER, Vector3(float(t[1]) * 0.7, float(t[1]), float(t[1]) * 0.7), at(sp.x, sp.y), ts, 0.0, 8, "pixel_tree")
+
+
+## A climbable vine wall: a leafy mat up the plateau's east cliff, from the middle tier to the
+## plateau beside the gatehouse, clear of the tree (Surface.CLIMBABLE on its faces: LocoClimb, a pull-up at the top).
+func _vines() -> void:
+	var ivy := look("grass/ground_cover_2", 0.0, 0.0, 0.02, Color(0.42, 0.95, 0.38))  # (a deep leafy green, darker than the grass: reads as a climb)
+	var x := origin.x + 6.0 * TILE  # (the plateau's east face)
+	var lo := 4 * STEP  # (the middle tier's top)
+	var hi := 8 * STEP  # (the plateau's)
+	var br := box("vines", Vector3(x - 0.02, lo, origin.z + 4.4), Vector3(x + 0.08, hi - 0.02, origin.z + 6.6), ivy)
+	var surf := PackedInt32Array()
+	surf.resize(br.get_face_count())
+	surf.fill(Surface.Sound.GRASS | Surface.CLIMBABLE)
+	br.face_surfaces = surf
 
 
 ## Waterfalls where the stream spills off the plateau (TileTerrain.falls).
