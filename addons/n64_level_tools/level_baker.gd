@@ -101,6 +101,11 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 		if brush == null:
 			continue
 		brush.ensure_geometry()
+		if brush.pixel != null and brush.pixel.terrain != null:
+			# (a tile terrain: its polygons remade from the tiles - the pixel room draws the tiles,
+			# and a brush mesh left from before an edit collided where nothing was drawn: slopes
+			# under flat steps, floors over gaps)
+			brush.pixel.terrain.build_into(brush)
 		stats.brushes += 1
 		var visual := brush.bake_mode != LevelBrush.BakeMode.COLLISION_ONLY
 		var collide := brush.bake_mode != LevelBrush.BakeMode.VISUAL_ONLY
@@ -115,9 +120,33 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 			for f in brush.get_face_count():
 				if brush.window or _thin_face(brush, f):
 					no_collide[f] = true
+		# A pixel-art tree (PixelSurface.tree: the pixel room draws its box as a trunk and a leafy
+		# crown) collides as its trunk only - its box stood round the whole crown down to the
+		# ground, an invisible wall a metre or more out from the trunk.
+		var tree_trunk := collide and not ramp and data.pixel_mode and brush.pixel != null and brush.pixel.tree \
+			and not brush.vertices.is_empty()
+		# A tile terrain collides as the tiles' own triangles - the ones the pixel room draws: its
+		# brush polygons (whole sides along many steps) came out of the triangulation as fans from
+		# one corner, sheets through the air over the steps and gaps.
+		var tile_tris := collide and not ramp and brush.pixel != null and brush.pixel.terrain != null
 		_add_source(sources, polys, brush.vertices, brush.get_faces(), brush.transform,
-			brush, bi, visual, collide and not ramp, stats, brush.vertex_colors, timed, baked_light, hybrid, data.vertex_color_scale(), surf,
+			brush, bi, visual, collide and not ramp and not tree_trunk and not tile_tris, stats, brush.vertex_colors, timed, baked_light, hybrid, data.vertex_color_scale(), surf,
 			0, no_collide)
+		if tile_tris:
+			var tt: TileTerrain = brush.pixel.terrain
+			var tris := PackedVector3Array()
+			var all := tt.quads()
+			for k in all:
+				tris.append_array(TileTerrain.triangles(all[k], brush.transform))
+			var tf: Array[PackedInt32Array] = []
+			for t in range(0, tris.size() - 2, 3):
+				tf.append(PackedInt32Array([t, t + 2, t + 1]))  # (render order is clockwise: reversed, outward)
+			_add_source(sources, polys, tris, tf, Transform3D.IDENTITY, null, bi, false, true, stats,
+				PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), surf[0] if not surf.is_empty() else 0)
+		if tree_trunk:
+			var tk := _trunk_faces(brush)
+			_add_source(sources, polys, tk.verts, tk.faces, Transform3D.IDENTITY, null, bi, false, true, stats,
+				PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), surf[0] if not surf.is_empty() else 0)
 		if opening and brush.window and not brush.vertices.is_empty():
 			var box := _box_faces(brush.vertices)
 			_add_source(sources, polys, box.verts, box.faces, brush.transform, null, bi, false, true, stats,
@@ -244,7 +273,10 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 					surf.idx.append(_weld(surf, pts[i], n, uv, uv2, col, kc))
 				if poly.collide:
 					# The ground's collision is simplified on its own below (optimize).
-					var into := ground_collision if optimize and poly.get("lod", 0) == LevelBrush.LOD_GROUND_NEAR else collision
+					# (not a tile terrain's: whole tiles already, and collapsing its vertices bridged
+					# its steps - slanted ramps between levels, a floor fanned over a gap)
+					var tiles: bool = src.brush != null and src.brush.pixel != null and src.brush.pixel.terrain != null
+					var into := ground_collision if optimize and poly.get("lod", 0) == LevelBrush.LOD_GROUND_NEAR and not tiles else collision
 					if not into.has(poly.surface):
 						into[poly.surface] = PackedVector3Array()
 					into[poly.surface].append(pts[i])
@@ -677,6 +709,47 @@ static func _thin_face(brush: LevelBrush, f: int) -> bool:
 
 
 ## A box round `verts` (brush space): {verts, faces}, each face wound as a brush's are.
+## A pixel-art tree's trunk (world space): the 8-sided prism PixelRoom._tree_parts draws - from
+## the box's foot to 55% of its height, 9% of its width in radius tapering to 70% (its small
+## random lean left out).
+static func _trunk_faces(brush: LevelBrush) -> Dictionary:
+	var box := AABB(brush.transform * brush.vertices[0], Vector3.ZERO)
+	for v in brush.vertices:
+		box = box.expand(brush.transform * v)
+	var base := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var wid := minf(box.size.x, box.size.z)
+	var r0 := wid * 0.09
+	var r1 := r0 * 0.7
+	var top := box.size.y * 0.55
+	var verts := PackedVector3Array()
+	for k in 8:
+		var a := TAU * k / 8.0
+		verts.append(base + Vector3(cos(a), 0.0, sin(a)) * r0)
+	for k in 8:
+		var a := TAU * k / 8.0
+		verts.append(base + Vector3(cos(a) * r1, top, sin(a) * r1))
+	var mid := base + Vector3(0.0, top * 0.5, 0.0)
+	var faces: Array[PackedInt32Array] = []
+	var quads := []
+	for k in 8:
+		quads.append([k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k])
+	quads.append([0, 1, 2, 3, 4, 5, 6, 7])
+	quads.append([8, 9, 10, 11, 12, 13, 14, 15])
+	for q in quads:
+		var pts := PackedVector3Array()
+		for i in q:
+			pts.append(verts[i])
+		var f := PackedInt32Array(q)
+		var c := Vector3.ZERO
+		for v in pts:
+			c += v
+		c /= pts.size()
+		if PolyUtil.newell_normal(pts).dot(c - mid) < 0.0:
+			f.reverse()
+		faces.append(f)
+	return {verts = verts, faces = faces}
+
+
 static func _box_faces(verts: PackedVector3Array) -> Dictionary:
 	var box := AABB(verts[0], Vector3.ZERO)
 	for v in verts:

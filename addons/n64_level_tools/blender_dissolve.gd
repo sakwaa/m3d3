@@ -46,6 +46,9 @@ static func dissolve(data: LevelData) -> Dictionary:
 			continue
 		if b.bake_mode == LevelBrush.BakeMode.COLLISION_ONLY or b.get_face_count() < 2:
 			continue
+		if data.pixel_mode and b.pixel != null and (b.pixel.terrain != null or b.pixel.tree):
+			continue  # (pixel art draws these from their own shapes - tiles, trunk and crown - and
+			# collides with them: a dissolved mesh collided where nothing was drawn)
 		b.ensure_geometry()
 		var job := _job(b, shade)
 		meshes.append(job.mesh)
