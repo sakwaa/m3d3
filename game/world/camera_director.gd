@@ -123,6 +123,14 @@ var _pb_cell: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _pb_cur := 0
 var _pb_fade := -1.0
 const PROBE_FADE := 0.2
+var _pb_last_eye := Vector3.INF
+var _pb_wait := 0  # (frames a dissolve waits for the incoming probe's first render)
+var _pb_refresh := 0.0  # (seconds since the shown probe last rendered: redrawn every PROBE_REFRESH)
+const PROBE_REFRESH := 2.0
+## What the probes draw: the room's own surfaces - water, grass tufts and actors move, and come
+## from the live frame (the probes render only when they move, PROBE_REFRESH, or turn).
+const PROBE_MASK := 1 << 15
+var _pb_speed := 0.0
 
 ## Pixel art: ground textures that are noise (grass, dirt, gravel, sand, moss) show as flat
 ## colour - their pattern would only speckle; structured ones (shingles, paving, planks,
@@ -731,7 +739,16 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 	RenderScale.osrc_persp = probe
 	if probe:
 		var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
+		# (faster, bigger cells - x2 / x4 past 2.5 / 5 m/s: fewer crossings when there's motion
+		# to hide them less; powers of two, so a change of size is one crossing)
 		var eye := view.global_transform.origin
+		var spd := 0.0
+		if _pb_last_eye != Vector3.INF and get_process_delta_time() > 0.0:
+			spd = (eye - _pb_last_eye).length() / get_process_delta_time()
+		_pb_last_eye = eye
+		_pb_speed = lerpf(_pb_speed, spd, 1.0 - exp(-get_process_delta_time() / 0.3))
+		if bool(ProjectSettings.get_setting("n64/pixel_art/probe_adaptive", true)):
+			cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
 		var at := (eye / cell).round() * cell
 		if _pb_vp == null:
 			_pb_vp = SubViewport.new()
@@ -763,25 +780,40 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 			if not at.is_equal_approx(_pb_cell[_pb_cur]):
 				_pb_cell[other] = at
 				_pb_fade = 0.0
-		elif at.is_equal_approx(_pb_cell[_pb_cur]):
-			_pb_fade = -1.0  # (back in the shown cell before the dissolve finished)
-		elif not at.is_equal_approx(_pb_cell[other]):
-			_pb_cell[other] = at
-		if _pb_fade >= 0.0:
+				_pb_wait = 2
+		# (mid-dissolve the incoming probe never moves - its half-shown picture would jump: the
+		# dissolve finishes, then the next starts from wherever the eye is by then)
+		if _pb_fade >= 0.0 and _pb_wait > 0:
+			_pb_wait -= 1
+		elif _pb_fade >= 0.0:
 			_pb_fade += get_process_delta_time() / PROBE_FADE
 			if _pb_fade >= 1.0:
 				_pb_cur = other
 				_pb_fade = -1.0
 		var cams: Array[Camera3D] = [_os_cam, _pb_cam]
+		var vps: Array[SubViewport] = [_os_vp, _pb_vp]
+		_pb_refresh += get_process_delta_time()
 		for i in 2:
 			var c := cams[i]
 			c.projection = Camera3D.PROJECTION_PERSPECTIVE
 			c.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(view.fov) * 0.5) * (1.0 + 2.0 * margin)))
 			c.near = view.near
 			c.far = view.far
+			c.cull_mask = PROBE_MASK
 			c.global_transform = Transform3D(b, _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
+			# (the shown probe renders every frame - only the room: PROBE_MASK; the other only
+			# while it dissolves in. Rendered now and then, a probe's picture went stale - its
+			# render buffers aren't kept - and the dissolve broke into a hard switch)
+			vps[i].render_target_update_mode = SubViewport.UPDATE_ALWAYS if i == _pb_cur or _pb_fade >= 0.0 else SubViewport.UPDATE_DISABLED
 		var fxs: Array[N64VideoOut] = [_os_fx, _pb_fx]
 		RenderScale.osrc_b = fxs[1 - _pb_cur]
+		# (the probes' cameras as set now - what they render from this frame; their own last
+		# render's camera lagged a frame behind a move: one frame drawn through the old place)
+		var th := tan(deg_to_rad(_os_cam.fov) * 0.5)
+		var tan_half := Vector2(th * float(blocks.x) / float(blocks.y), th)
+		RenderScale.osrc_probe_xf = cams[_pb_cur].global_transform
+		RenderScale.osrc_b_xf = cams[1 - _pb_cur].global_transform
+		RenderScale.osrc_probe_tan = tan_half
 		RenderScale.osrc_fade = maxf(_pb_fade, 0.0)
 	else:
 		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL

@@ -377,6 +377,9 @@ func _ready() -> void:
 			print("SCALE window ", get_window().size, " scale ", get_viewport().scaling_3d_scale, " px m ", RenderingServer.global_shader_parameter_get(&"n64_pixel_metres"))
 		if out != "":
 			get_viewport().get_texture().get_image().save_png(out.path_join("px_%d.png" % k))
+			if OS.get_environment("PRIMS") != "":
+				# PRIMS=1: what this frame drew (all viewports - the probes too)
+				print("PRIMS ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			if OS.get_environment("SIZE_INFO") != "" and p.get(&"_model"):
 				# SIZE_INFO=1: the player's drawn scale and capsule height
 				var capsule_h := -1.0

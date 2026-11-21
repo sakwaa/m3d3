@@ -487,7 +487,16 @@ void fragment() {
 				vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
 				// (dissolving into a new cell: the dither picks the probe for this window pixel;
 				// where it didn't see the surface, the other; else this frame's own picture)
-				int first = bayer4(ivec2(win)) < osrc_fade ? 1 : 0;
+				// (per block of the new probe, not per window pixel: each block switches over
+				// once, in a scattered order, its window pixels together)
+				int first = 0;
+				if (osrc_fade > 0.0) {
+					vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
+					vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
+					ivec2 cb = ivec2(floor(tb));
+					float h = fract(sin(dot(vec2(cb), vec2(12.9898, 78.233))) * 43758.5453);
+					first = h < osrc_fade ? 1 : 0;
+				}
 				vec4 pc = probe_col(first, wp);
 				if (pc.w < 0.5 && osrc_fade > 0.0) {
 					pc = probe_col(1 - first, wp);

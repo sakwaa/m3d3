@@ -50,6 +50,10 @@ static var osrc_persp := false
 ## Probe mode's other probe and how far the screen has dissolved over to it (0 none).
 static var osrc_b: N64VideoOut
 static var osrc_fade := 0.0
+## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
+static var osrc_probe_xf := Transform3D()
+static var osrc_b_xf := Transform3D()
+static var osrc_probe_tan := Vector2.ONE
 var _osrc_b_tex: Texture2DRD
 var _osrc_tex: Texture2DRD
 var screen_shafts := Vector4.ZERO
@@ -530,8 +534,8 @@ func _show_upscale() -> void:
 			_up_mat.set_shader_parameter(&"osrc_half", osrc_half)
 			_up_mat.set_shader_parameter(&"osrc_tol", float(ProjectSettings.get_setting("n64/pixel_art/ortho_tolerance", 0.25)))
 			_up_mat.set_shader_parameter(&"osrc_persp", osrc_persp)
-			_up_mat.set_shader_parameter(&"osrc_probe_half", osrc.last_half)
-			_up_mat.set_shader_parameter(&"osrc_probe_w2v", Projection(osrc.last_cam.affine_inverse()))
+			_up_mat.set_shader_parameter(&"osrc_probe_half", osrc_probe_tan)
+			_up_mat.set_shader_parameter(&"osrc_probe_w2v", Projection(osrc_probe_xf.affine_inverse()))
 			_up_mat.set_shader_parameter(&"main_pz", (e as N64VideoOut).last_proj)
 			var b_on := osrc_persp and osrc_b != null and osrc_b.final_rid.is_valid() and osrc_fade > 0.0
 			if b_on:
@@ -540,8 +544,8 @@ func _show_upscale() -> void:
 				if _osrc_b_tex.texture_rd_rid != osrc_b.final_rid:
 					_osrc_b_tex.texture_rd_rid = osrc_b.final_rid
 				_up_mat.set_shader_parameter(&"osrc_b", _osrc_b_tex)
-				_up_mat.set_shader_parameter(&"osrc_b_half", osrc_b.last_half)
-				_up_mat.set_shader_parameter(&"osrc_b_w2v", Projection(osrc_b.last_cam.affine_inverse()))
+				_up_mat.set_shader_parameter(&"osrc_b_half", osrc_probe_tan)
+				_up_mat.set_shader_parameter(&"osrc_b_w2v", Projection(osrc_b_xf.affine_inverse()))
 			_up_mat.set_shader_parameter(&"osrc_fade", osrc_fade if b_on else 0.0)
 		_up_mat.set_shader_parameter(&"osrc_on", os_on)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
