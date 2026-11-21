@@ -3,7 +3,8 @@ extends Node
 ## e.g. a finer lighting grid) without touching the zone. Normal control.
 ##   godot --path . tests/pixel/play_override.tscn  ZONE=res://...tscn LEVEL_OVERRIDE=/abs/or/res/path.res
 ## [PROJECT_SET="n64/pixel_art/warp_fov=15.0;...": project settings, this run only;
-##  STYLE=wanderer: the player re-made in a char_styles style]
+##  STYLE=wanderer: the player re-made in a char_styles style;
+##  VIEW_HEIGHT=12.5: the zone's pixel_view_height, this run only]
 
 func _ready() -> void:
 	for kv in OS.get_environment("PROJECT_SET").split(";", false):
@@ -13,6 +14,8 @@ func _ready() -> void:
 	if rs:
 		rs.call(&"_apply")  # (worked out at start-up, before these settings)
 	var zone: Node = (load(OS.get_environment("ZONE")) as PackedScene).instantiate()
+	if OS.get_environment("VIEW_HEIGHT") != "":
+		zone.set(&"pixel_view_height", float(OS.get_environment("VIEW_HEIGHT")))
 	var lo := OS.get_environment("LEVEL_OVERRIDE")
 	if lo != "":
 		for lr in zone.find_children("*", "Node3D", true, false):
