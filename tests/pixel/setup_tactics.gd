@@ -97,8 +97,8 @@ func _terrain() -> void:
 		for x in W:
 			var h := 3 if z <= 6 else (0 if z <= 9 else 2)  # (north tier, river, south bank)
 			var k := G
-			if z == 6 and x >= 6:
-				h = 1  # (a low sandy bank under the deck)
+			if z == 6 and x >= 6 and not (x >= 8 and x <= 11):
+				h = 1  # (a low sandy bank under the deck - not where the path comes off the bridge)
 				k = SA
 			if x <= 5 and z <= 6:
 				h = 7  # (the plateau)
@@ -111,8 +111,8 @@ func _terrain() -> void:
 			if x == 3 and z <= 6:
 				h = 6  # (the stream across the plateau)
 				k = WA
-			if (x == 9 or x == 10) and h > 0:
-				k = P  # (the path)
+			if x >= 8 and x <= 11 and h > 0:
+				k = P  # (the path: as wide as the bridge)
 			tt.set_tile(Vector2i(x, z), h + 1 if h > 0 else 0, k)  # (the land a step higher: the river deeper, the bridge's arch room)
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"
@@ -183,13 +183,13 @@ func place(shape: BrushShapes.Shape, size: Vector3, p: Vector3, s: PixelSurface,
 
 # --- The kit -------------------------------------------------------------------------------
 
-## The arched stone bridge over the river (path tiles 9-10, rows 7-9): a deck at the south
+## The arched stone bridge over the river (path tiles 8-11, rows 7-9): a deck at the south
 ## bank's height, the arch traced by thin slices under it, parapets, a step up to the north.
 func _bridge() -> void:
 	var stone := look("rock/stone_blocks_granite", 0.3)
 	stone.grime = 0.5
-	var x0 := origin.x + 9 * TILE
-	var x1 := x0 + 2 * TILE
+	var x0 := origin.x + 8 * TILE
+	var x1 := x0 + 4 * TILE
 	var za := origin.z + 7 * TILE
 	var zb := origin.z + 10 * TILE
 	var deck := 3 * STEP
@@ -225,7 +225,11 @@ func _bridge() -> void:
 	for side in [-1.0, 1.0]:
 		var cw := place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.75, 0.5), Vector3(x0 - 0.05 if side < 0.0 else x1 + 0.05, -0.4, zc), stone, PI * 0.25, 1, "bridge")
 		cw.pixel = stone
-	place(BrushShapes.Shape.STAIRS, Vector3(2 * TILE, STEP, TILE * 0.6), Vector3((x0 + x1) * 0.5, deck, za - TILE * 0.3), look("rock/cobblestone_square", 0.2), 0.0, 2, "steps")
+	# (the steps on the bridge's own north end, the full width between the parapets: up from its
+	# deck straight onto the path - off the end, over the low bank, they left a trench)
+	# (a tile deep, three treads: the ramp they collide as climbs over all but the last - two
+	# treads in 0.72 m made it ~53 deg, past the 50 deg a player walks up)
+	place(BrushShapes.Shape.STAIRS, Vector3(x1 - x0 - 0.3, STEP, TILE), Vector3((x0 + x1) * 0.5, deck, za + TILE * 0.5), look("rock/cobblestone_square", 0.2), 0.0, 3, "steps")
 
 
 ## A plank deck on posts over the sandy bank (x 12-15) at the north tier's height, a rail,
