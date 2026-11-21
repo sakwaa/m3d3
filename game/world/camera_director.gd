@@ -244,7 +244,7 @@ func _process(delta: float) -> void:
 	# Pixels between the lens and the player (and right in front of the lens) dither out
 	# (n64_see_through: level and prop shaders); off while a cutscene holds the camera.
 	RenderingServer.global_shader_parameter_set(&"n64_see_through",
-		Vector4(0, 0, 0, 0) if override else Vector4(_ip(player).x, _ip(player).y + SEE_THROUGH_HEIGHT, _ip(player).z, SEE_THROUGH_RADIUS))
+		Vector4(0, 0, 0, 0) if override else Vector4(_ip(player).x, _ip(player).y + SEE_THROUGH_HEIGHT * _player_size(), _ip(player).z, SEE_THROUGH_RADIUS))
 	if override:
 		return
 	if bool(ProjectSettings.get_setting(PIXEL_SETTING, false)):
@@ -481,9 +481,9 @@ func _slope_probe() -> float:
 		return _slope
 	fwd = fwd.normalized()
 	var ground := _slope_ground
-	var from := Vector3(player.global_position.x, ground + SLOPE_HEIGHT * SLOPE_PROBE_Y, player.global_position.z)
-	var near_d := SLOPE_HEIGHT * SLOPE_NEAR
-	var far_d := SLOPE_HEIGHT * SLOPE_FAR
+	var from := Vector3(player.global_position.x, ground + SLOPE_HEIGHT * _player_size() * SLOPE_PROBE_Y, player.global_position.z)
+	var near_d := SLOPE_HEIGHT * _player_size() * SLOPE_NEAR
+	var far_d := SLOPE_HEIGHT * _player_size() * SLOPE_FAR
 	var far_at := from + fwd * far_d
 	var wall := _cam_ray(from, far_at)
 	if not wall.is_empty():
@@ -503,7 +503,7 @@ func _slope_probe() -> float:
 
 ## The floor under `at` (from its height down 6 m), else `fallback`.
 func _floor_y(at: Vector3, fallback: float) -> float:
-	var hit := _cam_ray(at, at + Vector3.DOWN * (SLOPE_HEIGHT * SLOPE_PROBE_Y + 6.0))
+	var hit := _cam_ray(at, at + Vector3.DOWN * (SLOPE_HEIGHT * _player_size() * SLOPE_PROBE_Y + 6.0))
 	return hit.position.y if not hit.is_empty() and hit.normal.y > 0.3 else fallback
 
 
@@ -542,7 +542,7 @@ func _pixel_camera(delta: float) -> void:
 	var px := height * ov / rows
 	# The player drawn on the pixel grid (whole pixels, like a sprite: no shimmer, no wobble
 	# against the world); the camera follows that snapped point, eased over follow_time.
-	var p_true := _ip(player) + Vector3.UP * 1.0
+	var p_true := _ip(player) + Vector3.UP * _player_size()
 	var p_snap := p_true + b.x * (roundf(p_true.dot(b.x) / px) * px - p_true.dot(b.x)) \
 		+ b.y * (roundf(p_true.dot(b.y) / px) * px - p_true.dot(b.y))
 	# (snap_actor off: the player drawn where it is - the camera holds it exactly at the centre
@@ -774,3 +774,9 @@ func _mark_patterns() -> void:
 					n += 1
 					break
 	print_verbose("pixel art: %d noisy ground materials flat" % n)
+
+
+## The player's size (Actor.size; 1 without one): its height-relative distances scale with it.
+func _player_size() -> float:
+	var k = player.get(&"size") if player else null
+	return float(k) if k != null else 1.0

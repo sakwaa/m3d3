@@ -43,8 +43,8 @@ func _init() -> void:
 func try_grab() -> bool:
 	read_capsule()
 	var f := flat(actor.facing)
-	var from := actor.global_position + Vector3.UP * minf(_center, 0.6)
-	var hit := ray(from, f, _radius + REACH)
+	var from := actor.global_position + Vector3.UP * minf(_center, 0.6 * body_k())
+	var hit := ray(from, f, _radius + (REACH) * body_k())
 	if hit.is_empty():
 		return false
 	var b := PushBlock.of(hit.collider)
@@ -62,7 +62,7 @@ func enter(_previous: ActorState) -> void:
 	block = _cand
 	_n = _cand_n
 	var r := right_of(_n)
-	var room := maxf(block.half_across(_n) - HAND_APART - 0.05, 0.0)
+	var room := maxf(block.half_across(_n) - (HAND_APART - 0.05) * body_k(), 0.0)
 	_along = clampf((actor.global_position - block.pos).dot(r), -room, room)
 	_push = 0
 	_settle = 0.0
@@ -125,7 +125,7 @@ func _room_behind() -> bool:
 
 ## Where the actor stands holding the face.
 func _spot() -> Vector3:
-	var p := block.pos + _n * (block.half_along(_n) + _radius + GAP) + right_of(_n) * _along
+	var p := block.pos + _n * (block.half_along(_n) + _radius + (GAP) * body_k()) + right_of(_n) * _along
 	p.y = actor.global_position.y
 	return p
 
@@ -156,8 +156,8 @@ func limb_pose() -> Dictionary:
 		return {}
 	var r := right_of(_n)
 	var face := block.pos + _n * (block.half_along(_n) + 0.02) + r * _along
-	var y := minf(actor.global_position.y + HAND_HEIGHT, block.pos.y + block.size.y - 0.08)
+	var y := minf(actor.global_position.y + (HAND_HEIGHT) * body_k(), block.pos.y + block.size.y - 0.08)
 	face.y = y
-	var hl := face - r * HAND_APART
-	var hr := face + r * HAND_APART
+	var hl := face - r * (HAND_APART) * body_k()
+	var hr := face + r * (HAND_APART) * body_k()
 	return {mode = &"push", normal = _n, targets = [hl, hr, hl, hr], look = face + Vector3.UP * 0.2}

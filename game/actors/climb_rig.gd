@@ -31,7 +31,7 @@ const PAIRS := [[HAND_L, FOOT_R], [HAND_R, FOOT_L]]
 var actor: Actor
 var tune: ClimbTuning:
 	get:
-		return ClimbTuning.shared()
+		return ClimbTuning.for_size(actor.size if actor else 1.0)
 
 var _bones := []  # per limb: [upper, lower, end] bone indices
 var _plant: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]

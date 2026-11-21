@@ -343,7 +343,7 @@ func _ready() -> void:
 			(p as Node).set_meta(&"shot_styled", true)
 		if OS.get_environment("PLAYER_SCALE") != "" and p.get(&"body"):
 			# PLAYER_SCALE=0.5: the player's model drawn at that size (looks only)
-			(p.get(&"_model") as Node3D).scale = Vector3.ONE * float(OS.get_environment("PLAYER_SCALE"))
+			(p.get(&"_model") as Node3D).scale *= float(OS.get_environment("PLAYER_SCALE"))
 			for i in 4:
 				await get_tree().process_frame
 		if OS.get_environment("FACE_CAM") != "":
@@ -377,6 +377,13 @@ func _ready() -> void:
 			print("SCALE window ", get_window().size, " scale ", get_viewport().scaling_3d_scale, " px m ", RenderingServer.global_shader_parameter_get(&"n64_pixel_metres"))
 		if out != "":
 			get_viewport().get_texture().get_image().save_png(out.path_join("px_%d.png" % k))
+			if OS.get_environment("SIZE_INFO") != "" and p.get(&"_model"):
+				# SIZE_INFO=1: the player's drawn scale and capsule height
+				var capsule_h := -1.0
+				for c in p.get_children():
+					if c is CollisionShape3D and (c as CollisionShape3D).shape is CapsuleShape3D:
+						capsule_h = ((c as CollisionShape3D).shape as CapsuleShape3D).height
+				print("SIZE model ", (p.get(&"_model") as Node3D).global_basis.get_scale(), " capsule ", capsule_h)
 			# FRAMES=n: n more frames in a row after it (px_<k>_f<i>.png), for flicker checks;
 			# the camera's state each frame printed.
 			for f in int(OS.get_environment("FRAMES")) if OS.get_environment("FRAMES") != "" else 0:
@@ -418,7 +425,7 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 	if OS.get_environment("STYLE") != "":
 		load("res://tests/pixel/char_styles.gd").apply(p, OS.get_environment("STYLE"))
 	if OS.get_environment("PLAYER_SCALE") != "" and p.get(&"body"):
-		(p.get(&"_model") as Node3D).scale = Vector3.ONE * float(OS.get_environment("PLAYER_SCALE"))
+		(p.get(&"_model") as Node3D).scale *= float(OS.get_environment("PLAYER_SCALE"))
 	for i in 30:
 		await get_tree().process_frame
 	print("MOTION start ", p.global_position)

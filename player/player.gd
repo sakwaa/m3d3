@@ -8,6 +8,10 @@ extends Actor
 ## zones.
 
 ## Body size and camera pivot; the editor's reference character reads these too.
+## The player's size (Actor.size): 0.8 of the model as built - model, capsule, camera height,
+## reaches, catch heights, speeds (x size) and jump height (x size: launch x sqrt(size)) all
+## scaled; the level's pieces (ladders, ledges, push blocks) keep their sizes.
+const PLAYER_SIZE := 0.8
 const BODY_RADIUS := 0.35
 const BODY_HEIGHT := 1.6
 const CAMERA_HEIGHT := 1.4
@@ -70,15 +74,18 @@ var director: CameraDirector
 func _ready() -> void:
 	add_to_group(&"player")
 	_ensure_input_actions()
+	size = PLAYER_SIZE
+	radius = BODY_RADIUS * size
+	stride *= size
 	floor_max_angle = deg_to_rad(50.0)
-	floor_snap_length = 0.3
+	floor_snap_length = 0.3 * size
 
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = BODY_RADIUS
-	capsule.height = BODY_HEIGHT
+	capsule.radius = BODY_RADIUS * size
+	capsule.height = BODY_HEIGHT * size
 	var shape := CollisionShape3D.new()
 	shape.shape = capsule
-	shape.position.y = BODY_HEIGHT * 0.5
+	shape.position.y = BODY_HEIGHT * size * 0.5
 	add_child(shape)
 
 	# Model (built with the actor tools: skeleton, mesh, animations named after the
@@ -87,6 +94,7 @@ func _ready() -> void:
 	body.name = "Body"
 	add_child(body)
 	var model := MODEL.instantiate()
+	model.scale = Vector3.ONE * size
 	body.add_child(model)
 	_model = model
 	_sword = ActorSockets.attach(model, &"prop_R", SWORD.instantiate())
@@ -111,13 +119,13 @@ func _ready() -> void:
 	add_child(ProjectedShadow.new())  # darkness: the zone's shadow_strength
 
 	_yaw = Node3D.new()
-	_yaw.position.y = CAMERA_HEIGHT
+	_yaw.position.y = CAMERA_HEIGHT * size
 	add_child(_yaw)
 	_pitch = Node3D.new()
 	_pitch.rotation.x = -0.35
 	_yaw.add_child(_pitch)
 	var arm := SpringArm3D.new()
-	arm.spring_length = 5.0
+	arm.spring_length = 5.0 * size
 	arm.add_excluded_object(get_rid())
 	# A sphere, not a ray: the camera stops this far off a wall or the ground, so its near
 	# plane never cuts into them (looking up from low, a ray let it sit on the ground and the
@@ -163,7 +171,7 @@ func _ready() -> void:
 	_outline.call_deferred()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	footsteps = true
-	fall_damage_height = 8.0  # about three storeys
+	fall_damage_height = 8.0 * size  # about three storeys
 	super._ready()
 
 
@@ -181,12 +189,12 @@ func _build_machines() -> void:
 	var walk := LocoGround.new()
 	walk.name = "Walk"
 	walk.faster = &"Run"
-	walk.speed = WALK_SPEED
+	walk.speed = WALK_SPEED * size
 	walk.sync_phase = true
 	var run := LocoGround.new()
 	run.name = "Run"
 	run.slower = &"Walk"
-	run.speed = RUN_SPEED
+	run.speed = RUN_SPEED * size
 	run.sync_phase = true
 	# Z-targeting (OoT remake / N64: references/anims/strafe): standing, the battle-ready
 	# stance (shield up, sword low); moving round the target, a side-shuffle; backing off,
@@ -198,7 +206,7 @@ func _build_machines() -> void:
 	for spec in [["StrafeL", STRAFE_SPEED], ["StrafeR", STRAFE_SPEED], ["StrafeB", BACKSTEP_SPEED]]:
 		var st := LocoGround.new()
 		st.name = spec[0]
-		st.speed = spec[1]
+		st.speed = spec[1] * size
 		strafes.append(st)
 	for st in strafes:
 		st.z_only = true
@@ -210,7 +218,7 @@ func _build_machines() -> void:
 		st.z_forward = &"Walk"
 	var jump := LocoAir.new()
 	jump.name = "Jump"
-	jump.launch_velocity = JUMP_VELOCITY
+	jump.launch_velocity = JUMP_VELOCITY * sqrt(size)  # (height x size)
 	jump.gravity_scale = JUMP_GRAVITY
 	jump.tags = PackedStringArray(["airborne"])
 	var fall := LocoAir.new()
@@ -236,6 +244,8 @@ func _build_machines() -> void:
 	climb.grip_moving = 0.4
 	var hang := LocoHang.new()
 	hang.name = "Hang"
+	hang.catch_low *= size  # (ledges caught between these heights above the feet)
+	hang.catch_high *= size
 	hang.grip_still = 0.6
 	hang.grip_moving = 0.35
 	var ceiling := LocoCeiling.new()
@@ -244,6 +254,13 @@ func _build_machines() -> void:
 	ceiling.grip_moving = 0.5
 	var leap := LocoLeap.new()
 	leap.name = "Leap"
+	# (body-relative: how far a leap reaches, and its free jump's speeds - x sqrt(size) for
+	# arcs x size under the same gravity)
+	leap.reach *= size
+	leap.min_reach *= size
+	leap.free_speed *= sqrt(size)
+	leap.back_out *= sqrt(size)
+	leap.back_up *= sqrt(size)
 	leap.grip_still = 0.5
 	var pull_up := LocoPullUp.new()
 	pull_up.name = "ClimbUp"
@@ -326,7 +343,7 @@ func _build_machines() -> void:
 	jump_slash.inputs = {}
 	jump_slash.priority = 1  # takes over from the jump it may start in
 	var jump_land := _attack("JumpSlashLand", 2, 1.5)
-	jump_land.reach = 1.8
+	jump_land.reach = 1.8 * size
 	jump_land.arc = 90.0
 	jump_land.blocked_by_tags = PackedStringArray()
 	jump_land.restrict = {&"Locomotion": PackedStringArray(["Fall", "Land"])}
@@ -365,7 +382,8 @@ func _attack(state_name: String, damage: int, knockback: float, lunge := 0.0) ->
 	a.can_turn = false
 	a.damage = damage
 	a.knockback = 4.0 + knockback
-	a.lunge = lunge
+	a.lunge = lunge * size
+	a.reach *= size
 	a.tags = PackedStringArray(["attacking"])
 	a.blocked_by_tags = PackedStringArray(["airborne"])
 	return a

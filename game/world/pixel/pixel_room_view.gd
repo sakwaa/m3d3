@@ -654,8 +654,10 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 	if depth < 0.0:
 		depth = torso
 	var model := skel.get_parent() as Node3D
+	# (times the actor's own size - Actor.size: a smaller player stays smaller)
+	var k := float(actor.get(&"size")) if actor.get(&"size") != null else 1.0
 	if model:
-		model.scale = Vector3.ONE * pr.x
+		model.scale = Vector3.ONE * pr.x * k
 	# the body's capsule as tall as the model is drawn (else a head and a hand's width of it
 	# went through ceilings and overhangs); the radius as it was (spacing from walls unchanged)
 	for c in actor.get_children():
@@ -667,7 +669,7 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 			var cap := cs.shape as CapsuleShape3D
 			# (and what longer legs add: the hips' height times the gain)
 			var hb := skel.find_bone("hips")
-			var gain := skel.get_bone_rest(hb).origin.y * (legs - 1.0) * pr.x if hb >= 0 else 0.0
+			var gain := skel.get_bone_rest(hb).origin.y * (legs - 1.0) * pr.x * k if hb >= 0 else 0.0
 			cap.height = float(cs.get_meta(&"pixel_height")) * pr.x + gain
 			cs.position.y = cap.height * 0.5
 	# The torso narrowed at the hips (the belt and pelvis with it) - everything under them

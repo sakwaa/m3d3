@@ -118,7 +118,7 @@ func _tangent() -> Vector3:
 
 ## Where the actor stands: beside its spoke, behind it the way it pushes.
 func _spot() -> Vector3:
-	var p := capstan.global_position + _spoke_dir() * _r - _tangent() * _dir * (_radius + GAP)
+	var p := capstan.global_position + _spoke_dir() * _r - _tangent() * _dir * (_radius + (GAP) * body_k())
 	p.y = actor.global_position.y
 	return p
 
@@ -149,5 +149,5 @@ func limb_pose() -> Dictionary:
 	var d := _spoke_dir()
 	var grip := capstan.global_position + d * _r + Vector3.UP * capstan.spoke_height
 	var n := -_tangent() * _dir  # (the spoke's side facing the actor)
-	return {mode = &"push", normal = n, targets = [grip - d * HAND_APART, grip + d * HAND_APART,
-		grip - d * HAND_APART, grip + d * HAND_APART], look = grip + Vector3.UP * 0.2}
+	return {mode = &"push", normal = n, targets = [grip - d * (HAND_APART) * body_k(), grip + d * (HAND_APART) * body_k(),
+		grip - d * (HAND_APART) * body_k(), grip + d * (HAND_APART) * body_k()], look = grip + Vector3.UP * 0.2}

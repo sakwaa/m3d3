@@ -53,5 +53,5 @@ func _ready() -> void:
 			load("res://tests/pixel/char_styles.gd").apply(ZoneManager.player, OS.get_environment("STYLE"))
 	if OS.get_environment("PLAYER_SCALE") != "" and ZoneManager.player and ZoneManager.player.get(&"body"):
 		# PLAYER_SCALE=0.5: the player's model drawn at that size (looks only)
-		(ZoneManager.player.get(&"_model") as Node3D).scale = Vector3.ONE * float(OS.get_environment("PLAYER_SCALE"))
+		(ZoneManager.player.get(&"_model") as Node3D).scale *= float(OS.get_environment("PLAYER_SCALE"))
 	queue_free()

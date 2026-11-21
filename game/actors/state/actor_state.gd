@@ -52,6 +52,11 @@ enum Exit {
 
 var machine: StateMachine
 var actor: Actor
+
+
+## The body's size (Actor.size): body-relative distances in the states are multiplied by it.
+func body_k() -> float:
+	return actor.size if actor else 1.0
 ## Seconds since entered (wraps for loops only through progress()).
 var time := 0.0
 

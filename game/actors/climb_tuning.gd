@@ -190,6 +190,17 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var look_speed := 4.5
 
 
+## The distances (metres) and speeds (metres per second) among the numbers: scaled with the
+## body (for_size). Angles, fractions, times and per-metre times stay.
+const LENGTHS := [&"climb_speed", &"stride", &"wall_hip", &"lean_back", &"body_drop", &"shift", &"hand_up", &"hand_out",
+	&"hand_out_side_lead", &"hand_out_side_trail", &"foot_down", &"foot_out", &"knee_kick", &"shimmy_speed", &"hang_hand_out",
+	&"hang_hip_in", &"hang_hip_height", &"hang_foot_down", &"hang_foot_out", &"hang_swing_braced", &"hang_swing_free",
+	&"ceiling_speed", &"ceiling_hand_out", &"ceiling_hand_height", &"crouch_feet", &"crouch_sink", &"crouch_in", &"arc_out",
+	&"arc_up", &"leap_hand_height", &"leap_hand_ahead", &"ladder_reach", &"ladder_gap", &"ladder_hand_out",
+	&"ladder_foot_out", &"ladder_arc", &"pull_up_foot_down", &"stand_foot_out", &"ankle_height", &"over_edge", &"lift",
+	&"step_after", &"lead", &"toe", &"foot_under_hip"]
+static var _sized := {}  # size -> [the shared tuning it was made from, the scaled copy]
+
 static var _shared: ClimbTuning
 static var _stamp := 0
 static var _checked := 0
@@ -211,6 +222,22 @@ static func shared() -> ClimbTuning:
 			if fresh:
 				_shared = fresh
 	return _shared
+
+
+## The tuning for a body `k` times the built size (Actor.size): its distances and speeds
+## scaled; remade when the shared tuning reloads.
+static func for_size(k: float) -> ClimbTuning:
+	var src := shared()
+	if is_equal_approx(k, 1.0):
+		return src
+	var e: Array = _sized.get(k, [])
+	if e.is_empty() or e[0] != src:
+		var t := src.duplicate() as ClimbTuning
+		for n in LENGTHS:
+			t.set(n, float(src.get(n)) * k)
+		e = [src, t]
+		_sized[k] = e
+	return e[1]
 
 
 var _table := {}

@@ -72,9 +72,9 @@ func limb_pose() -> Dictionary:
 		if not _land_ledge.is_empty():
 			pose[&"catch"] = {mode = &"ledge", normal = _land_ledge.normal, edge = _land_ledge.edge.y, moving = Vector2.ZERO}
 		elif not _land_wall.is_empty():
-			pose[&"catch"] = {mode = &"wall", normal = _land_wall.normal, hip_out = WALL_HIP, drop = BODY_DROP}
+			pose[&"catch"] = {mode = &"wall", normal = _land_wall.normal, hip_out = (WALL_HIP) * body_k(), drop = (BODY_DROP) * body_k()}
 		return pose
-	return {mode = &"wall", normal = normal, crouch = _crouch(), hip_out = WALL_HIP, drop = BODY_DROP}
+	return {mode = &"wall", normal = normal, crouch = _crouch(), hip_out = (WALL_HIP) * body_k(), drop = (BODY_DROP) * body_k()}
 
 
 ## Winding up: 0..1 (times this leap's depth), easing into the crouch.
@@ -154,14 +154,14 @@ func _plan(want: Vector2) -> Dictionary:
 			# What catches it: the hands leaping up, the feet down, the body sideways.
 			var grip_at := c2
 			if w.y > 0.3:
-				grip_at = c2 + up * HAND_REACH
+				grip_at = c2 + up * (HAND_REACH) * body_k()
 			elif w.y < -0.3:
-				grip_at = c2 - up * FOOT_REACH
+				grip_at = c2 - up * (FOOT_REACH) * body_k()
 			var held := hit if grip_at == c2 else ray(grip_at + normal * 0.5, -normal, gap(normal) + 1.0)
 			if is_wall(hit) and holds_wall(held) and _clear(c, c2) and fits(wall_origin(hit)):
 				return {to = wall_origin(hit), wall = hit, ledge = {}, dir = dir}
 			if w.y > 0.3:
-				var ledge := find_ledge(c2 - Vector3.UP * _center, -normal, HANDS - 0.4, HANDS + 0.4)
+				var ledge := find_ledge(c2 - Vector3.UP * _center, -normal, (HANDS - 0.4) * body_k(), (HANDS + 0.4) * body_k())
 				if not ledge.is_empty() and fits(ledge_origin(ledge)):
 					return {to = ledge_origin(ledge), wall = {}, ledge = ledge, dir = dir}
 			s -= 0.2

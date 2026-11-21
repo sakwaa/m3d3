@@ -64,11 +64,11 @@ func try_mount(dir: Vector3, in_air := false) -> bool:
 		var top := lad.rung_height(lad.rung_count() - 1)
 		if absf(l.x) > lad.width * 0.5 + 0.2:
 			continue
-		if dir.dot(-n) > 0.6 and l.z > 0.0 and l.z < tune.ladder_gap + REACH and l.y > -0.4 and l.y < top - 0.6:
+		if dir.dot(-n) > 0.6 and l.z > 0.0 and l.z < tune.ladder_gap + (REACH) * body_k() and l.y > -0.4 and l.y < top - 0.6:
 			_grab_ladder = lad
 			_grab_rung = mini(lad.rung_near(l.y), _last_body_rung(lad))
 			return go(name)
-		if not in_air and dir.dot(n) > 0.6 and l.z < 0.0 and l.z > -TOP_REACH and absf(l.y - top) < 0.35:
+		if not in_air and dir.dot(n) > 0.6 and l.z < 0.0 and l.z > -(TOP_REACH) * body_k() and absf(l.y - top) < 0.35:
 			var up := sibling(pull_up_state) as LocoPullUp
 			if up == null:
 				return false
@@ -182,7 +182,7 @@ func _top_out() -> bool:
 
 ## At the bottom with floor just under the feet: step down onto it.
 func _step_off() -> bool:
-	var hit := ray(actor.global_position + Vector3.UP * 0.3, Vector3.DOWN, 0.9)
+	var hit := ray(actor.global_position + Vector3.UP * 0.3 * body_k(), Vector3.DOWN, 0.9 * body_k())
 	if not is_floor(hit):
 		return false
 	_off = true
@@ -261,7 +261,7 @@ func _look_at() -> Vector3:
 		for i in [ClimbRig.HAND_L, ClimbRig.HAND_R]:
 			if _from[i] != _to[i]:
 				return _to[i] + Vector3.UP * 0.2
-	return (_limbs[0] + _limbs[1]) * 0.5 + Vector3.UP * 0.5
+	return (_limbs[0] + _limbs[1]) * 0.5 + Vector3.UP * 0.5 * body_k()
 
 
 ## Upright on the ladder; the weight rolls over to the side stepping up.

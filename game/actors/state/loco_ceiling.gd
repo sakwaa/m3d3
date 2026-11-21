@@ -19,7 +19,7 @@ func try_hang() -> bool:
 	if not can_grab():
 		return false
 	read_capsule()
-	var hit := ray(actor.global_position + Vector3.UP * 1.0, Vector3.UP, HANDS - 1.0 + 0.35)
+	var hit := ray(actor.global_position + Vector3.UP * body_k(), Vector3.UP, (HANDS - 1.0) * body_k() + 0.35)
 	if not holds_ceiling(hit) or not fits(_origin(hit)):
 		return false
 	return grab_at(hit)
@@ -77,7 +77,7 @@ func move_actor(delta: float) -> bool:
 	var origin := actor.global_position
 	if gait_kind == &"":
 		if _dir == Vector3.ZERO:
-			var hold := ray(origin + Vector3.UP * 1.0, Vector3.UP, HANDS - 1.0 + 0.35)
+			var hold := ray(origin + Vector3.UP * body_k(), Vector3.UP, (HANDS - 1.0) * body_k() + 0.35)
 			if holds_ceiling(hold):
 				_attach(hold)
 			else:
@@ -99,34 +99,34 @@ func move_actor(delta: float) -> bool:
 
 func _stride_move(origin: Vector3, dir: Vector3, step: float) -> void:
 	# A wall ahead: onto it if it's climbable (low enough to fit under the ceiling), else stop.
-	var ahead := ray(origin + Vector3.UP * (HANDS - 0.5), dir, step + _radius + MARGIN)
+	var ahead := ray(origin + Vector3.UP * ((HANDS - 0.5) * body_k()), dir, step + _radius + (MARGIN) * body_k())
 	if not ahead.is_empty():
 		var climb := sibling(climb_state) as LocoClimb
-		var h := HANDS - 0.5
+		var h := (HANDS - 0.5) * body_k()
 		while climb and holds_wall(ahead) and h > 0.3 and not handed_back():
 			if fits(wall_origin(ahead)):
 				if climb.grab_at(ahead):
 					climb.note_entry()
 				break
 			h -= 0.25
-			ahead = ray(origin + Vector3.UP * h, dir, step + _radius + MARGIN + 0.2)
+			ahead = ray(origin + Vector3.UP * h, dir, step + _radius + (MARGIN + 0.2) * body_k())
 		return
 	var o2 := origin + dir * step
-	var hit := ray(o2 + Vector3.UP * 1.0, Vector3.UP, HANDS - 1.0 + 0.35)
+	var hit := ray(o2 + Vector3.UP * body_k(), Vector3.UP, (HANDS - 1.0) * body_k() + 0.35)
 	if holds_ceiling(hit):
 		_attach(hit)
 	elif hit.is_empty():
 		# Off the ceiling's edge: swing round onto the edge and hang from it (then pull up).
 		var hang := sibling(hang_state) as LocoHang
 		var outside := o2 + dir * (_radius + 0.5)
-		var ledge := find_ledge(outside, -dir, HANDS, HANDS + 1.3)
+		var ledge := find_ledge(outside, -dir, (HANDS) * body_k(), (HANDS + 1.3) * body_k())
 		if hang and not ledge.is_empty():
 			hang.hang_at(ledge)
 	return
 
 
 func _origin(hit: Dictionary) -> Vector3:
-	return hit.position - Vector3.UP * HANDS
+	return hit.position - Vector3.UP * (HANDS) * body_k()
 
 
 func _attach(hit: Dictionary) -> void:

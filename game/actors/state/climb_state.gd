@@ -51,7 +51,7 @@ const GAITS_PLANTED := {
 ## The climbing animation's numbers (ClimbTuning: climb_tuning.tres, live-reloaded).
 var tune: ClimbTuning:
 	get:
-		return ClimbTuning.shared()
+		return ClimbTuning.for_size(actor.size if actor else 1.0)
 
 ## Metres the body moves per stride (ClimbTuning.stride). No more than a seated foot's leg
 ## can follow: the lead foot seats just under the hip and must still reach it once the body
@@ -127,7 +127,7 @@ func body_lean() -> Array:
 func wall_lean(n: Vector3) -> Array:
 	var ny := clampf(n.y, -1.0, 1.0)
 	if planted:
-		return [-asin(ny) - PITCH_IN, _center, -flat(n) * (gap(n) - WALL_HIP) - up_of(n) * BODY_DROP, 0.0]
+		return [-asin(ny) - PITCH_IN, _center, -flat(n) * (gap(n) - (WALL_HIP) * body_k()) - up_of(n) * (BODY_DROP) * body_k(), 0.0]
 	# Hanging from the hands: the body leans back off the wall, feet nearer it than the chest.
 	return [-asin(ny) + tune.lean_back, _center, -flat(n) * (gap(n) - tune.wall_hip) - up_of(n) * tune.body_drop, 0.0]
 
@@ -374,11 +374,11 @@ func find_ledge(origin: Vector3, dir: Vector3, low: float, high: float) -> Dicti
 ## room): `edge` is on the edge, `into` points over the top.
 func pull_up_spot(edge: Vector3, into: Vector3) -> Vector3:
 	var spot := edge + flat(into) * (_radius + 0.15)
-	var down := ray(spot + Vector3.UP * 1.2, Vector3.DOWN, 2.0)
+	var down := ray(spot + Vector3.UP * 1.2 * body_k(), Vector3.DOWN, 2.0 * body_k())
 	if not is_floor(down):
 		return Vector3.INF
 	# On a slope the capsule's round bottom would cut into it: a little above (it settles).
-	var at: Vector3 = down.position + Vector3.UP * (_radius * (1.0 / down.normal.y - 1.0) + MARGIN)
+	var at: Vector3 = down.position + Vector3.UP * (_radius * (1.0 / down.normal.y - 1.0) + (MARGIN) * body_k())
 	return at if fits(at) else Vector3.INF
 
 
@@ -434,12 +434,12 @@ func wall_origin(hit: Dictionary) -> Vector3:
 
 ## Actor origin hanging from a ledge (find_ledge result).
 func ledge_origin(ledge: Dictionary) -> Vector3:
-	return ledge.edge + ledge.normal * (_radius + MARGIN) - Vector3.UP * HANDS
+	return ledge.edge + ledge.normal * (_radius + (MARGIN) * body_k()) - Vector3.UP * (HANDS) * body_k()
 
 
 ## Capsule centre to wall: an upright capsule on a slanted wall touches it with an end.
 func gap(n: Vector3) -> float:
-	return _radius + MARGIN + _half * absf(n.y)
+	return _radius + (MARGIN) * body_k() + _half * absf(n.y)
 
 
 static func flat(v: Vector3) -> Vector3:

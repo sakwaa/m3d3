@@ -36,8 +36,8 @@ func try_grab(dir: Vector3, in_air := false) -> bool:
 	var origin := actor.global_position
 	if dir != Vector3.ZERO:
 		# Feet to head: an overhang meets the head first, a wall leaning back the feet.
-		for h in [_center, _center + 0.6, 0.3]:
-			var hit := ray(origin + Vector3.UP * h, dir, _radius + REACH)
+		for h in [_center, _center + 0.6 * body_k(), 0.3 * body_k()]:
+			var hit := ray(origin + Vector3.UP * h, dir, _radius + (REACH) * body_k())
 			if holds_wall(hit) and hit.normal.dot(dir) < -0.3 and fits(wall_origin(hit)):
 				return grab_at(hit, not in_air)
 	if not in_air:
@@ -91,7 +91,7 @@ func enter(_previous: ActorState) -> void:
 		var hit := _grab
 		if _mount:
 			var n: Vector3 = hit.normal
-			var higher := ray(hit.position + up_of(n) * MOUNT_HOP + n * 0.3, -n, 0.6)
+			var higher := ray(hit.position + up_of(n) * (MOUNT_HOP) * body_k() + n * 0.3, -n, 0.6)
 			if holds_wall(higher) and fits(wall_origin(higher)):
 				hit = higher
 		_attach(hit)
@@ -120,7 +120,7 @@ func limb_pose() -> Dictionary:
 	if _mount and gliding():
 		return {mode = &"leap", normal = normal, dir = up_of(normal), progress = _glide_t}  # hopping on: hands up
 	return gait_pose({mode = &"wall", normal = normal, moving = gait_want if gait_kind != &"" else Vector2.ZERO,
-		hip_out = WALL_HIP, drop = BODY_DROP}, _dir_of(gait_want))
+		hip_out = (WALL_HIP) * body_k(), drop = (BODY_DROP) * body_k()}, _dir_of(gait_want))
 
 
 ## Lies along the wall, hugging it; the weight shifts over the leading side each stride.
@@ -230,11 +230,11 @@ func _start_stride() -> bool:
 	var dir := _dir_of(w)
 	var up := up_of(normal)
 	if w.y > 0.3:
-		var hp := c + up * HAND_REACH + dir * 0.1  # the next hold just above the hands
+		var hp := c + up * (HAND_REACH) * body_k() + dir * 0.1  # the next hold just above the hands
 		var hit := ray(hp + normal * 0.3, -normal, gap(normal) + 0.6)
 		if hit.is_empty():
 			# The hands are over the top: pull up if there's ground there.
-			var top := ray(hp - normal * (gap(normal) + 0.1), -up, HAND_REACH + 0.3)
+			var top := ray(hp - normal * (gap(normal) + 0.1), -up, (HAND_REACH + 0.3) * body_k())
 			# (Only a top below the reach counts: on an overhang the probe can start inside
 			# the slab and find a face of it above.)
 			if is_floor(top) and top.position.y <= hp.y + 0.02:
@@ -247,13 +247,13 @@ func _start_stride() -> bool:
 				_try_ledge()  # the vines end above: a ledge in reach, or stay
 			return false
 	elif w.y < -0.3:
-		var fp := c - up * FOOT_REACH + dir * 0.1
+		var fp := c - up * (FOOT_REACH) * body_k() + dir * 0.1
 		var hit := ray(fp + normal * 0.3, -normal, gap(normal) + 0.6)
 		if not hit.is_empty() and not holds_wall(hit) and not is_floor(hit) and hit.normal.dot(normal) > 0.9:
 			return false  # the vines end below the feet
 	else:
 		# Sideways: the leading hand and foot both need vines to reach for.
-		for p in [c + up * HAND_REACH * 0.8 + dir * stride, c - up * FOOT_REACH + dir * stride]:
+		for p in [c + up * (HAND_REACH) * body_k() * 0.8 + dir * stride, c - up * (FOOT_REACH) * body_k() + dir * stride]:
 			var hit := ray(p + normal * 0.3, -normal, gap(normal) + 0.6)
 			if not hit.is_empty() and not holds_wall(hit) and hit.normal.dot(normal) > 0.9:
 				return false
@@ -277,7 +277,7 @@ func _onto_ceiling() -> void:
 	if handed_back():
 		return
 	var ceiling := sibling(ceiling_state) as LocoCeiling
-	var up := ray(actor.global_position + Vector3.UP * 1.0, Vector3.UP, HANDS)
+	var up := ray(actor.global_position + Vector3.UP * body_k(), Vector3.UP, (HANDS) * body_k())
 	if ceiling and holds_ceiling(up) and ceiling.grab_at(up):
 		ceiling.note_entry()
 
@@ -287,7 +287,7 @@ func _try_ledge() -> void:
 	var hang := sibling(hang_state) as LocoHang
 	if hang == null:
 		return
-	var ledge := find_ledge(actor.global_position, -normal, HANDS - 0.5, HANDS + 0.25)
+	var ledge := find_ledge(actor.global_position, -normal, (HANDS - 0.5) * body_k(), (HANDS + 0.25) * body_k())
 	if not ledge.is_empty():
 		hang.hang_at(ledge)
 

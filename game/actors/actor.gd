@@ -33,6 +33,10 @@ static var show_debug := false  # (debug HUD toggles it; off by default)
 ## Actors on the same team don't hit each other (0 = player side).
 @export var team := 0
 @export var max_health := 8
+## Body size (1 = as built): the player's model, capsule, reaches, speeds and jump scaled
+## by it; locomotion's body-relative distances (hand heights, reaches, catch heights) and the
+## climbing tuning (ClimbTuning.for_size) follow it.
+@export var size := 1.0
 ## Body radius for attack reach.
 @export var radius := 0.35
 ## Footstep sounds from the ground's Surface (Sfx "step_<sound>"), a stride apart.

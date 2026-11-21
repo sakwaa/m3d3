@@ -86,8 +86,8 @@ func move_actor(_delta: float) -> bool:
 	var press := t.beat_press
 	var knee := t.beat_knee
 	# Height: chest to the edge, hips over it, up on top.
-	var chest := maxf(_from.y, _edge - 1.3)
-	var hips := maxf(chest, _edge - 0.35)
+	var chest := maxf(_from.y, _edge - 1.3 * body_k())
+	var hips := maxf(chest, _edge - 0.35 * body_k())
 	var y: float
 	if p < pull:
 		y = lerpf(_from.y, chest, smoothstep(0.0, pull, p))
