@@ -65,6 +65,10 @@ uniform float block = 1.0;
 // polygons' own edges (from the render-size coverage), one art pixel wide - straight lines
 // at window resolution instead of pixel-art steps.
 uniform bool screen_lines = false;
+// Soft blur (n64/pixel_art/soft_blur, mode 4): the blocks blended with their neighbours by a
+// tent one art pixel wide (bilinear between block centres) - sub-pixel drift fades instead of
+// flipping a pixel; 0 crisp blocks, 1 fully soft. The lines are drawn over it, sharp.
+uniform float soft_blur = 0.0;
 // (the outlines decided here, from the coverage and depth: unbroken, at least an art pixel wide -
 // the stage's per-block marks broke into dots on thin parts. Strengths: PixelArt.outline, and
 // object_outline for objects - actors, props)
@@ -256,6 +260,15 @@ void fragment() {
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
 		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
+		if (soft_blur > 0.0) {
+			vec2 f = bp - 0.5;
+			ivec2 b0 = ivec2(floor(f));
+			vec2 t = f - floor(f);
+			vec3 c00 = dec(block_col(TEXTURE, b0, bsz)), c10 = dec(block_col(TEXTURE, b0 + ivec2(1, 0), bsz));
+			vec3 c01 = dec(block_col(TEXTURE, b0 + ivec2(0, 1), bsz)), c11 = dec(block_col(TEXTURE, b0 + ivec2(1, 1), bsz));
+			vec3 soft = mix(mix(c00, c10, t.x), mix(c01, c11, t.x), t.y);
+			col = enc(mix(dec(col), soft, soft_blur));
+		}
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
 			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
