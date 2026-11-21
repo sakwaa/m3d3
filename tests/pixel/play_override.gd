@@ -18,6 +18,13 @@ func _ready() -> void:
 		var vo0 = rs0.call(&"video_out")
 		if vo0 and vo0.get(&"pixel_art"):
 			vo0.pixel_art.resolve = int(OS.get_environment("PX_RESOLVE"))
+	# PX_SET="outline=0.0;highlight=0.0": PixelArt properties this run.
+	if OS.get_environment("PX_SET") != "" and rs0:
+		var vo1 = rs0.call(&"video_out")
+		if vo1 and vo1.get(&"pixel_art"):
+			for kv in OS.get_environment("PX_SET").split(";", false):
+				var two := kv.split("=")
+				vo1.pixel_art.set(two[0], str_to_var(two[1]))
 	if OS.get_environment("MSAA") != "":
 		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
 	if rs0 and (OS.get_environment("PX_RESOLVE") != "" or OS.get_environment("MSAA") != ""):
