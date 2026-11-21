@@ -475,6 +475,10 @@ static func _ensure_input_actions() -> void:
 		trig.axis = JOY_AXIS_TRIGGER_RIGHT
 		trig.axis_value = 1.0
 		InputMap.action_add_event(&"aim", trig)
+	# Pixel-art camera: a snap step round the player - clockwise / counter-clockwise as seen
+	# from above (C / Z, the d-pad's right / left).
+	_add_action(&"camera_rotate_cw", [KEY_C], [JOY_BUTTON_DPAD_RIGHT])
+	_add_action(&"camera_rotate_ccw", [KEY_Z], [JOY_BUTTON_DPAD_LEFT])
 	# Left stick moves (with WASD / arrows), right stick turns the camera.
 	_add_axis_action(&"move_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
 	_add_axis_action(&"move_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)

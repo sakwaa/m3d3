@@ -430,15 +430,34 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 			print("FACING ", k, " ", p.global_position)
 		return
 	var turn := OS.get_environment("MOTION") == "turn"
+	# (TURN_ACTION=camera_rotate_cw: the turns pressed as that input action instead)
+	var turn_action := OS.get_environment("TURN_ACTION")
+	var press := func() -> void:
+		if turn_action != "":
+			# (as input events, like a key: a press from script between frames isn't "just")
+			var ev := InputEventAction.new()
+			ev.action = turn_action
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var up := InputEventAction.new()
+			up.action = turn_action
+			up.pressed = false
+			Input.parse_input_event(up)
+		else:
+			d.pixel_turn(1)
 	if turn:
-		d.pixel_turn(1)
+		print("TURN yaw before ", rad_to_deg(get_viewport().get_camera_3d().global_rotation.y))
+		await press.call()
 	# (MOTION_FRAMES=n: how many frames - 48 by default)
 	var frames := int(OS.get_environment("MOTION_FRAMES")) if OS.get_environment("MOTION_FRAMES") != "" else 48
 	# (TURN_EVERY=n with MOTION=turn: another snap step every n frames - a full circle)
 	var turn_every := int(OS.get_environment("TURN_EVERY")) if OS.get_environment("TURN_EVERY") != "" else 0
 	for f in frames:
 		if turn and turn_every > 0 and f > 0 and f % turn_every == 0:
-			d.pixel_turn(1)
+			print("TURN yaw ", rad_to_deg(get_viewport().get_camera_3d().global_rotation.y))
+			await press.call()
 		if not turn:
 			# MOTION_DIR="x,z": the stick (camera-relative, full = run); else a slow diagonal walk
 			if OS.get_environment("MOTION_DIR") != "":

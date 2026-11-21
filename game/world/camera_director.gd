@@ -98,7 +98,8 @@ var _slope_ground := 0.0
 ## (N64VideoOut.pixel_offset), which shifts the picture by it - smooth gliding, stable pixels.
 const PIXEL_SETTING := "n64/pixel_art/camera"
 var _px_yaw := 0.0
-var _px_step := -1
+var _px_step := 0
+var _px_started := false  # (the first pixel-camera frame: the yaw set to the start angle)
 var _px_vel := Vector3.ZERO
 var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
 var _px_mark_left := 0
@@ -506,12 +507,19 @@ func _pixel_camera(delta: float) -> void:
 	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
 	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
 	var follow := float(ProjectSettings.get_setting("n64/pixel_art/follow_time", 0.12))
-	if _px_step < 0:
+	if not _px_started:
+		# (a flag, not a negative step: turning clockwise from the start goes below 0)
+		_px_started = true
 		_px_step = 0
 		_px_yaw = start
 	if Input.is_action_just_pressed(&"camera_left"):
 		_px_step -= 1
 	if Input.is_action_just_pressed(&"camera_right"):
+		_px_step += 1
+	# (the two rotate keys: yaw grows counter-clockwise seen from above)
+	if InputMap.has_action(&"camera_rotate_cw") and Input.is_action_just_pressed(&"camera_rotate_cw"):
+		_px_step -= 1
+	if InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
 		_px_step += 1
 	var want := start + TAU * _px_step / steps
 	_px_yaw = lerp_angle(_px_yaw, want, 1.0 - exp(-delta * 4.0 / maxf(turn, 0.01)))
