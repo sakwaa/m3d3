@@ -23,6 +23,10 @@ const ROOM_LAYER := 1 << 15
 const REFLECT_LAYER := 1 << 16
 ## Reflections re-rendered this many times a second (as the water's 24 fps wobble and the characters).
 const REFLECT_FPS := 24.0
+## Perspective reflections: the mirrored camera held in a cell this big (metres, its own right /
+## up; 4x along it) and rendered this much wider each way (covering the view as it moves).
+const REFLECT_CELL := 1.0
+const REFLECT_MARGIN := 0.15
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Following the time of day: rebake when the sun has turned this far (degrees).
@@ -168,6 +172,11 @@ func _update_reflection() -> void:
 	var px = _pixel_art()
 	var res := float(px.resolve) if px else 2.0
 	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
+	# (perspective: the view's lens REFLECT_MARGIN wider each way, the same pixel size - the
+	# mirrored camera holds still in its cell while the view moves round it)
+	var persp := cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+	if persp:
+		vs *= 1.0 + 2.0 * REFLECT_MARGIN
 	var want := Vector2i(maxi(int(vs.x), 16), maxi(int(vs.y), 16))
 	if _refl_vp.size != want:
 		_refl_vp.size = want
@@ -190,8 +199,16 @@ func _update_reflection() -> void:
 		var ox := o.dot(rb.x)
 		var oy := o.dot(rb.y)
 		o += rb.x * (roundf(ox / gpx) * gpx - ox) + rb.y * (roundf(oy / gpx) * gpx - oy)
+	elif persp:
+		# (perspective: held in a REFLECT_CELL metre cell of its own axes, fixed in the world -
+		# following the view it rendered the room on a pixel grid that slid under the water's
+		# world-fixed texels: each texel's reflection pixel changed as the view moved, flicker)
+		var c := REFLECT_CELL
+		o = rb.x * (roundf(o.dot(rb.x) / c) * c) + rb.y * (roundf(o.dot(rb.y) / c) * c) + rb.z * (roundf(o.dot(rb.z) / (c * 4.0)) * c * 4.0)
 	_refl_cam.global_transform = Transform3D(rb, o)
 	_refl_cam.projection = cam.projection
+	if persp:
+		_refl_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov) * 0.5) * (1.0 + 2.0 * REFLECT_MARGIN)))
 	_refl_cam.size = cam.size
 	_refl_cam.near = cam.near
 	_refl_cam.far = cam.far
