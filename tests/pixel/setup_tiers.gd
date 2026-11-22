@@ -312,7 +312,7 @@ func _undercroft() -> void:
 		place(BrushShapes.Shape.PYRAMID, Vector3(0.45, 0.6, 0.45), Vector3(bz[0], fy + 0.95, bz[1]), flame, 0.4, 6, "under_brazier")
 	# daylight falling down the shaft
 	prop(PropSpec.Kind.LIGHT_SHAFT, Vector3((hole[0] + hole[2]) * 0.5, deck, (hole[1] + hole[3]) * 0.5),
-		{length = deck - fy, radius_top = 0.6, radius_bottom = 1.1, tilt = 0.0})
+		{length = deck - fy, radius_top = 0.6, radius_bottom = 1.1, tilt = 0.0, shimmer = 0.0, intensity = 0.16})
 	var rock := look("rock/granite_3", 0.4, 0.1, 0.05)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -366,11 +366,36 @@ func _connectors() -> void:
 				# (on the shaft's north wall, from the undercroft's floor up to the courtyard's)
 				var r: Array = c["rect"]
 				var ct: float = plan["underground"]["chimney"]["thickness"]
-				prop(PropSpec.Kind.LADDER, Vector3((r[0] + r[2]) * 0.5, float(c["y1"]), r[1] + ct + 0.06), {height = float(c["y0"]) - float(c["y1"]), no_batch = true})  # (in front of the chimney's wall)
+				var at := Vector3((r[0] + r[2]) * 0.5, float(c["y1"]), r[1] + ct + 0.06)
+				var lh: float = float(c["y0"]) - float(c["y1"])
+				# (climbed and collided with; drawn by the room - _room_ladder - held in the snapshots
+				# with the chimney: drawn as an object its rails and rungs shimmered)
+				prop(PropSpec.Kind.LADDER, at, {height = lh, no_batch = true, drawn = false})
+				_room_ladder(at, lh)
 			"step":
 				# (the shore up onto the hidden ledge: rising east, +X)
 				var r: Array = c["rect"]
 				place(BrushShapes.Shape.STAIRS, Vector3(r[3] - r[1], 1.0, r[2] - r[0]), Vector3((r[0] + r[2]) * 0.5, 0.0, (r[1] + r[3]) * 0.5), stone, -PI * 0.5, 4, "stairs")
+
+
+## A ladder's rails and rungs as underground room brushes, where a Ladder of `height` standing
+## at `at` (facing +Z) has them (its defaults: 0.5 m wide, 0.06 m rails, rungs every 0.3 m from
+## 0.3 m, 0.022 m round - square here).
+func _room_ladder(at: Vector3, height: float) -> void:
+	# (pale wood catching the shaft's light: read against the chimney by its value - edgeless,
+	# no outline to carry it; a dark one sat between the lit and shaded wall's values)
+	var rail := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.5, 1.15, 0.8))
+	var rung := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.7, 1.3, 0.9))
+	var hw := 0.25
+	var rs := 0.06
+	var n := maxi(int(floorf((height - 0.3) / 0.3 + 0.001)) + 1, 1)
+	var top := 0.3 + (n - 1) * 0.3 + rs * 0.5
+	for sx in [-1.0, 1.0]:
+		var x: float = at.x + sx * (hw + rs * 0.5)
+		box("under_ladder", Vector3(x - rs * 0.5, at.y, at.z - rs * 0.5), Vector3(x + rs * 0.5, at.y + top, at.z + rs * 0.5), rail)
+	for i in n:
+		var y := at.y + 0.3 + i * 0.3
+		box("under_ladder", Vector3(at.x - hw, y - 0.025, at.z - 0.025), Vector3(at.x + hw, y + 0.025, at.z + 0.025), rung)
 
 
 # --- Props -------------------------------------------------------------------------------------

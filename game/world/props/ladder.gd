@@ -8,6 +8,10 @@ extends Node3D
 ## off onto (a deck, a ledge); without one the climb stops at the top rung. A thin box over
 ## its face blocks walking through it. Placed from the level tools' Props menu.
 
+## The coverage ID static objects draw with (code 64 + 62 = 126): unlike actors, which move,
+## the screen layer looks them up in the snapshot probes, as the room's surfaces.
+const STATIC_OBJECT_ID := 62
+
 ## Metres from the origin to the top (the top rung is at most this high).
 @export_range(0.5, 20.0, 0.05, "suffix:m") var height := 3.0:
 	set(v):
@@ -28,6 +32,13 @@ extends Node3D
 		first_rung = v
 		_rebuild()
 ## Rails stand this far over the top rung (0 = flush with a deck, MM-style).
+## Whether the ladder draws its own rails and rungs (off: only climbed and collided with - the
+## level draws it, as pixel-room brushes held in the snapshot probes with the room: drawn as an
+## object its thin parts shimmered against the held room as the view moved).
+@export var drawn := true:
+	set(v):
+		drawn = v
+		_rebuild()
 @export_range(0.0, 1.5, 0.05, "suffix:m") var rails_above := 0.0:
 	set(v):
 		rails_above = v
@@ -135,6 +146,11 @@ func _rebuild() -> void:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	mi.visible = drawn
+	# (a static object: its coverage code the one the screen layer may look up in the snapshot
+	# probes - drawn live, its thin rails and their outline stepped a render pixel against the
+	# held room round it: they shimmered)
+	mi.set_instance_shader_parameter(&"object_id", STATIC_OBJECT_ID)
 	_parts.add_child(mi)
 	# Blocks walking through the ladder (climbing reads the rungs, not this).
 	var body := StaticBody3D.new()

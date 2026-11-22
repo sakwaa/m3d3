@@ -90,6 +90,10 @@ uniform float ambient = 0.36;
 // the cut; lit by the lamps (xyz, w radius; colour rgb, a strength - LevelData.pixel_lamps), in
 // a few dithered bands as they fall off.
 uniform bool under_layer = false;
+// Thin parts drawn with no outline of their own, nor one against them (a ladder's rails and
+// rungs: 2 - 3 pixels thick, their outlines jumped a pixel between snapshots - the shimmer):
+// the pixel stage's no-edges code (56). PixelRoom: brushes tagged "...ladder...".
+uniform bool edgeless = false;
 uniform vec4 lamps[6];
 uniform vec4 lamp_cols[6];
 // (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
@@ -1034,6 +1038,14 @@ void fragment() {
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 59.0);  // (LEAF_CODE in the pixel stage: one crown)
 #else
+#if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	if (edgeless) {
+		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
+	} else {
+		N64_COVERAGE_BRUSH(brush_id);
+	}
+#else
 	N64_COVERAGE_BRUSH(brush_id);
+#endif
 #endif
 }

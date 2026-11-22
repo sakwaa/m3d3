@@ -257,11 +257,13 @@ func build() -> void:
 		var yaw := _yaw_of(b)
 		if not (spec and spec.tree) and not is_nan(yaw):
 			# merged: every part drawn alike in one mesh, its frame and height range per vertex
-			var gk := [look_key, spec.moss if spec else 0.0, feats, fp.set if fp != null else -1, _under(b)]
+			var gk := [look_key, spec.moss if spec else 0.0, feats, fp.set if fp != null else -1, _under(b), _edgeless(b)]
 			if not merged.has(gk):
 				var gm := _material(spec, lo, hi, cap_img, moss_img)
 				if _under(b):
 					_under_material(gm)
+				if _edgeless(b):
+					gm.set_shader_parameter(&"edgeless", true)
 				gm.set_shader_parameter(&"brush_id", code)
 				gm.set_shader_parameter(&"vertex_frame", true)
 				gm.shader = shader_variant(feats)
@@ -688,6 +690,12 @@ static func _under_material(m: ShaderMaterial) -> void:
 	m.set_shader_parameter(&"under_layer", true)
 	m.set_shader_parameter(&"sun_strength", 0.0)
 	m.set_shader_parameter(&"sky_tint", Color(0.58, 0.62, 0.76))
+
+
+## A thin part drawn with no outlines (tag containing "ladder": rails, rungs) - the shader's
+## edgeless; its outlines on 2 - 3 pixel parts jumped between snapshots.
+static func _edgeless(b: LevelBrush) -> bool:
+	return String(b.tag).contains("ladder")
 
 
 ## An underground brush (tag "under..."): kept apart, no base fade (LevelData.pixel_underground).

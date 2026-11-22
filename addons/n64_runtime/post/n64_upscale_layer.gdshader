@@ -135,6 +135,7 @@ uniform vec2 caster_away = vec2(0.0);
 uniform bool splash_on = false;
 // (underground: how far the room over the cut has dissolved - the backdrop goes dark with it)
 uniform float under_amount = 0.0;
+uniform int debug_code = -1;  // (debug: pixels of this coverage code drawn magenta)
 uniform vec3 splash_col = vec3(0.8);
 global uniform float n64_time;
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
@@ -402,7 +403,7 @@ vec4 probe_surface(vec2 pos, ivec2 sp, float code) {
 // candidates. Backdrop pixels too: a surface edge against the sky. Found: w 1, `code` / `raw`
 // the surface's.
 bool probe_kind(float c) {
-	return (c != 56.0 || probe_tufts) && c != 57.0 && c != 58.0 && (!probe_room_only || c < 64.0);
+	return (c != 56.0 || probe_tufts) && c != 57.0 && c != 58.0 && (!probe_room_only || c < 64.0 || c == 126.0);  // (126: static objects - Ladder.STATIC_OBJECT_ID)
 }
 
 vec4 probe_pick(vec2 pos, ivec2 sp, inout float code, inout float raw) {
@@ -842,6 +843,9 @@ void fragment() {
 		vec3 cs = add_shafts(col, qf, bsz);
 		bool rain_world = osrc_on && osrc_persp && main_pz.y != 0.0 && rain_px.y > 0.0;
 		COLOR = vec4(rain_world ? world_rain(cs, pos, here.z) : add_rain(cs, qf, bsz), 1.0);
+		if (debug_code >= 0 && int(texelFetch(info_tex, sp, 0).y) == debug_code) {
+			COLOR = vec4(1.0, 0.0, 1.0, 1.0);
+		}
 	} else if (mode < 0) {
 		COLOR = vec4(texelFetch(TEXTURE, ivec2(FRAGCOORD.xy), 0).rgb, 1.0);
 	} else if (mode == 3) {
