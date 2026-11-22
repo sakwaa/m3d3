@@ -40,6 +40,17 @@ extends ActorState
 var _air := 0.0
 
 
+## Crossfade into this state's clip from another ground state's (idle / walk / run): in pixel
+## rooms the animation steps at 24 fps, and the base 0.1 s was two or three visible steps -
+## a cut. (Only when it's left at the base value.)
+const GROUND_BLEND := 0.2
+
+
+func _ready() -> void:
+	if is_equal_approx(blend_time, 0.1):
+		blend_time = GROUND_BLEND
+
+
 func enter(_previous: ActorState) -> void:
 	_air = 0.0
 

@@ -12,10 +12,13 @@ extends SkeletonModifier3D
 
 var actor: Actor
 ## Seconds to blend a skid in / out.
-const SKID_IN := 0.06
-const SKID_OUT := 0.12
+const SKID_IN := 0.08
+const SKID_OUT := 0.22
+## The turn's weight follows Actor's bank through this smoothing (per second).
+const TURN_SMOOTH := 8.0
 
 var _skid := 0.0
+var _turn := 0.0
 var _base := {}
 var _out := {}
 
@@ -31,7 +34,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	var want := 1.0 if actor.get(&"_skidding") else 0.0
 	_skid = move_toward(_skid, want, delta / (SKID_IN if want > _skid else SKID_OUT))
-	var turn := float(actor.get(&"_turn_roll")) / maxf(Actor.TURN_ROLL, 1e-4)  # (-1 .. 1)
+	var turn_want := float(actor.get(&"_turn_roll")) / maxf(Actor.TURN_ROLL, 1e-4)  # (-1 .. 1)
+	_turn = lerpf(_turn, turn_want, clampf(TURN_SMOOTH * delta, 0.0, 1.0))
+	var turn := _turn
+	# (eased in and out - smoothstep - not a straight ramp: no visible start or stop)
+	var sk := _skid * _skid * (3.0 - 2.0 * _skid)
 	# (the animation's own pose where it hasn't moved since this last wrote: stepped at 24 fps)
 	var touched: Array[int] = []
 	for bn: String in BONES:
@@ -44,17 +51,17 @@ func _process_modification_with_delta(delta: float) -> void:
 			skel.set_bone_pose_rotation(bi, _base[bi])
 		else:
 			_base[bi] = q
-	if _skid > 0.001:
-		_apply_skid(skel, _skid)
+	if sk > 0.001:
+		_apply_skid(skel, sk)
 	if absf(turn) > 0.02:
 		_apply_turn(skel, turn)
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
-	if _skid > 0.001:
+	if sk > 0.001:
 		var hb := skel.find_bone(&"hips")
 		if hb >= 0:
 			var h := skel.get_bone_pose_position(hb)
-			skel.set_bone_pose_position(hb, h + Vector3.DOWN * SKID_DROP * _skid)
+			skel.set_bone_pose_position(hb, h + Vector3.DOWN * SKID_DROP * sk)
 
 
 const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R"]

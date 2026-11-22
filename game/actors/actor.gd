@@ -499,11 +499,15 @@ func _move(delta: float) -> void:
 	if turn and look.length() > 0.1:
 		var target := look.normalized()
 		# Turned by heading angle (Vector3.slerp trips over near-opposite directions).
+		# (just out of a skid: swinging round to run the other way over a few frames - at the
+		# usual rate it snapped round in one or two)
+		var ts := turn_speed * (0.55 if _after_skid < 0.2 else 1.0)
 		if facing.dot(target) > -0.99:
-			var yaw := lerp_angle(atan2(facing.x, facing.z), atan2(target.x, target.z), clampf(turn_speed * delta, 0.0, 1.0))
+			var yaw := lerp_angle(atan2(facing.x, facing.z), atan2(target.x, target.z), clampf(ts * delta, 0.0, 1.0))
 			facing = Vector3(sin(yaw), 0.0, cos(yaw))
 		else:
-			facing = target
+			# (straight round: through the side, not a flip)
+			facing = facing.rotated(Vector3.UP, ts * delta * 2.0).normalized()
 	_pose_body(delta, [tilt, 0.9 if tilt != 0.0 else _lean_pivot, Vector3.ZERO, roll])
 	velocity.x += impulse.x
 	velocity.z += impulse.z
@@ -558,6 +562,9 @@ func land_dip() -> float:
 # --- Ground -------------------------------------------------------------------------------
 
 const DUST_EFFECT := preload("res://game/effects/dust_puff.tres")
+## Skidding: a puff of this from the sliding front foot every SKID_DUST_EVERY seconds.
+const SKID_DUST := preload("res://game/effects/skid_dust.tres")
+const SKID_DUST_EVERY := 0.045
 const SPLASH_EFFECT := preload("res://game/effects/water_splash.tres")
 const RIPPLE_EFFECT := preload("res://game/effects/splash_ring.tres")
 
@@ -581,6 +588,8 @@ const TURN_SLOW := 0.18
 const TURN_ROLL := 0.16
 var _skidding := false
 var _turn_roll := 0.0
+var _dust_t := 0.0
+var _after_skid := 0.0  # (seconds since a skid ended: the turn round eased)
 
 
 func _ground_feel(h: Vector3, delta: float) -> Vector3:
@@ -597,6 +606,13 @@ func _ground_feel(h: Vector3, delta: float) -> Vector3:
 		# a sharp reversal: skid to (near) a stop first
 		_skidding = true
 		v = v.move_toward(Vector2.ZERO, SKID_DECEL * delta)
+		_dust_t -= delta
+		if _dust_t <= 0.0 and vs > 0.8:
+			_dust_t = SKID_DUST_EVERY
+			# (the sliding front foot: ahead along the slide, a little to the side)
+			var ahead := Vector3(v.x, 0.0, v.y).normalized()
+			var side := ahead.cross(Vector3.UP)
+			Effects.spawn(SKID_DUST, global_position + ahead * 0.3 * size + side * 0.06 * size + Vector3.UP * 0.05)
 	else:
 		_skidding = false
 		if vs < 0.3:
@@ -611,6 +627,7 @@ func _ground_feel(h: Vector3, delta: float) -> Vector3:
 			v = v.normalized().rotated(step) * sp
 			roll_to = -signf(step) * TURN_ROLL * clampf(turning, 0.0, 1.0) * clampf(vs / 4.0, 0.0, 1.0)
 	_turn_roll = lerpf(_turn_roll, roll_to, clampf(12.0 * delta, 0.0, 1.0))
+	_after_skid = 0.0 if _skidding else _after_skid + delta
 	return Vector3(v.x, 0.0, v.y)
 
 

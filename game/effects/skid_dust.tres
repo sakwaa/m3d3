@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="N64Effect" format=3]
+
+[ext_resource type="Script" path="res://addons/n64_runtime/effects/n64_effect.gd" id="1_rpfqo"]
+[ext_resource type="Texture2D" path="res://textures/effects/puff.res" id="2_ohv45"]
+
+[sub_resource type="Gradient" id="Gradient_skid"]
+colors = PackedColorArray(0.84, 0.77, 0.62, 0.75, 0.76, 0.68, 0.54, 0)
+
+[resource]
+resource_name = "skid_dust"
+script = ExtResource("1_rpfqo")
+texture = ExtResource("2_ohv45")
+intensity = true
+burst = 2
+max_sprites = 4
+radius = 0.08
+lifetime = Vector2(0.4, 0.65)
+speed = Vector2(0.2, 0.5)
+spread = 60.0
+gravity = -0.25
+drag = 3.0
+spin = Vector2(0.1, 0.5)
+size = Vector2(0.2, 0.3)
+size_end = 2.0
+color = SubResource("Gradient_skid")
