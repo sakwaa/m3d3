@@ -300,12 +300,11 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	return c;
 }
 
-// A lit edge's colour (encoded): the surface's own, lighter - each channel lifted in
-// proportion to its share, the hue and saturation kept (white added washed a green crown's
-// creases out to white lines).
+// A lit edge's colour (encoded): the surface's own, lighter - scaled, the hue and saturation
+// kept (white added, or a lift in proportion to the brightest channel, washed a green crown's
+// creases out to pale lines).
 vec3 lit_lift(vec3 e, float k) {
-	float m = max(max(e.r, e.g), max(e.b, 1e-3));
-	return min(e + e / m * (k * 0.9), vec3(1.0));
+	return min(e * (1.0 + k * 0.9), vec3(1.0));  // (a straight scale: the exact hue, never toward white)
 }
 
 vec3 dec(vec3 c) {

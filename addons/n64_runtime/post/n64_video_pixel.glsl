@@ -1170,9 +1170,7 @@ vec3 bake_line(vec3 c, float lc) {
 	} else if (t == 2.0) {
 		// (the surface's own colour lighter, hue and saturation kept - the screen layer's
 		// lit_lift; white added washed green creases out)
-		vec3 e = px_enc(c);
-		float m = max(max(e.r, e.g), max(e.b, 1e-3));
-		return px_dec(min(e + e / m * (k * 0.9), vec3(1.0)));
+		return px_dec(min(px_enc(c) * (1.0 + k * 0.9), vec3(1.0)));
 	} else if (t == 3.0) {
 		return c * pow(1.0 - k, 3.0);
 	}
