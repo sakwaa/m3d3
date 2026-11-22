@@ -124,6 +124,8 @@ var _lean_shift := Vector3.ZERO
 ## (CameraDirector sets it every frame; zero otherwise). Looks only - collision stays put.
 var view_snap := Vector3.ZERO
 var _body_pose_pos := Vector3.ZERO
+## Step up (_step_up): the body drawn this far below the capsule after a step, eased back up.
+var _step_drop := 0.0
 var _lean_roll := 0.0
 var _anim: AnimationPlayer
 var _label: Label3D
@@ -493,9 +495,14 @@ func _move(delta: float) -> void:
 	_pose_body(delta, [0.0, _lean_pivot, Vector3.ZERO])
 	velocity.x += impulse.x
 	velocity.z += impulse.z
+	var before := global_transform
+	var was_floor := is_on_floor()
+	var want := Vector3(velocity.x, 0.0, velocity.z) * delta
 	move_and_slide()
+	_step_up(before, was_floor, want)
 	velocity.x -= impulse.x
 	velocity.z -= impulse.z
+	_step_drop = move_toward(_step_drop, 0.0, STEP_EASE * delta)
 	impulse = impulse.move_toward(Vector3.ZERO, IMPULSE_FADE * delta)
 	_update_ground(delta)
 
@@ -522,7 +529,7 @@ func _pose_body(delta: float, lean: Array) -> void:
 ## The posed body position plus view_snap (in the actor's space).
 func apply_view_snap() -> void:
 	if body:
-		body.position = _body_pose_pos + global_basis.inverse() * view_snap
+		body.position = _body_pose_pos + global_basis.inverse() * view_snap + Vector3.DOWN * _step_drop
 
 
 ## How far the hips are dipping from a soft landing right now (m; LandDip applies it):
@@ -546,6 +553,70 @@ const RIPPLE_EFFECT := preload("res://game/effects/splash_ring.tres")
 const LAND_DIP_TIME := 0.26
 ## m/s² of speed change on slippery floors.
 const SLIP_ACCEL := 5.0
+## Step up: walking into a low edge - a step's lip, a wall's cut-out corner at the top of
+## stairs - the player rises over it onto flat ground beyond instead of stopping. Rise up to
+## STEP_MAX (x size), a landing at least this flat (normal y), the body eased up from below at
+## STEP_EASE m/s (no pop).
+const STEP_MAX := 0.32
+const STEP_MIN := 0.02
+const STEP_FLAT := 0.85
+const STEP_EASE := 2.4
+
+
+## After a ground move that a wall cut short: up to STEP_MAX over the start, forward the move
+## (at least a few cm, to clear a corner), down onto the ground there; if that's flat and higher
+## than where we stood - and nothing blocks the way up or across - stand there.
+func _step_up(before: Transform3D, was_floor: bool, want: Vector3) -> void:
+	if not was_floor or want.length() < 0.0005 or velocity.y > 0.1:
+		return
+	var blocked := false
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		if n.y < 0.5 and Vector2(n.x, n.z).dot(Vector2(want.x, want.z)) < 0.0:
+			blocked = true
+	var moved := global_position - before.origin
+	if not blocked or Vector2(moved.x, moved.z).length() > Vector2(want.x, want.z).length() * 0.8:
+		return
+	var k := size
+	var dir := want.normalized()
+	var feet := before.origin.y
+	# the step's top: straight down just past the capsule's front (its rounded bottom only
+	# touches the edge - a slanted normal, not the top)
+	var reach := _capsule_radius() + 0.06 * k
+	var from := before.origin + dir * reach + Vector3.UP * (STEP_MAX * k + 0.05)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (STEP_MAX * k + 0.1), collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit.normal as Vector3).y < STEP_FLAT:
+		return
+	var dy: float = (hit.position as Vector3).y - feet
+	if dy < STEP_MIN or dy > STEP_MAX * k:
+		return
+	# room to rise that far, and then to move on
+	var up := PhysicsTestMotionParameters3D.new()
+	var res := PhysicsTestMotionResult3D.new()
+	var xf := before
+	up.from = xf
+	up.motion = Vector3.UP * (dy + 0.01)
+	if PhysicsServer3D.body_test_motion(get_rid(), up, res):
+		return
+	xf.origin += Vector3.UP * (dy + 0.01)
+	up.from = xf
+	up.motion = want
+	if PhysicsServer3D.body_test_motion(get_rid(), up, res):
+		return  # (still blocked up there: a wall, not a step)
+	global_position = xf.origin + want
+	velocity.y = 0.0
+	_step_drop = minf(_step_drop + dy, STEP_MAX * k)
+	apply_floor_snap()
+
+
+func _capsule_radius() -> float:
+	for c in get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is CapsuleShape3D:
+			return ((c as CollisionShape3D).shape as CapsuleShape3D).radius
+	return 0.3 * size
+
+
 ## Seconds between damage-floor hits (the hop carries the actor off meanwhile).
 const HAZARD_INTERVAL := 1.0
 const HAZARD_HOP := 5.0
