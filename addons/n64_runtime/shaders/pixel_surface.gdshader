@@ -39,7 +39,8 @@ uniform float canopy_blend = 0.7;
 // base + pattern.
 uniform sampler2D pix_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform bool use_tex = false;
-// Anti-tiling for organic images (grass, earth, gravel - PixelRoom sets it): each tile-sized
+// Anti-tiling (PixelRoom sets it, PixelSurface.tiling): 2 - aligned, whole tiles mirrored on the
+// grid (regular patterns); 1 - for natural images (grass, earth, rock): each tile-sized
 // cell of the texel grid takes the image at its own offset (and maybe mirrored), the cells'
 // borders wandering with noise so their grid doesn't show; and a broad drift of the tone in
 // a few steps (patches a few metres across, lighter and darker) - the N64's variation layer.
@@ -545,7 +546,21 @@ void fragment() {
 	if (use_tex) {
 		vec2 st = tx;
 		vec3 sfr = tfr;
-		if (anti_tile > 0.0) {
+		if (anti_tile > 1.5) {
+			// (aligned - a regular pattern, brick, planks: whole tiles of the grid mirrored at
+			// random, across, and on floors also along - a tileable image stays seamless
+			// mirrored, its courses and joints lined up)
+			vec2 ts = vec2(textureSize(pix_tex, 0));
+			vec2 cell = floor(tx / ts);
+			if (hash(cell + 9.3) < 0.5) {
+				st.x = -st.x - (n64_filter ? 1.0 : 0.0);
+				sfr.x = 1.0 - sfr.x;
+			}
+			if (!wall && hash(cell + 4.7) < 0.5) {
+				st.y = -st.y - (n64_filter ? 1.0 : 0.0);
+				sfr.y = 1.0 - sfr.y;
+			}
+		} else if (anti_tile > 0.0) {
 			vec2 ts = vec2(textureSize(pix_tex, 0));
 			// (ragged cell borders: the lookup point pushed by clumpy noise before it's binned)
 			vec2 wob = (vec2(vnoise(tx * 0.09), vnoise(tx * 0.09 + 31.7)) - 0.5) * ts * 0.6;

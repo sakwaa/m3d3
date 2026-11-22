@@ -232,7 +232,7 @@ func build() -> void:
 			continue
 		# (surface id by look, not by brush: neighbouring brushes drawn alike - a roof built
 		# from several blocks - are one surface to the pixel stage, no outline between them)
-		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted, spec.cap_wear, spec.grime, spec.cap_depth, spec.contrast] if spec else ["plain"]
+		var look_key := [spec.image, spec.color, spec.pattern, spec.cap, spec.converted, spec.cap_wear, spec.grime, spec.cap_depth, spec.contrast, spec.tiling] if spec else ["plain"]
 		var code := float(absi(hash(look_key)) % 7)
 		if data.pixel_ground_skirt and not (spec and (spec.tree or spec.water)):  # (any brush: a ground slab as well as a grid)
 			var ga := 0.0
@@ -383,6 +383,24 @@ func _n64_filter() -> void:
 
 ## Whether a look is organic ground (grass, moss, earth, mud, gravel, sand): its image's
 ## repeat is broken up (anti_tile, tone_drift).
+## Images whose pattern is meant to repeat in rows and columns (by name): broken up only by
+## whole mirrored tiles (Aligned), never offset.
+const REGULAR := ["brick", "wood", "plank", "board", "shingle", "roof", "tile", "block", "cobblestone_square", "setts", "cobbles_fan", "wall", "fence", "parquet", "slat"]
+
+
+## A look's tiling mode (PixelSurface.tiling; Auto resolved): 1 Off, 2 Aligned, 3 Full.
+static func _tiling(spec: PixelSurface) -> int:
+	if spec.tiling != 0:
+		return spec.tiling
+	var nm := spec.image if spec.image != "" else (spec.converted.resource_path if spec.converted else "")
+	if _organic(spec):
+		return 3
+	for w in REGULAR:
+		if nm.contains(w):
+			return 2
+	return 3
+
+
 static func _organic(spec: PixelSurface) -> bool:
 	var nm := spec.image if spec.image != "" else (spec.converted.resource_path if spec.converted else "")
 	for w in ["grass", "moss", "sand", "gravel", "ground_cover", "mud", "earth", "dirt", "soil"]:
@@ -728,10 +746,16 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	if img:
 		mat.set_shader_parameter(&"pix_tex", img)
 		mat.set_shader_parameter(&"tint", spec.color)
-		if _organic(spec):
-			# (grass, earth, gravel: the repeat broken - offset cells, a drifting tone)
+		# (the repeat broken - every image unless its look says Off: natural ones in offset,
+		# mirrored cells with ragged borders; regular patterns - brick, planks - by whole tiles
+		# mirrored on the grid, so their joints stay lined up; a drifting tone over both)
+		var mode := _tiling(spec)
+		if mode == 3:
 			mat.set_shader_parameter(&"anti_tile", 1.0)
 			mat.set_shader_parameter(&"tone_drift", 0.07)
+		elif mode == 2:
+			mat.set_shader_parameter(&"anti_tile", 2.0)
+			mat.set_shader_parameter(&"tone_drift", 0.05)
 	mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
 	mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
 	mat.set_shader_parameter(&"moss", spec.moss if spec else 0.0)

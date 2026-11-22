@@ -86,6 +86,16 @@ var converted: Texture2D
 	set(v):
 		wall_blend = v
 		emit_changed()
+## How the image's repeat is broken up (PixelRoom): Auto - Full for natural images (grass,
+## earth, rock, bark...), Aligned for regular patterns (brick, planks, shingles, tiles, cut
+## blocks, square cobbles - pixel_room.REGULAR); Off - the plain repeat; Aligned - whole tiles
+## mirrored at random on the tile grid (seamless: courses and joints stay lined up) and a soft
+## tone drift; Full - each tile-sized cell at its own offset, ragged borders, mirrored, and the
+## tone drift.
+@export_enum("Auto", "Off", "Aligned", "Full") var tiling := 0:
+	set(v):
+		tiling = v
+		emit_changed()
 ## Tile terrain: the brush is a tactics-map ground on a grid (TileTerrain: heights and kinds
 ## per tile, a look per kind, water below a level); its polygons are made from it.
 @export var terrain: TileTerrain:
