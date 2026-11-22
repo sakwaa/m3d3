@@ -85,6 +85,12 @@ uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
 uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
+// An underground surface (PixelRoom: brushes tagged "under"): never dissolved with the room over
+// the cut; lit by the lamps (xyz, w radius; colour rgb, a strength - LevelData.pixel_lamps), in
+// a few dithered bands as they fall off.
+uniform bool under_layer = false;
+uniform vec4 lamps[6];
+uniform vec4 lamp_cols[6];
 // (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
 // stood still or vanished; the wet darkening stays)
 uniform bool screen_splash = false;
@@ -472,7 +478,7 @@ void fragment() {
 	vec2 d = (blk + 0.5) * rsv - FRAGCOORD.xy;
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
-	if (layer_cut_gone(wp, blk)) {
+	if (!under_layer && layer_cut_gone(wp, blk)) {
 		discard;
 	}
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
@@ -878,6 +884,22 @@ void fragment() {
 #endif
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
+	if (under_layer) {
+		for (int i = 0; i < 6; i++) {
+			if (lamps[i].w <= 0.0) {
+				continue;
+			}
+			vec3 to = lamps[i].xyz - wp;
+			float dist = length(to);
+			if (dist >= lamps[i].w) {
+				continue;
+			}
+			float fall = 1.0 - dist / lamps[i].w;
+			fall = floor(fall * fall * 4.0 + 0.5 + (bayer(tx) - 0.5) * 0.5) / 4.0;  // (solid bands, a narrow dither at their edges)
+			float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
+			direct += lamp_cols[i].rgb * lamp_cols[i].a * fall * facing;
+		}
+	}
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 	if (wall) {
 		// (the sun on upright faces dimmed - the sky's light kept, a little lifted: a face

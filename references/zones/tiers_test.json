@@ -494,7 +494,7 @@
   "wall_top": -4,
   "note": "a cave under the island: full walls on the far (north, west) sides, low lips on the camera's - seen into from above like a cut-away room. Reached down the courtyard shaft (L2, hole tiles through the island). Below switch_y the island over cut_y dissolves away; back up, it dissolves back.",
   "cut_y": -3.75,
-  "switch_y": 2.0,
+  "switch_y": 3.0,
   "pillars": [
    [
     -8,
@@ -542,6 +542,71 @@
     4,
     -10
    ]
+  ],
+  "chimney": {
+   "walls": [
+    "north",
+    "west"
+   ],
+   "thickness": 0.3,
+   "note": "the shaft's far walls carried down to the undercroft's wall top, never dissolved: the ladder climbs a stone chimney, not the void"
+  },
+  "braziers": [
+   [
+    -3.6,
+    -9.0
+   ],
+   [
+    1.6,
+    -9.0
+   ]
+  ],
+  "lamps": [
+   {
+    "at": [
+     -4,
+     -7.5,
+     -6
+    ],
+    "radius": 8.5,
+    "color": [
+     0.72,
+     0.82,
+     1.0
+    ],
+    "strength": 1.25,
+    "note": "daylight down the shaft"
+   },
+   {
+    "at": [
+     -3.6,
+     -8.7,
+     -9.0
+    ],
+    "radius": 5.5,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.5,
+    "note": "brazier"
+   },
+   {
+    "at": [
+     1.6,
+     -8.7,
+     -9.0
+    ],
+    "radius": 5.5,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.5,
+    "note": "brazier"
+   }
   ]
  }
 }

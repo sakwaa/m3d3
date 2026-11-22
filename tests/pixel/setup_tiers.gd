@@ -67,6 +67,16 @@ func _ready() -> void:
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	var ug: Dictionary = plan["underground"]
 	data.pixel_underground = Vector2(float(ug["cut_y"]) + Y0, float(ug["switch_y"]) + Y0)
+	var lamps := PackedVector4Array()
+	var lcols := PackedColorArray()
+	for l in ug["lamps"]:
+		lamps.append(Vector4(l["at"][0], float(l["at"][1]) + Y0, l["at"][2], l["radius"]))
+		lcols.append(Color(l["color"][0], l["color"][1], l["color"][2], l["strength"]))
+	# (the level turned 180 below: the lamps with it)
+	for i in lamps.size():
+		lamps[i] = Vector4(-lamps[i].x, lamps[i].y, -lamps[i].z, lamps[i].w)
+	data.pixel_lamps = lamps
+	data.pixel_lamp_colors = lcols
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
 	var out := OS.get_environment("LEVEL_OUT")
@@ -286,6 +296,23 @@ func _undercroft() -> void:
 	water.water = true
 	water.color = Color(0.16, 0.28, 0.5)
 	box("under_puddle", Vector3(pd[0], fy - 0.3, pd[1]), Vector3(pd[2], fy - 0.05, pd[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
+	# the chimney: the shaft's far walls (north, west - behind and beside the ladder) from the
+	# undercroft's wall top up to the courtyard's floor, just inside the hole's own sides
+	var hole: Array = _thing("connectors", "L2")["rect"]
+	var ct: float = ug["chimney"]["thickness"]
+	var deck: float = _thing("connectors", "L2")["y0"]
+	box("under_chimney", Vector3(hole[0], top, hole[1]), Vector3(hole[2], deck, hole[1] + ct), wall)
+	box("under_chimney", Vector3(hole[0], top, hole[1] + ct), Vector3(hole[0] + ct, deck, hole[3]), wall)
+	# braziers: an iron bowl on a stone foot, a flame in it
+	var iron := look("", 0.0, 0.0, 0.0, Color(0.16, 0.15, 0.17))
+	var flame := look("", 0.0, 0.0, 0.0, Color(2.2, 1.2, 0.45))
+	for bz in ug["braziers"]:
+		place(BrushShapes.Shape.CYLINDER, Vector3(0.5, 0.7, 0.5), Vector3(bz[0], fy, bz[1]), cap, 0.0, 8, "under_brazier")
+		place(BrushShapes.Shape.CYLINDER, Vector3(0.8, 0.25, 0.8), Vector3(bz[0], fy + 0.7, bz[1]), iron, 0.0, 8, "under_brazier")
+		place(BrushShapes.Shape.PYRAMID, Vector3(0.45, 0.6, 0.45), Vector3(bz[0], fy + 0.95, bz[1]), flame, 0.4, 6, "under_brazier")
+	# daylight falling down the shaft
+	prop(PropSpec.Kind.LIGHT_SHAFT, Vector3((hole[0] + hole[2]) * 0.5, deck, (hole[1] + hole[3]) * 0.5),
+		{length = deck - fy, radius_top = 0.6, radius_bottom = 1.1, tilt = 0.0})
 	var rock := look("rock/granite_3", 0.4, 0.1, 0.05)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -334,11 +361,12 @@ func _connectors() -> void:
 				# (standing on the lower tier against the face, climbed from +Z, the floor behind
 				# its top at -Z)
 				var at: Array = c["at"]
-				prop(PropSpec.Kind.LADDER, Vector3(at[0], float(c["y0"]), at[1] + 0.06), {height = float(c["y1"]) - float(c["y0"])})
+				prop(PropSpec.Kind.LADDER, Vector3(at[0], float(c["y0"]), at[1] + 0.06), {height = float(c["y1"]) - float(c["y0"]), no_batch = true})  # (own node: hidden over the underground's cut)
 			"ladder_shaft":
 				# (on the shaft's north wall, from the undercroft's floor up to the courtyard's)
 				var r: Array = c["rect"]
-				prop(PropSpec.Kind.LADDER, Vector3((r[0] + r[2]) * 0.5, float(c["y1"]), r[1] + 0.06), {height = float(c["y0"]) - float(c["y1"])})
+				var ct: float = plan["underground"]["chimney"]["thickness"]
+				prop(PropSpec.Kind.LADDER, Vector3((r[0] + r[2]) * 0.5, float(c["y1"]), r[1] + ct + 0.06), {height = float(c["y0"]) - float(c["y1"]), no_batch = true})  # (in front of the chimney's wall)
 			"step":
 				# (the shore up onto the hidden ledge: rising east, +X)
 				var r: Array = c["rect"]

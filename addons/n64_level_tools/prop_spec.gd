@@ -68,10 +68,15 @@ const UNBATCHED := [Kind.RAIN_DRIP, Kind.BIRD_FLOCK, Kind.NPC_SPOT, Kind.NPC_PAT
 ## PropBatch.AUTO_GROUP (their meshes merge in game).
 func instantiate() -> Node:
 	var node: Node = (load(SCRIPTS[kind]) as Script).new()
-	if not kind in UNBATCHED:
+	# (settings.no_batch: this one stays its own node - shown and hidden on its own, as a
+	# ladder over an underground's cut)
+	if not kind in UNBATCHED and not settings.get("no_batch", false):
 		node.add_to_group(&"prop_batch_auto", true)
+	if settings.get("no_batch", false):
+		node.set_meta(&"no_batch", true)  # (props that batch their own parts look for it)
 	for k in settings:
-		node.set(k, settings[k])
+		if k != "no_batch":
+			node.set(k, settings[k])
 	return node
 
 

@@ -118,6 +118,19 @@ static func shader_variant(defines: PackedStringArray) -> Shader:
 
 ## The room's maps and sun on a material (after each bake).
 func _set_light(mat: ShaderMaterial) -> void:
+	# (the underground's lamps - only its own surfaces take them: under_layer in the shader;
+	# here, as every material is set up - a runtime build makes them after _apply_light)
+	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
+	var cols: PackedColorArray = cfg.get("lamp_colors", PackedColorArray())
+	var lp := PackedVector4Array()
+	var lc := PackedVector4Array()
+	for i in 6:
+		var v := lamps[i] if i < lamps.size() else Vector4.ZERO
+		var c := cols[i] if i < cols.size() else Color(0, 0, 0, 0)
+		lp.append(Vector4(v.x + global_position.x, v.y + global_position.y, v.z + global_position.z, v.w))
+		lc.append(Vector4(c.r, c.g, c.b, c.a))
+	mat.set_shader_parameter(&"lamps", lp)
+	mat.set_shader_parameter(&"lamp_cols", lc)
 	if _wall_tex:
 		mat.set_shader_parameter(&"wall_light", _wall_tex)
 		mat.set_shader_parameter(&"wall_grid_min", _grid_min)
@@ -268,7 +281,7 @@ func _process(delta: float) -> void:
 ## switch height - down a shaft's ladder - and everything over the cut dissolves away
 ## (layer_cut on the room's materials, UNDER_FADE seconds), the underground under it showing;
 ## back over it, it dissolves back. A little either side of the switch height before it turns
-## (no flicker on the rung there). Other actors over the cut hide at the halfway point; the
+## (no flicker on the rung there). Other actors and ladders over the cut hide at the halfway point; the
 ## rain fades with it; the snapshots show the live picture while it changes (RenderScale).
 const UNDER_FADE := 0.5
 const UNDER_HYSTERESIS := 0.3
@@ -308,6 +321,12 @@ func _update_cut(delta: float) -> void:
 		for a in get_tree().get_nodes_in_group(&"actors"):
 			var n := a as Node3D
 			if n and n != player and n.visible and n.global_position.y > lc.x:
+				n.visible = false
+				_cut_hidden.append(n)
+		# (ladders standing wholly over the cut - the one down the shaft reaches below it)
+		for l in Ladder.all(get_tree()):
+			var n := l as Node3D
+			if n and n.visible and n.global_position.y > lc.x:
 				n.visible = false
 				_cut_hidden.append(n)
 

@@ -270,6 +270,11 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## away and the underground shows; climbing back over y it dissolves back. (0, 0): none.
 ## Underground brushes take no base fade, and the room's base fade is measured without them.
 @export var pixel_underground := Vector2.ZERO
+## Lamps lighting the pixel room's underground surfaces (brushes tagged "under"): each a point
+## (level space) and radius (w), and its colour (rgb) and strength (a) at the same index. Up
+## to 6. The underground's own light otherwise is a dim, cool ambient (no sun reaches it).
+@export var pixel_lamps := PackedVector4Array()
+@export var pixel_lamp_colors := PackedColorArray()
 ## Worn ground on grass tops (PixelSurface.cap_wear): the image showing through (library id).
 @export var pixel_wear_image := "ground/dirt_ground"
 ## The pixel stage's bevel: a pixel inside each silhouette lit on edges facing the light,

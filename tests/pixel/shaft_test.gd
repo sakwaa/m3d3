@@ -19,7 +19,7 @@ func _ready() -> void:
 	for i in 900:
 		await get_tree().process_frame
 	var p = ZoneManager.player
-	p.teleport(Transform3D(Basis.IDENTITY, Vector3(4.0, 4.6, 7.6)))
+	p.teleport(Transform3D(Basis.IDENTITY, Vector3(4.0, 4.6, 7.25)))
 	for i in 30:
 		await get_tree().process_frame
 	var ll: Node = null

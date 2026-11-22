@@ -145,7 +145,8 @@ func _rebuild() -> void:
 	cs.position = Vector3(0.0, top * 0.5, 0.0)
 	body.add_child(cs)
 	_parts.add_child(body)
-	PropBatch.add(_parts)
+	if not has_meta(&"no_batch"):  # (PropSpec settings.no_batch: drawn by its own nodes)
+		PropBatch.add(_parts)
 
 
 func _mat(color: Color) -> Dictionary:

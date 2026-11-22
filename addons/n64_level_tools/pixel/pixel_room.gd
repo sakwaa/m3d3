@@ -61,7 +61,7 @@ func build() -> void:
 	cfg = {fx = Vector2(data.pixel_bloom, data.pixel_soften), bevel = data.pixel_bevel, backdrop = data.pixel_backdrop, grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao,
-		underground = data.pixel_underground}
+		underground = data.pixel_underground, lamps = data.pixel_lamps, lamp_colors = data.pixel_lamp_colors}
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
 	_build_face_atlas()
@@ -261,7 +261,7 @@ func build() -> void:
 			if not merged.has(gk):
 				var gm := _material(spec, lo, hi, cap_img, moss_img)
 				if _under(b):
-					gm.set_shader_parameter(&"fade", Vector2.ZERO)  # (underground: no base fade)
+					_under_material(gm)
 				gm.set_shader_parameter(&"brush_id", code)
 				gm.set_shader_parameter(&"vertex_frame", true)
 				gm.shader = shader_variant(feats)
@@ -642,7 +642,7 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D, uv2 := PackedVector2Array(), edges := []) -> MeshInstance3D:
 	var mat := _material(spec, lo, hi, cap_img, moss_img)
 	if _under(b):
-		mat.set_shader_parameter(&"fade", Vector2.ZERO)
+		_under_material(mat)
 	if spec and spec.tree:
 		# (leaves: no wall soft factors; their own light steps in the shader)
 		mat.set_shader_parameter(&"soft", 0.0)
@@ -663,6 +663,15 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 
 ## The brush's turn about the vertical (radians) when that's all its rotation; NAN when it's
 ## tilted (it keeps a material of its own).
+## An underground surface's material: no base fade, never dissolved with the room over the cut,
+## no sun, a dim cool sky - the lamps (LevelData.pixel_lamps) light it.
+static func _under_material(m: ShaderMaterial) -> void:
+	m.set_shader_parameter(&"fade", Vector2.ZERO)
+	m.set_shader_parameter(&"under_layer", true)
+	m.set_shader_parameter(&"sun_strength", 0.0)
+	m.set_shader_parameter(&"sky_tint", Color(0.58, 0.62, 0.76))
+
+
 ## An underground brush (tag "under..."): kept apart, no base fade (LevelData.pixel_underground).
 static func _under(b: LevelBrush) -> bool:
 	return String(b.tag).begins_with("under")
