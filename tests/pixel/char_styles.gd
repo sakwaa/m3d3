@@ -763,9 +763,11 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 		for r in rings:
 			out.append([r[0], float(r[1]) * 1.414, float(r[2]) * 1.414])
 		return out
-	b.loft(Vector3(0, 0.71, 0), Vector3.UP, sq.call([[0.0, 0.035, 0.035], [0.05, 0.1, 0.09], [0.12, 0.138, 0.112], [0.2, 0.136, 0.11], [0.26, 0.108, 0.1]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
-	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.108, 0.1], [0.08, 0.104, 0.098], [0.19, 0.128, 0.11]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
-	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.11], [0.1, 0.165, 0.13], [0.18, 0.2, 0.138], [0.225, 0.18, 0.11], [0.26, 0.1, 0.075], [0.29, 0.05, 0.05]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
+	# (front to back shallower than across - unseen under the poncho, it let the poncho's side
+	# profile come in close)
+	b.loft(Vector3(0, 0.71, 0), Vector3.UP, sq.call([[0.0, 0.035, 0.03], [0.05, 0.1, 0.075], [0.12, 0.138, 0.092], [0.2, 0.136, 0.09], [0.26, 0.108, 0.082]]), C.suit, bi_of.call("hips"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 0.93, 0), Vector3.UP, sq.call([[0.0, 0.108, 0.082], [0.08, 0.104, 0.08], [0.19, 0.128, 0.09]]), C.suit, bi_of.call("spine"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.09], [0.1, 0.165, 0.105], [0.18, 0.2, 0.11], [0.225, 0.18, 0.09], [0.26, 0.1, 0.065], [0.29, 0.05, 0.045]]), C.suit, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
 	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055, 0.05], [0.12, 0.05, 0.05]], C.skin, bi_of.call("neck"), 6)
 	for sd in ["L", "R"]:
 		var ua: Vector3 = org.call("upper_arm_" + sd)
@@ -813,7 +815,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 	else:
 		# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
 		var open := deg_to_rad(52.0)
-		b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.16], [0.1, 0.17, 0.18], [0.2, 0.175, 0.185], [0.29, 0.155, 0.17], [0.35, 0.1, 0.12], [0.39, 0.03, 0.05]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
+		b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.145], [0.1, 0.17, 0.155], [0.2, 0.175, 0.16], [0.29, 0.155, 0.15], [0.35, 0.1, 0.105], [0.39, 0.03, 0.04]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
 
 	# -- the poncho ---------------------------------------------------------------------------
 	var xl: float = org.call("thigh_L").x
@@ -869,7 +871,9 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 	var cols := 28
 	var hem_side := 0.98
 	var hem_mid := 0.56
-	var top := [[1.42, 0.085, 0.08], [1.385, 0.16, 0.14], [1.335, 0.25, 0.19], [1.27, 0.315, 0.2]]
+	# (front to back kept close to the body - the chest is 0.14 deep each way: deeper, the side
+	# profile read chunky)
+	var top := [[1.42, 0.085, 0.075], [1.385, 0.16, 0.12], [1.335, 0.25, 0.145], [1.27, 0.315, 0.15]]
 	var fall := [0.0, 0.3, 0.6, 0.82, 0.86, 1.0]  # (down the hang: the stripe 0.82-0.86, then the border)
 	var grid := []  # rows of points
 	for r in top:
@@ -886,8 +890,8 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 			var yh := hem_mid + (hem_side - hem_mid) * pow(absf(cos(a)), 0.8)
 			var y := lerpf(1.22, yh, f)
 			var rx := lerpf(0.33, 0.355, f)
-			var rz := lerpf(0.195, 0.235, f)
-			row.append(Vector3(cos(a) * rx, y, sin(a) * rz + 0.01 + f * 0.015))
+			var rz := lerpf(0.15, 0.175, f)
+			row.append(Vector3(cos(a) * rx, y, sin(a) * rz + 0.01 + f * 0.005))
 		grid.append(row)
 	# smooth normals: across the row x down the column (outward)
 	var nrm := []
