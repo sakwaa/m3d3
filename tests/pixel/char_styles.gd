@@ -70,6 +70,16 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 				var kd := OS.get_environment("KEY_DIR").split_floats(",") if OS.get_environment("KEY_DIR") != "" else PackedFloat64Array([-0.8, 0.5, 0.3])
 				(mat as ShaderMaterial).set_shader_parameter(&"key_dir", Vector3(kd[0], kd[1], kd[2]))
 			mesh.surface_set_material(0, mat)
+			if parts[0] == "wanderer" and mesh.get_surface_count() > 1 and mat is ShaderMaterial:
+				# (the back emblem: the cloak's material, the image instead of vertex colours,
+				# its clear texels cut out)
+				var em := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+				em.set_shader_parameter(&"albedo_texture", load("res://characters/textures/wanderer_emblem.png"))
+				em.set_shader_parameter(&"albedo_color", Color.WHITE)
+				em.set_shader_parameter(&"use_vertex_color", false)
+				em.set_shader_parameter(&"untextured", false)
+				em.set_shader_parameter(&"alpha_cut", true)
+				mesh.surface_set_material(1, em)
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)
 		if parts[0] == "wanderer" and not (parts.size() > 1 and parts[1] == "bare"):
@@ -925,8 +935,45 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 			var q := [grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]]
 			var qn := [nrm[i][j], nrm[i][j2], nrm[i + 1][j2], nrm[i + 1][j]]
 			b.quad_smooth(q, qn, col, C.lining)
+	# the emblem on the back (characters/textures/wanderer_emblem.png): the back panel's cells
+	# again, a few mm out along their normals, mapped to the image - a second surface,
+	# weighted as the cloth is so it moves with it (style_skeleton gives it the decal material)
+	var eb := Builder.new()
+	eb.weigh = b.weigh
+	var ew := 0.46  # (the image's width across the back, m - about a texel per art pixel at 720 lines)
+	var eh := ew * 26.0 / 22.0
+	var etop := 1.42
+	var emap := func(p: Vector3) -> Vector2:
+		return Vector2(0.5 - p.x / ew, (etop - p.y) / eh)  # (seen from behind: +x is the image's left)
+	for i in grid.size() - 1:
+		for j in cols:
+			var j2 := (j + 1) % cols
+			var q := [grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]]
+			var inside := true
+			for p: Vector3 in q:
+				var t: Vector2 = emap.call(p)
+				inside = inside and p.z > 0.05 and t.x > -0.05 and t.x < 1.05 and t.y > -0.05 and t.y < 1.05
+			if not inside:
+				continue
+			var qn := [nrm[i][j], nrm[i][j2], nrm[i + 1][j2], nrm[i + 1][j]]
+			var qo := []
+			for k in 4:
+				qo.append((q[k] as Vector3) + (qn[k] as Vector3) * 0.006)
+			var fn: Vector3 = ((qo[1] - qo[0]) as Vector3).cross(qo[3] - qo[0])
+			var ord := [0, 1, 2, 3] if fn.dot(qn[0] + qn[2]) > 0.0 else [0, 3, 2, 1]
+			var at := eb.v.size()
+			eb.quad([qo[ord[0]], qo[ord[1]], qo[ord[2]], qo[ord[3]]], Vector3.UP, Color.WHITE, 0)
+			for k in 6:
+				var idx: int = ord[[0, 2, 1, 0, 3, 2][k]]
+				eb.n[at + k] = qn[idx]
+				eb.uv[at + k] = emap.call(q[idx])
 	b.weigh = Callable()
-	return b.mesh()
+	var mesh := b.mesh()
+	if eb.v.size() > 0:
+		var em := eb.mesh()
+		var arr := em.surface_get_arrays(0)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
 
 
 # ---- paper: a 2D paper doll cut from the reference sprite ---------------------------------

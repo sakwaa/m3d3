@@ -13,6 +13,8 @@ stencil_mode write, compare_always, 1;
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool glow_part = false;
+// (a decal: the texture's clear texels cut out - the wanderer's back emblem)
+uniform bool alpha_cut = false;
 // (a glowing part on a bone - the eyes: snapped for its depth from this far below it - the
 // body's origin, its feet - as the body is; from its own place it stepped a pixel off the
 // hood now and then and showed past its edge)
@@ -140,6 +142,15 @@ void fragment() {
 		: n64_texture_wrap(albedo_texture, UV, wrap)).rgb;
 	if (has_overlay) {
 		albedo = mix(albedo, n64_texture_wrap(overlay_texture, UV, wrap).rgb, COLOR.a);
+	}
+	if (alpha_cut) {
+		// (a decal at pixel-art size: the full-size image, unfiltered - the filtered mips
+		// averaged its pale strokes with the clear texels into a dark blot)
+		vec4 dt = textureLod(albedo_texture, UV, 0.0);
+		if (dt.a < 0.5) {
+			discard;
+		}
+		albedo = albedo_color.rgb * dt.rgb;
 	}
 	if (untextured) {
 		// (no texture to sample: a tiny part - a pixel eye, a hair cap's rim - snapped near-flat
