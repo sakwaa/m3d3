@@ -375,6 +375,17 @@ static func warp_overscan() -> float:
 
 func _apply() -> void:
 	var vp := get_viewport()
+	# Pixel art: its own MSAA (n64/pixel_art/msaa: 0 off, 1 2x, 2 4x; -1 the project's - the
+	# default, except with screen lines: off). Off, the stage takes each pixel's surface from
+	# its one sample (the coverage pass's single-sample resolve): at 720 lines with screen
+	# lines 1.30% of the picture changed per frame on a pan against 1.73% with 4x, and 14.7 ms
+	# a frame against 15.75. Without screen lines the stage's own outlines need the coverage
+	# (off, most went). (A run's MSAA= override sets the viewport's meta msaa_forced.)
+	if PixelArt.active() and not vp.has_meta(&"msaa_forced"):
+		var lines_on := bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false))
+		var m := int(ProjectSettings.get_setting("n64/pixel_art/msaa", 0 if lines_on else -1))
+		if m >= 0:
+			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(m, 0, 2)]
 	# Apple GPUs (Metal): MSAA 8x isn't real there (4x samples) and Godot's resolved depth
 	# breaks at 8x - depth-reading effects (the passages' darkness) cover their surroundings.
 	# 4x gives the same coverage AA.

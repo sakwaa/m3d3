@@ -27,6 +27,7 @@ func _ready() -> void:
 				vo1.pixel_art.set(two[0], str_to_var(two[1]))
 	if OS.get_environment("MSAA") != "":
 		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
+		get_viewport().set_meta(&"msaa_forced", true)
 	if rs0 and (OS.get_environment("PX_RESOLVE") != "" or OS.get_environment("MSAA") != ""):
 		rs0.call(&"_apply")
 	var rs := get_node_or_null(^"/root/RenderScale")

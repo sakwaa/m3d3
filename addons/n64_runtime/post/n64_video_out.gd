@@ -14,6 +14,7 @@ const DITHER_SHADER := preload("res://addons/n64_runtime/post/n64_video_dither.g
 const SOFT_SHADER := preload("res://addons/n64_runtime/post/n64_video_soft.glsl")
 const EDGE_SHADER := preload("res://addons/n64_runtime/post/n64_video_edge.glsl")
 const COVERAGE_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage.glsl")
+const COVERAGE_SS_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage_ss.glsl")
 const TEMP2 := &"temp2"
 const SEAM_FRONT := &"seam_front"  # (full size: front code, depth)
 const SEAM_AO := &"seam_ao"  # (half size: contact shadow, depth)
@@ -280,6 +281,8 @@ var _tprep_pipe: RID
 var _pixel_shader: RID
 var _pixel_pipe: RID
 var _px_ubo: RID
+var _cov_ss_shader: RID  # (the coverage resolve without MSAA: the pixel-art stage's tags from one sample)
+var _cov_ss_pipe: RID
 var _px_hist := 0  # (which history pair is read this frame)
 var _px_prev_cam := Transform3D()
 ## Perspective pixel camera: the orthographic pass whose finished pixel art this one shows
@@ -325,7 +328,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _pixel_shader, _px_ubo, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
+		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _pixel_shader, _px_ubo, _cov_ss_shader, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
 			if rid.is_valid():
 				_rd.free_rid(rid)
 
@@ -342,6 +345,8 @@ func _setup() -> void:
 	_edge_pipe = _rd.compute_pipeline_create(_edge_shader)
 	_cov_shader = _rd.shader_create_from_spirv(COVERAGE_SHADER.get_spirv())
 	_cov_pipe = _rd.compute_pipeline_create(_cov_shader)
+	_cov_ss_shader = _rd.shader_create_from_spirv(COVERAGE_SS_SHADER.get_spirv())
+	_cov_ss_pipe = _rd.compute_pipeline_create(_cov_ss_shader)
 	var ss := RDSamplerState.new()
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
 	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
@@ -555,7 +560,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 			RenderingDevice.TEXTURE_USAGE_STORAGE_BIT, RenderingDevice.TEXTURE_SAMPLES_1, (size + Vector2i.ONE) / 2, 1, 1, true, false)
 	# Coverage AA: MSAA on and the engine patch present (the shaders write coverage).
 	var samples: int = [1, 2, 4, 8][clampi(buffers.get_msaa_3d(), 0, 3)]
-	var cov := edges and edge_coverage and samples > 1 and _engine_has_coverage()
+	# (pixel art without MSAA: the single-sample resolve - every pixel whole, the tags still
+	# name its surface)
+	var single := pixel and samples == 1
+	var cov := edges and edge_coverage and (samples > 1 or single) and _engine_has_coverage()
 	if pixel and not _engine_has_coverage() and not _warned_unpatched:
 		# (the pixel stage reads every pixel's surface from the coverage pass: without it all
 		# of them are "sky" - no outlines, highlights or palette)
@@ -598,7 +606,13 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 				if seam_dirt > 0.0:
 					_seam(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true),
 						buffers.get_texture_slice(CONTEXT, SEAM_FRONT, view, 0, 1, 1), ao, size, render_data)
-				_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
+				if single:
+					# (read from a copy: the pass writes the colour it reads)
+					var tmp := buffers.get_texture_slice(CONTEXT, TEMP, view, 0, 1, 1)
+					_pass(_soft_shader, _soft_pipe, color, tmp, copy, groups)
+					_coverage(tmp, buffers.get_depth_layer(view, false), color, info_to, ao, cp, groups, true)
+				else:
+					_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
 				if pixel:
 					_pixel(buffers, view, color, info_to, size, render_data, groups)
 					if source_only:
@@ -1151,7 +1165,7 @@ func _seam(color_ms: RID, depth_ms: RID, front: RID, ao: RID, size: Vector2i, re
 		_rd.compute_list_end()
 
 
-func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params: PackedByteArray, groups: Vector3i) -> void:
+func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params: PackedByteArray, groups: Vector3i, single := false) -> void:
 	var u_c := RDUniform.new()
 	u_c.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	u_c.binding = 0
@@ -1178,9 +1192,9 @@ func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params
 	u_a.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
 	u_a.binding = 5
 	u_a.add_id(ao)
-	var set := UniformSetCacheRD.get_cache(_cov_shader, 0, [u_c, u_d, u_to, u_n, u_i, u_a])
+	var set := UniformSetCacheRD.get_cache(_cov_ss_shader if single else _cov_shader, 0, [u_c, u_d, u_to, u_n, u_i, u_a])
 	var list := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(list, _cov_pipe)
+	_rd.compute_list_bind_compute_pipeline(list, _cov_ss_pipe if single else _cov_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
 	_rd.compute_list_set_push_constant(list, params, params.size())
 	_rd.compute_list_dispatch(list, groups.x, groups.y, groups.z)
