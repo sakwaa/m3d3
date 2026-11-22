@@ -842,6 +842,9 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 		skel.add_child(pm)
 	pm.strength = posture
 	pm.arm_tuck = float(actor.get_meta(&"pixel_arm_tuck", 16.0))
+	# (skids and turns over the run: MotionPose, after the posture)
+	if actor is Actor and skel.get_node_or_null(^"MotionPose") == null:
+		skel.add_child(MotionPose.new(actor as Actor))
 	_restyle(actor, skel)
 	if depth < 0.0:
 		depth = torso

@@ -485,6 +485,12 @@ func _move(delta: float) -> void:
 		velocity.z = h.z
 	# speed < 0 everywhere (e.g. in the air): keep momentum.
 	var look := dir
+	if _skidding:
+		# (skidding: facing the way it's still sliding, leaning back against it - MotionPose -
+		# then turning round once it stops)
+		var sv := Vector3(velocity.x, 0.0, velocity.z)
+		if sv.length() > 0.3:
+			look = sv
 	if is_instance_valid(face_target):
 		look = face_target.global_position - global_position
 		look.y = 0.0
