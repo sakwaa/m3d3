@@ -311,6 +311,7 @@ func _update_shafts() -> void:
 	rs.set(&"screen_rain", Vector4(rain, -0.18 - wind * 0.2, t, 0.0))
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
+		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
 
 

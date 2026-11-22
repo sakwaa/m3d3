@@ -40,6 +40,11 @@ uniform float brush_id = 5.0;
 global uniform float n64_time;
 global uniform float n64_pixel_flash;
 uniform float rain = 0.0;      // the weather's rain amount (PixelRoom sets it)
+// Probe mode (perspective, the screen layer picking water texel by texel): everything worked
+// out at this fragment's world texel's centre - every render pixel of a texel the same colour,
+// fixed to the world - and the screen layer shows each window pixel the texel under it.
+// (PixelRoomView sets it from RenderScale.osrc_persp.)
+uniform bool texel_pick = false;
 global uniform float n64_pixel_metres;
 // Actors (PixelRoom's casters: feet x, y, z, radius) standing in the water get a foam ring
 // round their legs that breathes at 12 fps.
@@ -59,6 +64,11 @@ void fragment() {
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
 	vec2 tx = floor(wp.xz / texel + 0.013);
+	if (texel_pick) {
+		vec3 wf = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		tx = floor(wf.xz / texel);
+		wp = vec3((tx.x + 0.5) * texel, wf.y, (tx.y + 0.5) * texel);
+	}
 	float t = floor(n64_time * fps) / fps;
 	float px = max(n64_pixel_metres, 0.01);
 
@@ -96,7 +106,7 @@ void fragment() {
 	// two ends' snapped screen pixels (projected from the world): every frame the same pixels
 	// for the same dash, moving whole pixels; sampled by texel they lit 0, 1 or 2 pixels as
 	// the water slid a fraction under the perspective camera (flicker)
-	if (glints > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+	if (glints > 0.0 && (PROJECTION_MATRIX[3][3] > 0.5 || texel_pick)) {
 		// (orthographic: by texel - the camera's snap keeps them still)
 		vec2 g = vec2(floor((tx.x + floor(t * 0.8)) / 6.0), tx.y);
 		float gh = hash(g + floor(t * 0.25) * 13.1);

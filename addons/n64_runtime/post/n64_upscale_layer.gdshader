@@ -117,6 +117,10 @@ uniform bool screen_lines = false;
 // (probe mode, n64/pixel_art/probe_lines: the probes draw the lines into their own picture -
 // world-fixed like its surfaces; here only where no probe gave the pixel)
 uniform bool probe_lines = false;
+// (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
+// texel at window pixels: each window pixel takes a render pixel of the water texel its own
+// point lies in. Its texel size, metres)
+uniform float water_texel = 0.0416667;
 // (the outlines decided here, from the coverage and depth: unbroken, at least an art pixel wide -
 // the stage's per-block marks broke into dots on thin parts. Strengths: PixelArt.outline, and
 // object_outline for objects - actors, props)
@@ -297,6 +301,11 @@ bool probe_kind(float c) {
 
 vec4 probe_pick(vec2 pos, ivec2 sp, inout float code, inout float raw) {
 	vec4 own = texelFetch(info_tex, sp, 0);
+	if (own.z > 0.0 && !probe_kind(own.y)) {
+		// (a tuft, water: not in the probes - looked up, the ground just behind passed the depth
+		// test and painted over it, pixel by pixel as the depths shifted: the grass shimmered)
+		return vec4(0.0);
+	}
 	if (own.z > 0.0) {
 		vec4 r = probe_lookup(pos, own.z);
 		if (r.w > 0.5) {
@@ -405,6 +414,51 @@ vec4 surface_col(sampler2D pic, float code, ivec2 q, vec2 bp, vec2 bsz) {
 	return r;
 }
 
+// A render pixel's world point (its centre, its depth) - probe mode's cameras.
+vec3 world_at(vec2 rpos, float raw) {
+	float z = main_pz.y / (raw + main_pz.x);
+	vec2 ndc = rpos / src_size * 2.0 - 1.0;
+	return (osrc_cam * vec4(vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z, 1.0)).xyz;
+}
+
+// The water texel under window point `pos` (render px; its render pixel sp is water): the
+// window ray met with the water's plane (its render pixel's height), and of the blocks round
+// it the one whose centre lies in that texel - its colour (w 1 found).
+vec4 water_pick(sampler2D pic, vec2 pos, ivec2 sp, vec2 bsz) {
+	vec4 own = texelFetch(info_tex, sp, 0);
+	float wy = world_at(vec2(sp) + 0.5, own.z).y;
+	vec3 o = osrc_cam[3].xyz;
+	vec3 far_ = world_at(pos, own.z);
+	vec3 dir = far_ - o;
+	if (abs(dir.y) < 1e-5) {
+		return vec4(0.0);
+	}
+	vec3 wp = o + dir * ((wy - o.y) / dir.y);
+	vec2 tx = floor(wp.xz / water_texel);
+	ivec2 q = ivec2(floor(pos / block));
+	float best = 1e9;
+	vec4 r = vec4(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			ivec2 b = clamp(q + ivec2(x, y), ivec2(0), ivec2(bsz) - 1);
+			vec2 c = (vec2(b) + 0.5) * block;
+			vec4 i = texelFetch(info_tex, clampi(ivec2(floor(c))), 0);
+			if (i.y != 57.0) {
+				continue;
+			}
+			vec3 bp = world_at(c, i.z);
+			if (all(equal(floor(bp.xz / water_texel), tx))) {
+				float dd = length(c - pos);
+				if (dd < best) {
+					best = dd;
+					r = vec4(block_col(pic, b, bsz), 1.0);
+				}
+			}
+		}
+	}
+	return r;
+}
+
 void fragment() {
 	if (mode == 4) {
 		// Pixel art with coverage anti-aliasing: the blocks' colours, but silhouettes where the
@@ -442,6 +496,12 @@ void fragment() {
 		}
 		probed = probed && here.z > 0.0;
 		bool own_lines = screen_lines && !(probe_lines && probe_hit);
+		if (probed && !probe_hit && here.y == 57.0) {
+			vec4 wc = water_pick(TEXTURE, pos, sp, bsz);
+			if (wc.w > 0.5) {
+				col = wc.rgb;
+			}
+		}
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
 			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
