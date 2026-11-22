@@ -34,6 +34,9 @@ func _ready() -> void:
 			for kv in OS.get_environment("PX_SET").split(";", false):
 				var two := kv.split("=")
 				vo1.pixel_art.set(two[0], str_to_var(two[1]))
+	# INJECT=path.gd: a probe script added to the tree this run (it reads what it likes)
+	if OS.get_environment("INJECT") != "":
+		get_tree().root.add_child.call_deferred((load(OS.get_environment("INJECT")) as GDScript).new())
 	if OS.get_environment("MSAA") != "":
 		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
 	if rs0 and (OS.get_environment("PX_RESOLVE") != "" or OS.get_environment("MSAA") != ""):
@@ -482,21 +485,35 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 			for i in 30:
 				await get_tree().process_frame
 			var gpu := {}
+			var cpu := {}
+			var proc := 0.0
+			var setup := 0.0
 			var t0 := Time.get_ticks_usec()
 			var tp := 0.0
+			var ft: Array[float] = []
+			var tl := t0
 			for f in cn:
 				if phase == "pan":
 					tp += get_process_delta_time()
 					p.global_position = c0 + cdir * tp
 				await RenderingServer.frame_post_draw
+				var tn := Time.get_ticks_usec()
+				ft.append((tn - tl) / 1000.0)
+				tl = tn
 				for vv in vps:
 					if is_instance_valid(vv):
 						gpu[vv.name] = gpu.get(vv.name, 0.0) + RenderingServer.viewport_get_measured_render_time_gpu(vv.get_viewport_rid())
+						cpu[vv.name] = cpu.get(vv.name, 0.0) + RenderingServer.viewport_get_measured_render_time_cpu(vv.get_viewport_rid())
+				proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+				setup += RenderingServer.get_frame_setup_time_cpu()
 			var ms := (Time.get_ticks_usec() - t0) / 1000.0 / cn
 			var parts := []
-			for k in gpu:
-				parts.append("%s %.2f" % [k, gpu[k] / cn])
-			print("COST %s frame %.2f ms (%d fps) gpu ms: %s" % [phase, ms, int(1000.0 / ms), ", ".join(parts)])
+			for k in cpu:
+				if cpu[k] / cn > 0.05:
+					parts.append("%s %.2f" % [k, cpu[k] / cn])
+			ft.sort()
+			print("COST %s p95 %.1f max %.1f ms" % [phase, ft[int(ft.size() * 0.95)], ft[-1]])
+			print("COST %s frame %.2f ms (%d fps) process %.2f setup %.2f render-cpu: %s" % [phase, ms, int(1000.0 / ms), proc / cn, setup / cn, ", ".join(parts)])
 		return
 	if OS.get_environment("MOTION") == "pan":
 		# MOTION=pan PAN="x,z,speed": the player carried along a straight line at a steady

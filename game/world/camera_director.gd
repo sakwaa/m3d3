@@ -128,17 +128,23 @@ var _pb_cur := 0
 var _pb_fade := -1.0
 const PROBE_FADE := 0.2
 var _pb_last_eye := Vector3.INF
-var _pb_wait := 0  # (frames a dissolve waits for the incoming probe's first render)
 ## What the probes draw: the room's own surfaces - water, grass tufts and actors move, and come
 ## from the live frame.
 const PROBE_MASK := 1 << 15
 var _pb_speed := 0.0
-var _pb_vel := Vector3.ZERO  # (the eye's eased velocity: where the next cell will be)
+var _pb_vel := Vector3.ZERO
+var _pb_scene: Node  # (the eye's eased velocity: where the next cell will be)
 ## Each probe's view basis (a turn pins the shown one at the turn's start, the other at its end)
 ## and how many frames the idle one has rendered where it stands (rendered ahead: ready).
 var _pb_basis: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
-var _pb_ready := 0
-var _pb_every := 1
+var _pb_frames: Array[int] = [0, 0]  # (frames each probe has rendered where it stands)
+var _pb_pose: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _pb_refresh := 0.0
+## Rendered only when needed: a probe moved renders PROBE_SETTLE frames (its history cleared
+## first) and then stands still, its picture kept (keep_final); the shown one renders again
+## every PROBE_REFRESH seconds (the hour's light, a level still loading).
+const PROBE_SETTLE := 2
+const PROBE_REFRESH := 2.0
 var _pb_ahead := false  # (the idle probe placed somewhere it's wanted: ahead, or a turn's end)
 var _pb_turn := false
 var _pb_turn_yaw := 0.0  # (the yaw the turn's end probe was placed for)
@@ -725,7 +731,7 @@ func _probe_at(e: Vector3, b: Basis, cell: float) -> Vector3:
 ##     a turn no longer chases cells (it had 1.5-9% extra change for its last 20 frames).
 func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOut) -> void:
 	var dt := get_process_delta_time()
-	_pb_every = maxi(int(ProjectSettings.get_setting("n64/pixel_art/probe_every", 2)), 1)
+	var settle := maxi(int(ProjectSettings.get_setting("n64/pixel_art/probe_settle", PROBE_SETTLE)), 1)
 	var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
 	# (faster, bigger cells - x2 / x4 past 2.5 / 5 m/s: fewer crossings when there's motion
 	# to hide them less; powers of two, so a change of size is one crossing)
@@ -758,6 +764,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		_pb_fx.edge_upscale = 0.0
 		_pb_fx.upscale_screen = false
 		_pb_fx.ortho_source = null
+		_pb_fx.source_only = true
 		var comp := Compositor.new()
 		comp.compositor_effects = [_pb_fx]
 		_pb_cam.compositor = comp
@@ -782,7 +789,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		if not c.is_equal_approx(_pb_cell[other]) or not bb.is_equal_approx(_pb_basis[other]):
 			_pb_cell[other] = c
 			_pb_basis[other] = bb
-			_pb_ready = 0
+			_pb_frames[other] = 0
 		_pb_ahead = true
 	# (the turn: the view's yaw heading for _px_want_yaw; the shown probe faces where it was)
 	var turning := not _pb_basis[_pb_cur].is_equal_approx(want_b)
@@ -801,8 +808,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		# rendered ahead all along - takes over, dissolving in per block)
 		_pb_live = 1.0
 		_pb_fade = -1.0
-		_pb_wait = 0
-		if absf(angle_difference(_px_yaw, _px_want_yaw)) < TURN_HANDOVER and _pb_ready >= 2:
+		if absf(angle_difference(_px_yaw, _px_want_yaw)) < TURN_HANDOVER and _pb_frames[other] >= settle:
 			_pb_cur = other
 			_pb_turn = false
 			_pb_ahead = false
@@ -810,11 +816,10 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		_pb_live = maxf(_pb_live - dt / PROBE_FADE, 0.0)
 	elif _pb_fade < 0.0:
 		if not at.is_equal_approx(_pb_cell[_pb_cur]):
-			# (crossing: foreseen - the idle probe already there and settled - dissolve at once)
-			var ready := at.is_equal_approx(_pb_cell[other]) and _pb_basis[other].is_equal_approx(want_b) and _pb_ready >= 2
+			# (crossing: foreseen - the idle probe already there and settled - the dissolve goes at
+			# once; else it waits for the idle one to move there and settle)
 			place.call(at, want_b)
 			_pb_fade = 0.0
-			_pb_wait = 0 if ready else 2
 		else:
 			var ahead := _probe_at(eye + _pb_vel * PROBE_LEAD, want_b, cell)
 			if not ahead.is_equal_approx(_pb_cell[_pb_cur]):
@@ -824,8 +829,8 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 	# (mid-dissolve the incoming probe never moves - its half-shown picture would jump: the
 	# dissolve finishes, then the next starts from wherever the eye is by then)
 	if not _pb_turn and _pb_fade >= 0.0:
-		if _pb_wait > 0:
-			_pb_wait -= 1
+		if _pb_frames[other] < settle:
+			pass
 		else:
 			_pb_fade += dt / PROBE_FADE
 			if _pb_fade >= 1.0:
@@ -835,10 +840,17 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 	other = 1 - _pb_cur
 	var cams: Array[Camera3D] = [_os_cam, _pb_cam]
 	var vps: Array[SubViewport] = [_os_vp, _pb_vp]
+	var fxs0: Array[N64VideoOut] = [_os_fx, _pb_fx]
+	_pb_refresh += dt
+	if _pb_refresh >= PROBE_REFRESH or get_tree().current_scene != _pb_scene:
+		_pb_refresh = 0.0
+		_pb_scene = get_tree().current_scene
+		_pb_frames[_pb_cur] = mini(_pb_frames[_pb_cur], 0)
 	# (the lens: the view's, the margin wider each way)
 	var th := tan(deg_to_rad(view.fov) * 0.5) * (1.0 + 2.0 * margin)
 	# (whether the idle probe stands somewhere useful: rendered ahead, or being dissolved to)
 	var idle_used := _pb_fade >= 0.0 or _pb_turn or _pb_ahead
+	var idle_needs := idle_used and _pb_frames[other] < settle
 	for i in 2:
 		var c := cams[i]
 		c.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -847,19 +859,25 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		c.far = view.far
 		c.cull_mask = PROBE_MASK
 		c.global_transform = Transform3D(_pb_basis[i], _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
-		# (the shown probe renders every frame - only the room: PROBE_MASK; the other while it
-		# stands ahead or dissolves in. Rendered only when moved - its picture kept between -
-		# crossings jumped: a probe's stabiliser expects every frame)
+		# (only the room: PROBE_MASK. Each probe renders PROBE_SETTLE frames where it's placed -
+		# the shown one, and the other while it stands ahead or dissolves in - then stands
+		# still. Its history goes when it moves: reprojected from the last place into the first
+		# render at the new one, it made the settled picture differ - crossings jumped)
+		var pose := c.global_transform
+		if not pose.is_equal_approx(_pb_pose[i]):
+			_pb_pose[i] = pose
+			_pb_frames[i] = 0
+			fxs0[i].reset_history()
 		var on := i == _pb_cur or idle_used
-		# (n64/pixel_art/probe_every: while the view stands still the shown probe is redrawn
-		# every n frames - a steady rhythm, its picture kept between; as still as every frame,
-		# for less: 20.4 ms a frame against 25.9 at 720 lines. Moving, every frame)
-		if on and i == _pb_cur and not idle_used and _pb_every > 1 and _pb_speed < 0.05:
-			vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE if Engine.get_process_frames() % _pb_every == 0 else SubViewport.UPDATE_DISABLED
+		# (one probe render a frame at most - each is ~10 ms at 720 lines: the incoming one
+		# first, the shown one's refresh after; both only while the shown one has no picture)
+		if i == _pb_cur and idle_needs and fxs0[i].final_rid.is_valid():
+			on = false
+		if on and _pb_frames[i] < settle:
+			vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+			_pb_frames[i] += 1
 		else:
-			vps[i].render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-	if idle_used:
-		_pb_ready += 1
+			vps[i].render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var fxs: Array[N64VideoOut] = [_os_fx, _pb_fx]
 	RenderScale.osrc_b = fxs[other]
 	# (the probes' cameras as set now - what they render from this frame; their own last
@@ -924,6 +942,7 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		_os_fx.edge_upscale = 0.0
 		_os_fx.upscale_screen = false
 		_os_fx.ortho_source = null
+		_os_fx.source_only = true
 		var comp := Compositor.new()
 		comp.compositor_effects = [_os_fx]
 		_os_cam.compositor = comp

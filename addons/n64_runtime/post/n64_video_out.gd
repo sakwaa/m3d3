@@ -296,6 +296,16 @@ var last_proj := Vector2.ZERO
 ## render's copied into a texture of our own (final_rid then), which outlives the frames it
 ## isn't drawn in - the render buffers' own don't.
 var keep_final := false
+## A source pass (an orthographic source, a probe): only its pixel-art blocks are read, so the
+## chain stops once the pixel stage has written them - no grade, tape, HUD, VI dither / filter
+## or upscale on a picture nobody sees.
+var source_only := false
+
+
+## Forget the pixel stage's history (a probe moved: its last place's picture mustn't be
+## reprojected into its first render at the new one).
+func reset_history() -> void:
+	_px_prev_ok = false
 var _kept_rid := RID()
 var _kept_size := Vector2i.ZERO
 var _px_prev_ok := false
@@ -586,6 +596,8 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 				_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
 				if pixel:
 					_pixel(buffers, view, color, info_to, size, render_data, groups)
+					if source_only:
+						continue
 			else:
 				_edge(color, t2, buffers.get_depth_layer(view, false), e, groups)
 				_pass(_soft_shader, _soft_pipe, t2, color, copy, groups)
