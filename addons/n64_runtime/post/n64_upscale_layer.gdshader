@@ -300,6 +300,14 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	return c;
 }
 
+// A lit edge's colour (encoded): the surface's own, lighter - each channel lifted in
+// proportion to its share, the hue and saturation kept (white added washed a green crown's
+// creases out to white lines).
+vec3 lit_lift(vec3 e, float k) {
+	float m = max(max(e.r, e.g), max(e.b, 1e-3));
+	return min(e + e / m * (k * 0.9), vec3(1.0));
+}
+
 vec3 dec(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
@@ -823,7 +831,7 @@ void fragment() {
 					vec3 lin = dec(col);
 					// (4: foam - white, at the water's brightness - k + 0.5)
 					vec3 lined = t == 4.0 ? dec(vec3(0.92, 0.97, 1.0) * (k + 0.5)) * 0.95 + lin * 0.05
-						: t == 2.0 ? dec(min(col + vec3(k * 0.9), vec3(1.0))) : lin * pow(1.0 - k, 3.0);
+						: t == 2.0 ? dec(lit_lift(col, k)) : lin * pow(1.0 - k, 3.0);
 					col = enc(mix(lin, lined, cover));
 				}
 			}
