@@ -3,9 +3,8 @@ extends SkeletonModifier3D
 ## Skids and turns laid over the run animation (a child of the actor's Skeleton3D; weights from
 ## Actor._ground_feel): the animation keeps running underneath, these poses blended on top by
 ## how hard the actor is skidding or turning.
-##   Skid (a sharp reversal): the hips drop, the body leans back from the waist, the head stays
-##   up looking ahead, the front leg braces forward straight, the back knee folds, the arms
-##   come out to the sides for balance - the legs eased towards that pose over the running
+##   Skid (a sharp reversal): low and reclined, the front leg out ahead, the back knee under,
+##   the front arm up (SKID: read from a reference skid) - the legs eased towards that pose over the running
 ##   ones (an additive brace on a mid-stride leg read as a stumble), the rest added.
 ##   Turn: the chest and head twist into the turn and lean in past the body's bank, the outside
 ##   arm swings out.
@@ -55,25 +54,30 @@ func _process_modification_with_delta(delta: float) -> void:
 		var hb := skel.find_bone(&"hips")
 		if hb >= 0:
 			var h := skel.get_bone_pose_position(hb)
-			skel.set_bone_pose_position(hb, h + Vector3.DOWN * 0.07 * _skid)
+			skel.set_bone_pose_position(hb, h + Vector3.DOWN * SKID_DROP * _skid)
 
 
 const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R"]
 
 
-## [bone, model axis, degrees, eased (towards: legs) or added]
+## [bone, model axis, degrees, eased (towards: legs) or added] - read from a reference skid
+## (a third-person platformer's turn-around slide, 24 fps: ~8 frames low in a dust trail):
+## the hips right down, the torso reclined well back, the front leg shot out nearly flat ahead,
+## the back knee folded under, the front arm up and forward, the back one down behind.
 const SKID := [
-	["spine", Vector3.RIGHT, 12.0, false],     # (top tips back: the body leans back)
-	["chest", Vector3.RIGHT, 6.0, false],
-	["neck", Vector3.RIGHT, -10.0, false],     # (the head kept up, looking ahead)
-	["head", Vector3.RIGHT, -8.0, false],
-	["thigh_L", Vector3.RIGHT, 28.0, true],    # (the front leg braced forward)
-	["shin_L", Vector3.RIGHT, 2.0, true],
-	["thigh_R", Vector3.RIGHT, -12.0, true],   # (the back leg under, knee folded)
-	["shin_R", Vector3.RIGHT, -38.0, true],
-	["upper_arm_L", Vector3.BACK, 38.0, false],  # (arms out for balance)
-	["upper_arm_R", Vector3.BACK, -38.0, false],
+	["spine", Vector3.RIGHT, 24.0, false],     # (top tips back: reclined)
+	["chest", Vector3.RIGHT, 10.0, false],
+	["neck", Vector3.RIGHT, -18.0, false],     # (the head kept up, looking ahead)
+	["head", Vector3.RIGHT, -12.0, false],
+	["thigh_L", Vector3.RIGHT, 58.0, true],    # (the front leg out ahead, near flat)
+	["shin_L", Vector3.RIGHT, 4.0, true],
+	["thigh_R", Vector3.RIGHT, -6.0, true],    # (the back knee folded under)
+	["shin_R", Vector3.RIGHT, -78.0, true],
+	["upper_arm_L", Vector3.RIGHT, 70.0, false],  # (the front arm up and forward)
+	["upper_arm_R", Vector3.RIGHT, -35.0, false], # (the back arm down behind)
 ]
+## How far the hips drop in the full skid (m: the legs' new shape still reaches the ground).
+const SKID_DROP := 0.22
 
 
 func _apply_skid(skel: Skeleton3D, w: float) -> void:

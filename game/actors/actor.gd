@@ -573,8 +573,8 @@ const SLIP_ACCEL := 5.0
 ## (TURN_ROLL rad at full rate) - running straight keeps full speed, upright.
 const GROUND_ACCEL := 38.0
 const GROUND_STOP := 26.0
-const SKID_DECEL := 30.0
-const SKID_LEAN := 0.22
+const SKID_DECEL := 18.0
+const SKID_LEAN := 0.12
 const SKID_DOT := -0.35
 const TURN_RATE := 11.0
 const TURN_SLOW := 0.18
