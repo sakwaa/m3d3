@@ -50,6 +50,9 @@ static var osrc_persp := false
 ## Probe mode's other probe and how far the screen has dissolved over to it (0 none).
 static var osrc_b: N64VideoOut
 static var osrc_fade := 0.0
+## How much of the screen shows this frame's own picture instead of the probes (0..1, per probe
+## block): a turn - the probes' outlines are drawn from their own viewpoints.
+static var osrc_live := 0.0
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
 static var osrc_b_xf := Transform3D()
@@ -547,6 +550,7 @@ func _show_upscale() -> void:
 				_up_mat.set_shader_parameter(&"osrc_b_half", osrc_probe_tan)
 				_up_mat.set_shader_parameter(&"osrc_b_w2v", Projection(osrc_b_xf.affine_inverse()))
 			_up_mat.set_shader_parameter(&"osrc_fade", osrc_fade if b_on else 0.0)
+			_up_mat.set_shader_parameter(&"osrc_live", osrc_live if osrc_persp else 0.0)
 		_up_mat.set_shader_parameter(&"osrc_on", os_on)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)

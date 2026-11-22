@@ -462,6 +462,42 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 			get_viewport().get_texture().get_image().save_png(out.path_join("f_%d.png" % k))
 			print("FACING ", k, " ", p.global_position)
 		return
+	if OS.get_environment("MOTION") == "cost":
+		# MOTION=cost PAN="x,z,speed": the frame's real cost, uncapped (run without --fixed-fps):
+		# COST_FRAMES frames standing, then as many panning - wall-clock frame time, the window's
+		# GPU time, and each SubViewport's (the probes, the reflection) GPU time
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		var vps: Array[Viewport] = [get_viewport()]
+		for sv in get_tree().root.find_children("*", "SubViewport", true, false):
+			vps.append(sv as Viewport)
+		for vv in vps:
+			RenderingServer.viewport_set_measure_render_time(vv.get_viewport_rid(), true)
+		var pc := OS.get_environment("PAN").split_floats(",") if OS.get_environment("PAN") != "" else PackedFloat64Array([1, 0, 3])
+		var cdir := Vector3(pc[0], 0.0, pc[1]).normalized() * pc[2]
+		var cn := int(OS.get_environment("COST_FRAMES")) if OS.get_environment("COST_FRAMES") != "" else 300
+		p.set_physics_process(false)
+		var c0: Vector3 = p.global_position
+		for phase in ["stand", "pan"]:
+			for i in 30:
+				await get_tree().process_frame
+			var gpu := {}
+			var t0 := Time.get_ticks_usec()
+			var tp := 0.0
+			for f in cn:
+				if phase == "pan":
+					tp += get_process_delta_time()
+					p.global_position = c0 + cdir * tp
+				await RenderingServer.frame_post_draw
+				for vv in vps:
+					if is_instance_valid(vv):
+						gpu[vv.name] = gpu.get(vv.name, 0.0) + RenderingServer.viewport_get_measured_render_time_gpu(vv.get_viewport_rid())
+			var ms := (Time.get_ticks_usec() - t0) / 1000.0 / cn
+			var parts := []
+			for k in gpu:
+				parts.append("%s %.2f" % [k, gpu[k] / cn])
+			print("COST %s frame %.2f ms (%d fps) gpu ms: %s" % [phase, ms, int(1000.0 / ms), ", ".join(parts)])
+		return
 	if OS.get_environment("MOTION") == "pan":
 		# MOTION=pan PAN="x,z,speed": the player carried along a straight line at a steady
 		# speed (m/s, world x / z direction), physics off - the camera follows the whole way

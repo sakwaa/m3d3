@@ -50,6 +50,9 @@ uniform sampler2D osrc_b : filter_nearest;
 uniform vec2 osrc_b_half = vec2(1.0);
 uniform mat4 osrc_b_w2v;
 uniform float osrc_fade = 0.0;
+// Blocks of the shown probe whose hash is under this show this frame's own picture instead
+// (a turn: all of it; the turn's end probe then dissolves in).
+uniform float osrc_live = 0.0;
 
 // Probe `which` (0 shown, 1 the other)'s colour (linear) for a world point at distance check:
 // w 1 where that probe saw this surface there.
@@ -219,6 +222,64 @@ float share(ivec2 q, float code) {
 	return same(i.y, code) ? i.x : 0.0;
 }
 
+// Probe mode: the probes' colour (sRGB-encoded; w 1 found) for the surface at reversed-Z depth
+// `raw` along the window ray through render px `pos`. Dissolving into a new cell, a hash per
+// block of the new probe picks which is tried first (each block switches over once, in a
+// scattered order, its window pixels together); where it didn't see the surface, the other.
+vec4 probe_lookup(vec2 pos, float raw) {
+	if (raw <= 0.0 || main_pz.y == 0.0) {
+		return vec4(0.0);
+	}
+	float z = main_pz.y / (raw + main_pz.x);
+	vec2 ndc = pos / src_size * 2.0 - 1.0;
+	vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
+	vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
+	int first = 0;
+	if (osrc_fade > 0.0) {
+		vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
+		vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
+		float h = fract(sin(dot(floor(tb), vec2(12.9898, 78.233))) * 43758.5453);
+		first = h < osrc_fade ? 1 : 0;
+	}
+	if (osrc_live > 0.0) {
+		if (osrc_live >= 1.0) {
+			return vec4(0.0);
+		}
+		vec3 pv = (osrc_probe_w2v * vec4(wp, 1.0)).xyz;
+		vec2 t0 = (vec2(pv.x, -pv.y) / max(-pv.z, 1e-3) / osrc_probe_half * 0.5 + 0.5) * vec2(textureSize(osrc, 0));
+		if (fract(sin(dot(floor(t0), vec2(12.9898, 78.233))) * 43758.5453) < osrc_live) {
+			return vec4(0.0);
+		}
+	}
+	vec4 pc = probe_col(first, wp);
+	if (pc.w < 0.5 && osrc_fade > 0.0) {
+		pc = probe_col(1 - first, wp);
+	}
+	return vec4(enc(pc.rgb), pc.w);
+}
+
+// The probes' colour for the surface covering render pixel `sp` (window ray through `pos`): its
+// own depth first; missed (at a silhouette the render pixel's centre depth can be a hair off
+// what the probe saw - or the probe's own edge fell the other way), the depths of the render
+// pixels round it of the same surface (`code`).
+vec4 probe_surface(vec2 pos, ivec2 sp, float code) {
+	vec4 r = probe_lookup(pos, texelFetch(info_tex, sp, 0).z);
+	if (r.w > 0.5) {
+		return r;
+	}
+	const ivec2 NB[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1));
+	for (int k = 0; k < 8; k++) {
+		vec4 i = texelFetch(info_tex, clampi(sp + NB[k]), 0);
+		if (i.z > 0.0 && same(i.y, code)) {
+			r = probe_lookup(pos, i.z);
+			if (r.w > 0.5) {
+				return r;
+			}
+		}
+	}
+	return vec4(0.0);
+}
+
 // Mode 4 (pixel art + coverage AA): a block's surface - the code holding most of its render
 // pixels' coverage.
 float block_code(ivec2 q, vec2 bsz) {
@@ -302,26 +363,13 @@ void fragment() {
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
 		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
-		if (osrc_on && osrc_persp && here.z > 0.0 && main_pz.y != 0.0) {
+		bool probed = osrc_on && osrc_persp && here.z > 0.0 && main_pz.y != 0.0;
+		if (probed) {
 			// (probe mode here too: this window pixel's surface point - its render pixel's depth -
 			// looked up in the probe; the coverage edges and screen lines go on over it)
-			float z = main_pz.y / (here.z + main_pz.x);
-			vec2 ndc = pos / src_size * 2.0 - 1.0;
-			vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
-			vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
-			int first = 0;
-			if (osrc_fade > 0.0) {
-				vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
-				vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
-				float h = fract(sin(dot(floor(tb), vec2(12.9898, 78.233))) * 43758.5453);
-				first = h < osrc_fade ? 1 : 0;
-			}
-			vec4 pc = probe_col(first, wp);
-			if (pc.w < 0.5 && osrc_fade > 0.0) {
-				pc = probe_col(1 - first, wp);
-			}
+			vec4 pc = probe_surface(pos, sp, code);
 			if (pc.w > 0.5) {
-				col = enc(pc.rgb);
+				col = pc.rgb;
 			}
 		}
 		if (here.x < 0.999 && here.y >= 0.0) {
@@ -353,7 +401,12 @@ void fragment() {
 				vec4 other = texelFetch(info_tex, clampi(q2), 0);
 				if (q2 != sp && other.z < here.z * 0.985) {
 					vec2 obp = (vec2(q2) + 0.5) / block;
-					vec4 bg = surface_col(TEXTURE, other.y, ivec2(floor(obp)), obp, bsz);
+					// (the surface behind the edge from the probe too, else its block on this
+					// frame's picture - it changed every frame along every silhouette)
+					vec4 bg = probed ? probe_surface(pos, clampi(q2), other.y) : vec4(0.0);
+					if (bg.w < 0.5) {
+						bg = surface_col(TEXTURE, other.y, ivec2(floor(obp)), obp, bsz);
+					}
 					if (bg.w > 0.5) {
 						col = enc(mix(dec(bg.rgb), dec(col), k));
 					}
@@ -500,32 +553,13 @@ void fragment() {
 		}
 		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
 		if (osrc_on && osrc_persp) {
+			// (this window pixel's surface point looked up in the probes - probe_surface; else
+			// this frame's own picture)
 			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
-			float raw = texelFetch(info_tex, clampi(ivec2(floor(posr))), 0).z;
-			if (raw > 0.0 && main_pz.y != 0.0) {
-				float z = main_pz.y / (raw + main_pz.x);
-				vec2 ndc = posr / src_size * 2.0 - 1.0;
-				vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
-				vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
-				// (dissolving into a new cell: the dither picks the probe for this window pixel;
-				// where it didn't see the surface, the other; else this frame's own picture)
-				// (per block of the new probe, not per window pixel: each block switches over
-				// once, in a scattered order, its window pixels together)
-				int first = 0;
-				if (osrc_fade > 0.0) {
-					vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
-					vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
-					ivec2 cb = ivec2(floor(tb));
-					float h = fract(sin(dot(vec2(cb), vec2(12.9898, 78.233))) * 43758.5453);
-					first = h < osrc_fade ? 1 : 0;
-				}
-				vec4 pc = probe_col(first, wp);
-				if (pc.w < 0.5 && osrc_fade > 0.0) {
-					pc = probe_col(1 - first, wp);
-				}
-				if (pc.w > 0.5) {
-					col = enc(pc.rgb);
-				}
+			ivec2 spr = clampi(ivec2(floor(posr)));
+			vec4 pc = probe_surface(posr, spr, texelFetch(info_tex, spr, 0).y);
+			if (pc.w > 0.5) {
+				col = pc.rgb;
 			}
 		} else if (osrc_on) {
 			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
