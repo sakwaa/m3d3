@@ -115,6 +115,14 @@ func _ready() -> void:
 	# project's list doesn't have them yet)
 	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap"):
 		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	# (characters in a pixel room's underground: how far underground, and the nearest lamps -
+	# PixelRoomView._update_actor_light)
+	if not ProjectSettings.has_setting("shader_globals/n64_actor_under"):
+		RenderingServer.global_shader_parameter_add(&"n64_actor_under", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	for i in 4:
+		for nm in ["n64_actor_lamp%d" % i, "n64_actor_lamp_col%d" % i]:
+			if not ProjectSettings.has_setting("shader_globals/" + nm):
+				RenderingServer.global_shader_parameter_add(StringName(nm), RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap_at"):
 		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap_at", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	if not ProjectSettings.has_setting("shader_globals/n64_distort"):

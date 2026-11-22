@@ -296,6 +296,7 @@ func _update_cut(delta: float) -> void:
 	var ug: Vector2 = cfg.get("underground", Vector2.ZERO)
 	RenderScale.layer_changing = false
 	if ug == Vector2.ZERO:
+		RenderingServer.global_shader_parameter_set(&"n64_actor_under", 0.0)
 		return
 	var oy := global_position.y
 	var p := get_tree().root.get_node_or_null(^"ZoneManager")
@@ -326,6 +327,7 @@ func _update_cut(delta: float) -> void:
 	for m in _materials:
 		m.set_shader_parameter(&"layer_cut", lc)
 	RenderScale.under_amount = _cut
+	_update_actor_light(player)
 	# (other actors over the cut: hidden from halfway)
 	var hide := _cut >= 0.5
 	for n in _cut_hidden:
@@ -386,6 +388,31 @@ static func _anchored_material(g: GeometryInstance3D) -> bool:
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.code.contains("n64_snap_anchor"):
 			return true
 	return false
+
+
+## Characters underground lit as the underground is: n64_actor_under (the dissolve's amount:
+## no sun, the cave's fill) and the 4 lamps nearest the player (LevelData.pixel_lamps).
+func _update_actor_light(player) -> void:
+	RenderingServer.global_shader_parameter_set(&"n64_actor_under", _cut)
+	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
+	var cols: PackedColorArray = cfg.get("lamp_colors", PackedColorArray())
+	var at := (player as Node3D).global_position if player is Node3D else global_position
+	var order: Array = []
+	for i in lamps.size():
+		var l := lamps[i]
+		order.append([Vector3(l.x, l.y, l.z) + global_position, i])
+	order.sort_custom(func(a, b): return (a[0] as Vector3).distance_squared_to(at) < (b[0] as Vector3).distance_squared_to(at))
+	for k in 4:
+		var v := Vector4.ZERO
+		var c := Vector4.ZERO
+		if k < order.size():
+			var i: int = order[k][1]
+			var p: Vector3 = order[k][0]
+			v = Vector4(p.x, p.y, p.z, lamps[i].w)
+			var cc := cols[i] if i < cols.size() else Color(1, 1, 1, 1)
+			c = Vector4(cc.r, cc.g, cc.b, cc.a)
+		RenderingServer.global_shader_parameter_set(StringName("n64_actor_lamp%d" % k), v)
+		RenderingServer.global_shader_parameter_set(StringName("n64_actor_lamp_col%d" % k), c)
 
 
 ## Characters' animations stepped at the project's n64/pixel_art/anim_fps (24) - hand-drawn

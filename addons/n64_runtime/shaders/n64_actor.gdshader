@@ -78,6 +78,18 @@ global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
 global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 global uniform vec3 n64_pixel_sun;
+// Underground (PixelRoomView): how far the room over the cut has dissolved - the sun and sky
+// fade to the cave's dim fill - and the 4 lamps nearest the player (xyz, w radius; colour rgb,
+// a strength), as the underground's surfaces are lit.
+global uniform float n64_actor_under;
+global uniform vec4 n64_actor_lamp0;
+global uniform vec4 n64_actor_lamp1;
+global uniform vec4 n64_actor_lamp2;
+global uniform vec4 n64_actor_lamp3;
+global uniform vec4 n64_actor_lamp_col0;
+global uniform vec4 n64_actor_lamp_col1;
+global uniform vec4 n64_actor_lamp_col2;
+global uniform vec4 n64_actor_lamp_col3;
 global uniform float n64_pixel_flash;
 // The pixel-art camera's game pixel (metres; CameraDirector, 0 when it's off).
 global uniform float n64_pixel_metres;
@@ -170,6 +182,32 @@ void fragment() {
 		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
 		// (with the sprite key: less sky fill, more key - its tones spread as a sprite's ramp)
 		vec3 light = vec3(0.78, 0.86, 1.0) * (mix(0.36 * 1.15, 0.2, key_view) + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * mix(1.15 * 0.64, 1.0, key_view) * tone;
+		if (n64_actor_under > 0.0) {
+			// underground: no sun, a dim cool fill (the underground's surfaces' sky), and the
+			// lamps - each falling off smoothly, the part's facing in the same three steps as
+			// the sun's tone, so the figure keeps its sprite ramp under a lamp
+			vec3 cave = vec3(0.58, 0.62, 0.76) * 0.36 * 0.75;
+			vec4 lp[4] = vec4[](n64_actor_lamp0, n64_actor_lamp1, n64_actor_lamp2, n64_actor_lamp3);
+			vec4 lc[4] = vec4[](n64_actor_lamp_col0, n64_actor_lamp_col1, n64_actor_lamp_col2, n64_actor_lamp_col3);
+			for (int i = 0; i < 4; i++) {
+				if (lp[i].w <= 0.0) {
+					continue;
+				}
+				vec3 to = lp[i].xyz - wpos;
+				float d = length(to);
+				if (d >= lp[i].w) {
+					continue;
+				}
+				float fall = 1.0 - d / lp[i].w;
+				float f = max(dot(wn, to / max(d, 1e-3)), 0.0);
+				float lt = f > 0.5 ? 1.0 : (f > 0.18 ? 0.62 : 0.34);
+				if (pixel_tones < 2.5) {
+					lt = f > 0.25 ? 1.0 : 0.5;
+				}
+				cave += lc[i].rgb * lc[i].a * fall * fall * lt * 0.8;
+			}
+			light = mix(light, cave, n64_actor_under);
+		}
 		ALBEDO = vec3(0.0);
 		EMISSION = albedo * light * contact * (1.0 + rim);
 	}
