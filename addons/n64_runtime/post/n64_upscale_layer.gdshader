@@ -283,6 +283,62 @@ vec4 probe_surface(vec2 pos, ivec2 sp, float code) {
 	return vec4(0.0);
 }
 
+// Probe silhouettes: which surface this window pixel shows, decided by the probe - world-fixed
+// - not by its render pixel (a render pixel's worth of stepping against the probe's picture at
+// every depth but the player's). Its render pixel's own surface first; failing that the
+// surfaces of the render pixels round it, nearest first: the first the probe saw along this
+// window pixel's ray. Not for what the probes don't draw - actors, water, grass tufts: their
+// pixels stay their own (else what's behind an actor showed through it), and they're no
+// candidates. Backdrop pixels too: a surface edge against the sky. Found: w 1, `code` / `raw`
+// the surface's.
+bool probe_kind(float c) {
+	return c != 56.0 && c != 57.0 && c != 58.0;
+}
+
+vec4 probe_pick(vec2 pos, ivec2 sp, inout float code, inout float raw) {
+	vec4 own = texelFetch(info_tex, sp, 0);
+	if (own.z > 0.0) {
+		vec4 r = probe_lookup(pos, own.z);
+		if (r.w > 0.5) {
+			return r;
+		}
+		if (!probe_kind(own.y) || own.y >= 64.0) {
+			// (an object - an actor, or a prop the probe drew: only its own surface's depths)
+			return own.y >= 64.0 ? probe_surface(pos, sp, own.y) : vec4(0.0);
+		}
+	}
+	const ivec2 NB[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1));
+	vec4 cand[8];
+	int n = 0;
+	for (int k = 0; k < 8; k++) {
+		vec4 i = texelFetch(info_tex, clampi(sp + NB[k]), 0);
+		if (i.z > 0.0 && probe_kind(i.y) && abs(i.z - own.z) > 1e-7) {
+			cand[n] = i;
+			n++;
+		}
+	}
+	// (nearest first: reversed Z, larger is nearer)
+	for (int a = 0; a < n; a++) {
+		int best = a;
+		for (int b = a + 1; b < n; b++) {
+			if (cand[b].z > cand[best].z) {
+				best = b;
+			}
+		}
+		vec4 t = cand[a];
+		cand[a] = cand[best];
+		cand[best] = t;
+		vec4 r = probe_lookup(pos, cand[a].z);
+		if (r.w > 0.5) {
+			code = cand[a].y;
+			raw = cand[a].z;
+			return r;
+		}
+	}
+	return vec4(0.0);
+}
+
+
 // Mode 4 (pixel art + coverage AA): a block's surface - the code holding most of its render
 // pixels' coverage.
 float block_code(ivec2 q, vec2 bsz) {
@@ -366,17 +422,25 @@ void fragment() {
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
 		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
-		bool probed = osrc_on && osrc_persp && here.z > 0.0 && main_pz.y != 0.0;
+		bool probed = osrc_on && osrc_persp && main_pz.y != 0.0;
 		bool probe_hit = false;
 		if (probed) {
-			// (probe mode here too: this window pixel's surface point - its render pixel's depth -
-			// looked up in the probe; the coverage edges and screen lines go on over it)
-			vec4 pc = probe_surface(pos, sp, code);
+			// (probe mode here too: this window pixel's surface - probe_pick: the probe's
+			// silhouettes - looked up in the probe; the coverage edges and screen lines go on
+			// over it)
+			float pcode = code;
+			float praw = here.z;
+			vec4 pc = probe_pick(pos, sp, pcode, praw);
 			if (pc.w > 0.5) {
 				col = pc.rgb;
 				probe_hit = true;
+				code = pcode;
+				here.y = pcode;
+				here.z = praw;
+				here.x = 1.0;
 			}
 		}
+		probed = probed && here.z > 0.0;
 		bool own_lines = screen_lines && !(probe_lines && probe_hit);
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
@@ -563,7 +627,9 @@ void fragment() {
 			// this frame's own picture)
 			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
 			ivec2 spr = clampi(ivec2(floor(posr)));
-			vec4 pc = probe_surface(posr, spr, texelFetch(info_tex, spr, 0).y);
+			float pcode = 0.0;
+			float praw = 0.0;
+			vec4 pc = probe_pick(posr, spr, pcode, praw);
 			if (pc.w > 0.5) {
 				col = pc.rgb;
 			}
