@@ -401,7 +401,7 @@ func place(origin: Vector3, to_facing: Vector3, n_from: Vector3, n_to: Vector3) 
 	_glide_face_from = actor.facing
 	_glide_face_to = to_facing
 	_glide_t = 0.0
-	_glide_time = clampf(0.1 + turn * 0.15 + dist * 0.15, 0.1, 0.4)
+	_glide_time = clampf(0.08 + turn * 0.12 + dist * 0.12, 0.08, 0.32)
 	# Outer corners: bow outwards so the body swings round the edge.
 	_glide_bulge = Vector3.ZERO
 	if n_from.dot(origin - from) < -0.01:

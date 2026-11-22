@@ -469,12 +469,18 @@ func _move(delta: float) -> void:
 	var dir := Vector3(intent.move.x, 0.0, intent.move.z).limit_length(1.0)
 	if dir.length() > 0.1:
 		dir = dir.normalized()
+	var roll := 0.0
+	var tilt := 0.0
 	if speed >= 0.0:
 		var h := dir * speed * scale
 		if floor_surface & Surface.SLIPPERY:
 			# Ice: speed builds up and dies away slowly instead of following the stick.
 			var v := Vector2(velocity.x, velocity.z).move_toward(Vector2(h.x, h.z), SLIP_ACCEL * delta)
 			h = Vector3(v.x, 0.0, v.y)
+		elif is_on_floor():
+			h = _ground_feel(h, delta)
+			roll = _turn_roll
+			tilt = -SKID_LEAN if _skidding else 0.0
 		velocity.x = h.x
 		velocity.z = h.z
 	# speed < 0 everywhere (e.g. in the air): keep momentum.
@@ -492,7 +498,7 @@ func _move(delta: float) -> void:
 			facing = Vector3(sin(yaw), 0.0, cos(yaw))
 		else:
 			facing = target
-	_pose_body(delta, [0.0, _lean_pivot, Vector3.ZERO])
+	_pose_body(delta, [tilt, 0.9 if tilt != 0.0 else _lean_pivot, Vector3.ZERO, roll])
 	velocity.x += impulse.x
 	velocity.z += impulse.z
 	var before := global_transform
@@ -553,6 +559,55 @@ const RIPPLE_EFFECT := preload("res://game/effects/splash_ring.tres")
 const LAND_DIP_TIME := 0.26
 ## m/s² of speed change on slippery floors.
 const SLIP_ACCEL := 5.0
+## Ground feel (_ground_feel): speed builds up over a moment (GROUND_ACCEL m/s2) and dies
+## away in a short slide (GROUND_STOP) instead of following the stick at once; a sharp
+## reversal at speed skids (SKID_DECEL, the body leaning back SKID_LEAN rad) before running the
+## other way; a turn bends the run round (TURN_RATE rad/s at full speed, quicker slower),
+## losing a little speed in it (TURN_SLOW at a full-rate turn) with the body banked in
+## (TURN_ROLL rad at full rate) - running straight keeps full speed, upright.
+const GROUND_ACCEL := 38.0
+const GROUND_STOP := 26.0
+const SKID_DECEL := 30.0
+const SKID_LEAN := 0.22
+const SKID_DOT := -0.35
+const TURN_RATE := 11.0
+const TURN_SLOW := 0.18
+const TURN_ROLL := 0.16
+var _skidding := false
+var _turn_roll := 0.0
+
+
+func _ground_feel(h: Vector3, delta: float) -> Vector3:
+	var v := Vector2(velocity.x, velocity.z) - Vector2(impulse.x, impulse.z)
+	var want := Vector2(h.x, h.z)
+	var vs := v.length()
+	var ws := want.length()
+	var roll_to := 0.0
+	if ws < 0.05:
+		# letting go: a short slide to a stop
+		_skidding = false
+		v = v.move_toward(Vector2.ZERO, GROUND_STOP * delta)
+	elif vs > 1.5 and v.normalized().dot(want / ws) < SKID_DOT or (_skidding and vs > 0.6):
+		# a sharp reversal: skid to (near) a stop first
+		_skidding = true
+		v = v.move_toward(Vector2.ZERO, SKID_DECEL * delta)
+	else:
+		_skidding = false
+		if vs < 0.3:
+			v = v.move_toward(want, GROUND_ACCEL * delta)
+		else:
+			# bend the run round towards the stick's way, at a rate (quicker when slow)
+			var a := v.angle_to(want)
+			var rate := TURN_RATE * clampf(3.0 / maxf(vs, 0.5), 1.0, 3.0)
+			var step := clampf(a, -rate * delta, rate * delta)
+			var turning := absf(step) / maxf(TURN_RATE * delta, 1e-4)  # (0 straight .. 1 full-rate turn)
+			var sp := move_toward(vs, ws * (1.0 - TURN_SLOW * clampf(turning, 0.0, 1.0)), GROUND_ACCEL * delta)
+			v = v.normalized().rotated(step) * sp
+			roll_to = -signf(step) * TURN_ROLL * clampf(turning, 0.0, 1.0) * clampf(vs / 4.0, 0.0, 1.0)
+	_turn_roll = lerpf(_turn_roll, roll_to, clampf(12.0 * delta, 0.0, 1.0))
+	return Vector3(v.x, 0.0, v.y)
+
+
 ## Step up: walking into a low edge - a step's lip, a wall's cut-out corner at the top of
 ## stairs - the player rises over it onto flat ground beyond instead of stopping. Rise up to
 ## STEP_MAX (x size), a landing at least this flat (normal y), the body eased up from below at

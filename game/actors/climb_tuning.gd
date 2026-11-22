@@ -140,17 +140,18 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var ladder_down_foot := Vector2(0.0, 0.4)
 @export var ladder_down_hand := Vector2(0.5, 0.95)
 @export var ladder_down_body := Vector2(0.2, 0.8)
-## Getting on from the ground (MM: ~12 frames).
-@export var ladder_mount_time := 0.4
+## Getting on from the ground (MM: ~12 frames; ours a little quicker - getting on and off read
+## slow next to the snappier running, as the mantle and the blends).
+@export var ladder_mount_time := 0.32
 ## Climbing off the top onto the floor (MM: ~26 frames: hands to the lip, chest over, knee
 ## on, stand) and getting on from the top (the same backwards).
-@export var ladder_top_time := 0.87
-@export var ladder_on_top_time := 0.75
+@export var ladder_top_time := 0.72
+@export var ladder_on_top_time := 0.62
 
 @export_group("ClimbUp (mantle)")
 ## Seconds for a short pull, plus per metre risen.
-@export var pull_up_time := 0.9
-@export var pull_up_per_metre := 0.25
+@export var pull_up_time := 0.75
+@export var pull_up_per_metre := 0.2
 ## Where the beats end: pull (chest to the edge), press (hips over), knee (onto the top).
 @export var beat_pull := 0.35
 @export var beat_press := 0.62
@@ -171,11 +172,11 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var foot_ease := Ease.MIN_JERK
 @export_range(0.2, 0.8, 0.05) var ease_peak := 0.4
 ## Blend in / out of climbing; a hand or foot's step time and lift off the surface.
-@export var blend := 0.12
+@export var blend := 0.1
 @export var step_time := 0.13
 ## Changing state (leap to a catch, hang to a mantle...): seconds the limbs take to go from
 ## one state's pose to the next.
-@export var mode_blend := 0.2
+@export var mode_blend := 0.16
 @export var lift := 0.08
 ## Standing still: how far a limb lags its spot before it steps.
 @export var step_after := 0.3
