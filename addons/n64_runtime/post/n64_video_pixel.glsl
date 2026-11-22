@@ -499,7 +499,7 @@ void mark_edges(ivec2 xy) {
 }
 
 float edge_at(ivec2 q) {
-	if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bsize()))) {
+	if (px.v[45].z > 0.5 || any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bsize()))) {
 		return 0.0;
 	}
 	return imageLoad(bedge, q).x;

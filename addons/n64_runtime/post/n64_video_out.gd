@@ -302,6 +302,11 @@ var keep_final := false
 var source_only := false
 
 
+## A source pass under screen lines: the stage marks no edges (its lines would be dropped).
+func _px_no_edges() -> bool:
+	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false))
+
+
 ## Forget the pixel stage's history (a probe moved: its last place's picture mustn't be
 ## reprojected into its first render at the new one).
 func reset_history() -> void:
@@ -756,7 +761,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0,
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0,
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0, 0.0]))  # (v[45]: baked edges, screen lines)
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 1.0 if _px_no_edges() else 0.0, 0.0]))  # (v[45]: baked edges, screen lines, no edges)
 	# The orthographic source (perspective only): its finished blocks, where its camera was.
 	var src := ortho_source
 	# (a perspective probe - RenderScale.osrc_persp - is looked up by the screen layer only: the
@@ -860,6 +865,10 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	# skipped without it - 6 write)
 	for stage in 7:
 		if (stage == 4 or stage == 5) and focal <= 0.0:
+			continue
+		# (a source pass - a probe standing still - has nothing to stabilise; with screen lines
+		# its lines are thrown away - the screen layer draws them - so no edges either)
+		if source_only and (stage == 3 or (stage == 1 and _px_no_edges())):
 			continue
 		var params := PackedFloat32Array([size.x, size.y, float(stage), ortho, absf(pr.x.x), absf(pr.y.y), pr.z.z, pr.w.z,
 			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0,
