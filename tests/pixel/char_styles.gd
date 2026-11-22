@@ -793,8 +793,9 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 		var tlen := th.distance_to(sh)
 		var sl := sh.distance_to(ft)
 		var q0 := PI * 0.25
-		b.loft(th, sh - th, [[-0.05, 0.075, 0.07], [0.02, 0.11, 0.1], [tlen * 0.55, 0.095, 0.088], [tlen + 0.02, 0.072, 0.068]], C.suit, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
-		b.loft(sh, ft - sh, [[-0.02, 0.074, 0.07], [sl * 0.5, 0.064, 0.06], [sl, 0.054, 0.05], [sl + 0.04, 0.05, 0.046], [sl + 0.065, 0.034, 0.032], [sl + 0.075, 0.012, 0.012]], C.suit, bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
+		# (from the knee down ~25% slimmer than the thigh's taper: a lighter, longer-reading leg)
+		b.loft(th, sh - th, [[-0.05, 0.075, 0.07], [0.02, 0.11, 0.1], [tlen * 0.55, 0.092, 0.085], [tlen + 0.02, 0.062, 0.058]], C.suit, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
+		b.loft(sh, ft - sh, [[-0.02, 0.058, 0.054], [sl * 0.5, 0.048, 0.045], [sl, 0.04, 0.037], [sl + 0.04, 0.038, 0.035], [sl + 0.065, 0.026, 0.024], [sl + 0.075, 0.01, 0.01]], C.suit, bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
 
 	# -- the head: face, hair at the brow, eyes -----------------------------------------------
 	var hb: int = bi_of.call("head")
