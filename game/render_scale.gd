@@ -53,6 +53,11 @@ static var osrc_fade := 0.0
 ## How much of the screen shows this frame's own picture instead of the probes (0..1, per probe
 ## block): a turn - the probes' outlines are drawn from their own viewpoints.
 static var osrc_live := 0.0
+## Snapshot probes (CameraDirector, n64/pixel_art/probe_self): the probes' pictures are these
+## textures (the video output's snapshot slots), not the sources' final_rid.
+static var osrc_rid := RID()
+static var osrc_b_rid := RID()
+static var osrc_room_only := false
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
 static var osrc_b_xf := Transform3D()
@@ -537,12 +542,14 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
 		_up_mat.set_shader_parameter(&"persp_snap", persp_snap)
-		var os_on := osrc != null and osrc.final_rid.is_valid() and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_screen", true))
+		var a_rid := osrc_rid if osrc_rid.is_valid() else (osrc.final_rid if osrc != null else RID())
+		var os_on := osrc != null and a_rid.is_valid() and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_screen", true))
+		_up_mat.set_shader_parameter(&"probe_room_only", osrc_room_only)
 		if os_on:
 			if _osrc_tex == null:
 				_osrc_tex = Texture2DRD.new()
-			if _osrc_tex.texture_rd_rid != osrc.final_rid:
-				_osrc_tex.texture_rd_rid = osrc.final_rid
+			if _osrc_tex.texture_rd_rid != a_rid:
+				_osrc_tex.texture_rd_rid = a_rid
 			_up_mat.set_shader_parameter(&"osrc", _osrc_tex)
 			_up_mat.set_shader_parameter(&"osrc_cam", Projection(osrc_cam))
 			_up_mat.set_shader_parameter(&"osrc_w2o", Projection(osrc_w2o))
@@ -553,12 +560,13 @@ func _show_upscale() -> void:
 			_up_mat.set_shader_parameter(&"osrc_probe_half", osrc_probe_tan)
 			_up_mat.set_shader_parameter(&"osrc_probe_w2v", Projection(osrc_probe_xf.affine_inverse()))
 			_up_mat.set_shader_parameter(&"main_pz", (e as N64VideoOut).last_proj)
-			var b_on := osrc_persp and osrc_b != null and osrc_b.final_rid.is_valid() and osrc_fade > 0.0
+			var b_rid := osrc_b_rid if osrc_b_rid.is_valid() else (osrc_b.final_rid if osrc_b != null else RID())
+			var b_on := osrc_persp and b_rid.is_valid() and osrc_fade > 0.0
 			if b_on:
 				if _osrc_b_tex == null:
 					_osrc_b_tex = Texture2DRD.new()
-				if _osrc_b_tex.texture_rd_rid != osrc_b.final_rid:
-					_osrc_b_tex.texture_rd_rid = osrc_b.final_rid
+				if _osrc_b_tex.texture_rd_rid != b_rid:
+					_osrc_b_tex.texture_rd_rid = b_rid
 				_up_mat.set_shader_parameter(&"osrc_b", _osrc_b_tex)
 				_up_mat.set_shader_parameter(&"osrc_b_half", osrc_probe_tan)
 				_up_mat.set_shader_parameter(&"osrc_b_w2v", Projection(osrc_b_xf.affine_inverse()))

@@ -119,6 +119,9 @@ uniform bool screen_lines = false;
 uniform bool probe_lines = false;
 // (the grass tufts are in the probes: their pixels looked up like the ground's)
 uniform bool probe_tufts = false;
+// (the probes are snapshots of the live picture - n64/pixel_art/probe_self: actors and props
+// are in them too, and only the room - codes under 64 - is looked up)
+uniform bool probe_room_only = false;
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
 // texel at window pixels: each window pixel takes a render pixel of the water texel its own
 // point lies in. Its texel size, metres)
@@ -298,7 +301,7 @@ vec4 probe_surface(vec2 pos, ivec2 sp, float code) {
 // candidates. Backdrop pixels too: a surface edge against the sky. Found: w 1, `code` / `raw`
 // the surface's.
 bool probe_kind(float c) {
-	return (c != 56.0 || probe_tufts) && c != 57.0 && c != 58.0;
+	return (c != 56.0 || probe_tufts) && c != 57.0 && c != 58.0 && (!probe_room_only || c < 64.0);
 }
 
 vec4 probe_pick(vec2 pos, ivec2 sp, inout float code, inout float raw) {

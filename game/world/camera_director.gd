@@ -671,7 +671,11 @@ func _pixel_camera(delta: float) -> void:
 	# (n64/pixel_art/probe: the source a perspective probe at the eye snapped to a world grid
 	# instead - texel splatting's idea on the level's own triangles; see _ortho_source)
 	var probe := fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/probe", false))
-	_ortho_source(probe or (fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true))), b, snapped, height, px, back, probe)
+	# (n64/pixel_art/probe_self: probe mode with no probe renders - snapshots of the view's own
+	# picture, _snapshots)
+	var snaps := probe and bool(ProjectSettings.get_setting("n64/pixel_art/probe_self", true))
+	_ortho_source(not snaps and (probe or (fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true)))), b, snapped, height, px, back, probe and not snaps)
+	_snapshots(snaps, b)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
 	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
@@ -894,6 +898,101 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 	RenderScale.osrc_probe_tan = Vector2(th * float(blocks.x) / float(blocks.y), th)
 	RenderScale.osrc_fade = maxf(_pb_fade, 0.0)
 	RenderScale.osrc_live = _pb_live
+
+
+## Snapshot probes (n64/pixel_art/probe_self): probe mode without rendering the room again -
+## the probes are copies of the view's own finished picture (N64VideoOut snapshot slots, lines
+## baked in), taken where the view stands. A new one when the eye is half a probe cell from the
+## shown one's place (across; PROBE_DEPTH_CELLS along the view), every PROBE_REFRESH, and at a
+## turn's end; the screen dissolves to it (PROBE_FADE). Turning: the live picture, as probes.
+## Only the room is looked up in them (actors and props are in the copies too).
+var _sn_cur := 0
+var _sn_have: Array[bool] = [false, false]
+var _sn_pose: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _sn_wait := -1
+var _sn_count_at := 0
+var _sn_fade := -1.0
+var _sn_live := 1.0
+var _sn_refresh := 0.0
+
+
+func _snapshots(on: bool, b: Basis) -> void:
+	var vo := RenderScale.video_out() as N64VideoOut
+	RenderScale.osrc_rid = RID()
+	RenderScale.osrc_b_rid = RID()
+	RenderScale.osrc_room_only = false
+	if vo:
+		vo.bake_final_lines = on
+	if not on or vo == null:
+		_sn_have = [false, false]
+		_sn_wait = -1
+		_sn_fade = -1.0
+		_sn_live = 1.0
+		return
+	var dt := get_process_delta_time()
+	var eye := view.global_transform.origin
+	var vel := Vector3.ZERO
+	if _pb_last_eye != Vector3.INF and dt > 0.0:
+		vel = (eye - _pb_last_eye) / dt
+	if vel.length() > 40.0:
+		vel = Vector3.ZERO
+	_pb_last_eye = eye
+	_pb_speed = lerpf(_pb_speed, vel.length(), 1.0 - exp(-dt / 0.3))
+	var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
+	if bool(ProjectSettings.get_setting("n64/pixel_art/probe_adaptive", true)):
+		cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
+	var other := 1 - _sn_cur
+	# a requested copy landed
+	if _sn_wait >= 0 and vo.snap_count != _sn_count_at:
+		var slot := _sn_wait
+		_sn_wait = -1
+		_sn_have[slot] = true
+		_sn_pose[slot] = vo.snap_cam[slot]
+		if _sn_live >= 1.0 or not _sn_have[_sn_cur] or slot == _sn_cur:
+			_sn_cur = slot  # (the live picture shown: no dissolve needed - the live one fades out)
+			_sn_fade = -1.0
+		else:
+			_sn_fade = 0.0
+	other = 1 - _sn_cur
+	var turning := absf(angle_difference(_px_yaw, _px_want_yaw)) > 0.0005
+	var facing := _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
+	_sn_refresh += dt
+	if turning:
+		_sn_live = 1.0
+		_sn_fade = -1.0
+	elif _sn_fade >= 0.0:
+		_sn_fade += dt / PROBE_FADE
+		if _sn_fade >= 1.0:
+			_sn_cur = other
+			_sn_fade = -1.0
+			_sn_refresh = 0.0
+	elif _sn_wait < 0:
+		var d := eye - _sn_pose[_sn_cur].origin
+		var far_ := absf(d.dot(b.x)) > cell * 0.5 or absf(d.dot(b.y)) > cell * 0.5 or absf(d.dot(b.z)) > cell * PROBE_DEPTH_CELLS * 0.5
+		if not facing or far_ or _sn_refresh >= PROBE_REFRESH:
+			var slot := other if facing else _sn_cur
+			vo.snapshot_slot = slot
+			_sn_wait = slot
+			_sn_count_at = vo.snap_count
+			_sn_refresh = 0.0
+	facing = _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
+	if not turning and facing:
+		_sn_live = maxf(_sn_live - dt / PROBE_FADE, 0.0)
+	other = 1 - _sn_cur
+	var render := Vector2(get_window().size) * get_viewport().scaling_3d_scale
+	var p11 := 1.0 / tan(deg_to_rad(view.fov) * 0.5)
+	RenderScale.osrc = vo
+	RenderScale.osrc_persp = true
+	RenderScale.osrc_room_only = true
+	RenderScale.osrc_rid = vo.snap_rid[_sn_cur] if _sn_have[_sn_cur] else RID()
+	RenderScale.osrc_b_rid = vo.snap_rid[other] if _sn_have[other] else RID()
+	RenderScale.osrc_cam = view.global_transform
+	RenderScale.osrc_proj = Vector2(p11 / (render.x / maxf(render.y, 1.0)), p11)
+	RenderScale.osrc_probe_xf = _sn_pose[_sn_cur]
+	RenderScale.osrc_b_xf = _sn_pose[other]
+	RenderScale.osrc_probe_tan = vo.snap_tan[_sn_cur]
+	RenderScale.osrc_fade = maxf(_sn_fade, 0.0) if _sn_have[other] else 0.0
+	RenderScale.osrc_live = _sn_live if _sn_have[_sn_cur] else 1.0
 
 
 ## Turns the pixel-art camera a snap step (+1 clockwise seen from above).

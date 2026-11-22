@@ -1212,14 +1212,12 @@ void main() {
 			ad = raw <= 0.0 ? 0.0 : min(dist(raw), 1000.0);
 		}
 		vec3 fc = finish_block(wb);
-		if (px.v[45].w > 0.0) {
-			fc = bake_line(fc, imageLoad(bout, wb).a);
-		}
 		if (all(equal(xy % int(FACTOR), ivec2(0)))) {
 			float raw0 = binfo_at(b).z;
 			// (a = distance - negative in front of an orthographic camera at the player; the
-			// backdrop 1e9)
-			imageStore(bfinal, b, vec4(fc, raw0 <= 0.0 ? 1e9 : dist(raw0)));
+			// backdrop 1e9. Lines baked in here only: the shown colour gets the screen layer's)
+			vec3 ff = px.v[45].w > 0.0 ? bake_line(fc, imageLoad(bout, wb).a) : fc;
+			imageStore(bfinal, b, vec4(ff, raw0 <= 0.0 ? 1e9 : dist(raw0)));
 		}
 		if (OSRC.x > 0.5) {
 			fc = ortho_colour(b, fc);

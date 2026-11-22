@@ -303,6 +303,19 @@ var keep_final := false
 ## chain stops once the pixel stage has written them - no grade, tape, HUD, VI dither / filter
 ## or upscale on a picture nobody sees.
 var source_only := false
+## The finished blocks (final) with the stage's lines baked in as the screen layer draws them -
+## the shown colour left without: snapshots of the live picture (CameraDirector probe_self)
+## carry their lines, world-fixed with them, like a probe's.
+var bake_final_lines := false
+## Snapshots: set snapshot_slot (0 / 1) and the next render copies its finished blocks into
+## that slot - snap_rid[slot] - with the camera it rendered from (snap_cam) and its tan
+## half-angles (snap_tan); snap_count counts the copies made (the director sees it landed).
+var snapshot_slot := -1
+var snap_rid: Array[RID] = [RID(), RID()]
+var snap_cam: Array[Transform3D] = [Transform3D(), Transform3D()]
+var snap_tan: Array[Vector2] = [Vector2.ONE, Vector2.ONE]
+var snap_count := 0
+var _snap_size := Vector2i.ZERO
 
 
 ## A source pass under screen lines: the stage marks no edges (its lines would be dropped) -
@@ -788,7 +801,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0,
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0,
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 1.0 if _px_no_edges() else 0.0,
-		pixel_art.outline if _px_bake_lines() else 0.0]))  # (w: lines baked in - the room's outline strength)  # (v[45]: baked edges, screen lines, no edges)
+		pixel_art.outline if _px_bake_lines() or bake_final_lines else 0.0]))  # (w: lines baked in - the room's outline strength)  # (v[45]: baked edges, screen lines, no edges)
 	# The orthographic source (perspective only): its finished blocks, where its camera was.
 	var src := ortho_source
 	# (a perspective probe - RenderScale.osrc_persp - is looked up by the screen layer only: the
@@ -922,6 +935,26 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 			_kept_size = bs
 		_rd.texture_copy(buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1), _kept_rid, Vector3.ZERO, Vector3.ZERO, Vector3(bs.x, bs.y, 1), 0, 0, 0, 0)
 		final_rid = _kept_rid
+	var slot := snapshot_slot
+	if slot >= 0 and slot < 2:
+		snapshot_slot = -1
+		if _snap_size != bs:
+			for i in 2:
+				if snap_rid[i].is_valid():
+					_rd.free_rid(snap_rid[i])
+				snap_rid[i] = RID()
+			_snap_size = bs
+		if not snap_rid[slot].is_valid():
+			var sf := RDTextureFormat.new()
+			sf.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+			sf.width = bs.x
+			sf.height = bs.y
+			sf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+			snap_rid[slot] = _rd.texture_create(sf, RDTextureView.new())
+		_rd.texture_copy(buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1), snap_rid[slot], Vector3.ZERO, Vector3.ZERO, Vector3(bs.x, bs.y, 1), 0, 0, 0, 0)
+		snap_cam[slot] = last_cam
+		snap_tan[slot] = last_half
+		snap_count += 1
 
 
 ## The video tape (n64_video_tape.glsl): the picture copied aside, then read back through the
