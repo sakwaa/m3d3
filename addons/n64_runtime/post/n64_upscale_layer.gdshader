@@ -129,6 +129,12 @@ uniform vec4 casters_now[4];
 uniform vec4 casters_a[4];
 uniform vec4 casters_b[4];
 uniform vec2 caster_away = vec2(0.0);
+// Rain splashes on the ground drawn here (snapshot probes: the ground's own, held in a
+// snapshot, stood still): pixel_surface's, at the world texel under each window pixel -
+// splash_col the drop's colour (linear), splash_on whether.
+uniform bool splash_on = false;
+uniform vec3 splash_col = vec3(0.8);
+global uniform float n64_time;
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
 // texel at window pixels: each window pixel takes a render pixel of the water texel its own
 // point lies in. Its texel size, metres)
@@ -456,6 +462,51 @@ bool under_blob(vec2 rpos, float raw) {
 	return false;
 }
 
+float splash_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Whether a drop is landing on the ground texel at world point wp now (pixel_surface's rain).
+bool splash_at(vec3 wp) {
+	float texel = water_texel;
+	vec2 gt = floor(wp.xz / texel);
+	vec2 cs = vec2(floor(0.42 / texel));
+	vec2 cell = floor(gt / cs);
+	float per = 0.7 + splash_hash(cell + 3.1) * 0.6;
+	float u = n64_time / per + splash_hash(cell);
+	float k = floor(u);
+	float lt = fract(u) * per;
+	if (lt >= 0.28 || splash_hash(cell + k * 1.37) >= rain.x * 1.1) {
+		return false;
+	}
+	vec2 at = cell * cs + 1.0 + floor(vec2(splash_hash(cell + k), splash_hash(cell + k + 9.0)) * (cs - 2.0));
+	vec2 dd = gt - at;
+	return lt < 0.08 ? dd == vec2(0.0) : (lt < 0.18 ? ((abs(dd.x) == 1.0 && dd.y == 0.0) || dd == vec2(0.0, 1.0) || dd == vec2(0.0, -1.0)) : (abs(dd.x) == 2.0 && dd.y == 0.0) || (abs(dd.x) == 1.0 && abs(dd.y) == 1.0));
+}
+
+// The room surface at render pixel sp faces up (its neighbours' depths, same surface).
+bool faces_up(ivec2 sp, float code) {
+	vec4 i0 = texelFetch(info_tex, sp, 0);
+	ivec2 d = ivec2(1);
+	vec4 ix = texelFetch(info_tex, clampi(sp + ivec2(1, 0)), 0);
+	vec4 iy = texelFetch(info_tex, clampi(sp + ivec2(0, 1)), 0);
+	if (ix.y != code || ix.z <= 0.0) {
+		d.x = -1;
+		ix = texelFetch(info_tex, clampi(sp - ivec2(1, 0)), 0);
+	}
+	if (iy.y != code || iy.z <= 0.0) {
+		d.y = -1;
+		iy = texelFetch(info_tex, clampi(sp - ivec2(0, 1)), 0);
+	}
+	if (ix.y != code || iy.y != code || ix.z <= 0.0 || iy.z <= 0.0) {
+		return false;
+	}
+	vec2 c = vec2(sp) + 0.5;
+	vec3 p0 = world_at(c, i0.z);
+	vec3 n = normalize(cross(world_at(c + vec2(float(d.x), 0.0), ix.z) - p0, world_at(c + vec2(0.0, float(d.y)), iy.z) - p0));
+	return abs(n.y) > 0.7;
+}
+
 // The water texel under window point `pos` (render px; its render pixel sp is water): the
 // window ray met with the water's plane (its render pixel's height), and of the blocks round
 // it the one whose centre lies in that texel - its colour (w 1 found).
@@ -535,6 +586,12 @@ void fragment() {
 			vec4 wc = water_pick(TEXTURE, pos, sp, bsz);
 			if (wc.w > 0.5) {
 				col = wc.rgb;
+			}
+		}
+		if (splash_on && rain.x > 0.01 && here.z > 0.0 && here.y < 56.0) {
+			vec3 wp = world_at(pos, here.z);
+			if (splash_at(wp) && faces_up(sp, here.y)) {
+				col = enc(splash_col);
 			}
 		}
 		if (here.x < 0.999 && here.y >= 0.0) {

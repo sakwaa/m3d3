@@ -313,6 +313,17 @@ func _update_shafts() -> void:
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
 		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)
+	# (snapshot probes: the ground's rain splashes drawn by the screen layer - RenderScale)
+	var screen_splash := RenderScale.osrc_room_only
+	for m in _materials:
+		m.set_shader_parameter(&"screen_splash", screen_splash)
+	var sky: Color = cfg.get("sky_tint", Color(0.78, 0.86, 1.0))
+	var sun_c: Color = cfg.get("sun_tint", Color(1.0, 0.94, 0.8))
+	var amb := 0.36
+	var lin := Vector3(0.86, 0.9, 0.97) * (Vector3(sky.r, sky.g, sky.b) * amb * 1.8 + Vector3(sun_c.r, sun_c.g, sun_c.b) * (1.0 - amb) * 0.8)
+	var tt := PixelArt.time_tint
+	RenderScale.splash_col = lin * Vector3(tt.r, tt.g, tt.b)
+	RenderScale.splash_on = screen_splash
 	var still := RenderScale.osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true))
 	for g in _grass:
 		g.set_shader_parameter(&"still", still)

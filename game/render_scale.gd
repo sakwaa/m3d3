@@ -65,6 +65,10 @@ static var casters: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, 
 static var casters_a: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 static var casters_b: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 static var caster_away := Vector2.ZERO
+## Rain splashes drawn by the screen layer (snapshot probes; PixelRoomView): whether, and the
+## drop's colour (linear).
+static var splash_on := false
+static var splash_col := Vector3(0.8, 0.8, 0.8)
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
 static var osrc_b_xf := Transform3D()
@@ -556,6 +560,8 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"casters_a", casters_a)
 		_up_mat.set_shader_parameter(&"casters_b", casters_b)
 		_up_mat.set_shader_parameter(&"caster_away", caster_away)
+		_up_mat.set_shader_parameter(&"splash_on", splash_on)
+		_up_mat.set_shader_parameter(&"splash_col", splash_col)
 		if os_on:
 			if _osrc_tex == null:
 				_osrc_tex = Texture2DRD.new()

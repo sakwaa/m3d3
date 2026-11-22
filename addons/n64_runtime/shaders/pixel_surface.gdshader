@@ -85,6 +85,9 @@ uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
 uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
+// (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
+// stood still or vanished; the wet darkening stays)
+uniform bool screen_splash = false;
 uniform float top_sky = 1.35;
 uniform float ao_strength = 0.8;
 uniform float ao_radius = 1.6;
@@ -889,7 +892,7 @@ void fragment() {
 		float u = n64_time / per + hash(cell);
 		float k = floor(u);
 		float lt = fract(u) * per;
-		if (lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
+		if (!screen_splash && lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
 			// (kept a texel inside its cell: the crown never crosses into the next)
 			vec2 at = cell * cs + 1.0 + floor(vec2(hash(cell + k), hash(cell + k + 9.0)) * (cs - 2.0));
 			vec2 dd = gt - at;
