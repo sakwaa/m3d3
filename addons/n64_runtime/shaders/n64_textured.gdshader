@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, vertex_lighting;
 // General N64-look material for props, characters and doors: albedo texture x colour
 // (x vertex colour), alpha cut-out, 3-point filtering via the project-wide toggle.
+#include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_shine.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_lod_fade.gdshaderinc"
@@ -41,6 +42,9 @@ uniform bool alpha_dither = false;
 uniform bool fade_noise = false;
 // Stable object ID for the video output (1..62; 0 = hashed from position).
 instance uniform int object_id = 0;
+// (held by an actor - the sword, a shield: PixelRoomView sets its anchor; snapped for the
+// perspective pixel camera's depth from there, with the body - n64_pixel_snap.gdshaderinc)
+instance uniform vec4 n64_snap_anchor = vec4(0.0);
 instance uniform float fade : hint_range(0.0, 1.0) = 1.0;
 // Texture tile wrap per axis (the RDP's): 0 wrap, 1 mirror, 2 clamp.
 uniform int wrap_s : hint_enum("Wrap", "Mirror", "Clamp") = 0;
@@ -162,6 +166,9 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_shine_v = n64_shine_vertex((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX);
 	N64_SNAP_MODEL;
+	if (n64_snap_anchor.w > 0.5 && n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+		POSITION = PROJECTION_MATRIX * n64_actor_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX));
+	}
 }
 
 // Pixel-art rooms (PixelRoom: n64_actor's): the room's floor light, height map, rect, sun.

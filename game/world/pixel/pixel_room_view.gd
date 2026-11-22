@@ -270,6 +270,7 @@ func _process(delta: float) -> void:
 	if not Engine.is_editor_hint():
 		_advance_animations(delta)
 		_update_casters()
+		_update_anchors()
 		_update_cut(delta)
 		_update_shafts()
 		_update_reflection()
@@ -343,6 +344,48 @@ func _update_cut(delta: float) -> void:
 			if n and n.visible and n.global_position.y > lc.x:
 				n.visible = false
 				_cut_hidden.append(n)
+
+
+## Every mesh under an actor - its body, eyes, held sword - snapped from one point, the actor's
+## origin (instance n64_snap_anchor on actor / textured materials): each from its own origin,
+## parts at a different depth stepped a pixel off the rest now and then (eyes showing past the
+## hood, a sword gliding while the body stepped). The meshes are found again every second.
+var _anchor_meshes := {}  # actor -> [GeometryInstance3D]
+var _anchor_t := 0.0
+
+
+func _update_anchors() -> void:
+	_anchor_t -= get_process_delta_time()
+	var actors := get_tree().get_nodes_in_group(&"actors")
+	if _anchor_t <= 0.0:
+		_anchor_t = 1.0
+		_anchor_meshes.clear()
+		for a in actors:
+			var list: Array = []
+			for g in (a as Node).find_children("*", "GeometryInstance3D", true, false):
+				if _anchored_material(g as GeometryInstance3D):
+					list.append(g)
+			_anchor_meshes[a] = list
+	for a in actors:
+		var n := a as Node3D
+		if n == null or not _anchor_meshes.has(a):
+			continue
+		var p := n.get_global_transform_interpolated().origin
+		var v := Vector4(p.x, p.y, p.z, 1.0)
+		for g in _anchor_meshes[a]:
+			if is_instance_valid(g):
+				(g as GeometryInstance3D).set_instance_shader_parameter(&"n64_snap_anchor", v)
+
+
+static func _anchored_material(g: GeometryInstance3D) -> bool:
+	var mats: Array = [g.material_override]
+	if g is MeshInstance3D and (g as MeshInstance3D).mesh:
+		for i in (g as MeshInstance3D).mesh.get_surface_count():
+			mats.append((g as MeshInstance3D).get_active_material(i))
+	for m in mats:
+		if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.code.contains("n64_snap_anchor"):
+			return true
+	return false
 
 
 ## Characters' animations stepped at the project's n64/pixel_art/anim_fps (24) - hand-drawn

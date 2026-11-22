@@ -13,6 +13,11 @@ stencil_mode write, compare_always, 1;
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool glow_part = false;
+// (a glowing part on a bone - the eyes: snapped for its depth from this far below it - the
+// body's origin, its feet - as the body is; from its own place it stepped a pixel off the
+// hood now and then and showed past its edge)
+uniform float snap_anchor_drop = 0.0;
+instance uniform vec4 n64_snap_anchor = vec4(0.0);
 // Flat albedo_color, no texture lookup (generated parts: pixel eyes, hair).
 uniform bool untextured = false;
 uniform sampler2D albedo_texture : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
@@ -94,7 +99,7 @@ void vertex() {
 	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		// (perspective pixel camera: drawn snapped for its depth - n64_pixel_snap)
 		POSITION = PROJECTION_MATRIX * (n64_layers_on() ? n64_layer_pos(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), MODEL_MATRIX[3].xyz, VIEW_MATRIX)
-			: n64_actor_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz));
+			: n64_actor_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz - vec3(0.0, snap_anchor_drop, 0.0), VIEW_MATRIX)));
 	}
 }
 

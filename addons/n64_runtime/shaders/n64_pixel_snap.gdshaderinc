@@ -37,6 +37,14 @@ vec4 n64_depth_snap(vec4 view_pos) {
 
 // An actor's vertex: the whole actor shifted by the snap of its origin's depth (an actor is one
 // rigid thing - unlike the level's parts it has no neighbours to step apart from).
+// An actor's snap anchor (instance n64_snap_anchor, set by PixelRoomView on every mesh under
+// an actor: its body, the eyes, the sword - xyz world, w 1): every part snapped for the depth
+// of this one point, so they step together, none a pixel off the rest. w 0: the mesh's own
+// origin (`fallback`, world).
+vec3 n64_anchor_view(vec4 anchor, vec3 fallback, mat4 view) {
+	return (view * vec4(anchor.w > 0.5 ? anchor.xyz : fallback, 1.0)).xyz;
+}
+
 vec4 n64_actor_snap(vec4 view_pos, vec3 origin_view) {
 	view_pos.xy += n64_depth_snap_offset(-origin_view.z);
 	return view_pos;

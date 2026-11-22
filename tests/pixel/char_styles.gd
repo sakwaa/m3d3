@@ -116,6 +116,7 @@ static func _wanderer_eyes(skel: Skeleton3D) -> void:
 		col = Color(OS.get_environment("EYE_GLOW"))  # (renders: try a colour)
 	mat.set_shader_parameter(&"albedo_color", col)
 	mat.set_shader_parameter(&"glow_part", true)
+	mat.set_shader_parameter(&"snap_anchor_drop", 1.51 * skel.global_basis.get_scale().y)  # (the eyes' height: snapped as the body is, from the feet)
 	mat.set_shader_parameter(&"untextured", true)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.03, 0.035, 0.004)  # (over the resolve samples' spacing: always seen)
@@ -125,7 +126,10 @@ static func _wanderer_eyes(skel: Skeleton3D) -> void:
 		eye.material_override = mat
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# (the eye block's front, rest model space -> head bone space by the bind pose)
-		eye.transform = bind_pose * Transform3D(Basis.IDENTITY, Vector3(sx * 0.045, 1.51, -0.137))
+		# (just proud of the face's eye blocks - their front -0.135 - and inside the hood's front
+		# edge, -0.14 at eye height: proud of that, they showed past the hood's outline from
+		# behind, floating in front of the head)
+		eye.transform = bind_pose * Transform3D(Basis.IDENTITY, Vector3(sx * 0.045, 1.51, -0.134))
 		att.add_child(eye)
 
 
@@ -815,7 +819,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 	else:
 		# the hood: round the head, open at the face (front = -Z: the loft's 3/2 pi), double-sided
 		var open := deg_to_rad(52.0)
-		b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.14], [0.1, 0.17, 0.148], [0.2, 0.175, 0.152], [0.29, 0.155, 0.145], [0.35, 0.1, 0.1], [0.39, 0.03, 0.038]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
+		b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.145], [0.1, 0.17, 0.165], [0.2, 0.175, 0.17], [0.29, 0.155, 0.152], [0.35, 0.1, 0.1], [0.39, 0.03, 0.038]], C.cloak, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
 
 	# -- the poncho ---------------------------------------------------------------------------
 	var xl: float = org.call("thigh_L").x
