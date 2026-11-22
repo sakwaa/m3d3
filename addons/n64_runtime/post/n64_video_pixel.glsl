@@ -1219,7 +1219,12 @@ void main() {
 			// (a = distance - negative in front of an orthographic camera at the player; the
 			// backdrop 1e9. Lines baked in here only: the shown colour gets the screen layer's)
 			vec3 ff = px.v[45].w > 0.0 ? bake_line(fc, imageLoad(bout, wb).a) : fc;
-			imageStore(bfinal, b, vec4(ff, raw0 <= 0.0 ? 1e9 : dist(raw0)));
+			// (snapshots - lines baked in: v45.w - hold the room only: a moving object's pixels
+			// (actors, faded objects; not the static 126) marked as no surface - held, a moving
+			// character left a trail of itself wherever it had been when the snapshot was taken)
+			float c0 = binfo_at(b).y;
+			bool mover = px.v[45].w > 0.0 && is_object(c0) && c0 != 126.0;
+			imageStore(bfinal, b, vec4(ff, raw0 <= 0.0 || mover ? 1e9 : dist(raw0)));
 		}
 		if (OSRC.x > 0.5) {
 			fc = ortho_colour(b, fc);
