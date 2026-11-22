@@ -110,6 +110,15 @@ var converted: Texture2D
 	set(v):
 		tree = v
 		emit_changed()
+## A tree's shape (PixelRoom._tree_parts): Blobs - the leafy canopy (many noisy blobs, a ragged
+## leaf edge); the low-poly ones are solid faceted shapes in `color`, clean edges, a tone per
+## facet: Faceted - one big chunky crown and two small; Cluster - four or five chunks, a
+## broadleaf; Spire - one tall narrow cone; Pine - three stacked cones; Poplar - a tall slim
+## faceted column.
+@export_enum("Blobs", "Faceted", "Cluster", "Spire", "Pine", "Poplar") var tree_style := 0:
+	set(v):
+		tree_style = v
+		emit_changed()
 ## A tree's bark tint (over the bark texture - a dark purple-grey by itself).
 @export var bark := Color(1.6, 1.35, 1.05):
 	set(v):

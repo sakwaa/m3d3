@@ -1211,6 +1211,8 @@ func _tree_parts(b: LevelBrush, index: int) -> Array:
 		# (a cap: the trunk's footprint solid in the height map - an open tube left ground
 		# inside it, baked fully shadowed and occluded: a dark patch at its foot)
 		trunk.append_array([base + lean + Vector3(0, top_h, 0), q1, q0])
+	if b.pixel.tree_style > 0:
+		return _lowpoly_tree(b, index, base, h, wid, lean, rng)
 	# canopy
 	var canopy := PackedVector3Array()
 	var c := base + lean + Vector3(0, h * 0.68, 0)
@@ -1271,6 +1273,89 @@ func _tree_parts(b: LevelBrush, index: int) -> Array:
 	leaves.tree = true
 	leaves.color = b.pixel.color
 	return [trunk, canopy, bark, leaves]
+
+
+## A low-poly tree (PixelSurface.tree_style > 0): a trunk and a solid faceted crown in the
+## look's colour - no leafy edge (its ragged silhouette left floating specks), each facet one
+## tone. [trunk, crown, bark look, crown look].
+func _lowpoly_tree(b: LevelBrush, index: int, base: Vector3, h: float, wid: float, lean: Vector3, rng: RandomNumberGenerator) -> Array:
+	var style := b.pixel.tree_style
+	var crown := PackedVector3Array()
+	var trunk_h := h * (0.45 if style <= 2 else 0.2)
+	var r0 := wid * (0.08 if style <= 2 else 0.06)
+	var trunk := _cone_tris(base, r0, trunk_h, 6, r0 * 0.75, rng.randf() * TAU, lean)
+	var top := base + lean + Vector3(0, trunk_h, 0)
+	match style:
+		1:  # Faceted: one big crown, two small
+			crown.append_array(_lowpoly_ball(top + Vector3(0, h * 0.25, 0), Vector3(wid * 0.46, h * 0.32, wid * 0.46), 6, 4, rng, 0.12))
+			for k in 2:
+				var a := rng.randf() * TAU
+				crown.append_array(_lowpoly_ball(top + Vector3(cos(a) * wid * 0.32, h * rng.randf_range(0.08, 0.2), sin(a) * wid * 0.32), Vector3.ONE * wid * rng.randf_range(0.2, 0.26), 5, 3, rng, 0.12))
+		2:  # Cluster: four or five chunks
+			var n := rng.randi_range(4, 5)
+			crown.append_array(_lowpoly_ball(top + Vector3(0, h * 0.3, 0), Vector3(wid * 0.3, h * 0.2, wid * 0.3), 5, 3, rng, 0.15))
+			for k in n - 1:
+				var a := TAU * k / (n - 1) + rng.randf_range(-0.4, 0.4)
+				var rr := wid * rng.randf_range(0.2, 0.27)
+				crown.append_array(_lowpoly_ball(top + Vector3(cos(a) * wid * 0.3, h * rng.randf_range(0.08, 0.24), sin(a) * wid * 0.3), Vector3(rr, rr * 0.85, rr), 5, 3, rng, 0.15))
+		3:  # Spire: one tall narrow cone
+			crown.append_array(_cone_tris(top - Vector3(0, h * 0.06, 0), wid * 0.3, h - trunk_h + h * 0.06, 6, 0.0, rng.randf() * TAU))
+		4:  # Pine: three stacked cones, each smaller
+			var y := trunk_h - h * 0.05
+			var ht := (h - trunk_h) * 0.5
+			for k in 3:
+				var rad := wid * (0.42 - 0.1 * k)
+				crown.append_array(_cone_tris(base + lean + Vector3(0, y, 0), rad, ht, 7, 0.0, rng.randf() * TAU))
+				y += ht * 0.55
+		5:  # Poplar: a tall slim faceted column
+			crown.append_array(_lowpoly_ball(top + Vector3(0, (h - trunk_h) * 0.5, 0), Vector3(wid * 0.24, (h - trunk_h) * 0.55, wid * 0.24), 6, 5, rng, 0.08))
+	var bark := PixelSurface.new()
+	bark.image = "wood/tree_bark"
+	bark.color = b.pixel.bark
+	var leaves := PixelSurface.new()
+	leaves.color = b.pixel.color * Color(0.36, 0.55, 0.22)
+	return [trunk, crown, bark, leaves]
+
+
+## A low-poly ellipsoid (radii `r`): a `seg` x `rings` sphere, each vertex pushed in or out a
+## little (`jit` of its radius, shared vertices alike) - facets that aren't all the same.
+static func _lowpoly_ball(c: Vector3, r: Vector3, seg: int, rings: int, rng: RandomNumberGenerator, jit: float) -> PackedVector3Array:
+	var sm := SphereMesh.new()
+	sm.radial_segments = seg
+	sm.rings = rings
+	var arr := sm.get_mesh_arrays()
+	var sv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var si: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var seed := rng.randi()
+	var out := PackedVector3Array()
+	for t in range(0, si.size() - 2, 3):
+		for k in [0, 1, 2]:
+			var u: Vector3 = sv[si[t + k]] * 2.0
+			var key := Vector3i((u * 1000.0).round())
+			var h := float(hash([key, seed]) % 1000) / 1000.0
+			out.append(c + u * r * (1.0 + (h - 0.5) * 2.0 * jit))
+	return out
+
+
+## A cone (or a tapered column: `r_top` > 0) of `sides`, outward faces, a base cap.
+static func _cone_tris(base: Vector3, r: float, height: float, sides: int, r_top := 0.0, turn := 0.0, lean := Vector3.ZERO) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var tip := base + lean + Vector3(0, height, 0)
+	for k in sides:
+		var a0 := turn + TAU * k / sides
+		var a1 := turn + TAU * (k + 1) / sides
+		var p0 := base + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := base + Vector3(cos(a1), 0, sin(a1)) * r
+		# (wound as SphereMesh's faces are - the crowns' convention)
+		if r_top > 0.0:
+			var q0 := tip + Vector3(cos(a0), 0, sin(a0)) * r_top
+			var q1 := tip + Vector3(cos(a1), 0, sin(a1)) * r_top
+			out.append_array([p0, p1, q1, p0, q1, q0])
+			out.append_array([tip, q0, q1])
+		else:
+			out.append_array([p0, p1, tip])
+		out.append_array([base, p1, p0])  # (the underside)
+	return out
 
 
 ## A drop within `r` cells (no surface at height y there, or a different level).
