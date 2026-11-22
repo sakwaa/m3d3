@@ -202,6 +202,12 @@ const float RAIN_SPEED = 7.5;
 const float RAIN_SPAN = 14.0;  // (metres a drop's cycle covers: from RAIN_TOP down)
 const float RAIN_TOP = 11.0;
 const float RAIN_DEPTH = 14.0;  // (metres in front of the surface a window pixel shows)
+// (depth cue, stronger than the narrow lens gives: a drop RAIN_FALLOFF metres nearer than the
+// focal depth is RAIN_NEAR times its size, as far behind it RAIN_FAR - length, brightness,
+// two pixels wide when near)
+const float RAIN_FALLOFF = 12.0;
+const float RAIN_NEAR = 1.6;
+const float RAIN_FAR = 0.45;
 
 vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 	if (rain.x <= 0.01 || rain_px.y <= 0.0) {
@@ -239,14 +245,16 @@ vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 			continue;
 		}
 		float cu = floor((lane + 0.2 + 0.6 * shaft_hash(vec2(lane, float(i) + 0.37))) * RAIN_LANE / pw);
-		if (ux != cu) {
+		float near_ = clamp((rain_px.y - z) / RAIN_FALLOFF, -1.0, 1.0);
+		float sz = near_ >= 0.0 ? mix(1.0, RAIN_NEAR, near_) : mix(1.0, RAIN_FAR, -near_);
+		if (ux != cu && !(sz > 1.3 && ux == cu + 1.0)) {
 			continue;
 		}
 		float head = floor((RAIN_TOP - mod(t * RAIN_SPEED + h * RAIN_SPAN * 5.0, RAIN_SPAN)) / pw);
-		float len = max(floor((0.3 + 0.25 * h) / pw), 2.0);
+		float len = max(floor((0.3 + 0.25 * h) * sz / pw), 2.0);
 		float dy = sy - head;
 		if (dy >= 0.0 && dy < len) {
-			return mix(c, vec3(0.86, 0.92, 1.0), 0.5 * (1.0 - dy / len) + 0.2);
+			return mix(c, vec3(0.86, 0.92, 1.0), (0.5 * (1.0 - dy / len) + 0.2) * clamp(sz, 0.55, 1.2));
 		}
 	}
 	return c;
