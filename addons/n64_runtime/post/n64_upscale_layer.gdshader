@@ -204,10 +204,10 @@ const float RAIN_TOP = 11.0;
 const float RAIN_DEPTH = 14.0;  // (metres in front of the surface a window pixel shows)
 // (depth cue, stronger than the narrow lens gives: a drop RAIN_FALLOFF metres nearer than the
 // focal depth is RAIN_NEAR times its size, as far behind it RAIN_FAR - length, brightness,
-// two pixels wide when near)
-const float RAIN_FALLOFF = 12.0;
-const float RAIN_NEAR = 1.6;
-const float RAIN_FAR = 0.45;
+// two pixels wide when near - and each drop 0.7 - 1.2x its own)
+const float RAIN_FALLOFF = 9.0;
+const float RAIN_NEAR = 1.25;
+const float RAIN_FAR = 0.4;
 
 vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 	if (rain.x <= 0.01 || rain_px.y <= 0.0) {
@@ -247,7 +247,9 @@ vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 		float cu = floor((lane + 0.2 + 0.6 * shaft_hash(vec2(lane, float(i) + 0.37))) * RAIN_LANE / pw);
 		float near_ = clamp((rain_px.y - z) / RAIN_FALLOFF, -1.0, 1.0);
 		float sz = near_ >= 0.0 ? mix(1.0, RAIN_NEAR, near_) : mix(1.0, RAIN_FAR, -near_);
-		if (ux != cu && !(sz > 1.3 && ux == cu + 1.0)) {
+		// (and each drop its own: some lighter, some heavier - the sheets' even spacing hidden)
+		sz *= mix(0.7, 1.2, shaft_hash(vec2(lane + 0.5, float(i) * 0.613)));
+		if (ux != cu && !(sz > 1.35 && ux == cu + 1.0)) {
 			continue;
 		}
 		float head = floor((RAIN_TOP - mod(t * RAIN_SPEED + h * RAIN_SPAN * 5.0, RAIN_SPAN)) / pw);
