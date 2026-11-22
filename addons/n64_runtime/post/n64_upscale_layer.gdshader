@@ -189,6 +189,69 @@ vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
 	return c;
 }
 
+// World rain (perspective pixel camera, the layer's world lookup set - osrc_cam, main_pz):
+// drops in vertical sheets across the view, RAIN_SHEET metres apart along it and fixed in the
+// world, so they move with parallax, hide behind what stands in front of them and end at the
+// ground. Each sheet: lanes RAIN_LANE apart, some carrying a drop (more as it rains harder)
+// that falls at RAIN_SPEED, slanted by the wind, one art pixel wide at its own depth
+// (rain_px: a pixel's metres at the focal depth, the focal depth), in 24 fps steps.
+uniform vec2 rain_px = vec2(0.0);
+const float RAIN_SHEET = 1.5;
+const float RAIN_LANE = 0.4;
+const float RAIN_SPEED = 7.5;
+const float RAIN_SPAN = 14.0;  // (metres a drop's cycle covers: from RAIN_TOP down)
+const float RAIN_TOP = 11.0;
+const float RAIN_DEPTH = 14.0;  // (metres in front of the surface a window pixel shows)
+
+vec3 world_rain(vec3 c, vec2 rpos, float raw) {
+	if (rain.x <= 0.01 || rain_px.y <= 0.0) {
+		return c;
+	}
+	float zs = raw > 0.0 ? main_pz.y / (raw + main_pz.x) : rain_px.y + 30.0;
+	vec2 ndc = rpos / src_size * 2.0 - 1.0;
+	vec3 o = osrc_cam[3].xyz;
+	vec3 d = mat3(osrc_cam) * vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0);  // (per metre of view depth)
+	vec3 fwd = -osrc_cam[2].xyz;
+	vec3 fh = normalize(vec3(fwd.x, 0.0, fwd.z));
+	vec3 rh = vec3(-fh.z, 0.0, fh.x);
+	float a = dot(o, fh);
+	float k = dot(d, fh);
+	if (k <= 1e-3) {
+		return c;
+	}
+	float t = floor(rain.z * 24.0) / 24.0;
+	// sheets from the nearest in range back to the surface (the first drop met is drawn)
+	float z0 = max(zs - RAIN_DEPTH, 0.5);
+	int i0 = int(ceil((a + z0 * k) / RAIN_SHEET));
+	int i1 = int(floor((a + zs * k) / RAIN_SHEET - 1e-3));
+	for (int i = i0; i <= i1 && i < i0 + 32; i++) {
+		float z = (float(i) * RAIN_SHEET - a) / k;
+		vec3 p = o + d * z;
+		float pw = rain_px.x * z / rain_px.y;  // (an art pixel here, metres)
+		// (on the sheet's art-pixel grid at this depth - across, up - so a drop is a one-pixel
+		// staircase like the rest of the art; slanted by the wind a whole pixel at a time)
+		float sx = floor(dot(p, rh) / pw);
+		float sy = floor(p.y / pw);
+		float ux = sx + floor(rain.y * sy);  // (pixels: the drop's column, slant undone)
+		float lane = floor(ux * pw / RAIN_LANE);
+		float h = shaft_hash(vec2(lane, float(i) * 1.731));
+		if (h > min(rain.x * 1.6, 0.95)) {
+			continue;
+		}
+		float cu = floor((lane + 0.2 + 0.6 * shaft_hash(vec2(lane, float(i) + 0.37))) * RAIN_LANE / pw);
+		if (ux != cu) {
+			continue;
+		}
+		float head = floor((RAIN_TOP - mod(t * RAIN_SPEED + h * RAIN_SPAN * 5.0, RAIN_SPAN)) / pw);
+		float len = max(floor((0.3 + 0.25 * h) / pw), 2.0);
+		float dy = sy - head;
+		if (dy >= 0.0 && dy < len) {
+			return mix(c, vec3(0.86, 0.92, 1.0), 0.5 * (1.0 - dy / len) + 0.2);
+		}
+	}
+	return c;
+}
+
 vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	if (shafts.x <= 0.0) {
 		return c;
@@ -748,7 +811,9 @@ void fragment() {
 			}
 		}
 		vec2 qf = vec2(q);
-		COLOR = vec4(add_rain(add_shafts(col, qf, bsz), qf, bsz), 1.0);
+		vec3 cs = add_shafts(col, qf, bsz);
+		bool rain_world = osrc_on && osrc_persp && main_pz.y != 0.0 && rain_px.y > 0.0;
+		COLOR = vec4(rain_world ? world_rain(cs, pos, here.z) : add_rain(cs, qf, bsz), 1.0);
 	} else if (mode < 0) {
 		COLOR = vec4(texelFetch(TEXTURE, ivec2(FRAGCOORD.xy), 0).rgb, 1.0);
 	} else if (mode == 3) {

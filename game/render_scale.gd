@@ -68,6 +68,9 @@ static var caster_away := Vector2.ZERO
 ## Rain splashes drawn by the screen layer (snapshot probes; PixelRoomView): whether, and the
 ## drop's colour (linear).
 static var splash_on := false
+## The pixel camera's art pixel at its focal depth (m) and that depth (CameraDirector): world
+## rain's drops one art pixel wide at their own depth.
+static var px_focal := Vector2.ZERO
 static var splash_col := Vector3(0.8, 0.8, 0.8)
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
@@ -592,6 +595,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"osrc_on", os_on)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)
+		_up_mat.set_shader_parameter(&"rain_px", px_focal)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

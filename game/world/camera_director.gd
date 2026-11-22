@@ -658,6 +658,7 @@ func _pixel_camera(delta: float) -> void:
 	if fov > 0.0:
 		focal = height * 0.5 / tan(deg_to_rad(fov) * 0.5)
 		_px_focal = focal
+		RenderScale.px_focal = Vector2(px, focal)
 		view.projection = Camera3D.PROJECTION_PERSPECTIVE
 		view.fov = fov
 		view.near = maxf(focal - back, 0.5)
