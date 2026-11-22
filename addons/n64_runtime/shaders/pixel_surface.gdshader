@@ -87,8 +87,8 @@ uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
 // An underground surface (PixelRoom: brushes tagged "under"): never dissolved with the room over
-// the cut; lit by the lamps (xyz, w radius; colour rgb, a strength - LevelData.pixel_lamps), in
-// a few dithered bands as they fall off.
+// the cut; lit by the lamps (xyz, w radius; colour rgb, a strength - LevelData.pixel_lamps),
+// falling off smoothly (the pixel stage's tone steps band it).
 uniform bool under_layer = false;
 // Thin parts drawn with no outline of their own, nor one against them (a ladder's rails and
 // rungs: 2 - 3 pixels thick, their outlines jumped a pixel between snapshots - the shimmer):
@@ -914,7 +914,7 @@ void fragment() {
 				continue;
 			}
 			float fall = 1.0 - dist / lamps[i].w;
-			fall = floor(fall * fall * 4.0 + 0.5 + (bayer(tx) - 0.5) * 0.5) / 4.0;  // (solid bands, a narrow dither at their edges)
+			fall = fall * fall;  // (smooth: the pixel stage bands it with the rest - banded and dithered here too, the two steppings broke the light into patches)
 			float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
 			direct += lamp_cols[i].rgb * lamp_cols[i].a * fall * facing;
 		}

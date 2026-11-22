@@ -310,9 +310,8 @@ func _undercroft() -> void:
 		place(BrushShapes.Shape.CYLINDER, Vector3(0.5, 0.7, 0.5), Vector3(bz[0], fy, bz[1]), cap, 0.0, 8, "under_brazier")
 		place(BrushShapes.Shape.CYLINDER, Vector3(0.8, 0.25, 0.8), Vector3(bz[0], fy + 0.7, bz[1]), iron, 0.0, 8, "under_brazier")
 		place(BrushShapes.Shape.PYRAMID, Vector3(0.45, 0.6, 0.45), Vector3(bz[0], fy + 0.95, bz[1]), flame, 0.4, 6, "under_brazier")
-	# daylight falling down the shaft
-	prop(PropSpec.Kind.LIGHT_SHAFT, Vector3((hole[0] + hole[2]) * 0.5, deck, (hole[1] + hole[3]) * 0.5),
-		{length = deck - fy, radius_top = 0.6, radius_bottom = 1.1, tilt = 0.0, shimmer = 0.0, intensity = 0.16})
+	# (daylight down the shaft: lamps - one up the chimney on the ladder and its walls, one pooled
+	# under it - no beam prop: drawn in front of the ladder it hid it, its edge lines showing)
 	var rock := look("rock/granite_3", 0.4, 0.1, 0.05)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
