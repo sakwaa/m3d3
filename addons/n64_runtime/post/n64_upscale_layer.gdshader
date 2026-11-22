@@ -196,12 +196,16 @@ vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
 // that falls at RAIN_SPEED, slanted by the wind, one art pixel wide at its own depth
 // (rain_px: a pixel's metres at the focal depth, the focal depth), in 24 fps steps.
 uniform vec2 rain_px = vec2(0.0);
-const float RAIN_SHEET = 1.5;
-const float RAIN_LANE = 0.4;
+const float RAIN_SHEET = 2.0;
+const float RAIN_LANE = 0.3;
 const float RAIN_SPEED = 7.5;
 const float RAIN_SPAN = 14.0;  // (metres a drop's cycle covers: from RAIN_TOP down)
 const float RAIN_TOP = 11.0;
-const float RAIN_DEPTH = 14.0;  // (metres in front of the surface a window pixel shows)
+// (the rain's depth: from RAIN_FRONT metres nearer than the focal depth to RAIN_BACK behind it -
+// fixed in the view, not in front of each surface: over the void too, the front rain the
+// same as over the level; a surface nearer ends it)
+const float RAIN_FRONT = 10.0;
+const float RAIN_BACK = 8.0;
 // (depth cue, stronger than the narrow lens gives: a drop RAIN_FALLOFF metres nearer than the
 // focal depth is RAIN_NEAR times its size, as far behind it RAIN_FAR - length, brightness -
 // and each drop 0.7 - 1.2x its own)
@@ -213,7 +217,7 @@ vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 	if (rain.x <= 0.01 || rain_px.y <= 0.0) {
 		return c;
 	}
-	float zs = raw > 0.0 ? main_pz.y / (raw + main_pz.x) : rain_px.y + 30.0;
+	float zs = min(raw > 0.0 ? main_pz.y / (raw + main_pz.x) : 1e6, rain_px.y + RAIN_BACK);
 	vec2 ndc = rpos / src_size * 2.0 - 1.0;
 	vec3 o = osrc_cam[3].xyz;
 	vec3 d = mat3(osrc_cam) * vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0);  // (per metre of view depth)
@@ -227,10 +231,10 @@ vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 	}
 	float t = floor(rain.z * 24.0) / 24.0;
 	// sheets from the nearest in range back to the surface (the first drop met is drawn)
-	float z0 = max(zs - RAIN_DEPTH, 0.5);
+	float z0 = max(rain_px.y - RAIN_FRONT, 0.5);
 	int i0 = int(ceil((a + z0 * k) / RAIN_SHEET));
 	int i1 = int(floor((a + zs * k) / RAIN_SHEET - 1e-3));
-	for (int i = i0; i <= i1 && i < i0 + 32; i++) {
+	for (int i = i0; i <= i1 && i < i0 + 24; i++) {
 		float z = (float(i) * RAIN_SHEET - a) / k;
 		vec3 p = o + d * z;
 		float pw = rain_px.x * z / rain_px.y;  // (an art pixel here, metres)
