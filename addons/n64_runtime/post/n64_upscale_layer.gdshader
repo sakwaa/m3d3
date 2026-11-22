@@ -114,6 +114,9 @@ uniform float block = 1.0;
 // polygons' own edges (from the render-size coverage), one art pixel wide - straight lines
 // at window resolution instead of pixel-art steps.
 uniform bool screen_lines = false;
+// (probe mode, n64/pixel_art/probe_lines: the probes draw the lines into their own picture -
+// world-fixed like its surfaces; here only where no probe gave the pixel)
+uniform bool probe_lines = false;
 // (the outlines decided here, from the coverage and depth: unbroken, at least an art pixel wide -
 // the stage's per-block marks broke into dots on thin parts. Strengths: PixelArt.outline, and
 // object_outline for objects - actors, props)
@@ -364,14 +367,17 @@ void fragment() {
 		float code = here.y;
 		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
 		bool probed = osrc_on && osrc_persp && here.z > 0.0 && main_pz.y != 0.0;
+		bool probe_hit = false;
 		if (probed) {
 			// (probe mode here too: this window pixel's surface point - its render pixel's depth -
 			// looked up in the probe; the coverage edges and screen lines go on over it)
 			vec4 pc = probe_surface(pos, sp, code);
 			if (pc.w > 0.5) {
 				col = pc.rgb;
+				probe_hit = true;
 			}
 		}
+		bool own_lines = screen_lines && !(probe_lines && probe_hit);
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
 			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
@@ -417,7 +423,7 @@ void fragment() {
 			}
 		}
 		bool outlined = false;
-		if (screen_lines && here.y >= 0.0 && here.y != 56.0 && here.y != 58.0 && here.y != 57.0) {
+		if (own_lines && here.y >= 0.0 && here.y != 56.0 && here.y != 58.0 && here.y != 57.0) {
 			// Outline: something well behind this surface (another surface farther away, the sky)
 			// - or, for an object, any other surface not in front of it - within an art pixel of
 			// this window pixel; the edge placed by coverage, as for the other lines. (Not grass
@@ -478,7 +484,7 @@ void fragment() {
 			}
 			outlined = true;  // (the foam is the water's line)
 		}
-		if (screen_lines && here.y >= 0.0 && !outlined) {
+		if (own_lines && here.y >= 0.0 && !outlined) {
 			// (the line this surface's blocks round here carry: lit / dark corner, foam - the
 			// outline is drawn above)
 			float lc = 0.0;

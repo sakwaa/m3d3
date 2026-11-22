@@ -305,9 +305,21 @@ var keep_final := false
 var source_only := false
 
 
-## A source pass under screen lines: the stage marks no edges (its lines would be dropped).
+## A source pass under screen lines: the stage marks no edges (its lines would be dropped) -
+## unless the probes draw the lines themselves (_px_bake_lines).
 func _px_no_edges() -> bool:
-	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false))
+	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) \
+		and not _px_bake_lines()
+
+
+## A source pass under screen lines with n64/pixel_art/probe_lines (on): the stage's line codes
+## (outline, lit / dark corner) applied to its finished colour as the screen layer draws them -
+## the screen layer's, from the live render, stepped a render pixel against the probes'
+## world-fixed picture at every depth but the player's: lines shimmered a pixel against their
+## surfaces. Baked in, they're world-fixed with them.
+func _px_bake_lines() -> bool:
+	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) \
+		and bool(ProjectSettings.get_setting("n64/pixel_art/probe_lines", true))
 
 
 ## Forget the pixel stage's history (a probe moved: its last place's picture mustn't be
@@ -775,7 +787,8 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0,
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0,
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 1.0 if _px_no_edges() else 0.0, 0.0]))  # (v[45]: baked edges, screen lines, no edges)
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 1.0 if _px_no_edges() else 0.0,
+		pixel_art.outline if _px_bake_lines() else 0.0]))  # (w: lines baked in - the room's outline strength)  # (v[45]: baked edges, screen lines, no edges)
 	# The orthographic source (perspective only): its finished blocks, where its camera was.
 	var src := ortho_source
 	# (a perspective probe - RenderScale.osrc_persp - is looked up by the screen layer only: the

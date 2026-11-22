@@ -757,6 +757,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		_pb_vp.msaa_3d = get_viewport().msaa_3d
 		_pb_vp.positional_shadow_atlas_size = 0
 		_pb_cam = Camera3D.new()
+		_pb_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (placed every frame; interpolated, a moved probe rendered from between its old and new place)
 		_pb_cam.cull_mask = PROBE_MASK
 		_pb_vp.add_child(_pb_cam)
 		_pb_fx = vo.duplicate() as N64VideoOut
@@ -935,6 +936,7 @@ func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: floa
 		_os_vp.msaa_3d = get_viewport().msaa_3d
 		_os_vp.positional_shadow_atlas_size = 0
 		_os_cam = Camera3D.new()
+		_os_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (placed every frame; interpolated, a moved probe rendered from between its old and new place)
 		_os_cam.projection = Camera3D.PROJECTION_PERSPECTIVE if probe else Camera3D.PROJECTION_ORTHOGONAL
 		_os_cam.cull_mask = view.cull_mask
 		_os_vp.add_child(_os_cam)

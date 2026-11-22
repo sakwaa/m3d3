@@ -1149,6 +1149,32 @@ vec3 ortho_colour(ivec2 b, vec3 c) {
 	return c;
 }
 
+vec3 px_enc(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+vec3 px_dec(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+// A source pass baking its lines (Px v[45].w = the outline strength): a block's line code
+// (type + strength) drawn as the screen layer (n64_upscale_layer mode 4) draws it - outline:
+// darker by the outline (x 0.85, cubed); lit corner: + strength x 0.9 in display values; dark
+// corner: x (1 - strength) cubed. (Foam is the water's: not in a probe.)
+vec3 bake_line(vec3 c, float lc) {
+	float t = floor(lc);
+	float k = fract(lc);
+	if (t == 1.0) {
+		return c * pow(1.0 - min(px.v[45].w * 0.85, 0.95), 3.0);
+	} else if (t == 2.0) {
+		return px_dec(min(px_enc(c) + vec3(k * 0.9), vec3(1.0)));
+	} else if (t == 3.0) {
+		return c * pow(1.0 - k, 3.0);
+	}
+	return c;
+}
+
 void main() {
 	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
 	if (p.stage < 0.5) {
@@ -1186,6 +1212,9 @@ void main() {
 			ad = raw <= 0.0 ? 0.0 : min(dist(raw), 1000.0);
 		}
 		vec3 fc = finish_block(wb);
+		if (px.v[45].w > 0.0) {
+			fc = bake_line(fc, imageLoad(bout, wb).a);
+		}
 		if (all(equal(xy % int(FACTOR), ivec2(0)))) {
 			float raw0 = binfo_at(b).z;
 			// (a = distance - negative in front of an orthographic camera at the player; the
