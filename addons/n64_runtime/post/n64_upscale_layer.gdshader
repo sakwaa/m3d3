@@ -122,6 +122,13 @@ uniform bool probe_tufts = false;
 // (the probes are snapshots of the live picture - n64/pixel_art/probe_self: actors and props
 // are in them too, and only the room - codes under 64 - is looked up)
 uniform bool probe_room_only = false;
+// Actors' blob shadows (PixelRoomView casters: x y z, w radius; 0 none) now, and as each probe
+// picture was taken; caster_away the blob's push along the sun. The ground under a blob, now
+// or then, is taken from this frame's picture - in a probe, the blob stood where the actor was.
+uniform vec4 casters_now[4];
+uniform vec4 casters_a[4];
+uniform vec4 casters_b[4];
+uniform vec2 caster_away = vec2(0.0);
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
 // texel at window pixels: each window pixel takes a render pixel of the water texel its own
 // point lies in. Its texel size, metres)
@@ -426,6 +433,29 @@ vec3 world_at(vec2 rpos, float raw) {
 	return (osrc_cam * vec4(vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z, 1.0)).xyz;
 }
 
+bool blob_in(vec4 c, vec3 wp) {
+	if (c.w <= 0.0 || abs(wp.y - c.y) > 0.6) {
+		return false;
+	}
+	vec2 o = wp.xz - (c.xz + caster_away * c.w * 0.35);
+	return length(o / vec2(c.w * 1.15, c.w)) < 1.0;  // (the blob reaches 0.95: a little more)
+}
+
+// Whether the surface at render point `rpos` (raw depth) lies under an actor's blob now or in
+// either probe picture.
+bool under_blob(vec2 rpos, float raw) {
+	if (raw <= 0.0) {
+		return false;
+	}
+	vec3 wp = world_at(rpos, raw);
+	for (int i = 0; i < 4; i++) {
+		if (blob_in(casters_now[i], wp) || blob_in(casters_a[i], wp) || blob_in(casters_b[i], wp)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The water texel under window point `pos` (render px; its render pixel sp is water): the
 // window ray met with the water's plane (its render pixel's height), and of the blocks round
 // it the one whose centre lies in that texel - its colour (w 1 found).
@@ -489,7 +519,7 @@ void fragment() {
 			// over it)
 			float pcode = code;
 			float praw = here.z;
-			vec4 pc = probe_pick(pos, sp, pcode, praw);
+			vec4 pc = under_blob(pos, here.z) ? vec4(0.0) : probe_pick(pos, sp, pcode, praw);
 			if (pc.w > 0.5) {
 				col = pc.rgb;
 				probe_hit = true;
@@ -694,7 +724,7 @@ void fragment() {
 			ivec2 spr = clampi(ivec2(floor(posr)));
 			float pcode = 0.0;
 			float praw = 0.0;
-			vec4 pc = probe_pick(posr, spr, pcode, praw);
+			vec4 pc = under_blob(posr, texelFetch(info_tex, spr, 0).z) ? vec4(0.0) : probe_pick(posr, spr, pcode, praw);
 			if (pc.w > 0.5) {
 				col = pc.rgb;
 			}

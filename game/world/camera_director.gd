@@ -914,6 +914,7 @@ var _sn_count_at := 0
 var _sn_fade := -1.0
 var _sn_live := 1.0
 var _sn_refresh := 0.0
+var _sn_casters: Array = [RenderScale.casters.duplicate(), RenderScale.casters.duplicate()]  # (the blobs as each was taken)
 
 
 func _snapshots(on: bool, b: Basis) -> void:
@@ -924,6 +925,8 @@ func _snapshots(on: bool, b: Basis) -> void:
 	if vo:
 		vo.bake_final_lines = on
 	if not on or vo == null:
+		RenderScale.casters_a.fill(Vector4.ZERO)
+		RenderScale.casters_b.fill(Vector4.ZERO)
 		_sn_have = [false, false]
 		_sn_wait = -1
 		_sn_fade = -1.0
@@ -972,6 +975,7 @@ func _snapshots(on: bool, b: Basis) -> void:
 		if not facing or far_ or _sn_refresh >= PROBE_REFRESH:
 			var slot := other if facing else _sn_cur
 			vo.snapshot_slot = slot
+			_sn_casters[slot] = RenderScale.casters.duplicate()
 			_sn_wait = slot
 			_sn_count_at = vo.snap_count
 			_sn_refresh = 0.0
@@ -993,6 +997,8 @@ func _snapshots(on: bool, b: Basis) -> void:
 	RenderScale.osrc_probe_tan = vo.snap_tan[_sn_cur]
 	RenderScale.osrc_fade = maxf(_sn_fade, 0.0) if _sn_have[other] else 0.0
 	RenderScale.osrc_live = _sn_live if _sn_have[_sn_cur] else 1.0
+	RenderScale.casters_a.assign(_sn_casters[_sn_cur])
+	RenderScale.casters_b.assign(_sn_casters[other])
 
 
 ## Turns the pixel-art camera a snap step (+1 clockwise seen from above).

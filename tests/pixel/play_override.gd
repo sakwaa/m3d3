@@ -65,4 +65,7 @@ func _ready() -> void:
 			var d := CombatDummy.new()
 			zone.add_child(d)
 			d.global_position = hit.position if not hit.is_empty() else Vector3(at.x, 0.0, at.z)
+	# INJECT=path.gd: a script added to the tree this run (a scripted walk, a probe)
+	if OS.get_environment("INJECT") != "":
+		get_tree().root.add_child((load(OS.get_environment("INJECT")) as GDScript).new())
 	queue_free()

@@ -348,6 +348,10 @@ func _update_casters() -> void:
 			var p: Vector3 = (list[i] as Node3D).global_position
 			v = Vector4(p.x, p.y, p.z, 0.35)
 		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
+		RenderScale.casters[i] = v
+	# (the blobs' push along the sun, as pixel_surface: for the screen layer)
+	var sd := (_sun if _sun != Vector3.ZERO else (cfg.get("sun", Vector3(-0.5, 0.95, 0.42)) as Vector3)).normalized()
+	RenderScale.caster_away = -Vector2(sd.x, sd.z) / maxf(sd.y, 0.3)
 
 
 ## The sun to bake for. Following the time of day: LevelData.pixel_sun's direction swung

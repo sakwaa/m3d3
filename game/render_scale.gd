@@ -58,6 +58,13 @@ static var osrc_live := 0.0
 static var osrc_rid := RID()
 static var osrc_b_rid := RID()
 static var osrc_room_only := false
+## Actors' blob shadows (PixelRoomView: x y z, w radius) now and as the probe pictures (shown,
+## other) were taken, and the blobs' push along the sun - the screen layer keeps the probes off
+## the ground under them.
+static var casters: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+static var casters_a: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+static var casters_b: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+static var caster_away := Vector2.ZERO
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
 static var osrc_b_xf := Transform3D()
@@ -545,6 +552,10 @@ func _show_upscale() -> void:
 		var a_rid := osrc_rid if osrc_rid.is_valid() else (osrc.final_rid if osrc != null else RID())
 		var os_on := osrc != null and a_rid.is_valid() and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_screen", true))
 		_up_mat.set_shader_parameter(&"probe_room_only", osrc_room_only)
+		_up_mat.set_shader_parameter(&"casters_now", casters)
+		_up_mat.set_shader_parameter(&"casters_a", casters_a)
+		_up_mat.set_shader_parameter(&"casters_b", casters_b)
+		_up_mat.set_shader_parameter(&"caster_away", caster_away)
 		if os_on:
 			if _osrc_tex == null:
 				_osrc_tex = Texture2DRD.new()
