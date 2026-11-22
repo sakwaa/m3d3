@@ -1001,6 +1001,12 @@ func _snapshots(on: bool, b: Basis) -> void:
 	other = 1 - _sn_cur
 	# (a pitch easing - into or out of targeting - is a turn too)
 	var turning := absf(angle_difference(_px_yaw, _px_want_yaw)) > 0.0005 or _px_pitch != _px_pitch_want
+	if RenderScale.layer_changing:
+		# (the room dissolving over the underground's cut: every snapshot of it goes stale - the
+		# live picture until it settles, then new ones)
+		turning = true
+		_sn_have = [false, false]
+		_sn_wait = -1
 	var facing := _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
 	_sn_refresh += dt
 	if turning:

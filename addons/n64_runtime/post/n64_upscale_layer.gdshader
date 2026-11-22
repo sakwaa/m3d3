@@ -133,6 +133,8 @@ uniform vec2 caster_away = vec2(0.0);
 // snapshot, stood still): pixel_surface's, at the world texel under each window pixel -
 // splash_col the drop's colour (linear), splash_on whether.
 uniform bool splash_on = false;
+// (underground: how far the room over the cut has dissolved - the backdrop goes dark with it)
+uniform float under_amount = 0.0;
 uniform vec3 splash_col = vec3(0.8);
 global uniform float n64_time;
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
@@ -827,6 +829,9 @@ void fragment() {
 			}
 		}
 		vec2 qf = vec2(q);
+		if (under_amount > 0.0 && here.z <= 0.0) {
+			col = mix(col, vec3(0.012, 0.011, 0.014), under_amount);  // (underground: no sky)
+		}
 		vec3 cs = add_shafts(col, qf, bsz);
 		bool rain_world = osrc_on && osrc_persp && main_pz.y != 0.0 && rain_px.y > 0.0;
 		COLOR = vec4(rain_world ? world_rain(cs, pos, here.z) : add_rain(cs, qf, bsz), 1.0);

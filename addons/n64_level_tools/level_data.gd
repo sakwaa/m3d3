@@ -265,6 +265,11 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export_range(0.2, 1.0, 0.05) var pixel_wall_shade := 1.0
 ## The room's base fading into darkness over this many metres above its lowest point (0 off).
 @export_range(0.0, 10.0, 0.1, "suffix:m") var pixel_base_fade := 0.0
+## Underground (an area under the room - brushes tagged "under..." - reached down a shaft):
+## x the cut height (level y) - while the player is below y, everything above x dissolves
+## away and the underground shows; climbing back over y it dissolves back. (0, 0): none.
+## Underground brushes take no base fade, and the room's base fade is measured without them.
+@export var pixel_underground := Vector2.ZERO
 ## Worn ground on grass tops (PixelSurface.cap_wear): the image showing through (library id).
 @export var pixel_wear_image := "ground/dirt_ground"
 ## The pixel stage's bevel: a pixel inside each silhouette lit on edges facing the light,

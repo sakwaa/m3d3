@@ -251,6 +251,20 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
+// Underground's dissolve (LevelData.pixel_underground; set by PixelRoomView): x the cut height
+// (level y), y how far gone (0..1) - above the cut a 4 x 4 ordered dither of game pixels drops
+// that share.
+uniform vec2 layer_cut = vec2(0.0);
+
+bool layer_cut_gone(vec3 p, vec2 block) {
+	if (layer_cut.y <= 0.0 || p.y <= layer_cut.x) {
+		return false;
+	}
+	ivec2 q = ivec2(mod(block, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[q.x + q.y * 4]) + 0.5) / 16.0 < layer_cut.y;
+}
+
 // 4 x 4 ordered dither (0..1) at texel `t`.
 float bayer(vec2 t) {
 	ivec2 q = ivec2(mod(t, 4.0));
@@ -458,6 +472,9 @@ void fragment() {
 	vec2 d = (blk + 0.5) * rsv - FRAGCOORD.xy;
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
+	if (layer_cut_gone(wp, blk)) {
+		discard;
+	}
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz);
 #ifdef PX_LEAVES
 	vec3 blob_n = wn;  // (the blob's own facing: where its leafy edge is)

@@ -2,9 +2,11 @@ extends Node
 ## A tiered test island (zones/tiers) from its plan, references/zones/tiers_test.json (plan PNG
 ## beside it, tools/zone_plan/plan_tiers.py): Tunic-like layout on our pixel-art look - shore,
 ## meadow, ruin terrace and lookout two metres apart under sheer cliffs; stairs cut into the
-## meadow's cliff, a sunken ramp channel up to the terrace, a walled courtyard with a ladder
-## shaft down to a cellar whose tunnel comes out in the west cliff behind a push block, a ladder
-## up to the lookout and a drop off its back, a hidden ledge behind spires.
+## meadow's cliff, a sunken ramp channel up to the terrace, a walled courtyard with a shaft
+## (hole tiles) and a 14 m ladder down through the island to the undercroft under it (brushes
+## tagged "under": the island dissolves away over it as the player climbs down -
+## LevelData.pixel_underground), a ladder up to the lookout and a drop off its back, a hidden
+## ledge behind spires.
 ##   godot --headless --path . tests/pixel/setup_tiers.tscn   (LEVEL_OUT=/abs/copy.res: only
 ##   the level, saved there)
 ## Built in the plan's coordinates (x east, z south, y the plan's heights) on 1 m tiles, 0.5 m
@@ -39,7 +41,7 @@ func _ready() -> void:
 	plan = JSON.parse_string(FileAccess.get_file_as_string(PLAN))
 	data = LevelData.new()
 	_terrain()
-	_cuts()
+	_undercroft()
 	_walls()
 	_connectors()
 	_props()
@@ -63,6 +65,8 @@ func _ready() -> void:
 	data.pixel_texture_contrast = 0.75
 	data.pixel_wear_image = "ground/brown_earth_2"
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
+	var ug: Dictionary = plan["underground"]
+	data.pixel_underground = Vector2(float(ug["cut_y"]) + Y0, float(ug["switch_y"]) + Y0)
 	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(PALETTE)
 	var out := OS.get_environment("LEVEL_OUT")
@@ -168,7 +172,7 @@ func prop(kind: PropSpec.Kind, p: Vector3, settings: Dictionary, yaw := 0.0) -> 
 # --- The ground ------------------------------------------------------------------------------
 
 ## The tiles: each takes the highest tier whose outline holds its middle; the pond, the hidden
-## ledge, the stairs' notch, the ramp's channel and the cellar's floor cut in after.
+## ledge, the stairs' notch, the ramp's channel and the shaft's hole tiles cut in after.
 func _terrain() -> void:
 	tt = TileTerrain.new()
 	tt.size = Vector2i(W, D)
@@ -205,7 +209,7 @@ func _terrain() -> void:
 	var w1: Dictionary = _thing("water", "W1")
 	var s1: Dictionary = _thing("connectors", "S1")
 	var r1: Dictionary = _thing("connectors", "R1")
-	var cel: Dictionary = plan["cellar"]
+	var hole: Array = _thing("connectors", "L2")["rect"]
 	for j in D:
 		for i in W:
 			var x := X0 + i + 0.5
@@ -230,12 +234,9 @@ func _terrain() -> void:
 			if _in_rect(r1["rect"], x, z):
 				h = _steps(2.0)  # (the channel: the meadow's level, the ramp brush in it)
 				k = G
-			var room: Array = cel["room"]
-			var tun: Array = cel["tunnel"]
-			var tw: float = cel["tunnel_width"] * 0.5
-			if _in_rect(room, x, z) or (x >= tun[1][0] and x <= tun[0][0] and absf(z - tun[0][1]) <= tw):
-				h = _steps(0.0)  # (the cellar and its tunnel: dug down to the shore, roofed below)
-				k = DI
+			if _in_rect(hole, x, z):
+				h = 0
+				k = TileTerrain.HOLE  # (the shaft: no column - straight down to the undercroft)
 			tt.set_tile(Vector2i(i, j), h, k)
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"
@@ -247,28 +248,50 @@ func _terrain() -> void:
 	data.brushes.append(b)
 
 
-## The roofs over the dug-out cellar and tunnel: slabs at the terrace's and the meadow's level,
-## the ladder shaft's square left open.
-func _cuts() -> void:
-	var flag := look("rock/cobblestone_square", 0.25)
-	var turf := look("rock/stone_blocks_granite", 0.35, 0.0, 0.0, Color(0.94, 0.94, 0.96))
-	turf.cap = true
-	turf.cap_depth = 0.4
-	var room: Array = plan["cellar"]["room"]
-	var hole: Array = _thing("connectors", "L2")["rect"]
-	var y := 4.0
-	var th := 0.4
-	# (the room's roof round the shaft: four slabs)
-	box("cellar_roof", Vector3(room[0], y - th, room[1]), Vector3(room[2], y, hole[1]), flag)
-	box("cellar_roof", Vector3(room[0], y - th, hole[3]), Vector3(room[2], y, room[3]), flag)
-	box("cellar_roof", Vector3(room[0], y - th, hole[1]), Vector3(hole[0], y, hole[3]), flag)
-	box("cellar_roof", Vector3(hole[2], y - th, hole[1]), Vector3(room[2], y, hole[3]), flag)
-	# the tunnel: under the terrace to its west edge, then under the meadow's strip to the cliff
-	var tun: Array = plan["cellar"]["tunnel"]
-	var tw: float = plan["cellar"]["tunnel_width"] * 0.5
-	var zc: float = tun[0][1]
-	box("tunnel_roof", Vector3(-12.0, y - th, zc - tw), Vector3(tun[0][0], y, zc + tw), flag)
-	box("tunnel_roof", Vector3(tun[1][0], 2.0 - 0.25, zc - tw), Vector3(-12.0, 2.0, zc + tw), turf)  # (thin: 1.75 m headroom)
+## The undercroft under the island (all its brushes tagged "under": no base fade, kept apart):
+## a stone floor, full walls on the far (north, west) sides and low lips on the camera's -
+## looked into from above like a cut-away room - pillars, a dais with a chest, rubble, a puddle.
+func _undercroft() -> void:
+	var ug: Dictionary = plan["underground"]
+	var r: Array = ug["rect"]
+	var fy: float = ug["floor_y"]
+	var top: float = ug["wall_top"]
+	var floor_l := look("rock/cobblestone_square", 0.35, 0.0, 0.0, Color(0.82, 0.84, 0.9))
+	floor_l.grime = 0.8
+	var wall := look("rock/stone_blocks_granite", 0.45, 0.2, 0.015, Color(0.86, 0.88, 0.94))
+	wall.grime = 0.9
+	var cap := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.1, 1.08, 1.04))
+	var t := 0.6
+	box("under_floor", Vector3(r[0] - t, fy - 0.6, r[1] - t), Vector3(r[2] + t, fy, r[3] + t), floor_l)
+	# (the plan's north and west: the far sides from the default camera - full height)
+	box("under_wall", Vector3(r[0] - t, fy, r[1] - t), Vector3(r[2] + t, top, r[1]), wall)
+	box("under_wall", Vector3(r[0] - t, fy, r[1]), Vector3(r[0], top, r[3] + t), wall)
+	# (south and east: low lips)
+	box("under_wall", Vector3(r[0], fy, r[3]), Vector3(r[2] + t, fy + 0.6, r[3] + t), wall)
+	box("under_wall", Vector3(r[2], fy, r[1]), Vector3(r[2] + t, fy + 0.6, r[3]), wall)
+	for e in [[Vector3(r[0], fy + 0.6, r[3]), Vector3(r[2] + t, fy + 0.72, r[3] + t)], [Vector3(r[2], fy + 0.6, r[1]), Vector3(r[2] + t, fy + 0.72, r[3])]]:
+		box("under_wall", e[0] - Vector3(0.05, 0, 0.05), e[1] + Vector3(0.05, 0, 0.05), cap)
+	for pc in ug["pillars"]:
+		box("under_pillar", Vector3(pc[0] - 0.5, fy, pc[1] - 0.5), Vector3(pc[0] + 0.5, top - 0.5, pc[1] + 0.5), wall)
+		box("under_pillar", Vector3(pc[0] - 0.65, fy, pc[1] - 0.65), Vector3(pc[0] + 0.65, fy + 0.4, pc[1] + 0.65), cap)
+	var dr: Array = ug["dais"]
+	box("under_dais", Vector3(dr[0], fy, dr[1]), Vector3(dr[2], fy + 0.5, dr[3]), cap)
+	var ch: Array = ug["chest"]
+	var gold := look("", 0.0, 0.0, 0.0, Color(0.86, 0.66, 0.24))
+	var lid := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.7, 0.5, 0.34))
+	box("under_chest", Vector3(ch[0] - 0.4, fy + 0.5, ch[1] - 0.28), Vector3(ch[0] + 0.4, fy + 0.92, ch[1] + 0.28), lid)
+	box("under_chest", Vector3(ch[0] - 0.42, fy + 0.92, ch[1] - 0.3), Vector3(ch[0] + 0.42, fy + 1.08, ch[1] + 0.3), gold)
+	var pd: Array = ug["puddle"]
+	var water := PixelSurface.new()
+	water.water = true
+	water.color = Color(0.16, 0.28, 0.5)
+	box("under_puddle", Vector3(pd[0], fy - 0.3, pd[1]), Vector3(pd[2], fy - 0.05, pd[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
+	var rock := look("rock/granite_3", 0.4, 0.1, 0.05)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for rb in ug["rubble"]:
+		var sz := rng.randf_range(0.6, 1.0)
+		place(BrushShapes.Shape.PYRAMID, Vector3(sz, sz * 0.7, sz), Vector3(rb[0], fy - 0.05, rb[1]), rock, rng.randf_range(0, TAU), 6, "under_rock")
 
 
 ## The courtyard's walls: masonry three metres up off the terrace, coping on top; the east
@@ -313,9 +336,9 @@ func _connectors() -> void:
 				var at: Array = c["at"]
 				prop(PropSpec.Kind.LADDER, Vector3(at[0], float(c["y0"]), at[1] + 0.06), {height = float(c["y1"]) - float(c["y0"])})
 			"ladder_shaft":
-				# (on the shaft's north wall, from the cellar's floor up to the courtyard's)
+				# (on the shaft's north wall, from the undercroft's floor up to the courtyard's)
 				var r: Array = c["rect"]
-				prop(PropSpec.Kind.LADDER, Vector3((r[0] + r[2]) * 0.5, 0.0, r[1] + 0.06), {height = float(c["y0"]) - float(c["y1"])})
+				prop(PropSpec.Kind.LADDER, Vector3((r[0] + r[2]) * 0.5, float(c["y1"]), r[1] + 0.06), {height = float(c["y0"]) - float(c["y1"])})
 			"step":
 				# (the shore up onto the hidden ledge: rising east, +X)
 				var r: Array = c["rect"]

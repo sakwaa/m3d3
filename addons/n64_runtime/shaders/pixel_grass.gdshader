@@ -112,8 +112,25 @@ void vertex() {
 	}
 }
 
+// Underground's dissolve (LevelData.pixel_underground; set by PixelRoomView): x the cut height
+// (level y), y how far gone (0..1) - above the cut a 4 x 4 ordered dither of game pixels drops
+// that share.
+uniform vec2 layer_cut = vec2(0.0);
+
+bool layer_cut_gone(vec3 p, vec2 block) {
+	if (layer_cut.y <= 0.0 || p.y <= layer_cut.x) {
+		return false;
+	}
+	ivec2 q = ivec2(mod(block, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[q.x + q.y * 4]) + 0.5) / 16.0 < layer_cut.y;
+}
+
 void fragment() {
 	if (INV_VIEW_MATRIX[1].y < 0.0 && root.y < n64_water_clip) {
+		discard;
+	}
+	if (layer_cut_gone(root, floor(FRAGCOORD.xy / 2.0))) {
 		discard;
 	}
 	ivec2 sz = textureSize(tuft_sheet, 0);

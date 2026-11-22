@@ -14,6 +14,9 @@ enum Kind { GRASS, PATH, DIRT, SAND, STONE, WATER }
 const KIND_NAMES := ["Grass", "Path", "Dirt", "Sand", "Stone", "Water"]
 ## Flooded tiles' look (a river bed), whatever their kind.
 const BED := 99
+## A hole: no column at all - a shaft down through the terrain (its neighbours' sides run down
+## to the base, the underside left open there). set_tile(c, 0, HOLE).
+const HOLE := 98
 
 @export var size := Vector2i(16, 16):
 	set(v):
@@ -110,6 +113,8 @@ func tile_at(p: Vector3) -> Vector2i:
 
 
 func top_y(c: Vector2i) -> float:
+	if is_hole(c):
+		return base
 	return height_at(c) * step
 
 
@@ -126,7 +131,13 @@ func water_y_at(c: Vector2i) -> float:
 
 
 func flooded(c: Vector2i) -> bool:
+	if is_hole(c):
+		return false
 	return height_at(c) < water_level or kind_at(c) == Kind.WATER
+
+
+func is_hole(c: Vector2i) -> bool:
+	return inside(c) and kinds[index(c)] == HOLE
 
 
 ## The look of a kind: the terrain's own, else the default.
@@ -174,6 +185,8 @@ func quads() -> Dictionary:
 	for z in size.y:
 		for x in size.x:
 			var c := Vector2i(x, z)
+			if is_hole(c):
+				continue
 			var k := BED if flooded(c) else kind_at(c)
 			var y := top_y(c)
 			# (a fall's side is notched: the tile's top and face set back by fall_inset there)
@@ -192,7 +205,8 @@ func quads() -> Dictionary:
 			for nb in [[Vector2i(1, 0), Vector3(x1, 0, z0), Vector3(x1, 0, z1)], [Vector2i(-1, 0), Vector3(x0, 0, z1), Vector3(x0, 0, z0)],
 					[Vector2i(0, 1), Vector3(x1, 0, z1), Vector3(x0, 0, z1)], [Vector2i(0, -1), Vector3(x0, 0, z0), Vector3(x1, 0, z0)]]:
 				var n: Vector2i = c + nb[0]
-				var lo := base if not inside(n) else top_y(n)
+				var open := not inside(n) or is_hole(n)  # (the room's edge, or a hole: down to the base)
+				var lo := base if open else top_y(n)
 				if lo >= y - 0.001:
 					continue
 				var a: Vector3 = nb[1]
@@ -204,7 +218,7 @@ func quads() -> Dictionary:
 				while s > lo + 0.001:
 					ys.append(s)
 					s -= step
-				if not inside(n):
+				if open:
 					ys.append(base)
 				else:
 					ys.append(lo)
@@ -309,7 +323,20 @@ func build_into(b: LevelBrush) -> void:
 			bl.face(q, _outward(q))
 	var w := size.x * tile
 	var d := size.y * tile
-	bl.face([Vector3(0, base, 0), Vector3(w, base, 0), Vector3(w, base, d), Vector3(0, base, d)], Vector3.DOWN)
+	if not kinds.has(HOLE):
+		bl.face([Vector3(0, base, 0), Vector3(w, base, 0), Vector3(w, base, d), Vector3(0, base, d)], Vector3.DOWN)
+	else:
+		# (the underside in runs along each row, open under the holes)
+		for z in size.y:
+			var x := 0
+			while x < size.x:
+				if is_hole(Vector2i(x, z)):
+					x += 1
+					continue
+				var x0 := x
+				while x < size.x and not is_hole(Vector2i(x, z)):
+					x += 1
+				bl.face([Vector3(x0 * tile, base, z * tile), Vector3(x * tile, base, z * tile), Vector3(x * tile, base, z * tile + tile), Vector3(x0 * tile, base, z * tile + tile)], Vector3.DOWN)
 	b.vertices = bl.verts
 	b.face_indices = bl.indices
 	b.face_counts = bl.counts

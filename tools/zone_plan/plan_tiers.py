@@ -55,22 +55,23 @@ for h in L.get("hidden", []):
             d.line([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n), (a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n)], fill=(200, 40, 40), width=3)
 for w in L.get("water", []):
     rect(w["rect"], fill=(92, 140, 196), outline=(50, 90, 150), width=2)
-# cellar + tunnel (under the terrace: dashed)
-c = L["cellar"]
-r = c["room"]
-for (a, b) in [((r[0], r[1]), (r[2], r[1])), ((r[2], r[1]), (r[2], r[3])), ((r[2], r[3]), (r[0], r[3])), ((r[0], r[3]), (r[0], r[1]))]:
-    pa, pb = P(*a), P(*b)
-    n = int(math.dist(pa, pb) / 8)
+# underground (under the island: dashed)
+def dashed(pa, pb, col, w=3, step=8):
+    n = max(int(math.dist(pa, pb) / step), 1)
     for k in range(0, n, 2):
-        d.line([(pa[0] + (pb[0] - pa[0]) * k / n, pa[1] + (pb[1] - pa[1]) * k / n), (pa[0] + (pb[0] - pa[0]) * (k + 1) / n, pa[1] + (pb[1] - pa[1]) * (k + 1) / n)], fill=(80, 60, 120), width=3)
-t0, t1 = c["tunnel"]
-tw = c["tunnel_width"] / 2
-pa, pb = P(t0[0], t0[1] - tw), P(t1[0], t1[1] - tw)
-pc, pd = P(t0[0], t0[1] + tw), P(t1[0], t1[1] + tw)
-for (u, v) in [(pa, pb), (pc, pd)]:
-    n = int(math.dist(u, v) / 8)
-    for k in range(0, n, 2):
-        d.line([(u[0] + (v[0] - u[0]) * k / n, u[1] + (v[1] - u[1]) * k / n), (u[0] + (v[0] - u[0]) * (k + 1) / n, u[1] + (v[1] - u[1]) * (k + 1) / n)], fill=(80, 60, 120), width=3)
+        d.line([(pa[0] + (pb[0] - pa[0]) * k / n, pa[1] + (pb[1] - pa[1]) * k / n), (pa[0] + (pb[0] - pa[0]) * (k + 1) / n, pa[1] + (pb[1] - pa[1]) * (k + 1) / n)], fill=col, width=w)
+ug = L.get("underground")
+if ug:
+    r = ug["rect"]
+    for (a, b) in [((r[0], r[1]), (r[2], r[1])), ((r[2], r[1]), (r[2], r[3])), ((r[2], r[3]), (r[0], r[3])), ((r[0], r[3]), (r[0], r[1]))]:
+        dashed(P(*a), P(*b), (80, 60, 120))
+    for pc in ug.get("pillars", []):
+        cx, cy = P(*pc)
+        d.rectangle([cx - 8, cy - 8, cx + 8, cy + 8], outline=(80, 60, 120), width=2)
+    dr = ug.get("dais")
+    if dr:
+        rr = [P(dr[0], dr[1]), P(dr[2], dr[3])]
+        d.rectangle(rr, outline=(80, 60, 120), width=2)
 # walls
 for k, v in L["walls"].items():
     if isinstance(v, list):
@@ -159,8 +160,8 @@ for t in L["tiers"]:
     zs = [p[1] for p in t["poly"]]
     tx = {"T0": (-3, 15), "T1": (-6, 7.5), "T2": (6, -11), "T3": (-11.5, -11.5)}.get(t["id"], (sum(xs) / len(xs), sum(zs) / len(zs)))
     d.text(P(*tx), "%s %s  y=%g" % (t["id"], t["name"], t["y"]), fill=(20, 20, 20), font=FB)
-d.text(P(-5.5, -7.8), "C1 cellar y=0 (below)", fill=(80, 60, 120), font=F)
-d.text(P(-12.8, -4.9), "tunnel", fill=(80, 60, 120), font=FS)
+if ug:
+    d.text(P(ug["rect"][0] + 0.3, ug["rect"][3] - 1.2), "%s %s y=%g (below)" % (ug["id"], ug["name"], ug["floor_y"]), fill=(80, 60, 120), font=F)
 d.text(P(-17.6, 1.5), "H1 hidden\nledge y=1", fill=(200, 40, 40), font=F)
 d.text(P(5.2, -0.8), "W1 pond", fill=(255, 255, 255), font=F)
 d.text(P(-10, -2.9), "courtyard (walled N + W)", fill=(40, 40, 40), font=F)
@@ -193,15 +194,15 @@ for yv, nm in [(0, "T0 shore y 0"), (2, "T1 meadow y 2"), (4, "T2 ruin terrace y
     y += 26
 y += 8
 items = [("S1", "stairs cut into the cliff (arrow = up)"), ("R1", "sunken ramp channel (arrow = up)"), ("L1", "ladder up the lookout face"),
-         ("L2", "ladder shaft: hole in the floor,\n      4 m down to the cellar"), ("D1", "one-way drop home (red)"),
-         ("S2", "1 m step onto the hidden ledge"), ("P", "push block: shuts the cellar tunnel;\n      pushed out from inside = shortcut"),
-         ("- -", "red dashes: hidden ledge + alcove"), ("- -", "purple dashes: cellar + tunnel under\n      the terrace"),
+         ("L2", "ladder shaft: hole down through\n      the island, 14 m to the undercroft"), ("D1", "one-way drop home (red)"),
+         ("S2", "1 m step onto the hidden ledge"), 
+         ("- -", "red dashes: hidden ledge + alcove"), ("- -", "purple dashes: the undercroft under\n      the island (pillars, dais)"),
          ("...", "white dots: main route")]
 for a, b in items:
     d.text((lx, y), a, fill=(0, 0, 0), font=FB)
     d.text((lx + 40, y), b, fill=(0, 0, 0), font=F)
     y += 22 + 18 * b.count("\n")
 y += 10
-d.text((lx, y), "Loop: start -> S1 -> meadow -> R1 ->\nterrace -> L2 shaft or L1 lookout ->\nD1 drop / cellar push block -> west\nshore -> S2 -> hidden ledge.", fill=(40, 40, 40), font=F)
+d.text((lx, y), "Loop: start -> S1 -> meadow -> R1 ->\nterrace -> L1 lookout -> D1 drop ->\nwest shore -> S2 -> hidden ledge.\nDown: terrace -> L2 shaft -> undercroft.", fill=(40, 40, 40), font=F)
 img.save(sys.argv[2])
 print(img.size)

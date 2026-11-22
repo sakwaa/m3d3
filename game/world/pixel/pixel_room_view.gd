@@ -257,10 +257,59 @@ func _process(delta: float) -> void:
 	if not Engine.is_editor_hint():
 		_advance_animations(delta)
 		_update_casters()
+		_update_cut(delta)
 		_update_shafts()
 		_update_reflection()
 	if cfg.get("follows", false) and not _all.is_empty():
 		_follow_sun()
+
+
+## Underground (LevelData.pixel_underground: cut height, switch height): the player below the
+## switch height - down a shaft's ladder - and everything over the cut dissolves away
+## (layer_cut on the room's materials, UNDER_FADE seconds), the underground under it showing;
+## back over it, it dissolves back. A little either side of the switch height before it turns
+## (no flicker on the rung there). Other actors over the cut hide at the halfway point; the
+## rain fades with it; the snapshots show the live picture while it changes (RenderScale).
+const UNDER_FADE := 0.5
+const UNDER_HYSTERESIS := 0.3
+var _cut := 0.0
+var _cut_want := 0.0
+var _cut_hidden: Array[Node3D] = []
+
+
+func _update_cut(delta: float) -> void:
+	var ug: Vector2 = cfg.get("underground", Vector2.ZERO)
+	RenderScale.layer_changing = false
+	if ug == Vector2.ZERO:
+		return
+	var oy := global_position.y
+	var p := get_tree().root.get_node_or_null(^"ZoneManager")
+	var player = p.get(&"player") if p else null
+	if player is Node3D:
+		var py: float = (player as Node3D).global_position.y - oy
+		if py < ug.y - UNDER_HYSTERESIS:
+			_cut_want = 1.0
+		elif py > ug.y + UNDER_HYSTERESIS:
+			_cut_want = 0.0
+	var before := _cut
+	_cut = move_toward(_cut, _cut_want, delta / UNDER_FADE)
+	RenderScale.layer_changing = _cut != before or (_cut > 0.0 and _cut < 1.0)
+	var lc := Vector2(ug.x + oy, _cut)
+	for m in _materials:
+		m.set_shader_parameter(&"layer_cut", lc)
+	RenderScale.under_amount = _cut
+	# (other actors over the cut: hidden from halfway)
+	var hide := _cut >= 0.5
+	for n in _cut_hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	_cut_hidden.clear()
+	if hide:
+		for a in get_tree().get_nodes_in_group(&"actors"):
+			var n := a as Node3D
+			if n and n != player and n.visible and n.global_position.y > lc.x:
+				n.visible = false
+				_cut_hidden.append(n)
 
 
 ## Characters' animations stepped at the project's n64/pixel_art/anim_fps (24) - hand-drawn
@@ -325,8 +374,8 @@ func _update_shafts() -> void:
 		rain = float(w.get("rain", 0.0))
 		wind = float(w.get("wind", 0.0))
 	# (no sun shafts through rain cloud)
-	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * (1.0 - clampf(rain * 1.5, 0.0, 1.0)), ang, t, 1.0))
-	rs.set(&"screen_rain", Vector4(rain, -0.18 - wind * 0.2, t, 0.0))
+	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * (1.0 - clampf(rain * 1.5, 0.0, 1.0)) * (1.0 - _cut), ang, t, 1.0))  # (no sun shafts underground)
+	rs.set(&"screen_rain", Vector4(rain * (1.0 - _cut), -0.18 - wind * 0.2, t, 0.0))  # (none underground)
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
 		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)

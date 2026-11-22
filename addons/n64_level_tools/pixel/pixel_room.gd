@@ -60,7 +60,8 @@ func build() -> void:
 	_texel = PixelArt.pixel_size(null, _zone())
 	cfg = {fx = Vector2(data.pixel_bloom, data.pixel_soften), bevel = data.pixel_bevel, backdrop = data.pixel_backdrop, grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
-		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao}
+		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao,
+		underground = data.pixel_underground}
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
 	_build_face_atlas()
@@ -160,8 +161,16 @@ func build() -> void:
 	var box := AABB(_all[0], Vector3.ZERO)
 	for v in _all:
 		box = box.expand(v)
-	# (the base fading into darkness: from its lowest point up pixel_base_fade metres)
-	_fade = Vector2(box.position.y, box.position.y + data.pixel_base_fade) if data.pixel_base_fade > 0.0 else Vector2.ZERO
+	# (the base fading into darkness: from its lowest point up pixel_base_fade metres - the
+	# room's own, not an underground's under it)
+	var low := INF
+	for sh in shapes:
+		if not _under(sh[1]):
+			for v in (sh[0] as PackedVector3Array):
+				low = minf(low, v.y)
+	if low == INF:
+		low = box.position.y
+	_fade = Vector2(low, low + data.pixel_base_fade) if data.pixel_base_fade > 0.0 else Vector2.ZERO
 	box = box.grow(2.0)
 	rect = Vector4(box.position.x, box.position.z, box.size.x, box.size.z)
 	_sun = _sun_now()
@@ -248,9 +257,11 @@ func build() -> void:
 		var yaw := _yaw_of(b)
 		if not (spec and spec.tree) and not is_nan(yaw):
 			# merged: every part drawn alike in one mesh, its frame and height range per vertex
-			var gk := [look_key, spec.moss if spec else 0.0, feats, fp.set if fp != null else -1]
+			var gk := [look_key, spec.moss if spec else 0.0, feats, fp.set if fp != null else -1, _under(b)]
 			if not merged.has(gk):
 				var gm := _material(spec, lo, hi, cap_img, moss_img)
+				if _under(b):
+					gm.set_shader_parameter(&"fade", Vector2.ZERO)  # (underground: no base fade)
 				gm.set_shader_parameter(&"brush_id", code)
 				gm.set_shader_parameter(&"vertex_frame", true)
 				gm.shader = shader_variant(feats)
@@ -630,6 +641,8 @@ func _add_skirt(ground_area: Dictionary, cap_img: Texture2D, moss_img: Texture2D
 func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface, index: int, lo: float, hi: float, code: float,
 		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D, uv2 := PackedVector2Array(), edges := []) -> MeshInstance3D:
 	var mat := _material(spec, lo, hi, cap_img, moss_img)
+	if _under(b):
+		mat.set_shader_parameter(&"fade", Vector2.ZERO)
 	if spec and spec.tree:
 		# (leaves: no wall soft factors; their own light steps in the shader)
 		mat.set_shader_parameter(&"soft", 0.0)
@@ -650,6 +663,11 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 
 ## The brush's turn about the vertical (radians) when that's all its rotation; NAN when it's
 ## tilted (it keeps a material of its own).
+## An underground brush (tag "under..."): kept apart, no base fade (LevelData.pixel_underground).
+static func _under(b: LevelBrush) -> bool:
+	return String(b.tag).begins_with("under")
+
+
 static func _yaw_of(b: LevelBrush) -> float:
 	var basis := b.transform.basis.orthonormalized()
 	var yaw := atan2(basis.x.z * -1.0, basis.x.x)

@@ -68,6 +68,10 @@ static var caster_away := Vector2.ZERO
 ## Rain splashes drawn by the screen layer (snapshot probes; PixelRoomView): whether, and the
 ## drop's colour (linear).
 static var splash_on := false
+## Underground (PixelRoomView._update_cut): how far the room over the cut has dissolved (0..1),
+## and whether it's changing this frame (the snapshots show the live picture then).
+static var under_amount := 0.0
+static var layer_changing := false
 ## The pixel camera's art pixel at its focal depth (m) and that depth (CameraDirector): world
 ## rain's drops one art pixel wide at their own depth.
 static var px_focal := Vector2.ZERO
@@ -564,6 +568,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"casters_b", casters_b)
 		_up_mat.set_shader_parameter(&"caster_away", caster_away)
 		_up_mat.set_shader_parameter(&"splash_on", splash_on)
+		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"splash_col", splash_col)
 		if os_on:
 			if _osrc_tex == null:

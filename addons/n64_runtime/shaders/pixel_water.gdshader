@@ -57,12 +57,29 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Underground's dissolve (LevelData.pixel_underground; set by PixelRoomView): x the cut height
+// (level y), y how far gone (0..1) - above the cut a 4 x 4 ordered dither of game pixels drops
+// that share.
+uniform vec2 layer_cut = vec2(0.0);
+
+bool layer_cut_gone(vec3 p, vec2 block) {
+	if (layer_cut.y <= 0.0 || p.y <= layer_cut.x) {
+		return false;
+	}
+	ivec2 q = ivec2(mod(block, 4.0));
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[q.x + q.y * 4]) + 0.5) / 16.0 < layer_cut.y;
+}
+
 void fragment() {
 	// this game pixel's centre on the water plane
 	vec2 blk = floor(FRAGCOORD.xy / resolve);
 	vec2 d = (blk + 0.5) * resolve - FRAGCOORD.xy;
 	vec3 vc = VERTEX + dFdx(VERTEX) * d.x + dFdy(VERTEX) * d.y;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz;
+	if (layer_cut_gone(wp, blk)) {
+		discard;
+	}
 	vec2 tx = floor(wp.xz / texel + 0.013);
 	if (texel_pick) {
 		vec3 wf = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
