@@ -941,6 +941,12 @@ var _sn_count_at := 0
 var _sn_fade := -1.0
 var _sn_live := 1.0
 var _sn_refresh := 0.0
+## (a new scene: its first pictures can come before its room is ready - flat, unlit - so the
+## snapshots go, and for SNAP_YOUNG seconds they're retaken every SNAP_YOUNG_REFRESH)
+var _sn_scene: Node
+var _sn_age := 0.0
+const SNAP_YOUNG := 3.0
+const SNAP_YOUNG_REFRESH := 0.25
 var _sn_casters: Array = [RenderScale.casters.duplicate(), RenderScale.casters.duplicate()]  # (the blobs as each was taken)
 
 
@@ -971,6 +977,15 @@ func _snapshots(on: bool, b: Basis) -> void:
 	var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
 	if bool(ProjectSettings.get_setting("n64/pixel_art/probe_adaptive", true)):
 		cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
+	if get_tree().current_scene != _sn_scene:
+		_sn_scene = get_tree().current_scene
+		_sn_age = 0.0
+		_sn_have = [false, false]
+		_sn_wait = -1
+		_sn_fade = -1.0
+		_sn_live = 1.0
+	_sn_age += dt
+	var refresh := SNAP_YOUNG_REFRESH if _sn_age < SNAP_YOUNG else PROBE_REFRESH
 	var other := 1 - _sn_cur
 	# a requested copy landed
 	if _sn_wait >= 0 and vo.snap_count != _sn_count_at:
@@ -1000,7 +1015,7 @@ func _snapshots(on: bool, b: Basis) -> void:
 	elif _sn_wait < 0:
 		var d := eye - _sn_pose[_sn_cur].origin
 		var far_ := absf(d.dot(b.x)) > cell * 0.5 or absf(d.dot(b.y)) > cell * 0.5 or absf(d.dot(b.z)) > cell * PROBE_DEPTH_CELLS * 0.5
-		if not facing or far_ or _sn_refresh >= PROBE_REFRESH:
+		if not facing or far_ or _sn_refresh >= refresh:
 			var slot := other if facing else _sn_cur
 			vo.snapshot_slot = slot
 			_sn_casters[slot] = RenderScale.casters.duplicate()

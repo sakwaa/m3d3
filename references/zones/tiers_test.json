@@ -2,52 +2,520 @@
  "name": "tiers_test",
  "source": "designed (layout principles from user's Tunic refs 2026-11-22: tiered plateaus, sheer cliffs, stairs cut into a cliff, a sunken ramp channel, ladder shaft in a walled room, shore all round) - no layout copied",
  "snap": 0.25,
- "notes": "x east, z south (towards the default camera). Heights are top-surface y in metres; sea at -0.5. Polygons are drawn in order, later on top. Camera: 4 yaw steps on the diagonals (45 / 135 / 225 / 315), default looking north-west from the south-east.",
+ "notes": "x east, z south (towards the default camera). Heights are top-surface y in metres; sea at -0.5. Polygons are drawn in order, later on top. Camera: 4 yaw steps on the diagonals (45 / 135 / 225 / 315), default looking north-west from the south-east. Built on 1 m tiles (TileTerrain, 0.5 m steps); the built level is turned 180 degrees so this plan's south faces the default camera (start_yaw 225).",
  "sea": -0.5,
- "camera": {"yaws": [45, 135, 225, 315], "default": 135},
+ "camera": {
+  "yaws": [
+   45,
+   135,
+   225,
+   315
+  ],
+  "default": 135
+ },
  "tiers": [
-  {"id": "T0", "name": "shore", "y": 0, "look": "sand", "poly": [[-18, -14], [16, -14], [18, -6], [18, 12], [12, 16], [-14, 16], [-18, 10]]},
-  {"id": "T1", "name": "meadow", "y": 2, "look": "grass", "poly": [[-14, -12], [14, -12], [14, 6], [2, 6], [2, 10], [-14, 10]]},
-  {"id": "T2", "name": "ruin terrace", "y": 4, "look": "flagstone", "poly": [[-12, -12], [12, -12], [12, -4], [4, -4], [4, -2], [-12, -2]]},
-  {"id": "T3", "name": "lookout", "y": 6, "look": "stone", "poly": [[-12, -12], [-4, -12], [-4, -8.5], [-12, -8.5]]}
+  {
+   "id": "T0",
+   "name": "shore",
+   "y": 0,
+   "look": "sand",
+   "poly": [
+    [
+     -18,
+     -14
+    ],
+    [
+     16,
+     -14
+    ],
+    [
+     18,
+     -6
+    ],
+    [
+     18,
+     12
+    ],
+    [
+     12,
+     16
+    ],
+    [
+     -14,
+     16
+    ],
+    [
+     -18,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "T1",
+   "name": "meadow",
+   "y": 2,
+   "look": "grass",
+   "poly": [
+    [
+     -14,
+     -12
+    ],
+    [
+     14,
+     -12
+    ],
+    [
+     14,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     -14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "T2",
+   "name": "ruin terrace",
+   "y": 4,
+   "look": "flagstone",
+   "poly": [
+    [
+     -12,
+     -12
+    ],
+    [
+     12,
+     -12
+    ],
+    [
+     12,
+     -4
+    ],
+    [
+     4,
+     -4
+    ],
+    [
+     4,
+     -2
+    ],
+    [
+     -12,
+     -2
+    ]
+   ]
+  },
+  {
+   "id": "T3",
+   "name": "lookout",
+   "y": 6,
+   "look": "stone",
+   "poly": [
+    [
+     -12,
+     -12
+    ],
+    [
+     -4,
+     -12
+    ],
+    [
+     -4,
+     -9
+    ],
+    [
+     -12,
+     -9
+    ]
+   ]
+  }
  ],
  "connectors": [
-  {"id": "S1", "kind": "stairs", "from": "T0", "to": "T1", "note": "cut into the meadow's south cliff, walls both sides", "rect": [8, 6, 9.5, 9.5], "rise_dir": [0, -1], "y0": 0, "y1": 2},
-  {"id": "R1", "kind": "ramp_channel", "from": "T1", "to": "T2", "note": "sunken ramp between the terrace's cliffs, entered from the meadow's east end", "rect": [4, -9, 12, -7], "rise_dir": [-1, 0], "y0": 2, "y1": 4},
-  {"id": "L1", "kind": "ladder", "from": "T2", "to": "T3", "note": "up the lookout's south face", "at": [-6, -8.5], "face": [0, 1], "y0": 4, "y1": 6},
-  {"id": "L2", "kind": "ladder_shaft", "from": "T2", "to": "C1", "note": "square hole in the courtyard floor, ladder down 4 m into the cellar", "rect": [-4.5, -6.5, -2.5, -4.5], "y0": 4, "y1": 0},
-  {"id": "D1", "kind": "drop", "from": "T3", "to": "T0", "note": "one-way drop off the lookout's back onto the north shore - the fast way home", "at": [-8, -12.5]},
-  {"id": "S2", "kind": "step", "from": "T0", "to": "H1", "note": "a 1 m step up from the west shore onto the hidden ledge", "rect": [-16, 8, -15, 9]}
+  {
+   "id": "S1",
+   "kind": "stairs",
+   "from": "T0",
+   "to": "T1",
+   "note": "cut into the meadow's south cliff (a 2 m wide notch, 4 m deep), walls both sides",
+   "rect": [
+    8,
+    2,
+    10,
+    6
+   ],
+   "rise_dir": [
+    0,
+    -1
+   ],
+   "y0": 0,
+   "y1": 2
+  },
+  {
+   "id": "R1",
+   "kind": "ramp_channel",
+   "from": "T1",
+   "to": "T2",
+   "note": "sunken ramp between the terrace's cliffs, entered from the meadow's east end",
+   "rect": [
+    4,
+    -9,
+    12,
+    -7
+   ],
+   "rise_dir": [
+    -1,
+    0
+   ],
+   "y0": 2,
+   "y1": 4
+  },
+  {
+   "id": "L1",
+   "kind": "ladder",
+   "from": "T2",
+   "to": "T3",
+   "note": "up the lookout's south face",
+   "at": [
+    -6,
+    -9
+   ],
+   "face": [
+    0,
+    1
+   ],
+   "y0": 4,
+   "y1": 6
+  },
+  {
+   "id": "L2",
+   "kind": "ladder_shaft",
+   "from": "T2",
+   "to": "C1",
+   "note": "square hole in the courtyard floor, ladder down 4 m into the cellar",
+   "rect": [
+    -5,
+    -7,
+    -3,
+    -5
+   ],
+   "y0": 4,
+   "y1": 0
+  },
+  {
+   "id": "D1",
+   "kind": "drop",
+   "from": "T3",
+   "to": "T0",
+   "note": "one-way drop off the lookout's back onto the north shore - the fast way home",
+   "at": [
+    -8,
+    -12.5
+   ]
+  },
+  {
+   "id": "S2",
+   "kind": "step",
+   "from": "T0",
+   "to": "H1",
+   "note": "a 1 m step up from the west shore onto the hidden ledge",
+   "rect": [
+    -16.5,
+    8,
+    -15,
+    9
+   ]
+  }
  ],
- "cellar": {"id": "C1", "y": 0, "height": 3.5, "room": [-6.5, -8.5, -0.5, -3], "tunnel": [[-6.5, -5.5], [-14, -5.5]], "tunnel_width": 1.5,
-  "exit": {"at": [-14, -5.5], "note": "opens in the west cliff onto the shore; a push block seals it from outside (pushed out from the cellar: the shortcut loop)"}},
- "walls": {"height": 3, "thickness": 0.5,
-  "courtyard_north": [[-12, -12], [4, -12]],
-  "courtyard_west": [[-12, -12], [-12, -2]],
-  "courtyard_east_half": [[4, -12], [4, -9.5]],
-  "arch_east": {"at": [4, -8], "width": 2, "note": "where the ramp channel arrives"}},
+ "cellar": {
+  "id": "C1",
+  "y": 0,
+  "height": 4,
+  "room": [
+   -7,
+   -9,
+   -1,
+   -3
+  ],
+  "tunnel": [
+   [
+    -7,
+    -6
+   ],
+   [
+    -14,
+    -6
+   ]
+  ],
+  "tunnel_width": 2,
+  "exit": {
+   "at": [
+    -14,
+    -6
+   ],
+   "note": "opens in the west cliff onto the shore; a push block seals it from outside (pushed out from the cellar: the shortcut loop)"
+  }
+ },
+ "walls": {
+  "height": 3,
+  "thickness": 0.5,
+  "courtyard_north": [
+   [
+    -4,
+    -12
+   ],
+   [
+    4,
+    -12
+   ]
+  ],
+  "courtyard_west": [
+   [
+    -12,
+    -9
+   ],
+   [
+    -12,
+    -2
+   ]
+  ],
+  "courtyard_east_n": [
+   [
+    4,
+    -12
+   ],
+   [
+    4,
+    -9
+   ]
+  ],
+  "courtyard_east_s": [
+   [
+    4,
+    -7
+   ],
+   [
+    4,
+    -4
+   ]
+  ],
+  "arch_east": {
+   "at": [
+    4,
+    -8
+   ],
+   "width": 2,
+   "note": "where the ramp channel arrives"
+  }
+ },
  "hidden": [
-  {"id": "H1", "kind": "ledge", "y": 1, "poly": [[-15.25, -3], [-14, -3], [-14, 9], [-15.25, 9]], "note": "a 1.25 m shelf along the meadow's west cliff, behind the spires - seen from the 225 / 315 views only"},
-  {"id": "H2", "kind": "alcove", "y": 1, "rect": [-16, -5, -14, -3], "note": "end of the ledge: chest, right beside the cellar's exit (the two secrets meet)"}
+  {
+   "id": "H1",
+   "kind": "ledge",
+   "y": 1,
+   "poly": [
+    [
+     -15,
+     -3
+    ],
+    [
+     -14,
+     -3
+    ],
+    [
+     -14,
+     9
+    ],
+    [
+     -15,
+     9
+    ]
+   ],
+   "note": "a 1.25 m shelf along the meadow's west cliff, behind the spires - seen from the 225 / 315 views only"
+  },
+  {
+   "id": "H2",
+   "kind": "alcove",
+   "y": 1,
+   "rect": [
+    -16,
+    -5,
+    -14,
+    -3
+   ],
+   "note": "end of the ledge: chest, right beside the cellar's exit (the two secrets meet)"
+  }
  ],
  "water": [
-  {"id": "W1", "kind": "pond", "y": 1.6, "rect": [5, -1, 11, 3.5], "note": "sunk into the meadow, three stepping blocks across"}
+  {
+   "id": "W1",
+   "kind": "pond",
+   "y": 1.6,
+   "rect": [
+    5,
+    -3,
+    11,
+    1
+   ],
+   "note": "sunk into the meadow, three stepping blocks across"
+  }
  ],
  "props": [
-  {"kind": "spawn", "at": [-4, 13]},
-  {"kind": "spires", "at": [-13, 7], "note": "tall cone cluster - hides the ledge from the default view"},
-  {"kind": "spires", "at": [11, 12]},
-  {"kind": "spires", "at": [-8, 4]},
-  {"kind": "boulder", "at": [16, 9]},
-  {"kind": "boulder", "at": [-16.5, -7]},
-  {"kind": "boulder", "at": [0, 14.5]},
-  {"kind": "chest", "at": [-10, -10.5], "note": "lookout"},
-  {"kind": "chest", "at": [-15, -4], "note": "alcove"},
-  {"kind": "push_block", "at": [-15, -5.5]},
-  {"kind": "stepping_block", "at": [6.5, 1]},
-  {"kind": "stepping_block", "at": [8, 2]},
-  {"kind": "stepping_block", "at": [9.5, 1]},
-  {"kind": "barrels", "at": [2.5, -10.5]}
+  {
+   "kind": "spawn",
+   "at": [
+    -4,
+    13
+   ]
+  },
+  {
+   "kind": "spires",
+   "at": [
+    -13,
+    7
+   ],
+   "note": "tall cone cluster - hides the ledge from the default view"
+  },
+  {
+   "kind": "spires",
+   "at": [
+    11,
+    12
+   ]
+  },
+  {
+   "kind": "spires",
+   "at": [
+    -8,
+    4
+   ]
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    16,
+    9
+   ]
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    -16.5,
+    -7
+   ]
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    0,
+    14.5
+   ]
+  },
+  {
+   "kind": "chest",
+   "at": [
+    -10,
+    -10.5
+   ],
+   "note": "lookout"
+  },
+  {
+   "kind": "chest",
+   "at": [
+    -15,
+    -4
+   ],
+   "note": "alcove"
+  },
+  {
+   "kind": "push_block",
+   "at": [
+    -13.25,
+    -6
+   ],
+   "note": "1.5 m block in the tunnel's mouth: pushed out onto the shore from inside"
+  },
+  {
+   "kind": "stepping_block",
+   "at": [
+    6.5,
+    -1
+   ]
+  },
+  {
+   "kind": "stepping_block",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "kind": "stepping_block",
+   "at": [
+    9.5,
+    -1
+   ]
+  },
+  {
+   "kind": "barrels",
+   "at": [
+    2.5,
+    -10.5
+   ]
+  }
  ],
- "route": [[-4, 13], [8.75, 9.5], [8.75, 6], [13, -8], [4, -8], [-3.5, -5.5], [-6, -8.5], [-8, -12.5], [-8, -13.5], [-17, -6], [-15.5, 8.5]]
+ "route": [
+  [
+   -4,
+   13
+  ],
+  [
+   8.75,
+   9.5
+  ],
+  [
+   8.75,
+   6
+  ],
+  [
+   13,
+   -8
+  ],
+  [
+   4,
+   -8
+  ],
+  [
+   -3.5,
+   -5.5
+  ],
+  [
+   -6,
+   -8.5
+  ],
+  [
+   -8,
+   -12.5
+  ],
+  [
+   -8,
+   -13.5
+  ],
+  [
+   -17,
+   -6
+  ],
+  [
+   -15.5,
+   8.5
+  ]
+ ]
 }
