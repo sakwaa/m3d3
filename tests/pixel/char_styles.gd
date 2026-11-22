@@ -15,8 +15,17 @@ static func apply(actor: Node, style: String) -> void:
 	if parts[0] == "paper":
 		_paper(actor)
 		return
+	if parts[0] == "wanderer":
+		# (its own build: the room's default - made for the stock model - deepened the limbs 1.3x
+		# front to back and lengthened the thighs 6%: side-on the shins read chunky and stretched)
+		actor.set_meta(&"pixel_build", WANDERER_BUILD)
 	for sk in actor.find_children("*", "Skeleton3D", true, false):
 		style_skeleton(sk as Skeleton3D, style)
+		if parts[0] == "wanderer":
+			for rv in actor.get_tree().root.find_children("*", "", true, false):
+				if rv.has_method(&"_apply_proportions"):
+					rv.call(&"_apply_proportions", actor, sk)
+					break
 
 
 ## One skeleton's skinned meshes re-made in `style` (the actor editor's preview calls this
@@ -745,6 +754,11 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 # chest / spine / hips (the hem a little to the thighs, so it sways with the stride), the
 # sides to the upper arms - raise the arms (a T-pose) and the sides lift with them. The hood
 # is the same cloth, open at the face. Under it a dark suit: sleeves, gloves... legs, boots.
+
+## The wanderer's build (PixelRoomView._apply_proportions: height, head, limb width, torso
+## width, legs, torso depth, feet, limb depth, posture): the room's default but the limbs no
+## deeper than wide and the legs their modelled length.
+const WANDERER_BUILD := [1.18, 1.0, 0.85, 0.82, 1.0, 1.4, 1.3, 1.0, 0.25]
 
 const WANDERER := {
 	cloak = Color("b33a22"), border = Color("7c2416"), stripe = Color("d8b98c"), lining = Color("4a1a12"),
