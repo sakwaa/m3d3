@@ -560,7 +560,7 @@ func _pixel_camera(delta: float) -> void:
 	var steps := maxi(int(ProjectSettings.get_setting("n64/pixel_art/yaw_steps", 8)), 1)
 	var start := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/start_yaw", 180.0)))
 	var height := PixelArt.view_height(get_tree())
-	var tilt := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0)))
+	var tilt := _px_pitch_now(delta)
 	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
 	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
 	var follow := float(ProjectSettings.get_setting("n64/pixel_art/follow_time", 0.12))
@@ -719,6 +719,32 @@ func _pixel_camera(delta: float) -> void:
 	_mark_patterns()
 
 
+## The pixel camera's pitch: n64/pixel_art/pitch (30: 2:1 ground lines on the diagonals), eased
+## over turn_time to n64/pixel_art/target_pitch while targeting - Z-targeting a target or
+## picking one with an item - to see more of the floor round the player. 41.81 (sin = 2/3):
+## 3:2 ground lines, the next clean pixel-art slope above 2:1.
+var _px_pitch := -1.0
+var _px_pitch_want := 0.0
+
+
+func _px_pitch_now(delta: float) -> float:
+	var base := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0)))
+	var aim := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/target_pitch", 41.81)))
+	var lock: TargetLock = player.lock if "lock" in player else null
+	var it = player.get(&"item_targeting")
+	var targeting := (lock != null and lock.active()) or (it != null and bool(it.get(&"active")))
+	_px_pitch_want = aim if targeting else base
+	if _px_pitch < 0.0:
+		_px_pitch = _px_pitch_want
+	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
+	# (in real time: item targeting slows the game down)
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	_px_pitch = lerpf(_px_pitch, _px_pitch_want, 1.0 - exp(-real * 4.0 / maxf(turn, 0.01)))
+	if absf(_px_pitch - _px_pitch_want) < 0.0005:
+		_px_pitch = _px_pitch_want
+	return _px_pitch
+
+
 ## A probe's place for eye `e` in view basis `b`, snapped in the view's own axes: across and up
 ## it by whole pixels at focal depth (the cell rounded to them: there the two probes' blocks line
 ## up at a crossing), along it PROBE_DEPTH_CELLS cells (a step along the view rescales the whole
@@ -759,7 +785,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
 	# (cells in the basis the view is turning to - the last of a turn's easing, within
 	# TURN_HANDOVER, is seen through the end probe as it stands)
-	var want_b := Basis.from_euler(Vector3(b.get_euler().x, _px_want_yaw, 0.0))
+	var want_b := Basis.from_euler(Vector3(-_px_pitch_want, _px_want_yaw, 0.0))
 	var at := _probe_at(eye, want_b, cell)
 	if _pb_vp == null:
 		_pb_vp = SubViewport.new()
@@ -958,7 +984,8 @@ func _snapshots(on: bool, b: Basis) -> void:
 		else:
 			_sn_fade = 0.0
 	other = 1 - _sn_cur
-	var turning := absf(angle_difference(_px_yaw, _px_want_yaw)) > 0.0005
+	# (a pitch easing - into or out of targeting - is a turn too)
+	var turning := absf(angle_difference(_px_yaw, _px_want_yaw)) > 0.0005 or _px_pitch != _px_pitch_want
 	var facing := _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
 	_sn_refresh += dt
 	if turning:
