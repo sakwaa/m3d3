@@ -15,6 +15,13 @@ const GRASS_SHADER := preload("res://addons/n64_runtime/shaders/pixel_grass.gdsh
 const TUFTS := preload("res://game/pixel/grass/tufts.png")
 ## Rough faces: the longest edge before a triangle is split.
 const ROUGH_EDGE := 0.3
+## A pixel tree's canopy blob: how far in (share of its surface radius that way) a point must be
+## to count as inside it - its faces are flat between vertices (a 12 x 7 sphere's sit up to ~6%
+## in) and the noise differs vertex to vertex.
+const CANOPY_CHORD := 0.85
+## Below this roughness (and chipped: PixelSurface.chip > 0) a look's roughness is its chipped
+## top rim only: _chip_rim, not _roughen's split-everything.
+const ROUGH_REAL := 0.05
 ## The plain look for brushes without a PixelSurface.
 const PLAIN := Color(0.62, 0.6, 0.56)
 var root: LevelRoot
@@ -1174,15 +1181,38 @@ func _tree_parts(b: LevelBrush, index: int) -> Array:
 	var arr := sm.get_mesh_arrays()
 	var sv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var si: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	for bl in blobs:
-		var bc: Vector3 = bl[0]
-		var br: float = bl[1]
+	# (a blob's surface along a direction: radius br, pushed in or out by the noise - the same
+	# displacement its vertices get)
+	var surf := func(bc: Vector3, br: float, u: Vector3) -> float:
+		return br * (1.0 + noise.get_noise_3dv(bc + u * br) * 0.35)
+	for bi in blobs.size():
+		var bc: Vector3 = blobs[bi][0]
+		var br: float = blobs[bi][1]
 		for t in range(0, si.size() - 2, 3):
+			var tri: Array[Vector3] = []
 			for k in [0, 1, 2]:
 				var u: Vector3 = sv[si[t + k]] * 2.0  # (unit sphere: SphereMesh is radius 0.5)
 				var p := bc + u * br
 				p += u * noise.get_noise_3dv(p) * br * 0.35
-				canopy.append(p)
+				tri.append(p)
+			# (buried: all three corners well inside one other blob - its surface that way, less
+			# CANOPY_CHORD for its flat faces between vertices - never seen, dropped)
+			var buried := false
+			for oi in blobs.size():
+				if oi == bi:
+					continue
+				var oc: Vector3 = blobs[oi][0]
+				var orr: float = blobs[oi][1]
+				buried = true
+				for p in tri:
+					var d := p - oc
+					if d.length() >= CANOPY_CHORD * surf.call(oc, orr, d.normalized()):
+						buried = false
+						break
+				if buried:
+					break
+			if not buried:
+				canopy.append_array(tri)
 	var bark := PixelSurface.new()
 	bark.image = "wood/tree_bark"
 	bark.color = b.pixel.bark  # (the bark texture alone is a dark purple-grey: near black in shade)
@@ -1834,6 +1864,8 @@ static func _in_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3, n: Vect
 ## stay: flat tops with ragged edges, nothing pokes through what sits on them). `chip`: the
 ## top's rim (top vertices also on a side face) pushed down by noise - broken edges.
 static func _roughen(tris: PackedVector3Array, amount: float, chip := 0.0) -> PackedVector3Array:
+	if amount < ROUGH_REAL and chip > 0.0:
+		return _chip_rim(tris, chip)
 	var lo := INF
 	var hi := -INF
 	var longest := 0.0
@@ -1885,6 +1917,114 @@ static func _roughen(tris: PackedVector3Array, amount: float, chip := 0.0) -> Pa
 		cur[i] = q
 	return cur
 
+
+
+## A hint of roughness with chips (a plain wall's broken top): the top faces split as _roughen
+## would (up to 3 halvings: the chips dip one step in from the edge, the top stays flat
+## inside), each side face only along its top edge - the same points - and fanned from its
+## lower corner; the rim's points chipped down with _roughen's noise. _roughen split the sides
+## too (64 triangles each) for a wobble under 3 cm. Shared edges split at the same points: no
+## cracks.
+static func _chip_rim(tris: PackedVector3Array, chip: float) -> PackedVector3Array:
+	var hi := -INF
+	var longest := 0.0
+	for t in range(0, tris.size() - 2, 3):
+		longest = maxf(longest, maxf(tris[t].distance_to(tris[t + 1]), maxf(tris[t + 1].distance_to(tris[t + 2]), tris[t + 2].distance_to(tris[t]))))
+	for v in tris:
+		hi = maxf(hi, v.y)
+	var levels := clampi(int(ceil(log(maxf(longest / ROUGH_EDGE, 1.0)) / log(2.0))), 0, 3)
+	var n := 1 << levels
+	# the rim: side faces' edges with both ends on the top (and their ends)
+	var rim := {}
+	var rim_v := {}
+	for t in range(0, tris.size() - 2, 3):
+		var nrm := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).normalized()
+		if absf(nrm.y) >= 0.7:
+			continue
+		for k in 3:
+			var a := tris[t + k]
+			var b := tris[t + (k + 1) % 3]
+			if absf(a.y - hi) < 0.001 and absf(b.y - hi) < 0.001:
+				rim[_edge_id(a, b)] = true
+				rim_v[_vkey(a)] = true
+				rim_v[_vkey(b)] = true
+	var chips := FastNoiseLite.new()
+	chips.frequency = 2.3
+	chips.seed = 7
+	var chipped := func(p: Vector3) -> Vector3:
+		return p - Vector3(0.0, maxf(chips.get_noise_3dv(p) * 1.6 + 0.35, 0.0) * chip, 0.0)
+	var out := PackedVector3Array()
+	var tops := PackedVector3Array()
+	var rim_pts := {}  # (every rim point, chipped: the top faces' split points take them)
+	for t in range(0, tris.size() - 2, 3):
+		var nrm := (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).normalized()
+		if absf(nrm.y) >= 0.7 and absf(tris[t].y - hi) < 0.001 and absf(tris[t + 1].y - hi) < 0.001 and absf(tris[t + 2].y - hi) < 0.001:
+			tops.append_array([tris[t], tris[t + 1], tris[t + 2]])
+			continue
+		# the face's outline, its rim edges' points in between (from the lower key's end: the
+		# same points from both faces sharing the edge)
+		var loop: Array[Vector3] = []
+		var at := [0, 0, 0]  # (each corner's place in the loop)
+		var split := 0
+		var apex := 0
+		for k in 3:
+			var a := tris[t + k]
+			var b := tris[t + (k + 1) % 3]
+			at[k] = loop.size()
+			loop.append(chipped.call(a) if rim_v.has(_vkey(a)) else a)
+			if rim.has(_edge_id(a, b)):
+				split += 1
+				apex = (k + 2) % 3
+				var fwd := _vkey(a) < _vkey(b)
+				var p0 := a if fwd else b
+				var p1 := b if fwd else a
+				var pts: Array[Vector3] = []
+				for i in range(1, n):
+					var q := p0.lerp(p1, float(i) / n)
+					var qc: Vector3 = chipped.call(q)
+					rim_pts[_vkey(q)] = qc
+					pts.append(qc)
+				if not fwd:
+					pts.reverse()
+				loop.append_array(pts)
+		if split == 0:
+			out.append_array(loop)  # (as it was - its top corners chipped with the rim's)
+		elif split == 1:
+			# fanned from the corner across from the rim edge
+			var s0: int = at[apex]
+			for i in range(1, loop.size() - 1):
+				out.append_array([loop[s0], loop[(s0 + i) % loop.size()], loop[(s0 + i + 1) % loop.size()]])
+		else:
+			# (a side face with several top edges - a sliver: fanned from its middle)
+			var c := (tris[t] + tris[t + 1] + tris[t + 2]) / 3.0
+			for i in loop.size():
+				out.append_array([c, loop[i], loop[(i + 1) % loop.size()]])
+	# the tops: halved `levels` times, the points on the rim chipped (the sides' own points)
+	for l in levels:
+		var nxt := PackedVector3Array()
+		for t in range(0, tops.size() - 2, 3):
+			var a := tops[t]
+			var b := tops[t + 1]
+			var c := tops[t + 2]
+			var ab := (a + b) * 0.5
+			var bc := (b + c) * 0.5
+			var ca := (c + a) * 0.5
+			nxt.append_array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca])
+		tops = nxt
+	for v in tops:
+		var k := _vkey(v)
+		out.append(rim_pts[k] if rim_pts.has(k) else (chipped.call(v) if rim_v.has(k) else v))
+	return out
+
+
+static func _vkey(v: Vector3) -> Vector3i:
+	return Vector3i((v * 10000.0).round())
+
+
+static func _edge_id(a: Vector3, b: Vector3) -> Array:
+	var ka := _vkey(a)
+	var kb := _vkey(b)
+	return [ka, kb] if ka < kb else [kb, ka]
 
 
 func _exit_tree() -> void:
