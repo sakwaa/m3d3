@@ -61,7 +61,8 @@ func build() -> void:
 	cfg = {fx = Vector2(data.pixel_bloom, data.pixel_soften), bevel = data.pixel_bevel, backdrop = data.pixel_backdrop, grade = data.pixel_grade, sun = data.pixel_sun, follows = data.pixel_sun_follows_time, shafts = data.pixel_light_shafts,
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao,
-		underground = data.pixel_underground, lamps = data.pixel_lamps, lamp_colors = data.pixel_lamp_colors}
+		underground = data.pixel_underground, underground_boxes = data.pixel_underground_boxes.duplicate(),
+		lamps = data.pixel_lamps, lamp_colors = data.pixel_lamp_colors}
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
 	_build_face_atlas()

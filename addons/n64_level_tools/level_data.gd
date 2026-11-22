@@ -270,6 +270,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## away and the underground shows; climbing back over y it dissolves back. (0, 0): none.
 ## Underground brushes take no base fade, and the room's base fade is measured without them.
 @export var pixel_underground := Vector2.ZERO
+## Where the underground is (level space): the player inside any of these boxes counts as
+## underground (with pixel_underground's cut height). Empty: anywhere below the switch height -
+## which takes in the whole room lower than it (a shore, a meadow under the shaft's top).
+@export var pixel_underground_boxes: Array[AABB] = []
 ## Lamps lighting the pixel room's underground surfaces (brushes tagged "under"): each a point
 ## (level space) and radius (w), and its colour (rgb) and strength (a) at the same index. Up
 ## to 6. The underground's own light otherwise is a dim, cool ambient (no sun reaches it).

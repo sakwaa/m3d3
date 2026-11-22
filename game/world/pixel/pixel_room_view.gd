@@ -277,8 +277,9 @@ func _process(delta: float) -> void:
 		_follow_sun()
 
 
-## Underground (LevelData.pixel_underground: cut height, switch height): the player below the
-## switch height - down a shaft's ladder - and everything over the cut dissolves away
+## Underground (LevelData.pixel_underground: cut height, switch height; pixel_underground_boxes:
+## where): the player in an underground box (or, with none, below the switch height) - down a
+## shaft's ladder - and everything over the cut dissolves away
 ## (layer_cut on the room's materials, UNDER_FADE seconds), the underground under it showing;
 ## back over it, it dissolves back. A little either side of the switch height before it turns
 ## (no flicker on the rung there). Other actors and ladders over the cut hide at the halfway point; the
@@ -298,12 +299,25 @@ func _update_cut(delta: float) -> void:
 	var oy := global_position.y
 	var p := get_tree().root.get_node_or_null(^"ZoneManager")
 	var player = p.get(&"player") if p else null
+	var boxes: Array = cfg.get("underground_boxes", [])
 	if player is Node3D:
-		var py: float = (player as Node3D).global_position.y - oy
-		if py < ug.y - UNDER_HYSTERESIS:
-			_cut_want = 1.0
-		elif py > ug.y + UNDER_HYSTERESIS:
-			_cut_want = 0.0
+		var pp: Vector3 = (player as Node3D).global_position - global_position
+		if boxes.is_empty():
+			if pp.y < ug.y - UNDER_HYSTERESIS:
+				_cut_want = 1.0
+			elif pp.y > ug.y + UNDER_HYSTERESIS:
+				_cut_want = 0.0
+		else:
+			# (in a box: underground; out of every box grown by the hysteresis: above)
+			var inside := false
+			var near := false
+			for bx: AABB in boxes:
+				inside = inside or bx.grow(-UNDER_HYSTERESIS).has_point(pp)
+				near = near or bx.grow(UNDER_HYSTERESIS).has_point(pp)
+			if inside:
+				_cut_want = 1.0
+			elif not near:
+				_cut_want = 0.0
 	var before := _cut
 	_cut = move_toward(_cut, _cut_want, delta / UNDER_FADE)
 	RenderScale.layer_changing = _cut != before or (_cut > 0.0 and _cut < 1.0)

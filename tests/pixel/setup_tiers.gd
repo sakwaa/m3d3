@@ -67,6 +67,20 @@ func _ready() -> void:
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
 	var ug: Dictionary = plan["underground"]
 	data.pixel_underground = Vector2(float(ug["cut_y"]) + Y0, float(ug["switch_y"]) + Y0)
+	# (where: the shaft's column from the undercroft's floor up to the switch height, and the
+	# undercroft itself - below the switch anywhere else, a shore or the meadow, is above ground)
+	var hole: Array = _thing("connectors", "L2")["rect"]
+	var r: Array = ug["rect"]
+	var fy: float = float(ug["floor_y"]) + Y0
+	var plan_boxes := [
+		AABB(Vector3(hole[0], fy - 0.5, hole[1]), Vector3(hole[2] - hole[0], float(ug["switch_y"]) + Y0 - fy + 0.5, hole[3] - hole[1])),
+		AABB(Vector3(r[0], fy - 0.5, r[1]), Vector3(r[2] - r[0], float(ug["wall_top"]) + Y0 - fy + 0.5, r[3] - r[1])),
+	]
+	var boxes: Array[AABB] = []
+	for bx: AABB in plan_boxes:
+		# (turned with the level: x and z negated)
+		boxes.append(AABB(Vector3(-bx.end.x, bx.position.y, -bx.end.z), bx.size))
+	data.pixel_underground_boxes = boxes
 	var lamps := PackedVector4Array()
 	var lcols := PackedColorArray()
 	for l in ug["lamps"]:
