@@ -271,7 +271,77 @@ vec3 world_rain(vec3 c, vec2 rpos, float raw) {
 	return c;
 }
 
-vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
+// The sun shafts' band strength (0..1, in steps) at screen point `q`.
+float shaft_band(vec2 q, vec2 bsz) {
+	vec2 dir = vec2(cos(shafts.y), sin(shafts.y));
+	vec2 perp = vec2(-dir.y, dir.x);
+	float across = dot(q, perp) / bsz.y;
+	float t = shafts.z;
+	float b = 0.0;
+	b += smoothstep(0.55, 0.95, sin(across * 9.0 + t * 0.05) * 0.5 + 0.5) * 0.55;
+	b += smoothstep(0.6, 0.98, sin(across * 23.0 - t * 0.08 + 1.3) * 0.5 + 0.5) * 0.35;
+	b += smoothstep(0.7, 1.0, sin(across * 4.0 + t * 0.03 + 2.1) * 0.5 + 0.5) * 0.45;
+	vec2 corner = vec2(dir.x > 0.0 ? 0.0 : bsz.x, dir.y > 0.0 ? 0.0 : bsz.y);
+	float down = dot(q - corner, dir) / length(bsz);
+	b *= clamp(1.15 - down * 0.8, 0.25, 1.0);
+	return floor(b * 4.0 + 0.5) / 4.0;
+}
+
+// World dust (as world_rain): motes in the rain's world-fixed sheets, a sparse grid of cells
+// on each with a mote at its own place in some, drifting slowly down and swaying; hidden behind
+// what stands in front, one art pixel at their depth - two when near - and brighter near,
+// dimmer far (the rain's depth ramp). Shown only in the sun shafts' bright bands (`band`).
+const float DUST_CELL = 0.7;  // (metres: a mote per cell at most)
+const float DUST_FALL = 0.06;  // (m/s down)
+
+vec3 world_dust(vec3 c, vec2 rpos, float raw, float band) {
+	if (shafts.w <= 0.0 || band < 0.5 || rain_px.y <= 0.0) {
+		return c;
+	}
+	float zs = min(raw > 0.0 ? main_pz.y / (raw + main_pz.x) : 1e6, rain_px.y + RAIN_BACK);
+	vec2 ndc = rpos / src_size * 2.0 - 1.0;
+	vec3 o = osrc_cam[3].xyz;
+	vec3 d = mat3(osrc_cam) * vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0);
+	vec3 fwd = -osrc_cam[2].xyz;
+	vec3 fh = normalize(vec3(fwd.x, 0.0, fwd.z));
+	vec3 rh = vec3(-fh.z, 0.0, fh.x);
+	float a = dot(o, fh);
+	float k = dot(d, fh);
+	if (k <= 1e-3) {
+		return c;
+	}
+	float t = floor(shafts.z * 12.0) / 12.0;  // (12 fps: drifting, not gliding)
+	float z0 = max(rain_px.y - RAIN_FRONT, 0.5);
+	int i0 = int(ceil((a + z0 * k) / RAIN_SHEET));
+	int i1 = int(floor((a + zs * k) / RAIN_SHEET - 1e-3));
+	for (int i = i0; i <= i1 && i < i0 + 24; i++) {
+		float z = (float(i) * RAIN_SHEET - a) / k;
+		vec3 p = o + d * z;
+		float pw = rain_px.x * z / rain_px.y;
+		float back_ = clamp((z - rain_px.y + RAIN_FALLOFF) / (2.0 * RAIN_FALLOFF), 0.0, 1.0);
+		float sz = mix(RAIN_NEAR, RAIN_FAR, back_);
+		float u = dot(p, rh);
+		// (the mote's cell: drifting down with it, so it carries its mote along)
+		float yv = p.y + t * DUST_FALL;
+		vec2 cell = floor(vec2(u, yv) / DUST_CELL);
+		vec2 key = cell + vec2(float(i) * 7.31, float(i) * 3.17);
+		if (shaft_hash(key) > shafts.w * 0.35) {
+			continue;  // (most cells empty)
+		}
+		vec2 m = (cell + vec2(0.15 + 0.7 * shaft_hash(key + 1.7), 0.15 + 0.7 * shaft_hash(key + 4.3))) * DUST_CELL;
+		m.x += sin(t * 0.7 + shaft_hash(key + 9.1) * 6.28) * 0.04;  // (a slow sway)
+		int npx = sz > 0.85 ? 2 : 1;
+		vec2 mp = floor(m / pw);
+		vec2 sp = floor(vec2(u, yv) / pw);
+		vec2 dd = sp - mp;
+		if (dd.x >= 0.0 && dd.y >= 0.0 && dd.x < float(npx) && dd.y < float(npx)) {
+			return mix(c, vec3(1.0, 0.98, 0.88), 0.35 + 0.35 * sz);
+		}
+	}
+	return c;
+}
+
+vec3 add_shafts(vec3 c, vec2 q, vec2 bsz, bool screen_dust) {
 	if (shafts.x <= 0.0) {
 		return c;
 	}
@@ -295,7 +365,7 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	c = c + (vec3(1.0) - c) * warm * b * shafts.x * 0.38;
 	// dust: sparse single pixels drifting down, only in the brighter bands
 	vec2 g = floor(q + dir * t * 3.0);
-	if (shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
+	if (screen_dust && shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
 		c = mix(c, vec3(1.0, 0.98, 0.88), 0.6);
 	}
 	return c;
@@ -840,8 +910,11 @@ void fragment() {
 		if (under_amount > 0.0 && here.z <= 0.0) {
 			col = mix(col, vec3(0.012, 0.011, 0.014), under_amount);  // (underground: no sky)
 		}
-		vec3 cs = add_shafts(col, qf, bsz);
 		bool rain_world = osrc_on && osrc_persp && main_pz.y != 0.0 && rain_px.y > 0.0;
+		vec3 cs = add_shafts(col, qf, bsz, !rain_world);
+		if (rain_world && shafts.x > 0.0) {
+			cs = world_dust(cs, pos, here.z, shaft_band(qf, bsz));  // (the motes in the world)
+		}
 		COLOR = vec4(rain_world ? world_rain(cs, pos, here.z) : add_rain(cs, qf, bsz), 1.0);
 		if (debug_code >= 0 && int(texelFetch(info_tex, sp, 0).y) == debug_code) {
 			COLOR = vec4(1.0, 0.0, 1.0, 1.0);
@@ -926,7 +999,7 @@ void fragment() {
 				}
 			}
 		}
-		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz), vec2(q), bsz), 1.0);
+		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz, true), vec2(q), bsz), 1.0);
 	} else if (mode == 2) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks
