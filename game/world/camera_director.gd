@@ -128,9 +128,15 @@ var _pb_cur := 0
 var _pb_fade := -1.0
 const PROBE_FADE := 0.2
 var _pb_last_eye := Vector3.INF
-## What the probes draw: the room's own surfaces - water, grass tufts and actors move, and come
-## from the live frame.
+## What the probes draw: the room's own surfaces - water and actors move, and come from the
+## live frame. Grass tufts too unless n64/pixel_art/probe_tufts is off (then still: no sway or
+## push - drawn live, they stepped a render pixel against the probed ground's glide).
 const PROBE_MASK := 1 << 15
+const PROBE_TUFTS := 1 << 17
+
+
+static func probe_mask() -> int:
+	return PROBE_MASK | (PROBE_TUFTS if bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true)) else 0)
 var _pb_speed := 0.0
 var _pb_vel := Vector3.ZERO
 var _pb_scene: Node  # (the eye's eased velocity: where the next cell will be)
@@ -758,7 +764,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		_pb_vp.positional_shadow_atlas_size = 0
 		_pb_cam = Camera3D.new()
 		_pb_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (placed every frame; interpolated, a moved probe rendered from between its old and new place)
-		_pb_cam.cull_mask = PROBE_MASK
+		_pb_cam.cull_mask = probe_mask()
 		_pb_vp.add_child(_pb_cam)
 		_pb_fx = vo.duplicate() as N64VideoOut
 		_pb_fx.keep_final = true
@@ -858,7 +864,7 @@ func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOu
 		c.fov = rad_to_deg(2.0 * atan(th))
 		c.near = view.near
 		c.far = view.far
-		c.cull_mask = PROBE_MASK
+		c.cull_mask = probe_mask()
 		c.global_transform = Transform3D(_pb_basis[i], _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
 		# (only the room: PROBE_MASK. Each probe renders PROBE_SETTLE frames where it's placed -
 		# the shown one, and the other while it stands ahead or dissolves in - then stands

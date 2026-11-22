@@ -22,6 +22,8 @@ uniform vec3 top_tint = vec3(1.12, 1.1, 1.0);
 uniform float texel = 0.0416667;
 uniform vec4 wind = vec4(0.7, 0.4, 0.35, 2.0);  // x, z direction, gust scroll (m/s), sway (pixels at the top)
 uniform float sway_fps = 12.0;
+// (probe mode with the tufts in the probes: no sway, no push - a probe is a still picture)
+uniform bool still = false;
 uniform float sink_px = 2.0;
 // Where sprite texel columns fall against the game pixels (fractions of a pixel): half a
 // pixel across puts each texel column on one block of the resolve - on the block lines, a
@@ -98,13 +100,13 @@ void vertex() {
 	float gust = vnoise(root.xz * 0.35 - dir * t * wind.z);
 	float wave = sin(t * 2.1 + hash(root.xz) * 6.28);
 	vec3 sdir = (VIEW_MATRIX * vec4(dir.x, 0.0, dir.y, 0.0)).xyz;
-	sway_px = (gust * 1.2 + wave * 0.35) * wind.w * sign(sdir.x + 1e-4);
+	sway_px = still ? 0.0 : (gust * 1.2 + wave * 0.35) * wind.w * sign(sdir.x + 1e-4);
 	push = 0.0;
 	vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 	for (int i = 0; i < 4; i++) {
 		vec3 o = root - cs[i].xyz;
 		float d = length(o.xz);
-		if (cs[i].w > 0.0 && d < 0.7 && abs(o.y) < 0.6) {
+		if (!still && cs[i].w > 0.0 && d < 0.7 && abs(o.y) < 0.6) {
 			push += (VIEW_MATRIX * vec4(o.x, 0.0, o.z, 0.0)).x / max(d, 1e-3) * (0.7 - d) / 0.7 * 4.0;
 		}
 	}

@@ -60,6 +60,7 @@ var _bake_sun := Vector3.ZERO
 var _paint_tex: ImageTexture
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
+var _grass: Array[ShaderMaterial] = []
 @export_storage var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
 var _refl_vp: SubViewport
 var _refl_next := 0.0  # (_clock time of the next reflection render)
@@ -312,6 +313,9 @@ func _update_shafts() -> void:
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
 		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)
+	var still := RenderScale.osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true))
+	for g in _grass:
+		g.set_shader_parameter(&"still", still)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
 
 
@@ -455,10 +459,13 @@ func _ready() -> void:
 func _restore() -> void:
 	_materials.clear()
 	_water.clear()
+	_grass.clear()
 	for n in find_children("*", "GeometryInstance3D", true, false):
 		var m = (n as GeometryInstance3D).material_override
 		if m is ShaderMaterial:
 			_materials.append(m)
+			if (n as VisualInstance3D).layers & GRASS_LAYER:
+				_grass.append(m)
 			if n.has_meta(&"water_y"):
 				_water.append([m, float(n.get_meta(&"water_y"))])
 	_apply_light()

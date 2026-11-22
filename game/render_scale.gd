@@ -527,6 +527,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"screen_lines", bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)))
 		_up_mat.set_shader_parameter(&"probe_lines", osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_lines", true)))
+		_up_mat.set_shader_parameter(&"probe_tufts", osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true)))
 		var pxa = e.get(&"pixel_art")
 		if pxa:
 			_up_mat.set_shader_parameter(&"line_outline", float(pxa.outline))
