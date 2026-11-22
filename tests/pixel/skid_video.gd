@@ -17,7 +17,8 @@ func _go(frames: int) -> void:
 			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % n))
 			var vp := get_viewport().get_visible_rect().size
 			var sp := get_viewport().get_camera_3d().unproject_position(ZoneManager.player.global_position + Vector3.UP * 0.9)
-			log_f.store_line("%f %f" % [sp.x / vp.x, sp.y / vp.y])
+			var p = ZoneManager.player
+			log_f.store_line("%f %f %f %f %s" % [sp.x / vp.x, sp.y / vp.y, atan2(p.facing.x, p.facing.z), Vector2(p.velocity.x, p.velocity.z).length(), str(p.get(&"_skidding"))])
 			n += 1
 func _ready() -> void:
 	out = OS.get_environment("OUT")

@@ -485,12 +485,20 @@ func _move(delta: float) -> void:
 		velocity.z = h.z
 	# speed < 0 everywhere (e.g. in the air): keep momentum.
 	var look := dir
+	var sv := Vector3(velocity.x, 0.0, velocity.z)
 	if _skidding:
-		# (skidding: facing the way it's still sliding, leaning back against it - MotionPose -
-		# then turning round once it stops)
-		var sv := Vector3(velocity.x, 0.0, velocity.z)
-		if sv.length() > 0.3:
-			look = sv
+		# (skidding: facing the way it's still sliding, leaning back against it - MotionPose)
+		_skid_hold = true
+		look = sv if sv.length() > 0.3 else facing  # (stopped in the skid: held, not turned yet)
+	elif _skid_hold:
+		# (out of the skid: the facing held until it's running the new way - turning round while
+		# it drifted to a stop read as floating - then round at the usual rate)
+		if dir.length() > 0.1 and sv.dot(dir.normalized()) > SKID_RELEASE:
+			_skid_hold = false
+		elif dir.length() <= 0.1 and sv.length() < 0.05:
+			_skid_hold = false  # (let go: stopped where it is)
+		else:
+			look = facing
 	if is_instance_valid(face_target):
 		look = face_target.global_position - global_position
 		look.y = 0.0
@@ -499,9 +507,7 @@ func _move(delta: float) -> void:
 	if turn and look.length() > 0.1:
 		var target := look.normalized()
 		# Turned by heading angle (Vector3.slerp trips over near-opposite directions).
-		# (just out of a skid: swinging round to run the other way over a few frames - at the
-		# usual rate it snapped round in one or two)
-		var ts := turn_speed * (0.55 if _after_skid < 0.2 else 1.0)
+		var ts := turn_speed
 		if facing.dot(target) > -0.99:
 			var yaw := lerp_angle(atan2(facing.x, facing.z), atan2(target.x, target.z), clampf(ts * delta, 0.0, 1.0))
 			facing = Vector3(sin(yaw), 0.0, cos(yaw))
@@ -589,7 +595,9 @@ const TURN_ROLL := 0.16
 var _skidding := false
 var _turn_roll := 0.0
 var _dust_t := 0.0
-var _after_skid := 0.0  # (seconds since a skid ended: the turn round eased)
+var _skid_hold := false  # (out of a skid: the facing held until running the new way)
+## Out of a skid the facing is held until it's moving this fast (m/s) the stick's way.
+const SKID_RELEASE := 0.8
 
 
 func _ground_feel(h: Vector3, delta: float) -> Vector3:
@@ -602,7 +610,7 @@ func _ground_feel(h: Vector3, delta: float) -> Vector3:
 		# letting go: a short slide to a stop
 		_skidding = false
 		v = v.move_toward(Vector2.ZERO, GROUND_STOP * delta)
-	elif vs > 1.5 and v.normalized().dot(want / ws) < SKID_DOT or (_skidding and vs > 0.6):
+	elif vs > 1.5 and v.normalized().dot(want / ws) < SKID_DOT or (_skidding and vs > 0.3):
 		# a sharp reversal: skid to (near) a stop first
 		_skidding = true
 		v = v.move_toward(Vector2.ZERO, SKID_DECEL * delta)
@@ -615,7 +623,9 @@ func _ground_feel(h: Vector3, delta: float) -> Vector3:
 			Effects.spawn(SKID_DUST, global_position + ahead * 0.3 * size + side * 0.06 * size + Vector3.UP * 0.05)
 	else:
 		_skidding = false
-		if vs < 0.3:
+		if vs < 0.3 or v.dot(want) < 0.0:
+			# (from a stand, or still drifting the old way: straight towards the new way, through
+			# zero - bending the drift round to it read as floating, the body turning with it)
 			v = v.move_toward(want, GROUND_ACCEL * delta)
 		else:
 			# bend the run round towards the stick's way, at a rate (quicker when slow)
@@ -627,7 +637,6 @@ func _ground_feel(h: Vector3, delta: float) -> Vector3:
 			v = v.normalized().rotated(step) * sp
 			roll_to = -signf(step) * TURN_ROLL * clampf(turning, 0.0, 1.0) * clampf(vs / 4.0, 0.0, 1.0)
 	_turn_roll = lerpf(_turn_roll, roll_to, clampf(12.0 * delta, 0.0, 1.0))
-	_after_skid = 0.0 if _skidding else _after_skid + delta
 	return Vector3(v.x, 0.0, v.y)
 
 
