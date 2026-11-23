@@ -14,6 +14,15 @@ extends SkeletonModifier3D
 ##   the hips shifted out over the planted foot and back to the middle by the next contact, the
 ##   torso in over it, the head tilted away from it (stepping on the right, the head goes left);
 ##   the planted foot held on the floor (two-bone IK) under the moved hips.
+##   Walk (a walk cycle tutorial built on Richard Williams' walk: contact, down, passing, up), by
+##   Actor.gait (1 the run .. 0 the walk), over the same run clip so the two blend on the stick:
+##   both feet placed by IK - each down 62% of the cycle (both down after each contact, no
+##   flight), swept back under the body at its speed, heel striking toes-up, rolling onto the
+##   toes into the push, a quick swing that reaches the front early and settles; the hips
+##   lowest at the down just after contact, highest just after passing, shifted and dropped on
+##   the free side over the planted foot, twisted with the leg ahead and the chest against them a
+##   frame behind; the torso upright, the head steady; the arms near straight, swinging against
+##   the legs, the forearms trailing.
 ## Rotations are about the model's own axes (the model faces -Z), each on top of its parent's.
 
 var actor: Actor
@@ -54,6 +63,21 @@ const RUN_LEAN := 7.0      # torso in over it (deg)
 const RUN_HEAD := 16.0     # head away from it (deg, on top of the torso's: ~9 deg in the world)
 const RUN_FADE := 10.0     # weight in / out (per second)
 var _run := 0.0
+const WALK_STANCE := 0.62   # of the cycle each foot is down
+const WALK_REACH := 0.965   # the planted leg at most this much of its length (knees never locked)
+const WALK_LIFT := 0.055    # the swinging ankle's top over its rise (m, skeleton)
+const WALK_DOWN := 0.015    # extra sink at the down (m)
+const WALK_DOWN_AT := 0.15  # (of the step: contact to contact) the down
+const WALK_UP_AT := 0.68    # and the up (just after passing)
+const WALK_SHIFT := 0.03    # hips over the planted foot (m)
+const WALK_ROLL := 4.0      # hips: the free side dropped (deg)
+const WALK_TWIST := 7.0     # hips turned with the leg ahead (deg); the chest against them
+const WALK_ARM := Vector2(15.0, 11.0)  # arm swing forward / back (deg)
+const WALK_ARM_IN := 12.0   # arms in from the rest pose's A towards the sides (deg)
+const WALK_ELBOW := 10.0    # forearms bent (deg; more as it swings forward)
+const WALK_HEEL := 14.0     # toes up at the heel strike (deg)
+const WALK_TOE := 30.0      # toes down at the push-off (deg)
+const FOOT_LEN := 0.11      # ankle to the ball of the foot (m, skeleton: the heel's rise rolling over it)
 var _run_mean := NAN       # the clip's own mean hips height (its bob taken out)
 var _ankle_flat := NAN
 const CROUCH_DEG := 38.0
@@ -126,7 +150,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _fly > 0.001:
 		for t in [["thigh_L", -18.0], ["thigh_R", -24.0], ["shin_L", -30.0], ["shin_R", -42.0], ["spine", 6.0]]:
 			_add(skel, t[0], Vector3.RIGHT, float(t[1]) * _fly)
-	var run := _run_weight(skel, delta, sk)
+	var gait := clampf(float(actor.get(&"gait")) if actor.get(&"gait") != null else 1.0, 0.0, 1.0)
+	var run := _run_weight(skel, delta, sk, gait)
+	var walk := _walk_pose(skel, sk, gait)
 	_wall = lerpf(_wall, float(actor.get_meta(&"pose_wall", 0.0)), k)
 	if _wall > 0.001:
 		for t in [["thigh_L", Vector3.RIGHT, 72.0], ["thigh_R", Vector3.RIGHT, 64.0], ["thigh_L", Vector3.BACK, 24.0], ["thigh_R", Vector3.BACK, -24.0], ["shin_L", Vector3.RIGHT, -104.0], ["shin_R", Vector3.RIGHT, -96.0], ["spine", Vector3.RIGHT, -8.0], ["head", Vector3.RIGHT, 6.0]]:
@@ -152,23 +178,33 @@ func _process_modification_with_delta(delta: float) -> void:
 	# the hips' height: the animation's own (restored above) less the drops, plus the run's
 	if hb >= 0:
 		var drop := SKID_DROP * sk + CROUCH_DROP * cw
-		skel.set_bone_pose_position(hb, _base_pos + Vector3.DOWN * drop + run.hips)
+		var hp: Vector3 = _base_pos + Vector3.DOWN * drop + run.hips
+		if walk.w > 0.001:
+			hp += Vector3(float(walk.shift), float(walk.hip_y) - _base_pos.y, 0.0) * float(walk.w)
+		skel.set_bone_pose_position(hb, hp)
 		_out_pos = skel.get_bone_pose_position(hb)
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
 		_leg_ik(skel, run.side, run.ankle, run.plant)
+	if walk.w > 0.001:
+		for side in ["L", "R"]:
+			_leg_ik(skel, side, walk.feet[side][0], walk.w, Vector3.FORWARD)
+			_foot_pitch(skel, side, walk.feet[side][1], walk.w)
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
 
 
 ## The run's weight (see the top): rolls the torso / head here; returns the hips' offset and the
 ## planted foot to hold on the floor {hips, side, ankle (skeleton space), plant (0..1)}.
-func _run_weight(skel: Skeleton3D, delta: float, sk: float) -> Dictionary:
+func _run_weight(skel: Skeleton3D, delta: float, sk: float, gait := 1.0) -> Dictionary:
 	var res := {"hips": Vector3.ZERO, "side": "L", "ankle": Vector3.ZERO, "plant": 0.0}
 	var ap: AnimationPlayer = actor._anim
 	var on := ap != null and ap.current_animation == RUN_CLIP and actor.is_on_floor()
 	_run = move_toward(_run, 1.0 if on else 0.0, RUN_FADE * delta)
-	var w := _run * (1.0 - sk)
+	var w := _run * (1.0 - sk) * gait
+	if is_nan(_ankle_flat):
+		var fb0 := skel.find_bone(&"foot_L")
+		_ankle_flat = skel.get_bone_global_rest(fb0).origin.y if fb0 >= 0 else 0.076
 	if w < 0.001 or ap == null or not ap.has_animation(RUN_CLIP):
 		return res
 	var anim := ap.get_animation(RUN_CLIP)
@@ -206,6 +242,125 @@ func _run_weight(skel: Skeleton3D, delta: float, sk: float) -> Dictionary:
 	return res
 
 
+## The walk (see the top), weight (1 - gait) as the run fades: the upper body turned here; returns
+## {w, hip_y (the hips' height, skeleton), shift (x), feet {side: [ankle (skeleton), pitch deg]}}.
+func _walk_pose(skel: Skeleton3D, sk: float, gait: float) -> Dictionary:
+	var res := {"w": 0.0}
+	var w := _run * (1.0 - sk) * (1.0 - gait)
+	var ap: AnimationPlayer = actor._anim
+	var hb := skel.find_bone(&"hips")
+	var ti := {"L": skel.find_bone(&"thigh_L"), "R": skel.find_bone(&"thigh_R")}
+	var si := skel.find_bone(&"shin_L")
+	var fi := skel.find_bone(&"foot_L")
+	if w < 0.001 or ap == null or not ap.has_animation(RUN_CLIP) or is_nan(_ankle_flat) or hb < 0 or ti["L"] < 0 or ti["R"] < 0 or si < 0 or fi < 0:
+		return res
+	var anim := ap.get_animation(RUN_CLIP)
+	var ph := fposmod(ap.current_animation_position / maxf(anim.length, 1e-3), 1.0)
+	# the leg's length (as scaled) and the stride: the planted foot swept back under the body at
+	# its speed over the stance (the cycle's rate from the clip's)
+	# (standing: the hips' depth scale stretches a thigh swung forward or back, so not as posed)
+	var leg := (skel.get_bone_global_rest(si).origin - skel.get_bone_global_rest(ti["L"]).origin).length() \
+		+ (skel.get_bone_global_rest(fi).origin - skel.get_bone_global_rest(si).origin).length()
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 1e-3)
+	var rate := maxf(ap.speed_scale / maxf(anim.length, 1e-3), 0.5)
+	var v := Vector2(actor.velocity.x, actor.velocity.z).length() / sc
+	var stride := minf(v * WALK_STANCE / rate, leg * 0.9)
+	var feet := {}
+	for s1 in ["L", "R"]:
+		var f := _walk_foot(fposmod(ph - RUN_CONTACT[s1], 1.0), stride)
+		var x := skel.get_bone_global_rest(skel.find_bone("foot_" + s1)).origin.x * 0.85
+		feet[s1] = [Vector3(x, _ankle_flat + f[1], f[0]), f[2]]
+	# the step under way (the foot that landed last) and how far through it
+	var side := "L" if fposmod(ph - RUN_CONTACT["L"], 1.0) < 0.5 else "R"
+	var u := fposmod(ph - RUN_CONTACT[side], 1.0) * 2.0
+	var sgn := 1.0 if side == "R" else -1.0
+	# hips: down just after contact, up just after passing (as high as the planted legs reach)
+	var reach := WALK_REACH * leg
+	var hi := _ankle_flat + reach
+	var low_f := _walk_foot(WALK_DOWN_AT * 0.5, stride)
+	var lo := _ankle_flat + sqrt(maxf(reach * reach - low_f[0] * low_f[0], 0.0)) - WALK_DOWN
+	var k: float
+	var rise := WALK_UP_AT - WALK_DOWN_AT
+	var uu := fposmod(u - WALK_DOWN_AT, 1.0)
+	if uu < rise:
+		k = 0.5 - 0.5 * cos(PI * uu / rise)
+	else:
+		k = 0.5 + 0.5 * cos(PI * (uu - rise) / (1.0 - rise))
+	var hip := lerpf(lo, hi, k)
+	var over := sin(PI * pow(clampf(u, 0.0, 1.0), 0.75))
+	var shift := sgn * WALK_SHIFT * over
+	# (never higher than a planted foot reaches; the hip joints sit this far off the hips bone)
+	var hips_o := skel.get_bone_global_pose(hb).origin
+	var hy := skel.get_bone_global_pose(ti["L"]).origin.y - hips_o.y
+	for s2 in ["L", "R"]:
+		var p := fposmod(ph - RUN_CONTACT[s2], 1.0)
+		if p < WALK_STANCE:
+			var a: Vector3 = feet[s2][0]
+			var hx := skel.get_bone_global_pose(ti[s2]).origin.x - hips_o.x + shift
+			var d := Vector2(a.x - hx, a.z)
+			hip = minf(hip, a.y + sqrt(maxf(reach * reach - d.length_squared(), 0.0)))
+	res.w = w
+	res.hip_y = hip - hy
+	res.shift = shift
+	res.feet = feet
+	# the upper body: the run's pumping eased out to stand upright, then the walk's turns
+	for bn in ["hips", "spine", "chest", "neck", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R"]:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			var rest := skel.get_bone_rest(bi).basis.get_rotation_quaternion()
+			skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(rest, w))
+	var tw := cos(TAU * ph)  # (+1: the left leg ahead, at its contact)
+	var tw_late := cos(TAU * (ph - 0.04))
+	_add(skel, "hips", Vector3.BACK, sgn * WALK_ROLL * over * w)
+	_add(skel, "hips", Vector3.UP, -WALK_TWIST * tw * w)
+	_add(skel, "spine", Vector3.BACK, -sgn * (WALK_ROLL + 1.5) * over * w)
+	_add(skel, "spine", Vector3.RIGHT, -3.0 * w)  # (a little forward)
+	_add(skel, "chest", Vector3.UP, WALK_TWIST * 1.6 * tw_late * w)
+	_add(skel, "head", Vector3.BACK, sgn * 1.5 * over * w)
+	# arms against the legs (the right forward with the left leg), a frame behind; forearms later still
+	for s3 in ["R", "L"]:
+		var c := cos(TAU * (ph - 0.05)) * (1.0 if s3 == "R" else -1.0)
+		var sw := c * (WALK_ARM.x if c > 0.0 else WALK_ARM.y)
+		_add(skel, "upper_arm_" + s3, Vector3.BACK, (-WALK_ARM_IN if s3 == "R" else WALK_ARM_IN) * w)
+		_add(skel, "upper_arm_" + s3, Vector3.RIGHT, sw * w)
+		var c2 := cos(TAU * (ph - 0.11)) * (1.0 if s3 == "R" else -1.0)
+		_add(skel, "forearm_" + s3, Vector3.RIGHT, (WALK_ELBOW + 8.0 * maxf(c2, 0.0)) * w)
+	return res
+
+
+## One foot `p` through its cycle (0 its contact) at stride `stride`: [z (ahead -), rise over the
+## flat ankle, pitch (deg, toes up +)]. Down the first WALK_STANCE: from half a stride ahead to half
+## behind at an even pace, toes up at the strike and flat by a tenth, the heel rolling up over the
+## ball into the push; then the swing: quick from the back, reaching the front early and settling,
+## lifted most just after toe-off.
+func _walk_foot(p: float, stride: float) -> Array:
+	if p < WALK_STANCE:
+		var s := p / WALK_STANCE
+		var pitch := WALK_HEEL * (1.0 - smoothstep(0.0, 0.12, s)) - WALK_TOE * smoothstep(0.62, 1.0, s)
+		var rise := FOOT_LEN * sin(deg_to_rad(maxf(-pitch, 0.0)))
+		return [stride * (s - 0.5), rise, pitch]
+	var t := (p - WALK_STANCE) / (1.0 - WALK_STANCE)
+	var e := 1.0 - pow(1.0 - t, 2.2)
+	var z := stride * (0.5 - e)
+	var off := FOOT_LEN * sin(deg_to_rad(WALK_TOE)) * (1.0 - smoothstep(0.0, 0.5, t))
+	var lift := WALK_LIFT * sin(PI * pow(t, 0.7))
+	var pitch2 := lerpf(-WALK_TOE, 0.0, smoothstep(0.0, 0.5, t)) + WALK_HEEL * smoothstep(0.6, 1.0, t)
+	return [z, off + lift, pitch2]
+
+
+## The foot `side` turned to `pitch` degrees off flat (toes up +; the rest pose's foot is flat),
+## weight `w`.
+func _foot_pitch(skel: Skeleton3D, side: String, pitch: float, w: float) -> void:
+	var fi := skel.find_bone("foot_" + side)
+	var pi := skel.get_bone_parent(fi) if fi >= 0 else -1
+	if fi < 0 or pi < 0:
+		return
+	var want := Basis(Vector3.RIGHT, deg_to_rad(pitch)) * skel.get_bone_global_rest(fi).basis.orthonormalized()
+	var parent := skel.get_bone_global_pose(pi).basis.orthonormalized()
+	var local := (parent.inverse() * want).orthonormalized().get_rotation_quaternion()
+	skel.set_bone_pose_rotation(fi, skel.get_bone_pose_rotation(fi).slerp(local, w))
+
+
 ## The clip's mean hips height (its hips position track, sampled).
 static func _clip_mean_hips(anim: Animation) -> float:
 	for i in anim.get_track_count():
@@ -221,33 +376,59 @@ static func _clip_mean_hips(anim: Animation) -> float:
 ## (skeleton space), weight `w`: the knee placed in its current bend's plane, the thigh aimed at
 ## it, the shin at the target. (The bones are scaled - the pixel build: torso narrowed, legs
 ## longer - so each aim is worked out in the parent's full frame, and it's repeated: lengths shift as it turns)
-func _leg_ik(skel: Skeleton3D, side: String, target: Vector3, w: float) -> void:
+func _leg_ik(skel: Skeleton3D, side: String, target: Vector3, w: float, pole_hint := Vector3.ZERO) -> void:
 	var ti := skel.find_bone("thigh_" + side)
 	var si := skel.find_bone("shin_" + side)
 	var fi := skel.find_bone("foot_" + side)
 	if ti < 0 or si < 0 or fi < 0:
 		return
 	var T := skel.get_bone_global_pose(fi).origin.lerp(target, w)
-	for it in 4:
-		var A := skel.get_bone_global_pose(ti).origin
-		var B := skel.get_bone_global_pose(si).origin
-		var C := skel.get_bone_global_pose(fi).origin
-		var l1 := (B - A).length()
-		var l2 := (C - B).length()
-		var to := T - A
-		if l1 < 1e-4 or l2 < 1e-4 or to.length() < 1e-4:
+	# (the scaled bones shear as they turn - a shin's length changes with the knee's bend - so
+	# the knee's fold is searched for (secant on how far past the target the ankle lands), the
+	# shin always aimed straight at the target)
+	var d0 := (T - skel.get_bone_global_pose(ti).origin).length()
+	_leg_pass(skel, ti, si, fi, T, d0, pole_hint)  # (out of the clip's pose first: the pole's plane)
+	var e0 := _leg_pass(skel, ti, si, fi, T, d0, pole_hint)
+	if absf(e0) < 0.002:
+		return
+	var d1 := d0 - e0
+	for it in 5:
+		var e1 := _leg_pass(skel, ti, si, fi, T, d1, pole_hint)
+		if absf(e1) < 0.002 or absf(e1 - e0) < 1e-6:
 			return
-		var dir := to.normalized()
-		var d := clampf(to.length(), absf(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
-		var along := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-		var h := sqrt(maxf(l1 * l1 - along * along, 0.0))
-		var pole := (B - A) - dir * (B - A).dot(dir)
-		pole = pole.normalized() if pole.length() > 1e-4 else Vector3.FORWARD  # (knee ahead: -z)
-		var K := A + dir * along + pole * h
-		_aim_bone(skel, ti, B - A, K - A)
-		B = skel.get_bone_global_pose(si).origin
-		C = skel.get_bone_global_pose(fi).origin
-		_aim_bone(skel, si, C - B, T - B)
+		var d2 := d1 - e1 * (d1 - d0) / (e1 - e0)
+		d0 = d1
+		e0 = e1
+		d1 = clampf(d2, 0.05, 2.0)
+
+
+## One IK pass: the knee placed for a reach of `d` (its current bend's plane, or `pole_hint`),
+## the thigh aimed at it, the shin at T. Returns how far past T the ankle lands (along the shin; - short).
+func _leg_pass(skel: Skeleton3D, ti: int, si: int, fi: int, T: Vector3, d: float, pole_hint: Vector3) -> float:
+	var A := skel.get_bone_global_pose(ti).origin
+	var B := skel.get_bone_global_pose(si).origin
+	var C := skel.get_bone_global_pose(fi).origin
+	# (the knee placed from the standing lengths: the same fold for the same reach, whatever pose it's in)
+	var l1 := (skel.get_bone_global_rest(si).origin - skel.get_bone_global_rest(ti).origin).length()
+	var l2 := (skel.get_bone_global_rest(fi).origin - skel.get_bone_global_rest(si).origin).length()
+	var to := T - A
+	if l1 < 1e-4 or l2 < 1e-4 or to.length() < 1e-4:
+		return 0.0
+	var dir := to.normalized()
+	d = clampf(d, absf(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+	var along := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h := sqrt(maxf(l1 * l1 - along * along, 0.0))
+	var pole := (B - A) - dir * (B - A).dot(dir)
+	if pole_hint != Vector3.ZERO:
+		pole = pole_hint - dir * pole_hint.dot(dir)  # (the knee bent this way: ahead)
+	pole = pole.normalized() if pole.length() > 1e-4 else Vector3.FORWARD  # (knee ahead: -z)
+	var K := A + dir * along + pole * h
+	_aim_bone(skel, ti, B - A, K - A)
+	B = skel.get_bone_global_pose(si).origin
+	C = skel.get_bone_global_pose(fi).origin
+	_aim_bone(skel, si, C - B, T - B)
+	C = skel.get_bone_global_pose(fi).origin
+	return (C - B).length() - (T - B).length()
 
 
 ## Bone `bi` turned so its direction `from` (skeleton space) points along `to`: worked out in
@@ -325,7 +506,7 @@ func _add(skel: Skeleton3D, bone: String, axis: Vector3, deg: float) -> void:
 	skel.set_bone_pose_rotation(bi, posed.orthonormalized().get_rotation_quaternion())
 
 
-const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R", "forearm_R", "hand_R", "forearm_L", "hand_L"]
+const BONES := ["hips", "spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "upper_arm_L", "upper_arm_R", "forearm_R", "hand_R", "forearm_L", "hand_L"]
 
 
 ## [bone, model axis, degrees, eased (towards: legs) or added] - read from a reference skid

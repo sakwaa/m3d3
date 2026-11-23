@@ -20,7 +20,7 @@ const STRAFE_SPEED := 2.4
 const BACKSTEP_SPEED := 1.9
 ## Z-targeting control: Switch (press to latch) instead of Hold.
 const Z_SWITCH_SETTING := "game/controls/z_target_switch"
-const WALK_SPEED := 2.5
+const WALK_SPEED := 1.75  # (a walk at walk_full on the stick; the lightest push creeps at 45%)
 const RUN_SPEED := 6.0
 ## Jump (OoT remake, measured at 60 fps: ~0.25 s up to ~1 m, ~0.33 s down, ~0.57 s in the air):
 ## strong gravity going up, less coming down.
@@ -195,6 +195,10 @@ func _build_machines() -> void:
 	idle.idle_state = &""
 	idle.move_state = &"Walk"
 	idle.speed = 0.0
+	# Walk and run: one gait on the stick (a controller's) - a slow walk at a light push, faster
+	# and blending into the run as it's pushed further (LocoGround analog gait), both on the Run
+	# clip (MotionPose builds the walk over it: Actor.gait). Walk holds the walk end (guarding,
+	# aiming: at most a brisk walk), Run the run end; they hand over seamlessly.
 	var walk := LocoGround.new()
 	walk.name = "Walk"
 	walk.faster = &"Run"
@@ -205,6 +209,12 @@ func _build_machines() -> void:
 	run.slower = &"Walk"
 	run.speed = RUN_SPEED * size
 	run.sync_phase = true
+	for st: LocoGround in [walk, run]:
+		st.animation = &"Run"
+		st.walk_speed = WALK_SPEED * size
+		st.run_speed = RUN_SPEED * size
+	walk.faster_above = 0.6
+	run.slower_below = 0.55
 	# Z-targeting (OoT remake / N64: references/anims/strafe): standing, the battle-ready
 	# stance (shield up, sword low); moving round the target, a side-shuffle; backing off,
 	# back-steps; forward, the usual walk / run at it.

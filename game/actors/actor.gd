@@ -88,6 +88,9 @@ var intent := Intent.new()
 var machines: Array[StateMachine] = []
 ## Horizontal facing (world, unit).
 var facing := Vector3.FORWARD
+## The gait on the ground (MotionPose): 0 a walk built over the run clip .. 1 the run as it is.
+## Set by analog ground states (LocoGround run_speed) from the stick's strength.
+var gait := 1.0
 
 ## Surface (sound | flags) of the floor stood on, 0 in the air.
 var floor_surface := 0
@@ -866,9 +869,12 @@ func play_state_animation(_state: ActorState = null) -> void:
 		if anim != &"" and _anim.has_animation(anim):
 			if _anim.current_animation != anim or (not _anim.is_playing() and s.time < 0.05):
 				_anim.play(anim, s.blend_time)
-			elif s.time < 0.05:
+				if _stop_left <= 0.0:
+					_anim.speed_scale = 1.0  # (an analog gait's clip rate isn't another clip's)
+			elif s.time < 0.05 and not s.is_loop():
 				# The same clip again from its start (a repeated cut): played under a second
-				# name, so it blends from where the last one is instead of carrying on.
+				# name, so it blends from where the last one is instead of carrying on. (A
+				# looping one carries on: walk -> run on the one cycle keeps the feet in step.)
 				_anim.play(_again(anim), s.blend_time)
 			return
 

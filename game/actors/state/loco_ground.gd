@@ -35,9 +35,28 @@ extends ActorState
 @export var z_forward: StringName
 ## One of those: without Z-targeting it hands back to `idle_state` / `z_forward`.
 @export var z_only := false
+@export_group("Analog gait")
+## > 0: the speed follows the stick (a controller's) instead of the state's fixed `speed`: from
+## `creep` x `walk_speed` at the lightest push up to `walk_speed` at `walk_full`, then blending
+## into the run up to `run_speed` at `run_full`. Actor.gait (the pose: MotionPose's walk over
+## the run clip) and the clip's rate (steps a second) follow. Walk / run states both set: each
+## clamps the stick at its own switch (`faster_above` / `slower_below`), so the hand-over is
+## seamless and a state held in the walk (guarding) walks at most that fast.
+@export var run_speed := 0.0
+@export var walk_speed := 0.0
+@export var creep := 0.45
+@export var walk_full := 0.5
+@export var run_full := 0.95
+## Walk cycles a second at the creep and at `walk_speed` (the run clip's own at the run: 24
+## frames a step at the slow end - the walk cycle tutorial's 24-frame cycle).
+@export var walk_rate := Vector2(0.95, 1.3)
 @export_group("")
 
+## (the pose's gait eased - a stick snapped full doesn't snap the body into the run)
+const GAIT_RATE := 3.0
+
 var _air := 0.0
+var _gait_fresh := false
 
 
 ## Crossfade into this state's clip from another ground state's (idle / walk / run): in pixel
@@ -51,8 +70,10 @@ func _ready() -> void:
 		blend_time = GROUND_BLEND
 
 
-func enter(_previous: ActorState) -> void:
+func enter(previous: ActorState) -> void:
 	_air = 0.0
+	# (starting off: straight into the gait the stick asks for, not eased from the last)
+	_gait_fresh = not (previous is LocoGround and (previous as LocoGround).run_speed > 0.0)
 
 
 func update(delta: float) -> void:
@@ -79,6 +100,8 @@ func update(delta: float) -> void:
 		go(jump_state)
 		return
 	var m := actor.intent.move.length()
+	if run_speed > 0.0:
+		_analog(m, delta)
 	if z_stance != &"" and actor.z_targeting():
 		var want := _z_state(m)
 		if want != &"" and want != name:
@@ -98,6 +121,44 @@ func update(delta: float) -> void:
 		go(faster)
 	elif slower != &"" and m < slower_below:
 		go(slower)
+
+
+## Speed from the stick's strength `m` (clamped at this state's switches), the pose's gait and the
+## clip's rate (see Analog gait).
+func _analog(m: float, delta: float) -> void:
+	var mm := m
+	if faster != &"":
+		mm = minf(mm, faster_above)
+	if slower != &"":
+		mm = maxf(mm, slower_below)
+	var g := clampf((mm - walk_full) / maxf(run_full - walk_full, 1e-3), 0.0, 1.0)
+	if mm < walk_full:
+		speed = walk_speed * lerpf(creep, 1.0, clampf((mm - min_input) / maxf(walk_full - min_input, 1e-3), 0.0, 1.0))
+	else:
+		speed = lerpf(walk_speed, run_speed, g)
+	if m < min_input:
+		return  # (letting go: held as it was while it comes to a stop)
+	var want := smoothstep(0.0, 0.75, g)
+	actor.gait = want if _gait_fresh else move_toward(actor.gait, want, GAIT_RATE * delta)
+	_gait_fresh = false
+	var ap := actor._anim
+	var anim := actor.state_animation(self)
+	if ap == null or actor.in_hitstop() or ap.current_animation != anim or not ap.has_animation(anim):
+		return
+	# steps a second from the speed it's really going: a walk's cadence, the run clip's own at the
+	# run (a little slower when slower), blended by the gait
+	var v := Vector2(actor.velocity.x, actor.velocity.z).length()
+	var fw := lerpf(walk_rate.x, walk_rate.y, clampf(inverse_lerp(walk_speed * creep, walk_speed, v), 0.0, 1.0))
+	var len := ap.get_animation(anim).length
+	var fr := 1.0 / maxf(len, 1e-3) * lerpf(0.8, 1.0, clampf(inverse_lerp(walk_speed, run_speed, v), 0.0, 1.0))
+	ap.speed_scale = lerpf(fw, fr, actor.gait) * len
+
+
+func exit(next: ActorState) -> void:
+	if run_speed > 0.0 and not (next is LocoGround and (next as LocoGround).run_speed > 0.0):
+		actor.gait = 1.0
+		if actor._anim and not actor.in_hitstop():
+			actor._anim.speed_scale = 1.0
 
 
 ## The Z-targeting state for input strength `m`: the stance, a strafe by the stick's side of
