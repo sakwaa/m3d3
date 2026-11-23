@@ -99,8 +99,10 @@ uniform vec4 lamp_cols[6];
 // (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
 // stood still or vanished; the wet darkening stays)
 uniform bool screen_splash = false;
-// A splash: the wet surface under it times this (plus a touch of sky light).
-uniform float splash_lift = 1.4;
+// A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
+// at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
+uniform float splash_lift = 1.8;
+uniform vec4 splash_height = vec4(0.0, 1.4, 1.5, 4.0);
 uniform float top_sky = 1.35;
 uniform float ao_strength = 0.8;
 uniform float ao_radius = 1.6;
@@ -961,7 +963,8 @@ void fragment() {
 				// (the surface lifted, not a flat light colour: dim in shadow and at night,
 				// never past what the open sky would light it)
 				vec3 top = vec3(0.86, 0.9, 0.97) * (sky_tint * ambient * 1.8 + sun_tint * (1.0 - ambient) * 0.8);
-				c = min(c * splash_lift + top * 0.03, top);
+				float lift = mix(splash_height.y, splash_lift, smoothstep(splash_height.z, splash_height.w, wp.y - splash_height.x));
+				c = min(c * lift + top * 0.03, top);
 			}
 		}
 	}

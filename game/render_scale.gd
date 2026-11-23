@@ -76,6 +76,14 @@ static var layer_changing := false
 ## rain's drops one art pixel wide at their own depth.
 static var px_focal := Vector2.ZERO
 static var splash_col := Vector3(0.8, 0.8, 0.8)
+## A rain splash: the wet surface under it times this (pixel rooms: pixel_surface + the screen
+## layer) - splash_ground_lift at the player's level, rising to splash_lift from
+## splash_rise.x to splash_rise.y metres above it (rooftops: brighter, the ground subtler).
+static var splash_lift := 1.8
+static var splash_ground_lift := 1.4
+static var splash_rise := Vector2(1.5, 4.0)
+## The player's feet height (PixelRoomView, each frame): where splash heights count from.
+static var splash_floor := 0.0
 ## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
 static var osrc_probe_xf := Transform3D()
 static var osrc_b_xf := Transform3D()
@@ -578,6 +586,8 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"splash_on", splash_on)
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"splash_col", splash_col)
+		_up_mat.set_shader_parameter(&"splash_lift", splash_lift)
+		_up_mat.set_shader_parameter(&"splash_height", Vector4(splash_floor, splash_ground_lift, splash_rise.x, splash_rise.y))
 		if os_on:
 			if _osrc_tex == null:
 				_osrc_tex = Texture2DRD.new()

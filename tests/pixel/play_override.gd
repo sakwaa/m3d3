@@ -68,6 +68,9 @@ func _ready() -> void:
 	# WEATHER=id: that weather at once (game/weather.tres: rainy, stormy, mountain_rain...)
 	if OS.get_environment("WEATHER") != "":
 		GameState.set_weather(StringName(OS.get_environment("WEATHER")), 0.0)
+	# SPLASH_LIFT=x: rain splash brightness (RenderScale.splash_lift)
+	if OS.get_environment("SPLASH_LIFT") != "":
+		RenderScale.splash_lift = float(OS.get_environment("SPLASH_LIFT"))
 	# INJECT=path.gd: a script added to the tree this run (a scripted walk, a probe)
 	if OS.get_environment("INJECT") != "":
 		get_tree().root.add_child((load(OS.get_environment("INJECT")) as GDScript).new())

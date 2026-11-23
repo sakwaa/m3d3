@@ -484,8 +484,15 @@ func _update_shafts() -> void:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)
 	# (snapshot probes: the ground's rain splashes drawn by the screen layer - RenderScale)
 	var screen_splash := RenderScale.osrc_room_only
+	var zm := get_tree().root.get_node_or_null(^"ZoneManager")
+	var pl: Node3D = zm.get(&"player") if zm else null
+	if pl:
+		RenderScale.splash_floor = pl.global_position.y
+	var sh := Vector4(RenderScale.splash_floor, RenderScale.splash_ground_lift, RenderScale.splash_rise.x, RenderScale.splash_rise.y)
 	for m in _materials:
 		m.set_shader_parameter(&"screen_splash", screen_splash)
+		m.set_shader_parameter(&"splash_lift", RenderScale.splash_lift)
+		m.set_shader_parameter(&"splash_height", sh)
 	var sky: Color = cfg.get("sky_tint", Color(0.78, 0.86, 1.0))
 	var sun_c: Color = cfg.get("sun_tint", Color(1.0, 0.94, 0.8))
 	var amb := 0.36

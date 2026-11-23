@@ -137,6 +137,8 @@ uniform bool splash_on = false;
 uniform float under_amount = 0.0;
 uniform int debug_code = -1;  // (debug: pixels of this coverage code drawn magenta)
 uniform vec3 splash_col = vec3(0.8);
+uniform float splash_lift = 1.8;  // (RenderScale.splash_lift: high up)
+uniform vec4 splash_height = vec4(0.0, 1.4, 1.5, 4.0);  // floor y, lift there, rise from, to (m)
 global uniform float n64_time;
 // (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
 // texel at window pixels: each window pixel takes a render pixel of the water texel its own
@@ -755,7 +757,8 @@ void fragment() {
 			vec3 wp = world_at(pos, here.z);
 			if (splash_at(wp) && faces_up(sp, here.y)) {
 				// (the surface lifted, not a flat light colour: dim in shadow and at night)
-				col = enc(min(dec(col) * 1.4 + splash_col * 0.03, splash_col));
+				float lift = mix(splash_height.y, splash_lift, smoothstep(splash_height.z, splash_height.w, wp.y - splash_height.x));
+				col = enc(min(dec(col) * lift + splash_col * 0.03, splash_col));
 			}
 		}
 		if (here.x < 0.999 && here.y >= 0.0) {
