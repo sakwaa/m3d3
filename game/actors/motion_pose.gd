@@ -199,8 +199,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	# (eased: curling in fast, uncurling over ROLL_OUT into whatever's next - the run's stride
 	# already going under it)
 	var rp: Vector2 = actor.get_meta(&"pose_roll", Vector2.ZERO)
-	if rp.y > 0.001:
-		_roll_turns = rp.x
+	if rp.x > 0.0:
+		_roll_turns = rp.x  # (the exit's (1, 0): a whole turn - upright - while the curl eases out)
 	_roll_w = move_toward(_roll_w, rp.y, real / (ROLL_IN if rp.y > _roll_w else ROLL_OUT))
 	if _roll_w > 0.001 and hb >= 0:
 		var rw := _roll_w * _roll_w * (3.0 - 2.0 * _roll_w)
@@ -754,7 +754,8 @@ func _apply_crouch(skel: Skeleton3D, w: float) -> void:
 ## Weight `w` (the get-up uncurls it).
 const ROLL_IN := 0.05
 const ROLL_OUT := 0.16
-const ROLL_HEAD_UP := Vector2(0.6, 1.0)  # (of the tumble: the head uncurls over this)
+const ROLL_HEAD_UP := Vector2(0.45, 0.8)  # (of the tumble: the head uncurls over this)
+const ROLL_BACK_OPEN := Vector2(0.75, 1.0)  # (and the back opens out over this)
 var _roll_w := 0.0
 var _roll_turns := 0.0
 const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["shin_R", -115.0],
@@ -769,10 +770,14 @@ func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
 			skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(skel.get_bone_rest(bi).basis.get_rotation_quaternion(), w))
 	# (the head comes up first: neck and head uncurl over the tumble's last part, ROLL_HEAD_UP,
 	# so it's looking ahead as the feet come round)
+	# (never back past the body's line: only the tuck is taken off, nothing added the other way)
 	var turn := fposmod(turns, 1.0) if turns < 1.0 else 1.0
 	var head_k := 1.0 - smoothstep(ROLL_HEAD_UP.x, ROLL_HEAD_UP.y, turn)
+	# (and the back opens out of the ball at the very end, so the body's near upright as it
+	# hands back - the head up with it, not bowed over a curled chest)
+	var back_k := 1.0 - 0.75 * smoothstep(ROLL_BACK_OPEN.x, ROLL_BACK_OPEN.y, turn)
 	for t in ROLL_TUCK:
-		var k: float = head_k if t[0] == "neck" or t[0] == "head" else 1.0
+		var k: float = head_k if t[0] == "neck" or t[0] == "head" else (back_k if t[0] == "spine" or t[0] == "chest" else 1.0)
 		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w * k)
 	# (not weighted: a whole turn is upright again, the get-up only uncurls)
 	_add(skel, "hips", Vector3.RIGHT, -360.0 * fposmod(turns, 1.0))

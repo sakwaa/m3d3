@@ -7,6 +7,15 @@ var out := ""
 var p: Actor
 var log_f: FileAccess
 var n := 0
+var skel: Skeleton3D
+var _pose := [0.0, 0.0, 0.0]  # head up, chest up, head back (deg) - read after the modifiers
+
+func _read_pose() -> void:
+	var hb := skel.get_bone_global_pose(skel.find_bone(&"head")).basis
+	var cb := skel.get_bone_global_pose(skel.find_bone(&"chest")).basis
+	# (model faces -Z: the head tipped back past the chest's line = turned about +X the other way)
+	_pose = [hb.y.normalized().y, cb.y.normalized().y,
+		rad_to_deg(cb.y.normalized().signed_angle_to(hb.y.normalized(), cb.x.normalized()))]
 
 func box(pos: Vector3, size: Vector3, col: Color) -> void:
 	var b := StaticBody3D.new()
@@ -52,9 +61,10 @@ func _ready() -> void:
 	p.global_position = Vector3(0, 0, 7.0)
 	await get_tree().process_frame
 	cam.make_current()  # (over the player's own camera)
-	var skel: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]
+	skel = p.find_children("*", "Skeleton3D", true, false)[0]
 	if skel.get_node_or_null(^"MotionPose") == null:
 		skel.add_child(MotionPose.new(p))
+	skel.skeleton_updated.connect(_read_pose)
 	var frames := 150 if case == "ledge" else 110
 	var run_for := 150 if case == "ledge" else 60
 	for i in frames:
@@ -70,7 +80,7 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		var loco: StringName = p.machine(&"Locomotion").current.name
 		var act: StringName = p.machine(&"Action").current.name
-		log_f.store_line("%d z %.3f y %.3f vz %.2f %s %s inv %s roll %s" % [i, p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO)])
+		log_f.store_line("%d z %.3f y %.3f vz %.2f %s %s inv %s roll %s headup %.2f chestup %.2f headback %.0f" % [i, p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO), _pose[0], _pose[1], _pose[2]])
 		if i % 2 == 0:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % n))
