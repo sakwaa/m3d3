@@ -54,6 +54,15 @@ var _palm_local := {}  # hand limb -> [palm axis in the bone's space, mirrored b
 var _shown: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]  # targets solved last
 var _trans_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _trans_t := 1.0  # changing state: 0..1, 1 = done
+## Idle fidgets on a wall (BotW's idle could use them, the breakdown says): held still a
+## while, a look down, a look out, a hand re-gripping, a foot re-planting.
+enum Fidget { NONE = -1, LOOK_DOWN, LOOK_OUT, REGRIP, FOOT }
+const FIDGET_TIME := [1.7, 1.9, 0.55, 0.5]
+var _still_t := 0.0
+var _fidget := Fidget.NONE
+var _fidget_t := 0.0
+var _fidget_side := 1.0
+var _next_fidget := 3.0
 
 
 func _init(p_actor: Actor = null) -> void:
@@ -92,6 +101,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	_update_plants(pose, ideal, delta)
 	for i in 4:
 		_shown[i] = _plant[i]
+	_slip(pose, ideal)
+	_fidgets(pose, delta)
 	if _trans_t < 1.0:
 		_trans_t = minf(_trans_t + delta / maxf(tune.mode_blend, 0.01), 1.0)
 		var e := tune.eased(_trans_t, ClimbTuning.Ease.MIN_JERK)
@@ -99,6 +110,78 @@ func _process_modification_with_delta(delta: float) -> void:
 			_shown[i] = _trans_from[i].lerp(_plant[i], e)
 	_solve_all(sk, pose)
 	_look(sk, pose, delta)
+
+
+## Sliding down the wall (LocoClimb slip): the limbs go with the body. A rain slip
+## scrambles - hands and feet clawing up and down at the wall in turn; out of grip the hands
+## peel off it, reaching up, the feet coming away.
+func _slip(pose: Dictionary, ideal: Array[Vector3]) -> void:
+	var p: float = pose.get(&"slip", -1.0)
+	if p < 0.0 or pose.mode != &"wall":
+		return
+	var n: Vector3 = pose.normal
+	var up := ClimbState.up_of(n)
+	var clock: float = pose.get(&"slip_clock", 0.0)
+	for i in 4:
+		_plant[i] = ideal[i]
+		_moving[i] = false
+		var off := Vector3.ZERO
+		if pose.get(&"slip_out", false):
+			var e := smoothstep(0.0, 1.0, p)
+			off = (n * 0.3 + up * 0.15) * e if i <= HAND_R else (n * 0.2 - up * 0.1) * e
+		else:
+			var env := minf(1.0, sin(PI * p) * 2.0)
+			var w := sin(TAU * tune.scramble_rate * clock + [0.0, PI, PI * 0.5, PI * 1.5][i])
+			off = (up * (0.12 if i <= HAND_R else 0.09) * w + n * 0.07 * maxf(w, 0.0)) * env
+		_shown[i] = ideal[i] + off
+
+
+## Idle fidgets: held still on a wall for ClimbTuning fidget_after, one every fidget_gap.
+func _fidgets(pose: Dictionary, delta: float) -> void:
+	var still: bool = pose.mode == &"wall" and pose.get(&"gait", &"") == &"" and pose.get(&"slip", -1.0) < 0.0 \
+		and _stepping < 0 and _trans_t >= 1.0
+	if not still:
+		_still_t = 0.0
+		_fidget = Fidget.NONE
+		_next_fidget = tune.fidget_after
+		return
+	_still_t += delta
+	if _fidget == Fidget.NONE:
+		if _still_t < _next_fidget:
+			return
+		_fidget = randi() % 4 as Fidget
+		_fidget_t = 0.0
+		_fidget_side = -1.0 if randf() < 0.5 else 1.0
+	_fidget_t += delta
+	var k: float = _fidget_t / FIDGET_TIME[_fidget]
+	if k >= 1.0:
+		_fidget = Fidget.NONE
+		_next_fidget = _still_t + randf_range(tune.fidget_gap.x, tune.fidget_gap.y)
+		return
+	var n: Vector3 = pose.normal
+	var up := ClimbState.up_of(n)
+	var r := ClimbState.right_of(n)
+	var arc := sin(PI * k)
+	match _fidget:
+		Fidget.REGRIP:
+			var i := HAND_R if _fidget_side > 0.0 else HAND_L
+			_shown[i] += n * 0.07 * arc + up * 0.04 * arc
+		Fidget.FOOT:
+			var i := FOOT_R if _fidget_side > 0.0 else FOOT_L
+			_shown[i] += n * 0.08 * arc + r * _fidget_side * 0.05 * arc
+
+
+## Where a looking fidget looks (and how much: 0..1), else [INF, 0].
+func _fidget_look(pose: Dictionary) -> Array:
+	if _fidget != Fidget.LOOK_DOWN and _fidget != Fidget.LOOK_OUT:
+		return [Vector3.INF, 0.0]
+	var n: Vector3 = pose.normal
+	var o := actor.global_position
+	var k: float = _fidget_t / FIDGET_TIME[_fidget]
+	var w := smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.75, 1.0, k))
+	if _fidget == Fidget.LOOK_DOWN:
+		return [o - Vector3.UP * 2.0 + n * 1.2 + ClimbState.right_of(n) * _fidget_side * 0.4, w]  # how high up it is
+	return [o + Vector3.UP * 1.3 + n * 2.0 + ClimbState.right_of(n) * _fidget_side * 2.5, w]  # taking in the view
 
 
 func _limb_pose() -> Dictionary:
@@ -527,6 +610,11 @@ func _look(sk: Skeleton3D, pose: Dictionary, delta: float) -> void:
 	for i in [HAND_L, HAND_R]:
 		if _moving[i]:
 			target = _to[i]  # eyes on where the hand is going
+	if pose.get(&"slip", -1.0) >= 0.0:
+		target = (_shown[HAND_L] + _shown[HAND_R]) * 0.5 + Vector3.UP * 0.4  # eyes on the hands, slipping
+	var fl := _fidget_look(pose)
+	if fl[1] > 0.0:
+		target = target.lerp(fl[0], fl[1])
 	_look_at = target if _look_at == Vector3.INF else _look_at.lerp(target, clampf(tune.look_speed * delta, 0.0, 1.0))
 	var g := sk.get_bone_global_pose(_head)
 	var cur := (g.basis * _face_local).normalized()

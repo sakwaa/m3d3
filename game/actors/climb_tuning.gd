@@ -90,6 +90,35 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var side_foot_trail := Vector2(0.5, 0.72)
 @export var side_body := Vector2(0.22, 0.62)
 
+@export_subgroup("Getting on / off (BotW)")
+## Hopping onto a wall: running into it (jumps up the wall a little to start), walking into
+## it, jumping at it while still rising (a hop on from where it touches). Metres up.
+@export var run_hop := 1.0
+@export var walk_hop := 0.5
+@export var jump_hop := 0.35
+## Seconds for a short step up over the top from climbing (BotW's quick step-up; from a
+## hang the full mantle, ClimbUp).
+@export var step_up_time := 0.5
+## Out of grip: seconds of losing it (hands peeling off, sliding a little) before the fall,
+## and how far it slides.
+@export var out_time := 0.45
+@export var out_drop := 0.25
+@export_subgroup("Rain slip (BotW)")
+## In rain: the chance a stride up slips (times the rain's strength; never two strides in a
+## row), seconds and metres slid with a panicked scramble, the scramble's strokes a second.
+@export_range(0.0, 1.0, 0.01) var rain_slip_chance := 0.3
+@export var slip_time := 0.55
+@export var slip_drop := 0.7
+@export var scramble_rate := 6.5
+@export_subgroup("Slopes and idle (BotW)")
+## On a slope leaning back the body straightens up this share of the way to upright (more
+## the gentler the slope: climbing turns into crawling on all fours).
+@export_range(0.0, 1.0, 0.05) var slope_upright := 0.4
+## Holding still this long, a fidget (looks down, looks out, adjusts a grip or a foot), then
+## another every so often (seconds, random between x and y).
+@export var fidget_after := 3.0
+@export var fidget_gap := Vector2(2.5, 4.5)
+
 @export_group("Hang (ledge)")
 @export var shimmy_speed := 0.55
 ## Hands apart from the middle; the body's distance in from the capsule.
@@ -216,7 +245,7 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 ## The distances (metres) and speeds (metres per second) among the numbers: scaled with the
 ## body (for_size). Angles, fractions, times and per-metre times stay.
 const LENGTHS := [&"climb_speed", &"stride", &"wall_hip", &"lean_back", &"body_drop", &"shift", &"bounce", &"hand_up", &"hand_up_lead",
-	&"hand_up_trail", &"foot_down_lead", &"foot_down_trail", &"hand_out",
+	&"hand_up_trail", &"foot_down_lead", &"foot_down_trail", &"run_hop", &"walk_hop", &"jump_hop", &"out_drop", &"slip_drop", &"hand_out",
 	&"hand_out_side_lead", &"hand_out_side_trail", &"foot_down", &"foot_out", &"knee_kick", &"shimmy_speed", &"hang_hand_out",
 	&"hang_hip_in", &"hang_hip_height", &"hang_foot_down", &"hang_foot_out", &"hang_swing_braced", &"hang_swing_free",
 	&"ceiling_speed", &"ceiling_hand_out", &"ceiling_hand_height", &"crouch_feet", &"crouch_sink", &"crouch_in", &"arc_out",

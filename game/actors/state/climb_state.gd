@@ -129,7 +129,9 @@ func wall_lean(n: Vector3) -> Array:
 	if planted:
 		return [-asin(ny) - PITCH_IN, _center, -flat(n) * (gap(n) - (WALL_HIP) * body_k()) - up_of(n) * (BODY_DROP) * body_k(), 0.0]
 	# Hanging from the hands: the body leans back off the wall, feet nearer it than the chest.
-	return [-asin(ny) + tune.lean_back, _center, -flat(n) * (gap(n) - tune.wall_hip) - up_of(n) * tune.body_drop, 0.0]
+	# On a slope leaning back it straightens up part way (BotW: crawling on all fours).
+	var upright := tune.slope_upright * smoothstep(0.15, 0.7, ny) * asin(maxf(ny, 0.0))
+	return [-asin(ny) + tune.lean_back + upright, _center, -flat(n) * (gap(n) - tune.wall_hip) - up_of(n) * tune.body_drop, 0.0]
 
 
 ## The weight shifting over to the side that leads a stride (hips across, torso rolling

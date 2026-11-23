@@ -36,6 +36,8 @@ func _ready() -> void:
 	# Ceiling slab (climbable) y 3.5-4 over z 7..13, climbable wall at its far end (face z=13).
 	box(Vector3(40, 3.75, 10), Vector3(6, 0.5, 6), C)
 	box(Vector3(40, 2, 13.5), Vector3(6, 4, 1), C)
+	# A short climbable wall (top 2.2) to step up over.
+	box(Vector3(60, 1.1, 0), Vector3(4, 2.2, 1), C)
 	# Vines up to a bare wall with a ledge: climbable 0-3, plain 3-4 (top 4).
 	box(Vector3(70, 1.5, 0), Vector3(4, 3, 1), C)
 	box(Vector3(70, 3.5, 0), Vector3(4, 1, 1), 0)
@@ -110,6 +112,24 @@ func _ready() -> void:
 		"fall":
 			p.global_position = Vector3(10, 14, 10)
 			steps = [[3.0, Vector3.ZERO, "drop 14m"]]
+		"hop":
+			p.global_position = Vector3(46, 0, 7)
+			steps = [[1.6, F, "run into the wall (hop on)"], [3.0, Vector3.ZERO, "hold"]]
+		"jumphop":
+			p.global_position = Vector3(46, 0, 2.2)
+			steps = [[0.05, F, "step"], [0.07, F, "jump at the wall", &"jump"], [2.0, F, "hop on + climb"], [2.5, Vector3.ZERO, "hold"]]
+		"out":
+			p.global_position = Vector3(46, 0, 3)
+			steps = [[2.6, F, "climb"], [2.62, F, "grip gone", &"nogrip"], [4.5, Vector3.ZERO, "lose it, fall"]]
+		"rain":
+			p.global_position = Vector3(46, 0, 3)
+			steps = [[0.01, F, "rain", &"rain"], [9.0, F, "climb in the rain"], [9.5, Vector3.ZERO, "hold"]]
+		"stepup":
+			p.global_position = Vector3(60, 0, 3)
+			steps = [[1.9, F, "climb up and step over the top"], [3.0, Vector3.ZERO, "stand"]]
+		"idle":
+			p.global_position = Vector3(46, 0, 3)
+			steps = [[1.8, F, "grab+up"], [16.0, Vector3.ZERO, "hold still (fidgets)"]]
 		"vineledge":
 			p.global_position = Vector3(70, 0, 3)
 			steps = [[3.0, F, "climb to bare wall"], [4.5, F, "hang + pull up"], [5.0, Vector3.ZERO, "hold"]]
@@ -123,6 +143,8 @@ func _physics_process(delta: float) -> void:
 			if steps[phase].size() > 3:
 				match steps[phase][3]:
 					&"lowgrip": p.grip.value = 2.0
+					&"nogrip": p.grip.value = 0.0
+					&"rain": GameState.set_weather(&"stormy", 0.0)
 					var b: p.intent.press(b)
 	if phase >= steps.size():
 		if OS.get_environment("BENCH") != "":

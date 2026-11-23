@@ -14,13 +14,21 @@ extends ClimbState
 
 ## How far ahead a ground / air state looks for a wall to grab.
 const REACH := 0.6
-## How much higher a grab from the ground lands (a hop onto the wall).
-const MOUNT_HOP := 0.5
+## How much higher a grab lands (a hop onto the wall): ClimbTuning run_hop / walk_hop /
+## jump_hop.
 
 ## Wall normal (out of the wall) where the actor holds on.
 var normal := Vector3.BACK
 var _grab := {}
 var _mount := false
+var _hop := 0.0  # metres up the wall the grab hops (see grab_at)
+## Sliding down the wall (BotW): a rain slip (a scramble, then holding on again) or the grip
+## running out (losing it, then the fall). _slip_t < 0: not sliding.
+var _slip_t := -1.0
+var _slip_out := false
+var _slip_moved := 0.0
+var _slip_clock := 0.0
+var _since_slip := 99
 
 
 ## Grabs a hold ahead along `dir` (horizontal): a ladder (LocoLadder), a climbable wall; in the air also a ledge
@@ -39,7 +47,15 @@ func try_grab(dir: Vector3, in_air := false) -> bool:
 		for h in [_center, _center + 0.6 * body_k(), 0.3 * body_k()]:
 			var hit := ray(origin + Vector3.UP * h, dir, _radius + (REACH) * body_k())
 			if holds_wall(hit) and hit.normal.dot(dir) < -0.3 and fits(wall_origin(hit)):
-				return grab_at(hit, not in_air)
+				# (BotW: running into a wall jumps up it a little to start, walking in less;
+				# jumping at it while still rising, a little hop on from where it touches)
+				var speed := Vector2(actor.velocity.x, actor.velocity.z).length() / body_k()
+				var hop := 0.0
+				if not in_air:
+					hop = tune.run_hop if speed > 3.0 else tune.walk_hop
+				elif actor.velocity.y > 0.5:
+					hop = tune.jump_hop
+				return grab_at(hit, not in_air, hop)
 	if not in_air:
 		return false
 	var hang := sibling(hang_state) as LocoHang
@@ -71,11 +87,13 @@ func try_catch() -> bool:
 
 
 ## Holds the wall at `hit` (a holds_wall() ray hit) from another state. `mount`: from the
-## ground, hopping up onto it (hands reaching high, landing a little higher up).
-func grab_at(hit: Dictionary, mount := false) -> bool:
+## ground (hands reaching high). `hop`: metres higher up the wall it lands (< 0: walk_hop
+## mounting, else none).
+func grab_at(hit: Dictionary, mount := false, hop := -1.0) -> bool:
 	read_capsule()
 	_grab = hit
 	_mount = mount
+	_hop = hop if hop >= 0.0 else (tune.walk_hop if mount else 0.0)
 	return go(name)
 
 
@@ -85,28 +103,37 @@ func enter(_previous: ActorState) -> void:
 	_want = Vector2.ZERO
 	_entry_move = Vector3.ZERO
 	gait_kind = &""
+	_slip_t = -1.0
 	actor.let_go_deliberate = false
 	if not _grab.is_empty():
 		normal = -actor.facing  # glide in from facing the way it came
 		var hit := _grab
-		if _mount:
+		var hopped := 0.0
+		if _hop > 0.0:
+			# As high up the wall as holds and fits, up to the hop.
 			var n: Vector3 = hit.normal
-			var higher := ray(hit.position + up_of(n) * (MOUNT_HOP) * body_k() + n * 0.3, -n, 0.6)
-			if holds_wall(higher) and fits(wall_origin(higher)):
-				hit = higher
+			for k in [1.0, 0.66, 0.33]:
+				var higher := ray(hit.position + up_of(n) * _hop * k + n * 0.3, -n, 0.6)
+				if holds_wall(higher) and fits(wall_origin(higher)):
+					hit = higher
+					hopped = _hop * k
+					break
 		_attach(hit)
-		if _mount and gliding():
-			_glide_time = maxf(_glide_time, 0.3)
+		if hopped > 0.0 and gliding():
+			_mount = true  # (hands up while hopping on, from the air too)
+			_glide_time = maxf(_glide_time, 0.22 + 0.2 * hopped / body_k())
 			_glide_bulge = normal * 0.12  # a little hop out and up
 		_grab = {}
 
 
 func update(_delta: float) -> void:
+	if _slip_t >= 0.0:
+		return  # sliding: nothing to be done but hang on
 	if actor.intent.take(&"interact"):
 		let_go(normal * 1.0, true)
 		return
 	if grip_out():
-		let_go(normal * 1.0)
+		_start_slip(true)  # (BotW: a moment of losing it before the fall)
 		return
 	if actor.intent.take(&"jump"):
 		var leap := sibling(leap_state) as LocoLeap
@@ -119,8 +146,64 @@ func update(_delta: float) -> void:
 func limb_pose() -> Dictionary:
 	if _mount and gliding():
 		return {mode = &"leap", normal = normal, dir = up_of(normal), progress = _glide_t}  # hopping on: hands up
-	return gait_pose({mode = &"wall", normal = normal, moving = gait_want if gait_kind != &"" else Vector2.ZERO,
+	var pose := gait_pose({mode = &"wall", normal = normal, moving = gait_want if gait_kind != &"" else Vector2.ZERO,
 		hip_out = (WALL_HIP) * body_k(), drop = (BODY_DROP) * body_k()}, _dir_of(gait_want))
+	if _slip_t >= 0.0:
+		pose[&"slip"] = _slip_p()
+		pose[&"slip_out"] = _slip_out
+		pose[&"slip_clock"] = _slip_clock
+	return pose
+
+
+## Starts sliding down the wall: `out` the grip ran out (then falls), else a rain slip.
+func _start_slip(out: bool) -> void:
+	if _slip_t >= 0.0 and _slip_out == out:
+		return
+	_slip_t = 0.0
+	_slip_out = out
+	_slip_moved = 0.0
+	_slip_clock = 0.0
+	_since_slip = 0
+	gait_kind = &""
+
+
+## 0..1 through the slide.
+func _slip_p() -> float:
+	return clampf(_slip_t / maxf(tune.out_time if _slip_out else tune.slip_time, 0.01), 0.0, 1.0)
+
+
+## Rain on the wall now (0..1).
+func _rain() -> float:
+	return clampf(float(GameState.weather_now.get("rain", 0.0)), 0.0, 1.0)
+
+
+## A frame of the slide: down the wall's up as far as it holds; at the ground, standing.
+func _slide(delta: float) -> void:
+	_slip_t += delta
+	_slip_clock += delta
+	var p := _slip_p()
+	# (out of grip: sagging, quickening; a rain slip: sudden, then catching itself)
+	var want := (tune.out_drop * p * p) if _slip_out else tune.slip_drop * (1.0 - pow(1.0 - p, 2.0))
+	var step := (want - _slip_moved) * body_k()
+	_slip_moved = want
+	var origin := actor.global_position
+	var down := -up_of(normal)
+	var floor_hit := ray(origin + Vector3.UP * 0.1, Vector3.DOWN, 0.1 + step + 0.05)
+	if step > 0.0 and is_floor(floor_hit):
+		_slip_t = -1.0
+		go(land_state)
+		return
+	if step > 0.0:
+		var c2 := centre_of(origin) + down * step
+		var hit := ray(c2 + normal * 0.3, -normal, gap(normal) + 0.6)
+		if holds_wall(hit) or (is_wall(hit) and hit.normal.dot(normal) > 0.9):
+			_attach(hit)
+		else:
+			p = 1.0  # the wall ends below: stop sliding there
+	if p >= 1.0:
+		_slip_t = -1.0
+		if _slip_out:
+			let_go(normal * 1.0)
 
 
 ## Lies along the wall, hugging it; the weight shifts over the leading side each stride.
@@ -129,6 +212,15 @@ func body_lean() -> Array:
 	var ws := weight_shift(normal)
 	lean[2] += ws[0] + hip_trail(_dir_of(gait_want)) + up_of(normal) * bounce()
 	lean[3] = ws[1]
+	if _slip_t >= 0.0:
+		var p := _slip_p()
+		if _slip_out:
+			lean[0] += 0.4 * smoothstep(0.0, 1.0, p)  # peeling off the wall
+		else:
+			var env := sin(PI * p)
+			lean[0] += 0.12 * env  # scrambling: pushed off a little, shaking side to side
+			lean[3] += 0.1 * env * sin(TAU * tune.scramble_rate * 0.5 * _slip_clock)
+		return lean
 	if gait_kind == &"":
 		var b := breathe()
 		lean[2] += b[0]
@@ -149,6 +241,9 @@ func move_actor(delta: float) -> bool:
 	_mount = false
 	var origin := actor.global_position
 	var c := centre_of(origin)
+	if _slip_t >= 0.0:
+		_slide(delta)
+		return true
 	if gait_kind == &"":
 		if _want == Vector2.ZERO:
 			var hold := ray(c + normal * 0.3, -normal, gap(normal) + 0.6)
@@ -258,6 +353,10 @@ func _start_stride() -> bool:
 			if not hit.is_empty() and not holds_wall(hit) and hit.normal.dot(normal) > 0.9:
 				return false
 	var kind := &"side" if absf(w.y) < 0.3 else (&"up" if w.y > 0.0 else &"down")
+	_since_slip += 1
+	if kind == &"up" and _since_slip > 2 and randf() < tune.rain_slip_chance * _rain():
+		_start_slip(false)  # (BotW: rain on the wall - a stride up slips)
+		return true
 	gait_start(kind, w)
 	return true
 
@@ -268,7 +367,8 @@ func _step_onto(edge: Vector3) -> void:
 	var spot := pull_up_spot(edge, -normal)
 	var pull := sibling(pull_up_state) as LocoPullUp
 	if spot != Vector3.INF and pull:
-		pull.start(spot)
+		# (BotW: from climbing, a quick step up over the top; the slow mantle is from a hang)
+		pull.start(spot, tune.step_up_time + tune.pull_up_per_metre * maxf(spot.y - actor.global_position.y, 0.0))
 	else:
 		_try_ledge()
 
