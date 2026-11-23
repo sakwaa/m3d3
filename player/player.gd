@@ -70,6 +70,9 @@ var _pitch: Node3D
 ## Item targeting (hold the item button: time slows, a dome, arrows over targets; let go to use
 ## the item on the one picked).
 var item_targeting: ItemTargeting
+## Items for item targeting, and the one equipped ("item_cycle" steps through them).
+var aim_items: Array[AimItem] = [AimItem.bow(), AimItem.spring_arm()]
+var aim_item: AimItem = aim_items[0]
 ## Picks the shot (free orbit, CameraZones) for the real camera.
 var director: CameraDirector
 
@@ -275,6 +278,12 @@ func _build_machines() -> void:
 	# Ladders: hand over hand on the rungs, free of grip.
 	var ladder := LocoLadder.new()
 	ladder.name = "Ladder"
+	# The spring arm (a hookshot: ItemTargeting starts it at a picked hook point).
+	var spring_arm := LocoSpringArm.new()
+	spring_arm.name = "SpringArm"
+	spring_arm.animation = &"Idle"
+	spring_arm.restrict = {&"Action": PackedStringArray(["Ready"])}
+	spring_arm.tags = PackedStringArray(["spring_arm"])
 	var climbing: Array[ClimbState] = [climb, hang, ceiling, leap, pull_up, ladder]
 	# Push blocks (OoT): hold Grab facing one, the stick pushes / pulls it a step at a time.
 	var push := LocoPush.new()
@@ -303,6 +312,7 @@ func _build_machines() -> void:
 		loco.add_child(s)
 	loco.add_child(push)
 	loco.add_child(capstan)
+	loco.add_child(spring_arm)
 	add_machine(loco)
 
 	var action := StateMachine.new()
@@ -509,6 +519,8 @@ static func _ensure_input_actions() -> void:
 		InputMap.action_add_event(&"item_target", lt)
 	# Pixel-art camera: a snap step round the player - clockwise / counter-clockwise as seen
 	# from above (C / Z, the d-pad's right / left).
+	# The item for item targeting: the next one (Tab, the pad's Back / Select button).
+	_add_action(&"item_cycle", [KEY_TAB], [JOY_BUTTON_BACK])
 	_add_action(&"camera_rotate_cw", [KEY_C], [JOY_BUTTON_DPAD_RIGHT])
 	_add_action(&"camera_rotate_ccw", [KEY_Z], [JOY_BUTTON_DPAD_LEFT])
 	# Left stick moves (with WASD / arrows), right stick turns the camera.
@@ -587,6 +599,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Input -> intent: camera-relative move (Left Alt = walk strength), button presses.
 ## Grass parts round the player (n64_bender0: position, radius).
 func _process(delta: float) -> void:
+	if Input.is_action_just_pressed(&"item_cycle") and not (item_targeting and item_targeting.active):
+		aim_item = aim_items[(aim_items.find(aim_item) + 1) % aim_items.size()]
+		print("Item: ", aim_item.display_name)
 	super(delta)
 	if not scripted and not is_dead():
 		_turn_camera(delta)

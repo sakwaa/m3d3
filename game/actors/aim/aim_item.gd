@@ -25,6 +25,9 @@ extends Resource
 ## Item targeting (ItemTargeting, the fixed pixel camera): the dome's radius - targets inside
 ## it can be picked (metres, at the player's built size).
 @export var target_range := 9.0
+## A hookshot (the spring arm): used from item targeting at a HookPoint it pulls the user
+## there (LocoSpringArm) instead of firing a projectile; `speed` is the arm's (m/s).
+@export var hook := false
 
 
 ## The projectile for one shot (an Arrow by default).
@@ -34,3 +37,15 @@ func make_projectile() -> Node3D:
 
 static func bow() -> AimItem:
 	return AimItem.new()
+
+
+## The spring arm: a hookshot - picked hook points within 18 m (painted Hookshot faces,
+## HookTarget props), the arm out at 38 m/s, the user reeled in (LocoSpringArm).
+static func spring_arm() -> AimItem:
+	var it := AimItem.new()
+	it.display_name = "Spring Arm"
+	it.hook = true
+	it.speed = 38.0
+	it.target_range = 18.0
+	it.reach = 18.0
+	return it

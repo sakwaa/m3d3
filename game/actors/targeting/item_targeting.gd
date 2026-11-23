@@ -94,6 +94,10 @@ func _open() -> void:
 	_dome.visible = true
 	_time_before = Engine.time_scale
 	Engine.time_scale = SLOW
+	if player.get(&"aim_item") is AimItem:
+		item = player.get(&"aim_item")
+	_dome.mesh = _dome_mesh(1.0)
+	_scan_t = 0.0
 	_refresh()
 	selected = _first()
 	_stepped = true  # (a stick already held when opening doesn't step at once)
@@ -108,6 +112,7 @@ func _close(fire: bool) -> void:
 		_use_on(selected)
 	selected = null
 	targets.clear()
+	_clear_scanned()
 
 
 func _exit_tree() -> void:
@@ -124,9 +129,17 @@ func _refresh() -> void:
 	targets.clear()
 	var o := player.global_position
 	var r := reach()
+	if item.hook:
+		_scan_t -= _real_delta()
+		if _scan_t <= 0.0:
+			_scan_t = SCAN_EVERY
+			_scan_hooks()
 	for n in get_tree().get_nodes_in_group(Targetable.GROUP):
 		var t := n as Targetable
 		if t == null or not t.enabled or t.lock_disabled or not t.is_inside_tree():
+			continue
+		# (a hook item picks hook points only; anything else never picks them)
+		if (t is HookPoint) != item.hook:
 			continue
 		var a := t.actor()
 		if a == player or (a and a.is_dead()):
@@ -204,8 +217,76 @@ func _toward(d: Vector2) -> Targetable:
 	return best
 
 
-## The item at `t`: the player turns to it and fires (the bow: an arrow at its focus).
+# --- Spring arm: hook points on painted faces --------------------------------------------------
+
+## Seconds (real) between scans for Hookshot faces while open, how many rays round (yaw) and at
+## which pitches (degrees), and the nearest two found points may be (m).
+const SCAN_EVERY := 0.25
+const SCAN_YAW := 32
+const SCAN_PITCH := [-25.0, -8.0, 10.0, 28.0, 48.0]
+const SCAN_SPACING := 1.2
+const SCAN_MAX := 24
+var _scan_t := 0.0
+var _scan_holder: Node3D
+
+
+## Rays out from the chest in a fan round the player, to the item's reach: where one meets a
+## face painted Hookshot, a HookPoint (scanned) for the picker - one per SCAN_SPACING.
+func _scan_hooks() -> void:
+	_clear_scanned()
+	var k: float = player.size if player else 1.0
+	var o := player.global_position + Vector3.UP * 1.25 * k
+	var r := reach()
+	var space := player.get_world_3d().direct_space_state
+	var found: Array = []
+	for pd in SCAN_PITCH:
+		for yi in SCAN_YAW:
+			var yaw := TAU * yi / SCAN_YAW
+			var pitch := deg_to_rad(pd)
+			var d := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+			var q := PhysicsRayQueryParameters3D.create(o, o + d * r, player.collision_mask, [player.get_rid()])
+			var hit := space.intersect_ray(q)
+			if hit.is_empty() or not Surface.has(Surface.of_ray(hit), Surface.HOOKSHOT):
+				continue
+			var p: Vector3 = hit.position
+			if found.any(func(f): return (f[0] as Vector3).distance_to(p) < SCAN_SPACING):
+				continue
+			found.append([p, hit.normal])
+			if found.size() >= SCAN_MAX:
+				break
+	if found.is_empty():
+		return
+	if _scan_holder == null or not is_instance_valid(_scan_holder):
+		_scan_holder = Node3D.new()
+		_scan_holder.name = "ScannedHooks"
+		player.get_parent().add_child(_scan_holder)
+	for f in found:
+		var hp := HookPoint.new()
+		hp.scanned = true
+		hp.normal = f[1]
+		_scan_holder.add_child(hp)
+		hp.global_position = (f[0] as Vector3) + (f[1] as Vector3) * 0.02
+
+
+func _clear_scanned() -> void:
+	if _scan_holder and is_instance_valid(_scan_holder):
+		for c in _scan_holder.get_children():
+			if c != selected:
+				c.queue_free()
+
+
+## The item at `t`: the player turns to it and fires (the bow: an arrow at its focus; the
+## spring arm: the user's LocoSpringArm at the hook).
 func _use_on(t: Targetable) -> void:
+	if item.hook and t is HookPoint:
+		var arm = player.get_node_or_null(^"Locomotion/SpringArm")
+		if arm is LocoSpringArm:
+			var at := t.global_position
+			var n := (t as HookPoint).surface_normal()
+			if (t as HookPoint).scanned:
+				t.queue_free()
+			arm.start(at, n, item.speed)
+		return
 	var to := t.global_position
 	var flat := Vector3(to.x - player.global_position.x, 0.0, to.z - player.global_position.z)
 	if flat.length() > 0.01 and player.get(&"facing") != null:

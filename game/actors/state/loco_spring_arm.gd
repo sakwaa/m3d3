@@ -1,0 +1,171 @@
+class_name LocoSpringArm
+extends ClimbState
+## The spring arm (a hookshot; ItemTargeting starts it at a picked HookPoint - start()):
+##   - Out: the arm shoots from the hand at the item's speed; anything in the way first and it
+##     springs back (the user stays put).
+##   - Reel: the claw bites and the user is pulled along the arm at REEL_SPEED, straight.
+##   - Arrive: on a top (floor, ledge top) the user lands there; on a wall with a ledge within
+##     reach above, hangs from the ledge (Hang); on a climbable wall, holds it (Climb);
+##     otherwise hangs from the claw (Hold) - Jump / Interact drops, up with a ledge above pulls
+##     up, the item picker picks the next hook (the second arm, later: from Hold to Hold).
+## No grip spent. While out or reeling gravity and input are off.
+
+enum Phase { OUT, REEL, HOLD, BACK }
+
+const REEL_SPEED := 17.0
+const BACK_SPEED := 45.0
+## A hit closer than this short of the target counts as blocked.
+const BLOCK_SLACK := 0.25
+
+var phase := Phase.OUT
+var target := Vector3.ZERO
+var normal := Vector3.UP
+var arm_speed := 38.0
+var _tip := Vector3.ZERO
+var _len := 0.0
+var _chain: SpringArmChain
+var _arrive := Vector3.ZERO
+var _lands := false  # (arriving stood on the ground: a low hook on a wall)
+
+
+func _init() -> void:
+	super()
+	grip_still = 0.0
+	grip_moving = 0.0
+
+
+## Fires the arm at `p` (on a surface whose normal is `n`) at `arm_speed` m/s.
+func start(p: Vector3, n: Vector3, arm_speed := 38.0) -> bool:
+	target = p
+	normal = n.normalized() if n.length() > 0.01 else Vector3.UP
+	self.arm_speed = arm_speed
+	return go(name, true)
+
+
+func enter(_previous: ActorState) -> void:
+	read_capsule()
+	actor.velocity = Vector3.ZERO
+	phase = Phase.OUT
+	_len = 0.0
+	_tip = _hand()
+	var f := flat(target - actor.global_position)
+	if f != Vector3.ZERO:
+		actor.facing = f.normalized()
+	if _chain == null or not is_instance_valid(_chain):
+		_chain = SpringArmChain.new()
+		actor.get_parent().add_child(_chain)
+	_chain.visible = true
+	_arrive = _arrive_point()
+
+
+func exit(_next: ActorState) -> void:
+	if _chain and is_instance_valid(_chain):
+		_chain.visible = false
+
+
+## The hand the arm leaves from (chest height, a little ahead).
+func _hand() -> Vector3:
+	return actor.global_position + Vector3.UP * 1.25 * body_k() + actor.facing * 0.25 * body_k()
+
+
+## Where the user ends up: standing on a top; on a wall, hands at the claw.
+func _arrive_point() -> Vector3:
+	if normal.y > 0.7:
+		return target + Vector3.UP * 0.02
+	var n := flat(normal)
+	if n == Vector3.ZERO:
+		n = -actor.facing
+	var hang := target + n.normalized() * (_radius + (MARGIN) * body_k()) - Vector3.UP * 1.45 * body_k()
+	# (a hook low on a wall - hanging there the feet would be in the ground: stood at its foot)
+	var down := ray(hang + Vector3.UP * 1.45 * body_k(), Vector3.DOWN, 1.45 * body_k() + 0.05)
+	if is_floor(down) and (down.position as Vector3).y > hang.y - 0.05:
+		_lands = true
+		return Vector3(hang.x, (down.position as Vector3).y + 0.02, hang.z)
+	_lands = false
+	return hang
+
+
+func update(_delta: float) -> void:
+	if phase == Phase.HOLD:
+		if actor.intent.take(&"jump") or actor.intent.take(&"interact"):
+			let_go(flat(normal) * 1.2, true)
+			return
+		# up with a ledge just over the claw: pull up onto it
+		var st: Vector2 = actor.intent.stick if actor.intent.get(&"stick") != null else Vector2.ZERO
+		if st.y < -0.6 or (actor.intent.move.length() > 0.6 and actor.intent.move.normalized().dot(-flat(normal)) > 0.6):
+			var ledge := find_ledge(actor.global_position, -flat(normal), 1.2 * body_k(), 2.6 * body_k())
+			if not ledge.is_empty():
+				var spot := pull_up_spot(ledge.edge, -flat(normal))
+				var up := sibling(pull_up_state) as LocoPullUp
+				if spot != Vector3.INF and up:
+					up.start(spot, tune.pull_up_time)
+
+
+func move_actor(delta: float) -> bool:
+	var hand := _hand()
+	match phase:
+		Phase.OUT:
+			var to := target - hand
+			var dist := to.length()
+			_len = minf(_len + arm_speed * delta, dist)
+			_tip = hand + to.normalized() * _len
+			# (anything in the way, short of the target: springs back)
+			var hit := ray(hand, to.normalized(), _len)
+			if not hit.is_empty() and hand.distance_to(hit.position) < dist - BLOCK_SLACK:
+				phase = Phase.BACK
+			elif _len >= dist - 0.001:
+				phase = Phase.REEL
+		Phase.REEL:
+			var to := _arrive - actor.global_position
+			var step := REEL_SPEED * delta
+			if to.length() <= step:
+				actor.global_position = _arrive
+				_on_arrive()
+			else:
+				var col := actor.move_and_collide(to.normalized() * step)
+				if col and col.get_normal().y > 0.7:
+					# (the ground on the way: slid along it)
+					col = actor.move_and_collide(col.get_remainder().slide(col.get_normal()))
+				if col and to.length() > 0.6 * body_k():
+					# (hit something on the way: the claw lets go)
+					let_go(Vector3.ZERO, false)
+					return true
+			_tip = target
+		Phase.HOLD:
+			_tip = target
+			actor.velocity = Vector3.ZERO
+		Phase.BACK:
+			_len = maxf(_len - BACK_SPEED * delta, 0.0)
+			_tip = hand + (_tip - hand).normalized() * _len if _len > 0.0 else hand
+			if _len <= 0.0:
+				go(idle_or_fall(), true)
+	if _chain and is_instance_valid(_chain) and (phase != Phase.BACK or _len > 0.0):
+		_chain.set_ends(_hand(), _tip, 1.0 if phase == Phase.OUT else 0.3)
+	return true
+
+
+func _on_arrive() -> void:
+	var n := flat(normal)
+	if normal.y > 0.7 or _lands:
+		if n != Vector3.ZERO and _lands:
+			actor.facing = -n
+		go(&"Idle", true)
+		return
+	# a ledge within reach above the claw: hang from it
+	var hang := sibling(&"Hang") as LocoHang
+	if hang and n != Vector3.ZERO:
+		var ledge := find_ledge(actor.global_position, -n, 1.4 * body_k(), 2.3 * body_k())
+		if not ledge.is_empty() and hang.hang_at(ledge):
+			return
+	# a climbable wall: hold it
+	var wall := ray(actor.global_position + Vector3.UP * _center, -n, 1.0)
+	var climb := sibling(&"Climb") as LocoClimb
+	if climb and climbable(wall) and climb.has_method(&"grab_at") and climb.call(&"grab_at", wall, false):
+		return
+	phase = Phase.HOLD
+	actor.facing = -n if n != Vector3.ZERO else actor.facing
+
+
+## Back on the ground or falling.
+func idle_or_fall() -> StringName:
+	return &"Idle" if actor.is_on_floor() else fall_state
