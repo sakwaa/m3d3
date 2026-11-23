@@ -54,6 +54,11 @@ after the window lands in full. The lab's frame meter shows the window and grade
 press against the enemy's blow: ON TIME / EARLY / LATE by n frames.
 Not yet: projectiles parried back (no enemy shoots yet), the camera's zoom on the freeze.
 
+**Also built (2026-11-23):** getting hit (`hurt_iframes` 0.8 s blinking, hearts HUD), the
+shield Wolfos (lab key 6), enemy hits strobing orange / black, finished enemies blinking out
+in a ring of motes (neutral until decision 4), one attacker at a time (attack tokens), early
+attack presses buffered (`attack_buffer`), and the lab's takes (7 record, 8 replay, 9 save).
+
 ## Enemy defences (the strike points we already have)
 
 | Defence | How it holds | Ways past it |
