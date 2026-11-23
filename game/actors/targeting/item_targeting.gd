@@ -74,6 +74,12 @@ func _process(_delta: float) -> void:
 		return
 	var real := _real_delta()
 	var held := Input.is_action_pressed(hold_action) and not player.is_dead() and not player.has_tag(&"climbing")
+	# (on the spring arm: only from holding on, with a second arm free)
+	var arm = player.get_node_or_null(^"Locomotion/SpringArm")
+	if held and not active and arm is LocoSpringArm and player.state_of(&"Locomotion") == arm:
+		var cur: AimItem = player.get(&"aim_item") if player.get(&"aim_item") is AimItem else item
+		arm.arms = cur.arms
+		held = cur.hook and arm.can_chain()
 	if held and not active:
 		_open()
 	elif not held and active:
@@ -154,6 +160,9 @@ func _refresh() -> void:
 		# (a hook item picks hook points only; anything else never picks them)
 		if (t is HookPoint) != item.hook:
 			continue
+		var sa = player.get_node_or_null(^"Locomotion/SpringArm")
+		if item.hook and sa is LocoSpringArm and player.state_of(&"Locomotion") == sa and t.global_position.distance_to(sa.target) < 0.8:
+			continue  # (the one already held)
 		var a := t.actor()
 		if a == player or (a and a.is_dead()):
 			continue
@@ -298,7 +307,7 @@ func _use_on(t: Targetable) -> void:
 			var n := (t as HookPoint).surface_normal()
 			if (t as HookPoint).scanned:
 				t.queue_free()
-			arm.start(at, n, item.speed)
+			arm.start(at, n, item.speed, item.arms)
 		return
 	var to := t.global_position
 	var flat := Vector3(to.x - player.global_position.x, 0.0, to.z - player.global_position.z)

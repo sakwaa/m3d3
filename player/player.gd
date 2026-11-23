@@ -71,7 +71,7 @@ var _pitch: Node3D
 ## the item on the one picked).
 var item_targeting: ItemTargeting
 ## Items for item targeting, and the one equipped ("item_cycle" steps through them).
-var aim_items: Array[AimItem] = [AimItem.bow(), AimItem.spring_arm()]
+var aim_items: Array[AimItem] = [AimItem.bow(), AimItem.spring_arm(), AimItem.spring_arm(2)]  # (the double: until found in the game)
 var aim_item: AimItem = aim_items[0]
 ## Picks the shot (free orbit, CameraZones) for the real camera.
 var director: CameraDirector

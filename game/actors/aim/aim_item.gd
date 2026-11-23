@@ -28,6 +28,8 @@ extends Resource
 ## A hookshot (the spring arm): used from item targeting at a HookPoint it pulls the user
 ## there (LocoSpringArm) instead of firing a projectile; `speed` is the arm's (m/s).
 @export var hook := false
+## A hook item's arms (two: from holding on, the other arm fires - hook to hook).
+@export_range(1, 2) var arms := 1
 
 
 ## The projectile for one shot (an Arrow by default).
@@ -41,9 +43,10 @@ static func bow() -> AimItem:
 
 ## The spring arm: a hookshot - picked hook points within 18 m (painted Hookshot faces,
 ## HookTarget props), the arm out at 38 m/s, the user reeled in (LocoSpringArm).
-static func spring_arm() -> AimItem:
+static func spring_arm(p_arms := 1) -> AimItem:
 	var it := AimItem.new()
-	it.display_name = "Spring Arm"
+	it.display_name = "Spring Arm" if p_arms < 2 else "Double Spring Arm"
+	it.arms = p_arms
 	it.hook = true
 	it.speed = 38.0
 	it.target_range = 18.0

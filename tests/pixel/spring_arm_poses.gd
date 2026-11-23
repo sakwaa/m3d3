@@ -63,13 +63,25 @@ func _ready() -> void:
 	get_tree().current_scene.add_child(ceil_ring)
 	ceil_ring.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-3.5, g + 4.5, -5.2))  # (+Z down)
 	p.teleport(Transform3D(Basis.IDENTITY, Vector3(0.5, g + 0.1, -5.2)))
-	p.aim_item = p.aim_items[1]
+	p.aim_item = p.aim_items[2]  # (the double spring arm)
+	var ring2 := HookTarget.new()
+	get_tree().current_scene.add_child(ring2)
+	ring2.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(5.0, g + 2.6, -5.7))  # (the pillar's far side... facing -z)
 	for i in 60:
 		await get_tree().process_frame
 	await _go(10)
 	await _pick_ring(wall_ring)
 	await _go(60)
 	print("ARM wall: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
+	# chain to the ceiling ring with the other arm, straight from the wall
+	await _pick_ring(ceil_ring)
+	var arm = p.get_node(^"Locomotion/SpringArm")
+	for i in 40:
+		await _go(1)
+		if i % 6 == 0:
+			print("ARM chain f%d phase %s holding %s side %s at %s" % [i, LocoSpringArm.Phase.keys()[arm.phase], arm._holding, arm._arm_side, p.global_position.snapped(Vector3.ONE * 0.01)])
+	await _go(40)
+	print("ARM chained to ceiling: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
 	Input.action_press(&"jump"); await _go(8); Input.action_release(&"jump")
 	await _go(40)
 	p.teleport(Transform3D(Basis.IDENTITY, Vector3(0.5, g + 0.1, -5.2)))

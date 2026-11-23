@@ -22,7 +22,8 @@ func _init() -> void:
 
 
 ## The arm from `a` (the hand) to `b` (the claw), `open` 0..1 how far the claw's prongs splay.
-func set_ends(a: Vector3, b: Vector3, open := 1.0) -> void:
+## `coil` 0..1: how far the spring's coils stand out (low: drawn taut - reeling, holding).
+func set_ends(a: Vector3, b: Vector3, open := 1.0, coil := 1.0) -> void:
 	var im := mesh as ImmediateMesh
 	im.clear_surfaces()
 	var d := b - a
@@ -42,7 +43,7 @@ func set_ends(a: Vector3, b: Vector3, open := 1.0) -> void:
 	for i in range(1, n + 1):
 		var t := float(i) / n
 		var ang := t * L * COILS_PER_M * TAU
-		var r := COIL_R * (1.0 if i < n else 0.0)
+		var r := COIL_R * coil * (1.0 if i < n else 0.0)
 		var p := a + d * t + (side * cos(ang) + up * sin(ang)) * r
 		_bar(im, prev, p, BAR)
 		prev = p

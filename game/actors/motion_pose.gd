@@ -27,8 +27,10 @@ var _arm_up := 0.0
 var _land := 0.0
 ## "pose_aim" (0..1) / "pose_aim_at" (world): the right arm pointed straight at a point - the
 ## spring arm's target while picking, out, reeling and holding on.
-var _aim := 0.0
-var _aim_at := Vector3.ZERO
+var _aim := {"R": 0.0, "L": 0.0}
+var _aim_at := {"R": Vector3.ZERO, "L": Vector3.ZERO}
+## "pose_fly" (0..1): flying arm first - the legs trailing, together, knees a little bent.
+var _fly := 0.0
 var _base_pos := Vector3.ZERO
 var _out_pos := Vector3.INF
 const CROUCH_DEG := 38.0
@@ -85,11 +87,28 @@ func _process_modification_with_delta(delta: float) -> void:
 		_apply_crouch(skel, cw)
 	if _arm_up > 0.001:
 		_apply_arm_up(skel, _arm_up)
-	_aim = lerpf(_aim, float(actor.get_meta(&"pose_aim", 0.0)), k)
-	if actor.has_meta(&"pose_aim_at"):
-		_aim_at = actor.get_meta(&"pose_aim_at")
-	if _aim > 0.001:
-		_aim_arm(skel, _aim_at, _aim)
+	_fly = lerpf(_fly, float(actor.get_meta(&"pose_fly", 0.0)), k)
+	if _fly > 0.001:
+		for t in [["thigh_L", -18.0], ["thigh_R", -24.0], ["shin_L", -30.0], ["shin_R", -42.0], ["spine", 6.0]]:
+			_add(skel, t[0], Vector3.RIGHT, float(t[1]) * _fly)
+	# arms aimed (pose_aim_R / _L, "pose_aim" the right too: the picker); the free one out a
+	# little for balance while the other holds or aims
+	for side in ["R", "L"]:
+		var w := float(actor.get_meta(StringName("pose_aim_" + side), 0.0))
+		if side == "R":
+			w = maxf(w, float(actor.get_meta(&"pose_aim", 0.0)))
+		_aim[side] = lerpf(_aim[side], w, k)
+		var key := StringName("pose_aim_%s_at" % side)
+		if actor.has_meta(key) and float(actor.get_meta(StringName("pose_aim_" + side), 0.0)) > 0.0:
+			_aim_at[side] = actor.get_meta(key)
+		elif side == "R" and actor.has_meta(&"pose_aim_at") and float(actor.get_meta(&"pose_aim", 0.0)) > 0.0:
+			_aim_at[side] = actor.get_meta(&"pose_aim_at")
+	for side in ["R", "L"]:
+		var other := "L" if side == "R" else "R"
+		if _aim[side] > 0.001:
+			_aim_arm(skel, _aim_at[side], _aim[side], side)
+		elif _aim[other] > 0.3:
+			_add(skel, "upper_arm_" + side, Vector3.BACK, (28.0 if side == "L" else -28.0) * _aim[other])
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
 	# the hips' height: the animation's own where it hasn't moved since this last wrote
@@ -117,9 +136,9 @@ func _apply_arm_up(skel: Skeleton3D, w: float) -> void:
 
 ## The right upper arm, then the forearm, turned (in model space) so each points at `at`
 ## (world): the arm straight out at it, weight `w`.
-func _aim_arm(skel: Skeleton3D, at: Vector3, w: float) -> void:
+func _aim_arm(skel: Skeleton3D, at: Vector3, w: float, side := "R") -> void:
 	var to := skel.global_transform.affine_inverse() * at
-	for pair in [["upper_arm_R", "forearm_R"], ["forearm_R", "hand_R"]]:
+	for pair in [["upper_arm_" + side, "forearm_" + side], ["forearm_" + side, "hand_" + side]]:
 		var bi := skel.find_bone(pair[0])
 		var ci := skel.find_bone(pair[1])
 		if bi < 0 or ci < 0:
@@ -146,7 +165,7 @@ func _add(skel: Skeleton3D, bone: String, axis: Vector3, deg: float) -> void:
 	skel.set_bone_pose_rotation(bi, posed.orthonormalized().get_rotation_quaternion())
 
 
-const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R", "forearm_R", "hand_R"]
+const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R", "forearm_R", "hand_R", "forearm_L", "hand_L"]
 
 
 ## [bone, model axis, degrees, eased (towards: legs) or added] - read from a reference skid
