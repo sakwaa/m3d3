@@ -413,6 +413,11 @@ func _build_machines() -> void:
 	# (bounced off a guard or armour: locked CombatTuning.ricochet_lock, shorter than an
 	# enemy's tell, so its counter can be rolled away from)
 	(action.get_node(^"Recoil") as ActorState).length = CombatTuning.shared().ricochet_lock
+	# (side rolled / backflipped into a wall: LocoRoll)
+	var dizzy := DizzyState.new()
+	dizzy.name = "Dizzy"
+	dizzy.next_state = &"Ready"
+	action.add_child(dizzy)
 	add_machine(action)
 
 

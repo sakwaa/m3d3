@@ -30,6 +30,19 @@ player must read and time. Damage comes in **punish windows**, which are short a
 **Late or failed parry:** the hit lands as if Aspect weren't blocking. A deliberate choice: the
 parry is a gamble, while a held block is the safe option.
 
+**Z-targeting dodges (2026-11-23):** Roll while Z-targeting picks by the stick against the
+target line (`CombatTuning.side_roll_from` 50°, `backflip_from` 135°):
+- **side roll** (Wind Waker): a sideways tumble *round* the target, on a circle at the distance
+  it started from, still facing it (0.35 s + 0.12 s, 2.6 m); the target let go mid-roll, it
+  carries on the way it was going;
+- **backflip** (OoT): a jump back head over heels, facing the target (0.45 s + 0.12 s, 2.4 m,
+  0.9 m high);
+- both have the roll's i-frames. **Into a wall:** stopped, bounced off `dizzy_bounce`, and
+  **Dizzy** for `dizzy_time` 0.5 s - open, no guard, no attack. The tumble eases back upright
+  from wherever it got to (a flip stopped in the air drops under gravity), the dizzy wobble
+  eases in over it.
+- Stick forward or at rest: the forward roll, as before.
+
 ## Enemy defences (the strike points we already have)
 
 | Defence | How it holds | Ways past it |

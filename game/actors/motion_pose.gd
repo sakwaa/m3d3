@@ -202,11 +202,26 @@ func _process_modification_with_delta(delta: float) -> void:
 	if rp.x > 0.0:
 		_roll_turns = rp.x  # (the exit's (1, 0): a whole turn - upright - while the curl eases out)
 	_roll_w = move_toward(_roll_w, rp.y, real / (ROLL_IN if rp.y > _roll_w else ROLL_OUT))
+	var lift_want := float(actor.get_meta(&"pose_roll_lift", 0.0))
+	if lift_want > 0.0:
+		_roll_lift = lift_want
+		_lift_v = 0.0
+	elif _roll_lift > 0.0:
+		# (a backflip stopped in the air by a wall: drops back down under gravity, hip heights)
+		_lift_v += 9.8 / 0.95 * real
+		_roll_lift = maxf(_roll_lift - _lift_v * real, 0.0)
 	if _roll_w > 0.001 and hb >= 0:
 		var rw := _roll_w * _roll_w * (3.0 - 2.0 * _roll_w)
-		_roll_pose(skel, hb, _roll_turns, rw)
+		_roll_pose(skel, hb, _roll_turns, rw, actor.get_meta(&"pose_roll_axis", Vector3.LEFT), _roll_lift)
 		run.plant = float(run.plant) * (1.0 - rw)
 		walk.w = float(walk.w) * (1.0 - rw)
+	# dizzy (DizzyState: bumped a wall out of a side roll / backflip): eased in from whatever
+	# pose was showing, out into the idle
+	var dz := float(actor.get_meta(&"pose_dizzy", 0.0))
+	_dizzy_w = move_toward(_dizzy_w, dz, real / (DIZZY_IN if dz > _dizzy_w else DIZZY_OUT))
+	_dizzy_t = _dizzy_t + real if _dizzy_w > 0.0 else 0.0
+	if _dizzy_w > 0.001:
+		_dizzy_pose(skel, _dizzy_w * _dizzy_w * (3.0 - 2.0 * _dizzy_w), _dizzy_t)
 	_lunge_feet(skel, real)
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
@@ -818,7 +833,13 @@ const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["
 	["spine", -40.0], ["chest", -35.0], ["neck", -50.0], ["head", -55.0],
 	["upper_arm_L", 55.0], ["upper_arm_R", 45.0], ["forearm_L", 95.0], ["forearm_R", 90.0]]
 
-func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
+var _roll_lift := 0.0
+var _lift_v := 0.0
+
+## `axis` (model space, signed): the turn's - forward roll round -RIGHT (head over heels),
+## backflip +RIGHT, side roll round FORWARD. `lift`: the hips raised (hip heights: the
+## backflip's arc).
+func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float, axis := Vector3.LEFT, lift := 0.0) -> void:
 	# (the clip's own pose - the run's stride, carrying on under it - eased out, the ball in)
 	for t in ROLL_TUCK:
 		var bi := skel.find_bone(t[0])
@@ -836,11 +857,40 @@ func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
 		var k: float = head_k if t[0] == "neck" or t[0] == "head" else (back_k if t[0] == "spine" or t[0] == "chest" else 1.0)
 		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w * k)
 	# (not weighted: a whole turn is upright again, the get-up only uncurls)
-	_add(skel, "hips", Vector3.RIGHT, -360.0 * fposmod(turns, 1.0))
+	# (eased out with the curl to the nearer upright: a whole turn, or none - a tumble stopped
+	# part way by a wall comes back up smoothly, not in one frame; a finished one is already
+	# upright)
+	var a := 360.0 * fposmod(turns, 1.0)
+	var upright := 360.0 if a > 180.0 else 0.0
+	_add(skel, "hips", axis, lerpf(upright, a, w))
 	var hp := skel.get_bone_pose_position(hb)
-	hp.y = lerpf(hp.y, _base_pos.y * 0.5, w)
+	hp.y = lerpf(hp.y, _base_pos.y * 0.5, w) + _base_pos.y * lift
 	skel.set_bone_pose_position(hb, hp)
 	_out_pos = hp
+
+
+## Dizzy: the head rolling round in a slow circle, the body swaying under it, arms hanging out
+## from the sides, a little sag in the back. `t`: seconds in (the wobble slows as it wears off).
+const DIZZY_IN := 0.12
+const DIZZY_OUT := 0.2
+var _dizzy_w := 0.0
+var _dizzy_t := 0.0
+
+func _dizzy_pose(skel: Skeleton3D, w: float, t: float) -> void:
+	var ph := TAU * (2.2 * t - 0.6 * t * t)  # (2.2 Hz, slowing)
+	var c := cos(ph)
+	var sn := sin(ph)
+	_add(skel, "spine", Vector3.BACK, 5.0 * sn * w)
+	_add(skel, "spine", Vector3.RIGHT, 6.0 * w)  # (a sag forward)
+	_add(skel, "chest", Vector3.BACK, 4.0 * sn * w)
+	_add(skel, "neck", Vector3.BACK, 10.0 * sn * w)
+	_add(skel, "neck", Vector3.RIGHT, (6.0 + 8.0 * c) * w)
+	_add(skel, "head", Vector3.BACK, 12.0 * sn * w)
+	_add(skel, "head", Vector3.RIGHT, 8.0 * c * w)
+	_add(skel, "upper_arm_L", Vector3.BACK, (18.0 + 6.0 * c) * w)
+	_add(skel, "upper_arm_R", Vector3.BACK, -(18.0 - 6.0 * c) * w)
+	_add(skel, "forearm_L", Vector3.RIGHT, 20.0 * w)
+	_add(skel, "forearm_R", Vector3.RIGHT, 20.0 * w)
 
 
 ## The right arm up over the head (and the left out a little: balance).

@@ -26,6 +26,28 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## Body turns over in the tumble (1 = a full forward roll).
 @export var roll_turns := 1.0
 
+@export_group("Side roll / backflip")
+## Z-targeting, Roll with the stick off the target line by more than this (deg): a side roll
+## round the target (Wind Waker's); past backflip_from (stick pulled back): the backflip (OoT's).
+## Else the forward roll.
+@export_range(10.0, 90.0) var side_roll_from := 50.0
+@export_range(90.0, 180.0) var backflip_from := 135.0
+## The side roll: a sideways tumble round the target, still facing it.
+@export var side_roll_time := 0.35
+@export var side_roll_getup := 0.12
+@export var side_roll_distance := 2.6
+## The backflip: a jump back head over heels, landing facing the same way.
+@export var backflip_time := 0.45
+@export var backflip_land := 0.12
+@export var backflip_distance := 2.4
+@export var backflip_height := 0.9
+## (both invincible as the roll is: roll_iframes from roll_iframes_from)
+## Side rolling or backflipping into a wall: bounced off it this far (m) and dizzy this long,
+## open (no guard, no attack) - timing them is a skill.
+@export var wall_dizzy := true
+@export var dizzy_time := 0.5
+@export var dizzy_bounce := 0.35
+
 @export_group("Sword")
 ## The player's swings played this much faster than their clips (wind-up, blow and recovery
 ## alike). 1.7: SlashH's 0.87 s clip - wind-up 0.15 s, blow 0.1 s, the next cut chained about
