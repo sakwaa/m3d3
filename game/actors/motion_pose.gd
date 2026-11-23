@@ -757,7 +757,7 @@ const ROLL_OUT := 0.16
 var _roll_w := 0.0
 var _roll_turns := 0.0
 const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["shin_R", -115.0],
-	["spine", -35.0], ["chest", -30.0], ["neck", -20.0], ["head", -25.0],
+	["spine", -40.0], ["chest", -35.0], ["neck", -50.0], ["head", -55.0],
 	["upper_arm_L", 55.0], ["upper_arm_R", 45.0], ["forearm_L", 95.0], ["forearm_R", 90.0]]
 
 func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
