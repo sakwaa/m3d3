@@ -22,6 +22,7 @@ extends SkeletonModifier3D
 ##   reaching down, arms up and out; straightened just before the ground (a ray); landing, a
 ##   squash and an uneven arm flap by how hard (less running on), the run / walk picked up from
 ##   the leading foot's contact so the stride carries on. Spine, neck, head follow a little late.
+##   Long falls flail: arms windmilling, legs pedalling, head down - back to the reach to land.
 ##   Walk (a walk cycle tutorial built on Richard Williams' walk: contact, down, passing, up), by
 ##   Actor.gait (1 the run .. 0 the walk), over the same run clip so the two blend on the stick:
 ##   both feet placed by IK - each down 62% of the cycle (both down after each contact, no
@@ -388,6 +389,15 @@ const AIR_IN := 14.0     # weight in / out (per second): the run's stride eases 
 const AIR_OUT := 10.0
 const AIR_PRE_T := 0.14  # seconds from the ground the legs are straightened to meet it
 const TOUCH_T := 0.34    # the landing's squash and arm flap (seconds)
+## A long fall: flailing - the arms windmilling (opposite each other), the legs pedalling, the
+## head down at the ground - in from FLAIL_FROM to FLAIL_FULL seconds of coming down (a jump's
+## own descent is ~0.3 s: never), back to the reach to meet the ground.
+const FLAIL_FROM := 0.35
+const FLAIL_FULL := 0.7
+const FLAIL_ARM := 560.0  # deg a second round (about 1.5 turns)
+const FLAIL_LEG := 2.6    # pedals a second
+var _air_desc := 0.0     # seconds coming down
+var _flail_t := 0.0      # seconds flailing (the windmill's angle)
 var _air := 0.0
 var _air_on := false
 var _air_jumped := false # (went up: a jump, not walking off an edge - no tuck)
@@ -409,7 +419,8 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 	var ap: AnimationPlayer = actor._anim
 	if ap == null:
 		return 0.0
-	var on := ap.current_animation in AIR_CLIPS
+	# (the Fall clip doesn't loop: a long fall outlasts it, the player then has none playing)
+	var on := ap.current_animation in AIR_CLIPS or (ap.current_animation == &"" and actor.has_tag(&"airborne") and not actor.is_on_floor())
 	if ap.current_animation == RUN_CLIP and ap.has_animation(RUN_CLIP):
 		_last_run_ph = fposmod(ap.current_animation_position / maxf(ap.get_animation(RUN_CLIP).length, 1e-3), 1.0)
 	var hv := Vector2(actor.velocity.x, actor.velocity.z).length()
@@ -438,6 +449,9 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 	_air = move_toward(_air, 1.0 if on else 0.0, (AIR_IN if on else AIR_OUT) * delta)
 	if on:
 		_air_last_vy = actor.velocity.y
+		_air_desc = _air_desc + delta if actor.velocity.y < -0.1 else 0.0
+	else:
+		_air_desc = 0.0
 	_touch += delta
 	if _touch_seek:
 		if ap.current_animation == RUN_CLIP and ap.has_animation(RUN_CLIP):
@@ -479,6 +493,11 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 	var tuck := (1.0 - s) * (1.0 - e) if _air_jumped else 0.0
 	var reach := (1.0 - s) * (1.0 - tuck) * (1.0 - pre)
 	var wp := (1.0 - s) * (1.0 - tuck) * pre
+	var flail := smoothstep(FLAIL_FROM, FLAIL_FULL, _air_desc) * (1.0 - pre)
+	if flail > 0.001:
+		_flail_t += delta
+	else:
+		_flail_t = 0.0
 	var h := _air_hs
 	var pose := []
 	for i in AIR_STRETCH_V.size():
@@ -487,6 +506,18 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 		v += lerpf(AIR_REACH_V[i], AIR_REACH_R[i], h) * reach
 		v += lerpf(AIR_PRE_V[i], AIR_PRE_R[i], h) * wp
 		pose.append(v)
+	if flail > 0.001:
+		# (stepped at 24 fps like the rest: the angles from the held time)
+		var ft := floorf(_flail_t * 24.0) / 24.0
+		var arm := FLAIL_ARM * ft
+		var leg := TAU * FLAIL_LEG * ft
+		var fl := [20.0 + 35.0 * sin(leg), -55.0 - 30.0 * cos(leg), -15.0, 20.0 - 35.0 * sin(leg), -55.0 + 30.0 * cos(leg), -15.0,
+			pose[6] + arm, 40.0, 25.0, pose[9] + arm + 180.0, 40.0, 25.0, 6.0, -14.0]
+		for i in pose.size():
+			if i == 6 or i == 9:
+				pose[i] = pose[i] + (fl[i] - pose[i]) * flail  # (the windmill turning on from where the arm is)
+			else:
+				pose[i] = lerpf(pose[i], fl[i], flail)
 	# the clip's own pose eased out, the air's in
 	for bn in ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R"]:
 		var bi := skel.find_bone(bn)

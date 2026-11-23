@@ -1,6 +1,6 @@
 extends Node
 # The analog gait's final pose (after MotionPose): bone positions (skeleton space) each physics
-# frame at stick STRENGTH (default 0.3; 0 stands) -> OUT/bones.txt, one line per frame. JUMP=1 jumps.
+# frame at stick STRENGTH (default 0.3; 0 stands) -> OUT/bones.txt, one line per frame. JUMP=1 jumps, FALL=<m> drops.
 var out := ""
 var log_f: FileAccess
 var skel: Skeleton3D
@@ -33,6 +33,10 @@ func _ready() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	rec = true
+	# FALL=12: dropped from that high (a cushioned landing) and recorded through the fall
+	if OS.get_environment("FALL") != "":
+		p.cushion_landing = true
+		p.teleport(Transform3D(Basis.IDENTITY, Vector3(-3.0, 1.1 + float(OS.get_environment("FALL")), -5.2)))
 	# JUMP=1: jumps at once and records through the air and the landing
 	if OS.get_environment("JUMP") == "1":
 		Input.action_press(&"jump")
