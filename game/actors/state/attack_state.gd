@@ -86,6 +86,7 @@ func update(delta: float) -> void:
 	if (lunge > 0.0 or _lunge_now) and not _lunged and in_window(&"active"):
 		_lunged = true
 		actor.impulse = actor.facing * maxf(lunge, Actor.impulse_for(STEP_LUNGE) if _lunge_now else 0.0)
+		actor.set_meta(&"pose_lunge", int(actor.get_meta(&"pose_lunge", 0)) + 1)  # (MotionPose: the back foot pushes off)
 	# moving off: the recovery given up for the stick (an attack press waiting still chains)
 	if player_tuned and land_state == &"" and progress() >= _move_cancel_at() \
 			and actor.intent.move.length() > 0.3 and not actor.intent.pressed(&"attack") and next_state != &"":

@@ -371,6 +371,8 @@ func _build_machines() -> void:
 	for a in swings:
 		a.attacks = attacks
 		a.inputs = {&"attack": ActionState.PICK}
+	for s in [ready_state] + swings:
+		s.turn_to_stick = true
 	# Jump slash (OoT): the leap holds the sword up for as long as it's airborne; the chop
 	# and landing (JumpSlashLand, the hit) start as the ground comes up, whatever the height.
 	var jump_slash: AttackState = swings[5]
@@ -398,6 +400,7 @@ func _build_machines() -> void:
 	guard.move_scale = 0.6
 	guard.inputs = {&"attack": ActionState.PICK}
 	guard.attacks = attacks
+	guard.turn_to_stick = true
 	guard.tags = PackedStringArray(["guarding"])
 	guard.blocked_by_tags = PackedStringArray(["airborne"])
 	action.add_child(ready_state)

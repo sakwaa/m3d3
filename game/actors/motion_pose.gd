@@ -207,6 +207,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_roll_pose(skel, hb, _roll_turns, rw)
 		run.plant = float(run.plant) * (1.0 - rw)
 		walk.w = float(walk.w) * (1.0 - rw)
+	_lunge_feet(skel, real)
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
 		_leg_ik(skel, run.side, run.ankle, run.plant)
@@ -747,6 +748,61 @@ func _rot_bone(skel: Skeleton3D, bi: int, q: Quaternion) -> void:
 func _apply_crouch(skel: Skeleton3D, w: float) -> void:
 	for t in [["thigh_L", CROUCH_DEG], ["thigh_R", CROUCH_DEG], ["shin_L", -CROUCH_DEG * 2.0], ["shin_R", -CROUCH_DEG * 2.0], ["spine", -10.0], ["head", 6.0]]:
 		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
+
+
+## A lunging swing (AttackState: meta pose_lunge counts them): the body is pushed forward while
+## the clip's feet go with it - a slide. The back foot stays where it stood (pushing off, as
+## far as the leg reaches) for LUNGE_PLANT, then steps through to the clip's place with a lift.
+const LUNGE_PLANT := 0.2
+const LUNGE_STEP := 0.12
+const LUNGE_LIFT := 0.07
+const LUNGE_STRETCH := 0.9  # (of the leg's reach: planted no longer than this)
+var _lunge_id := 0
+var _lunge_t := -1.0
+var _lunge_side := "L"
+var _lunge_at := Vector3.ZERO  # (world)
+
+func _lunge_feet(skel: Skeleton3D, real: float) -> void:
+	var id := int(actor.get_meta(&"pose_lunge", 0))
+	if id != _lunge_id:
+		_lunge_id = id
+		var fl := skel.find_bone(&"foot_L")
+		var fr := skel.find_bone(&"foot_R")
+		if fl < 0 or fr < 0:
+			return
+		var pl := skel.get_bone_global_pose(fl).origin
+		var pr := skel.get_bone_global_pose(fr).origin
+		# (the model faces -Z: the back foot is the one further +Z)
+		_lunge_side = "L" if pl.z > pr.z else "R"
+		_lunge_at = skel.global_transform * (pl if _lunge_side == "L" else pr)
+		_lunge_t = 0.0
+	if _lunge_t < 0.0:
+		return
+	_lunge_t += real
+	var w := 1.0
+	var lift := 0.0
+	if _lunge_t > LUNGE_PLANT:
+		var k := (_lunge_t - LUNGE_PLANT) / LUNGE_STEP
+		if k >= 1.0:
+			_lunge_t = -1.0
+			return
+		w = 1.0 - k * k * (3.0 - 2.0 * k)
+		lift = LUNGE_LIFT * sin(PI * k)
+	var ti := skel.find_bone("thigh_" + _lunge_side)
+	var si := skel.find_bone("shin_" + _lunge_side)
+	var fi := skel.find_bone("foot_" + _lunge_side)
+	if ti < 0 or si < 0 or fi < 0:
+		return
+	var target := skel.global_transform.affine_inverse() * (_lunge_at + Vector3.UP * lift * float(actor.get(&"size")))
+	# (no further than the leg reaches: past that the foot comes along)
+	var hip := skel.get_bone_global_pose(ti).origin
+	var reach := (skel.get_bone_global_pose(si).origin - hip).length() + (skel.get_bone_global_pose(fi).origin - skel.get_bone_global_pose(si).origin).length()
+	var to := target - hip
+	if to.length() > reach * LUNGE_STRETCH and _lunge_t <= LUNGE_PLANT:
+		_lunge_t = LUNGE_PLANT + 0.001  # (the leg near straight: it steps through now)
+	if to.length() > reach * 0.97:
+		target = hip + to.normalized() * reach * 0.97
+	_leg_ik(skel, _lunge_side, target, w, Vector3.FORWARD)
 
 
 ## The dodge roll's tumble: curled into a ball (knees to the chest, head down, arms in) and

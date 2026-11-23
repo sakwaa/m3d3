@@ -20,6 +20,8 @@ extends ActorState
 ## more, swung back from where the last one ended); the third in a row is its finisher
 ## ("<name>Fin" if there is one) and the count starts over; a different attack starts at 1.
 const PICK := &"@attack"
+## Free (not Z-targeting), a picked attack first turns to the stick (the player's).
+@export var turn_to_stick := false
 const STICK_MIN := 0.9  # (MM: 55 of 60)
 @export var attacks: Dictionary[StringName, StringName] = {}
 @export var lunges: PackedStringArray = ["forward", "lock_forward"]
@@ -50,6 +52,12 @@ func update(_delta: float) -> void:
 ## Picks (pick_attack), counts the chain, takes the finisher on the third, and starts it -
 ## again if it's the attack playing (a repeat swings back and cuts again).
 func _start_picked() -> void:
+	# (free, not locked on: the swing goes where the stick points - turned to it first, so a
+	# held direction is always "forward": TUNIC's attack-where-you-push)
+	if turn_to_stick and not actor.z_targeting() and not actor.has_tag(&"airborne"):
+		var m := Vector3(actor.intent.move.x, 0.0, actor.intent.move.z)
+		if m.length() >= STICK_MIN:
+			actor.facing = m.normalized()
 	var situation := attack_situation()
 	var name := _lookup(situation)
 	if name == &"":

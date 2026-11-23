@@ -60,6 +60,8 @@ func _ready() -> void:
 	p.scripted = true
 	p.global_position = Vector3(0, 0, 7.0)
 	await get_tree().process_frame
+	if OS.get_environment("STYLE") != "":
+		load("res://tests/pixel/char_styles.gd").apply(p, OS.get_environment("STYLE"))
 	cam.make_current()  # (over the player's own camera)
 	skel = p.find_children("*", "Skeleton3D", true, false)[0]
 	if skel.get_node_or_null(^"MotionPose") == null:
@@ -71,7 +73,13 @@ func _ready() -> void:
 		p.intent.move = Vector3(0, 0, -1) if i < run_for else Vector3.ZERO
 		if case == "runroll":
 			p.intent.move = Vector3(0, 0, -1)
-		if case != "ledge" and i == 30:  # (CASE=runroll: the stick held throughout)
+		if case == "lunge":
+			# (CASE=lunge: running at -Z, swing at 30 with the stick held; at 62 the stick to +X
+			# and swing again - it should turn and step that way)
+			p.intent.move = Vector3(0, 0, -1) if i < 62 else (Vector3(1, 0, 0) if i < 75 else Vector3.ZERO)
+			if i == 30 or i == 62:
+				p.intent.press(&"attack")
+		if case != "ledge" and case != "lunge" and i == 30:  # (CASE=runroll: the stick held throughout)
 			p.intent.press(&"roll")
 		if case == "buffer" and i == 36:
 			var r = p.machine(&"Locomotion").current
@@ -80,7 +88,7 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		var loco: StringName = p.machine(&"Locomotion").current.name
 		var act: StringName = p.machine(&"Action").current.name
-		log_f.store_line("%d z %.3f y %.3f vz %.2f %s %s inv %s roll %s headup %.2f chestup %.2f headback %.0f" % [i, p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO), _pose[0], _pose[1], _pose[2]])
+		log_f.store_line("%d x %.3f face %s z %.3f y %.3f vz %.2f %s %s inv %s roll %s headup %.2f chestup %.2f headback %.0f" % [i, p.global_position.x, p.facing.snapped(Vector3.ONE * 0.01), p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO), _pose[0], _pose[1], _pose[2]])
 		if i % 2 == 0:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % n))
