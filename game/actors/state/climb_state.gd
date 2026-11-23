@@ -179,13 +179,13 @@ func gaits() -> Dictionary:
 	return GAITS_PLANTED if planted else tune.gait_table()
 
 
-## How much of the stride the body has covered at `phase` (0..1). Hanging, the pull starts
-## slow and quickens (an arm pull), easing to a stop.
+## How much of the stride the body has covered at `phase` (0..1). Hanging, shaped by
+## ClimbTuning.body_power (an arm pull slow then quick, or thrown up at once).
 func gait_progress(kind: StringName, phase: float) -> float:
 	var p := 0.0
 	for w in gaits()[kind].body:
 		var e := smoothstep(w[0], w[1], phase)
-		p += w[2] * (e if planted else pow(e, 1.5))
+		p += w[2] * (e if planted else pow(e, tune.body_power))
 	return p
 
 
@@ -195,6 +195,18 @@ func hip_trail(dir: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var behind := gait_progress(gait_kind, gait_phase) - gait_progress(gait_kind, maxf(gait_phase - tune.hip_lag, 0.0))
 	return -dir * stride * behind
+
+
+## The rhythmic bounce along the wall's up (metres, ClimbTuning.bounce): sinking into the
+## legs as the push starts, popping up past it as the legs straighten, settling.
+func bounce() -> float:
+	if gait_kind == &"" or tune.bounce <= 0.0:
+		return 0.0
+	var w: Array = gaits()[gait_kind].body[0]
+	var u := clampf((gait_phase - w[0]) / maxf(w[1] - w[0], 0.01), 0.0, 1.0)
+	var sink := sin(PI * clampf((gait_phase - w[0] + 0.12) / 0.24, 0.0, 1.0))
+	var pop := sin(PI * clampf((u - 0.35) / 0.65, 0.0, 1.0))
+	return tune.bounce * (pop - 0.8 * sink)
 
 
 ## Holding still: a slow breath (rise and fall) and a slight sway. [shift (world), roll].

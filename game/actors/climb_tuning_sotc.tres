@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ClimbTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/actors/climb_tuning.gd" id="1_tune"]
+
+[resource]
+script = ExtResource("1_tune")
+wall_hip = 0.3
+lean_back = 0.18
+shift = 0.07
+roll = 0.08
+body_power = 1.5
+bounce = 0.0
+hand_up_lead = 0.3
+hand_up_trail = 0.3
+foot_out = 0.12
+knee_out = 0.6
+foot_down_lead = 0.48
+foot_down_trail = 0.48
+cross = false
+up_hand_lead = Vector2(0, 0.22)
+up_hand_trail = Vector2(0.24, 0.42)
+up_foot_lead = Vector2(0.42, 0.72)
+up_foot_trail = Vector2(0.62, 0.88)
+up_body = Vector2(0.32, 0.85)
+down_hand_lead = Vector2(0.55, 0.78)
+down_hand_trail = Vector2(0.66, 0.9)
+down_foot_lead = Vector2(0, 0.25)
+down_foot_trail = Vector2(0.08, 0.33)
+down_body = Vector2(0.18, 0.6)

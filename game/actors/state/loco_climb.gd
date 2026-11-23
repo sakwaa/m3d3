@@ -127,7 +127,7 @@ func limb_pose() -> Dictionary:
 func body_lean() -> Array:
 	var lean := wall_lean(normal)
 	var ws := weight_shift(normal)
-	lean[2] += ws[0] + hip_trail(_dir_of(gait_want))
+	lean[2] += ws[0] + hip_trail(_dir_of(gait_want)) + up_of(normal) * bounce()
 	lean[3] = ws[1]
 	if gait_kind == &"":
 		var b := breathe()

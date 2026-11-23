@@ -26,14 +26,23 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var climb_speed := 0.5
 @export var stride := 0.38
 ## Body's centre off the wall, how far it tilts back off it, how far below the capsule.
-@export var wall_hip := 0.3
-@export var lean_back := 0.18
+## (BotW: upright and close in, hips near the wall - climb_tuning_sotc.tres keeps SotC's
+## body hanging back off straight arms.)
+@export var wall_hip := 0.2
+@export var lean_back := 0.03
 @export var body_drop := 0.05
 ## Weight shift over the leading side each stride: hips across, torso roll.
-@export var shift := 0.07
-@export var roll := 0.08
+@export var shift := 0.08
+@export var roll := 0.14
 ## Stride fraction the hips trail the move.
 @export var hip_lag := 0.07
+## How the body moves through a stride's push: progress = eased ^ body_power (above 1: an
+## arm pull, slow then quick (SotC); below 1: thrown up the wall at once, easing onto the
+## hold (BotW)).
+@export var body_power := 0.7
+## The rhythmic bounce (BotW): the body sinks into the legs as a stride starts, then pops up
+## past the push and settles (metres).
+@export var bounce := 0.035
 @export_subgroup("Hands")
 ## Above the body's centre at rest, out to the sides; sideways strides the leading /
 ## trailing hand.
@@ -41,26 +50,39 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var hand_out := 0.18
 @export var hand_out_side_lead := 0.24
 @export var hand_out_side_trail := 0.12
+## Up / down the wall the hands sit uneven (BotW): the leading side's reaching high, the
+## other by the head. A gap of one stride moves one hand a stride (the other stays put,
+## turning from the high hand into the low one as the body rises past it). Equal = level.
+@export var hand_up_lead := 0.6
+@export var hand_up_trail := 0.22
 @export_subgroup("Feet")
 ## Below the hip, out to the sides (TotK: legs bent, feet tucked up under the hips); how
 ## high the leading knee kicks up on a stride (the other foot lifts `Limbs/lift`); how far
 ## the knees splay out to the sides (0 = straight at the wall).
 @export var foot_down := 0.48
-@export var foot_out := 0.12
+@export var foot_out := 0.17
 @export var knee_kick := 0.3
-@export var knee_out := 0.6
+@export var knee_out := 0.85
+## Up / down: the high foot (knee drawn up, frog-like) and the long pushing leg, as the
+## hands. `cross`: the high foot is the one opposite the reaching hand (diagonal pairs, as
+## crawling: BotW); off, the same side's.
+@export var foot_down_lead := 0.27
+@export var foot_down_trail := 0.65
+@export var cross := true
 @export_subgroup("Timing up")
-@export var up_hand_lead := Vector2(0.0, 0.22)
-@export var up_hand_trail := Vector2(0.24, 0.42)
-@export var up_foot_lead := Vector2(0.42, 0.72)
-@export var up_foot_trail := Vector2(0.62, 0.88)
-@export var up_body := Vector2(0.32, 0.85)
+## (BotW: the hand reaches as the body is thrown up off the long leg, the opposite knee
+## kicks up under it, the low hand re-plants last.)
+@export var up_hand_lead := Vector2(0.0, 0.38)
+@export var up_hand_trail := Vector2(0.62, 0.82)
+@export var up_foot_lead := Vector2(0.56, 0.8)
+@export var up_foot_trail := Vector2(0.3, 0.7)
+@export var up_body := Vector2(0.1, 0.62)
 @export_subgroup("Timing down")
-@export var down_hand_lead := Vector2(0.55, 0.78)
+@export var down_hand_lead := Vector2(0.4, 0.75)
 @export var down_hand_trail := Vector2(0.66, 0.9)
-@export var down_foot_lead := Vector2(0.0, 0.25)
-@export var down_foot_trail := Vector2(0.08, 0.33)
-@export var down_body := Vector2(0.18, 0.6)
+@export var down_foot_lead := Vector2(0.0, 0.3)
+@export var down_foot_trail := Vector2(0.05, 0.4)
+@export var down_body := Vector2(0.15, 0.6)
 @export_subgroup("Timing side")
 @export var side_hand_lead := Vector2(0.0, 0.25)
 @export var side_hand_trail := Vector2(0.58, 0.85)
@@ -193,7 +215,8 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 
 ## The distances (metres) and speeds (metres per second) among the numbers: scaled with the
 ## body (for_size). Angles, fractions, times and per-metre times stay.
-const LENGTHS := [&"climb_speed", &"stride", &"wall_hip", &"lean_back", &"body_drop", &"shift", &"hand_up", &"hand_out",
+const LENGTHS := [&"climb_speed", &"stride", &"wall_hip", &"lean_back", &"body_drop", &"shift", &"bounce", &"hand_up", &"hand_up_lead",
+	&"hand_up_trail", &"foot_down_lead", &"foot_down_trail", &"hand_out",
 	&"hand_out_side_lead", &"hand_out_side_trail", &"foot_down", &"foot_out", &"knee_kick", &"shimmy_speed", &"hang_hand_out",
 	&"hang_hip_in", &"hang_hip_height", &"hang_foot_down", &"hang_foot_out", &"hang_swing_braced", &"hang_swing_free",
 	&"ceiling_speed", &"ceiling_hand_out", &"ceiling_hand_height", &"crouch_feet", &"crouch_sink", &"crouch_in", &"arc_out",

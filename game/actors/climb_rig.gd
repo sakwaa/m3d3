@@ -146,6 +146,7 @@ func _ideals(pose: Dictionary, o: Vector3) -> Array[Vector3]:
 				kind = &"up"
 			for side in [-1.0, 1.0]:
 				var leading: bool = side == lead_side
+				var k := kind  # (this side's: hanging overrides it to skip the planted spots)
 				var hand_up := 0.8
 				var hand_out := 0.22
 				var foot_down := 0.55  # (well inside the leg's reach, or planted feet get dragged)
@@ -154,11 +155,21 @@ func _ideals(pose: Dictionary, o: Vector3) -> Array[Vector3]:
 					# Hanging: hands level at rest (uneven only while one reaches, which the
 					# stride's timing does), legs long and close under the body.
 					hand_up = t.hand_up  # about shoulder height after a pull (the body hangs back and low): elbows bent
-					hand_out = t.hand_out if kind != &"side" else (t.hand_out_side_lead if leading else t.hand_out_side_trail)
+					hand_out = t.hand_out if k != &"side" else (t.hand_out_side_lead if leading else t.hand_out_side_trail)
 					foot_down = t.foot_down  # legs long between moves (inside the leg's reach)
 					foot_out = t.foot_out
-					kind = &"-"
-				match kind:
+					# Up / down the wall: uneven (BotW) - the leading hand high, the other by
+					# the head; the high foot (opposite the reaching hand with `cross`) drawn
+					# up, the other leg long. Down, the leading side reaches down instead.
+					var foot_leads := leading != t.cross
+					if k == &"up":
+						hand_up = t.hand_up_lead if leading else t.hand_up_trail
+						foot_down = t.foot_down_lead if foot_leads else t.foot_down_trail
+					elif k == &"down":
+						hand_up = t.hand_up_trail if leading else t.hand_up_lead
+						foot_down = t.foot_down_trail if foot_leads else t.foot_down_lead
+					k = &"-"
+				match k:
 					&"up":
 						hand_up = 1.0 if leading else 0.6
 						foot_down = 0.4 if leading else 0.62
@@ -339,7 +350,10 @@ func _update_plants(pose: Dictionary, ideal: Array[Vector3], delta: float) -> vo
 				var lift := tune.lift
 				if not planted and i >= FOOT_L:
 					# Hanging: the leading leg kicks its knee up high, the other just follows.
-					var leads: bool = (i == FOOT_R) == (lead > 0)
+					# (the foot going furthest: uneven feet swap high / low each stride)
+					var other := FOOT_L if i == FOOT_R else FOOT_R
+					var leads: bool = (_to[i] - _from[i]).length() >= (end_ideal[other] - _plant[other]).length() if not _moving[other] \
+						else (_to[i] - _from[i]).length() >= (_to[other] - _from[other]).length()
 					lift = tune.knee_kick if leads else tune.lift
 				_plant[i] = _from[i].lerp(_to[i], e) + lift_dir * sin(PI * t) * lift
 			elif _moving[i]:
