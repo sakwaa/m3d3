@@ -118,6 +118,9 @@ var _air_top := 0.0  # highest point since leaving the ground (fall damage)
 ## The next landing does no fall damage (DropPortal: falling in from another zone's sky).
 var cushion_landing := false
 var _lean := 0.0  # body lean (radians) and where it pivots, eased (_pose_body)
+## Set: the next _pose_body takes its lean at once, not eased (snapping into a pose - the spring
+## arm's wall crouch).
+var lean_snap := false
 var _lean_pivot := 0.8
 var _lean_shift := Vector3.ZERO
 ## Pixel-art camera: a world offset that puts the drawn body exactly on the view's pixel grid
@@ -536,7 +539,10 @@ func _pose_body(delta: float, lean: Array) -> void:
 	if body == null:
 		return
 	var k := clampf(10.0 * delta, 0.0, 1.0)
-	_lean = lerpf(_lean, lean[0], k)
+	_lean = lean[0] if lean_snap else lerpf(_lean, lean[0], k)
+	if lean_snap:
+		_lean_pivot = lean[1]
+		lean_snap = false
 	_lean_shift = _lean_shift.lerp(lean[2], k)
 	_lean_roll = lerpf(_lean_roll, lean[3] if lean.size() > 3 else 0.0, k)
 	if absf(lean[0]) > 0.001:

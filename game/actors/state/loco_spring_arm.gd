@@ -43,8 +43,9 @@ const SETTLE_W := 9.0
 const SETTLE_DAMP := 6.0
 ## Hanging from a ceiling: the pendulum's damping (per second) and the least swing an arrival
 ## gives it (radians).
-const SWAY_DAMP := 0.9
-const SWAY_MIN := 0.22
+const SWAY_DAMP := 1.6
+const SWAY_MIN := 0.12
+const SWAY_MAX := 0.3
 const CEILING_MIN := 0.25
 const CEILING_MAX := 5.0
 const LOWER_SPEED := 2.2
@@ -142,6 +143,7 @@ func exit(_next: ActorState) -> void:
 	actor.set_meta(&"pose_crouch", 0.0)
 	actor.set_meta(&"pose_arm_up", 0.0)
 	actor.set_meta(&"pose_fly", 0.0)
+	actor.set_meta(&"pose_free_out", 1.0)
 
 
 ## One arm pointed at `at` (MotionPose pose_aim_R / _L).
@@ -375,15 +377,23 @@ func _on_arrive() -> void:
 			return
 	phase = Phase.HOLD
 	actor.facing = -n if n != Vector3.ZERO else actor.facing
-	actor.set_meta(&"pose_land", 1.0)
-	actor.set_meta(&"pose_crouch", 0.15 if _ceiling else 0.8)  # (on a wall: knees bent, feet on it)
+	actor.set_meta(&"pose_crouch", 0.0 if _ceiling else 0.85)  # (on a wall: knees bent, feet on it)
+	# (snapped into the hold: no ragdoll swing from the flight pose)
 	if _ceiling:
-		# the flight's swing carried into the pendulum
-		_tilt = maxf(absf(_tilt) * 0.5, SWAY_MIN) * signf(_tilt + 0.001)
+		# hanging straight under the claw, the arm up; a small swing left from the flight
+		_tilt = clampf(-_tilt * 0.15, -SWAY_MAX, SWAY_MAX)
+		if absf(_tilt) < SWAY_MIN:
+			_tilt = SWAY_MIN * signf(_tilt + 0.001)
 		_tilt_v = 0.0
+		actor.set_meta(&"pose_free_out", 0.0)  # (the free arm hangs)
 	else:
-		_settle_t = 0.0
+		# crouched on the wall at once: leaning out, knees bent, feet on it
+		_tilt = WALL_LEAN
 		_tilt_v = 0.0
+		_settle_t = -1.0
+		actor.set_meta(&"pose_free_out", 1.0)
+	actor.lean_snap = true
+	actor.set_meta(&"pose_snap", true)
 
 
 ## Back on the ground or falling.

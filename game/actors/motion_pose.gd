@@ -75,6 +75,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	# held poses
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	var k := clampf(POSE_SMOOTH * real, 0.0, 1.0)
+	# ("pose_snap": the held poses jump to their targets this frame - snapping into a pose)
+	var snap := bool(actor.get_meta(&"pose_snap", false))
+	if snap:
+		actor.set_meta(&"pose_snap", false)
+		k = 1.0
 	_crouch = lerpf(_crouch, float(actor.get_meta(&"pose_crouch", 0.0)), k)
 	_arm_up = lerpf(_arm_up, float(actor.get_meta(&"pose_arm_up", 0.0)), k)
 	var land_in := float(actor.get_meta(&"pose_land", 0.0))
@@ -107,7 +112,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var other := "L" if side == "R" else "R"
 		if _aim[side] > 0.001:
 			_aim_arm(skel, _aim_at[side], _aim[side], side)
-		elif _aim[other] > 0.3:
+		elif _aim[other] > 0.3 and float(actor.get_meta(&"pose_free_out", 1.0)) > 0.0:
 			_add(skel, "upper_arm_" + side, Vector3.BACK, (28.0 if side == "L" else -28.0) * _aim[other])
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
