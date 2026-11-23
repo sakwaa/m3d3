@@ -323,7 +323,16 @@ func _build_machines() -> void:
 	for s in [idle, walk, run] + strafes:
 		s.push_state = &"Push"
 		s.capstan_state = &"Capstan"
-	for s in [idle, walk, run, jump, fall, land] + strafes:
+	# The dodge roll (the Roll button - there's no jump button: running off a ledge jumps,
+	# LocoGround.ledge_jump_state). Roll takes the Action machine down to Ready.
+	var roll_st := LocoRoll.new()
+	roll_st.name = "Roll"
+	roll_st.animation = &"Idle"
+	roll_st.restrict = {&"Action": PackedStringArray(["Ready"])}
+	for s in [idle, walk, run] + strafes:
+		s.roll_state = &"Roll"
+		s.ledge_jump_state = &"Jump"
+	for s in [idle, walk, run, jump, fall, land, roll_st] + strafes:
 		loco.add_child(s)
 	for s in climbing:
 		loco.add_child(s)
@@ -514,7 +523,9 @@ func face(direction: Vector3) -> void:
 ## Default bindings when the project's input map doesn't define them.
 static func _ensure_input_actions() -> void:
 	_add_action(&"interact", [KEY_E], [JOY_BUTTON_A])
-	_add_action(&"jump", [KEY_SPACE], [JOY_BUTTON_Y])
+	# Roll (no jump button): on the ground a dodge roll; climbing, hanging, on a ladder it's the
+	# context button those states read as "jump" (leap, pull up, let go).
+	_add_action(&"roll", [KEY_SPACE], [JOY_BUTTON_Y])
 	_add_action(&"attack", [KEY_J], [JOY_BUTTON_X], [MOUSE_BUTTON_LEFT])
 	_add_action(&"guard", [KEY_K], [JOY_BUTTON_RIGHT_SHOULDER], [MOUSE_BUTTON_RIGHT])
 	_add_action(&"target", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER])  # (not Shift: it clashes with screenshot keys)
@@ -665,12 +676,17 @@ func drive(delta: float) -> void:
 	# Climbing, the hands are busy: no attacks or shield (they'd queue up and go off the
 	# moment the climb ends).
 	var climbing := has_tag(&"climbing")
-	if Input.is_action_just_pressed(&"jump"):
-		# Locked on, on the ground: a jump slash at the target (OoT), not a plain jump.
-		intent.press(&"jump_attack" if lock.active() and is_on_floor() and not climbing else &"jump")
+	var loco_now := machine(&"Locomotion").current if machine(&"Locomotion") else null
+	if Input.is_action_just_pressed(&"roll"):
+		# On the ground: the dodge roll. Elsewhere (climbing, hanging, ladders, the spring arm):
+		# the states' context button.
+		intent.press(&"roll" if (loco_now is LocoGround or loco_now is LocoRoll) and not climbing else &"jump")
 	if Input.is_action_just_pressed(&"attack") and not climbing:
-		intent.press(&"attack")
-	intent.hold(&"guard", Input.is_action_pressed(&"guard") and not climbing)
+		if loco_now is LocoRoll and (loco_now as LocoRoll).tumbling():
+			(loco_now as LocoRoll).buffer_attack()  # (swung as the get-up starts)
+		else:
+			intent.press(&"attack")
+	intent.hold(&"guard", Input.is_action_pressed(&"guard") and not climbing and not loco_now is LocoRoll)
 	intent.hold(&"aim", Input.is_action_pressed(&"aim") and not climbing)
 	intent.hold(&"grab", Input.is_action_pressed(&"interact") and not climbing)
 

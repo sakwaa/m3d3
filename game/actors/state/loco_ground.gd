@@ -15,6 +15,11 @@ extends ActorState
 @export var slower: StringName
 @export_range(0.0, 1.0) var slower_below := 0.6
 @export var jump_state: StringName = &"Jump"
+## The dodge roll (intent "roll").
+@export var roll_state: StringName
+## Running off a ledge this fast (CombatTuning.ledge_jump_above of run_speed) jumps from it
+## (OoT's auto-jump; there's no jump button) instead of falling.
+@export var ledge_jump_state: StringName
 @export var fall_state: StringName = &"Fall"
 ## Walking into a climbable wall grabs it (a LocoClimb state; empty = can't climb).
 @export var climb_state: StringName
@@ -79,6 +84,13 @@ func enter(previous: ActorState) -> void:
 func update(delta: float) -> void:
 	if not actor.is_on_floor():
 		_air += delta
+		# (off the edge at a run: jumps from it at once - the jump state is forced, it normally
+		# needs the floor)
+		var hv := Vector2(actor.velocity.x, actor.velocity.z).length()
+		if ledge_jump_state != &"" and run_speed > 0.0 and actor.velocity.y <= 0.5 \
+				and hv >= run_speed * CombatTuning.shared().ledge_jump_above:
+			go(ledge_jump_state, true)
+			return
 		if _air > coyote_time and fall_state != &"":
 			go(fall_state)
 			return
@@ -96,6 +108,9 @@ func update(delta: float) -> void:
 		var climb := machine.states.get(climb_state) as LocoClimb
 		if climb and climb.try_grab(actor.intent.move):
 			return
+	if roll_state != &"" and actor.intent.take(&"roll"):
+		go(roll_state)
+		return
 	if jump_state != &"" and actor.intent.take(&"jump"):
 		go(jump_state)
 		return

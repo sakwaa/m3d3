@@ -1,0 +1,77 @@
+extends Node3D
+## The dodge roll (LocoRoll): Aspect runs a moment, rolls (CASE=roll), rolls then attacks mid-
+## tumble (CASE=buffer: the swing as the get-up starts), or runs off a ledge (CASE=ledge: the
+## auto-jump). Side-on camera; every 2nd physics frame -> OUT/v_####.png, and per frame
+## OUT/log.txt: position, Locomotion / Action states, invulnerable, pose_roll.
+var out := ""
+var p: Actor
+var log_f: FileAccess
+var n := 0
+
+func box(pos: Vector3, size: Vector3, col: Color) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	b.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	bm.material = m
+	mi.mesh = bm
+	b.add_child(mi)
+	b.position = pos
+	add_child(b)
+
+func _ready() -> void:
+	out = OS.get_environment("OUT")
+	DirAccess.make_dir_recursive_absolute(out)
+	log_f = FileAccess.open(out.path_join("log.txt"), FileAccess.WRITE)
+	var case := OS.get_environment("CASE") if OS.get_environment("CASE") != "" else "roll"
+	if case == "ledge":
+		box(Vector3(0, -0.5, 4), Vector3(40, 1, 12), Color(0.35, 0.5, 0.3))  # ends at z = -2
+		box(Vector3(0, -3.5, -12), Vector3(40, 1, 16), Color(0.3, 0.42, 0.28))  # 3 m below
+	else:
+		box(Vector3(0, -0.5, 0), Vector3(40, 1, 40), Color(0.35, 0.5, 0.3))
+	for i in 8:
+		box(Vector3(-1.2, 0.05, 6 - i * 2), Vector3(0.2, 0.1, 1), Color(0.8, 0.8, 0.75))  # metre marks
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	add_child(sun)
+	var cam := Camera3D.new()
+	cam.position = Vector3(4.5, 0.9, 3.6)
+	cam.fov = 40.0
+	add_child(cam)
+	cam.look_at(Vector3(0, 0.6, 3.6))
+	p = (load("res://player/player.tscn") as PackedScene).instantiate()
+	add_child(p)
+	p.scripted = true
+	p.global_position = Vector3(0, 0, 7.0)
+	await get_tree().process_frame
+	cam.make_current()  # (over the player's own camera)
+	var skel: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]
+	if skel.get_node_or_null(^"MotionPose") == null:
+		skel.add_child(MotionPose.new(p))
+	var frames := 150 if case == "ledge" else 110
+	var run_for := 150 if case == "ledge" else 60
+	for i in frames:
+		p.intent.move = Vector3(0, 0, -1) if i < run_for else Vector3.ZERO
+		if case != "ledge" and i == 30:
+			p.intent.press(&"roll")
+		if case == "buffer" and i == 36:
+			var r = p.machine(&"Locomotion").current
+			if r is LocoRoll:
+				r.buffer_attack()
+		await get_tree().physics_frame
+		var loco: StringName = p.machine(&"Locomotion").current.name
+		var act: StringName = p.machine(&"Action").current.name
+		log_f.store_line("%d z %.3f y %.3f vz %.2f %s %s inv %s roll %s" % [i, p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO)])
+		if i % 2 == 0:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % n))
+			n += 1
+	log_f.close()
+	get_tree().quit()

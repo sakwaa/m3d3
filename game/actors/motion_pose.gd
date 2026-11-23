@@ -195,6 +195,12 @@ func _process_modification_with_delta(delta: float) -> void:
 			hp += Vector3(float(walk.shift), float(walk.hip_y) - _base_pos.y, 0.0) * float(walk.w)
 		skel.set_bone_pose_position(hb, hp)
 		_out_pos = skel.get_bone_pose_position(hb)
+	# the dodge roll (LocoRoll: meta pose_roll = turns through the tumble, weight)
+	var rp: Vector2 = actor.get_meta(&"pose_roll", Vector2.ZERO)
+	if rp.y > 0.001 and hb >= 0:
+		_roll_pose(skel, hb, rp.x, rp.y)
+		run.plant = 0.0
+		walk.w = 0.0
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
 		_leg_ik(skel, run.side, run.ankle, run.plant)
@@ -735,6 +741,24 @@ func _rot_bone(skel: Skeleton3D, bi: int, q: Quaternion) -> void:
 func _apply_crouch(skel: Skeleton3D, w: float) -> void:
 	for t in [["thigh_L", CROUCH_DEG], ["thigh_R", CROUCH_DEG], ["shin_L", -CROUCH_DEG * 2.0], ["shin_R", -CROUCH_DEG * 2.0], ["spine", -10.0], ["head", 6.0]]:
 		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
+
+
+## The dodge roll's tumble: curled into a ball (knees to the chest, head down, arms in) and
+## turned forward head over heels `turns` times round the hips, which sink to the ball's middle.
+## Weight `w` (the get-up uncurls it).
+const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["shin_R", -115.0],
+	["spine", -35.0], ["chest", -30.0], ["neck", -20.0], ["head", -25.0],
+	["upper_arm_L", 55.0], ["upper_arm_R", 45.0], ["forearm_L", 95.0], ["forearm_R", 90.0]]
+
+func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
+	for t in ROLL_TUCK:
+		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
+	# (not weighted: a whole turn is upright again, the get-up only uncurls)
+	_add(skel, "hips", Vector3.RIGHT, -360.0 * fposmod(turns, 1.0))
+	var hp := skel.get_bone_pose_position(hb)
+	hp.y = lerpf(hp.y, _base_pos.y * 0.5, w)
+	skel.set_bone_pose_position(hb, hp)
+	_out_pos = hp
 
 
 ## The right arm up over the head (and the left out a little: balance).
