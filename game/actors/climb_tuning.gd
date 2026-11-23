@@ -23,7 +23,7 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 
 @export_group("Climb (wall)")
 ## Average climbing speed and metres per stride.
-@export var climb_speed := 0.5
+@export var climb_speed := 0.55
 @export var stride := 0.38
 ## Body's centre off the wall, how far it tilts back off it, how far below the capsule.
 ## (BotW: upright and close in, hips near the wall - climb_tuning_sotc.tres keeps SotC's
@@ -71,12 +71,13 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 @export var cross := true
 @export_subgroup("Timing up")
 ## (BotW: the hand reaches as the body is thrown up off the long leg, the opposite knee
-## kicks up under it, the low hand re-plants last.)
-@export var up_hand_lead := Vector2(0.0, 0.38)
-@export var up_hand_trail := Vector2(0.62, 0.82)
-@export var up_foot_lead := Vector2(0.56, 0.8)
-@export var up_foot_trail := Vector2(0.3, 0.7)
-@export var up_body := Vector2(0.1, 0.62)
+## kicks up under it, the low hand re-plants last - by 0.92 of the stride, so the next reach
+## follows with only a short settle.)
+@export var up_hand_lead := Vector2(0.0, 0.42)
+@export var up_hand_trail := Vector2(0.69, 0.92)
+@export var up_foot_lead := Vector2(0.63, 0.9)
+@export var up_foot_trail := Vector2(0.34, 0.78)
+@export var up_body := Vector2(0.11, 0.69)
 @export_subgroup("Timing down")
 @export var down_hand_lead := Vector2(0.4, 0.75)
 @export var down_hand_trail := Vector2(0.66, 0.9)
