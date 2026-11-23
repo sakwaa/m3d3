@@ -4,6 +4,7 @@ extends Node
 var out := ""
 var n := 0
 var log_f: FileAccess
+var side_ring: Node
 
 func _box(at: Vector3, size: Vector3, surface := 0) -> void:
 	var b := StaticBody3D.new()
@@ -67,12 +68,27 @@ func _ready() -> void:
 	var ring2 := HookTarget.new()
 	get_tree().current_scene.add_child(ring2)
 	ring2.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(5.0, g + 2.6, -5.7))  # (the pillar's far side... facing -z)
+	_box(Vector3(4.0, g, 0.5), Vector3(1.0, 4.0, 1.0))
+	side_ring = HookTarget.new()
+	get_tree().current_scene.add_child(side_ring)
+	side_ring.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(3.5, g + 3.0, 0.5))
 	for i in 60:
 		await get_tree().process_frame
 	await _go(10)
 	await _pick_ring(wall_ring)
 	await _go(60)
-	print("ARM wall: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
+	print("ARM wall: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01), " facing ", p.facing.snapped(Vector3.ONE * 0.01))
+	# line up a ring off to the side along the wall (the body turns round to it), then put it away
+	Input.action_press(&"item_target"); await _go(16)
+	for t in p.item_targeting.targets:
+		if not t.scanned and t.get_parent() and t.get_parent().get_parent() == side_ring:
+			p.item_targeting.selected = t
+	await _go(24)
+	var sel = p.item_targeting.selected
+	print("ARM lining up side: facing ", p.facing.snapped(Vector3.ONE * 0.01), " aimL ", p.get_meta("pose_aim_L", -1), " sel ", sel.global_position if sel else null, " want ", p.get_node("Locomotion/SpringArm")._face_want)
+	p.item_targeting.selected = null  # (put away without firing)
+	Input.action_release(&"item_target")
+	await _go(30)
 	# chain to the ceiling ring with the other arm, straight from the wall (lining it up a moment)
 	Input.action_press(&"item_target"); await _go(30)
 	var it2 = p.item_targeting

@@ -31,6 +31,9 @@ var _aim := {"R": 0.0, "L": 0.0}
 var _aim_at := {"R": Vector3.ZERO, "L": Vector3.ZERO}
 ## "pose_fly" (0..1): flying arm first - the legs trailing, together, knees a little bent.
 var _fly := 0.0
+## "pose_wall" (0..1): hung on a wall by the claw, back to it (a reference clawshot cling):
+## knees drawn up and splayed out from the wall, the feet folded back to it.
+var _wall := 0.0
 var _base_pos := Vector3.ZERO
 var _out_pos := Vector3.INF
 const CROUCH_DEG := 38.0
@@ -96,6 +99,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _fly > 0.001:
 		for t in [["thigh_L", -18.0], ["thigh_R", -24.0], ["shin_L", -30.0], ["shin_R", -42.0], ["spine", 6.0]]:
 			_add(skel, t[0], Vector3.RIGHT, float(t[1]) * _fly)
+	_wall = lerpf(_wall, float(actor.get_meta(&"pose_wall", 0.0)), k)
+	if _wall > 0.001:
+		for t in [["thigh_L", Vector3.RIGHT, 72.0], ["thigh_R", Vector3.RIGHT, 64.0], ["thigh_L", Vector3.BACK, 24.0], ["thigh_R", Vector3.BACK, -24.0], ["shin_L", Vector3.RIGHT, -104.0], ["shin_R", Vector3.RIGHT, -96.0], ["spine", Vector3.RIGHT, -8.0], ["head", Vector3.RIGHT, 6.0]]:
+			_add(skel, t[0], t[1], float(t[2]) * _wall)
 	# arms aimed (pose_aim_R / _L, "pose_aim" the right too: the picker); the free one out a
 	# little for balance while the other holds or aims
 	for side in ["R", "L"]:

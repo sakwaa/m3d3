@@ -36,9 +36,15 @@ const BLOCK_SLACK := 0.25
 ## (pitched about the hand); Actor._pose_body's lean is positive BACK, so forward is negative.
 ## At most this far past level (a dive down to a low target).
 const FLY_MAX := 2.0
-## Clinging to a wall: the body's lean out from it about the hand (radians, positive: back -
-## the feet in to the wall); the swing in on arrival's spring (rad/s) and damping (per second).
-const WALL_LEAN := 0.32
+## Clinging to a wall (as Link on a clawshot target): the back to the wall, the claw up behind
+## the head, knees bent out with the feet back against the wall - the body's lean about the hand
+## (radians; negative: forward, the feet swinging back in to the wall); the settle spring's rate
+## (rad/s) and damping (per second) for anything left swinging.
+const WALL_LEAN := -0.25
+## Holding on: turning to face (rad/s) - out from the wall on arriving, round to the next target
+## while lining it up (at most WALL_TURN_MAX off straight out: the wall's behind).
+const HOLD_TURN := 10.0  # (rad/s, real time: ~0.15 s round to a target beside, as the reference)
+const WALL_TURN_MAX := deg_to_rad(100.0)
 const SETTLE_W := 9.0
 const SETTLE_DAMP := 6.0
 ## Hanging from a ceiling: the pendulum's damping (per second) and the least swing an arrival
@@ -74,6 +80,8 @@ var _hold_target := Vector3.ZERO
 var _hold_side := "L"
 var _chaining := false
 var _skel: Skeleton3D
+var _face_want := Vector3.ZERO  # (holding on: the way the body turns to)
+var normal_held := Vector3.ZERO  # (chaining: the held claw's surface normal)
 
 
 func _init() -> void:
@@ -88,6 +96,7 @@ func start(p: Vector3, n: Vector3, p_arm_speed := 38.0, p_arms := 1) -> bool:
 	arms = p_arms
 	_chaining = machine.current == self and phase == Phase.HOLD and arms >= 2
 	if _chaining:
+		normal_held = normal
 		_hold_target = target
 		_hold_side = _arm_side
 		_arm_side = "L" if _arm_side == "R" else "R"
@@ -106,6 +115,28 @@ func aim_free(at: Vector3, w: float) -> void:
 	if phase != Phase.HOLD:
 		return
 	_aim("L" if _arm_side == "R" else "R", at, w)
+	# the body turns round to face it (on a wall: kept off it), back out when it's put away
+	var out := flat(normal) if not _ceiling else Vector3.ZERO
+	var want := flat(at - actor.global_position) if w > 0.0 else Vector3.ZERO
+	if want == Vector3.ZERO:
+		_face_want = out if out != Vector3.ZERO else actor.facing
+		return
+	if out != Vector3.ZERO:
+		var a := out.signed_angle_to(want, Vector3.UP)
+		want = out.rotated(Vector3.UP, clampf(a, -WALL_TURN_MAX, WALL_TURN_MAX))
+	_face_want = want.normalized()
+
+
+## The body's turn while the other arm goes out from a hold (as aim_free's, without the arm).
+func aim_free_turn(at: Vector3) -> void:
+	var out := flat(normal_held) if not _ceiling and normal_held != Vector3.ZERO else Vector3.ZERO
+	var want := flat(at - actor.global_position)
+	if want == Vector3.ZERO:
+		return
+	if out != Vector3.ZERO:
+		var a := out.signed_angle_to(want, Vector3.UP)
+		want = out.rotated(Vector3.UP, clampf(a, -WALL_TURN_MAX, WALL_TURN_MAX))
+	_face_want = want.normalized()
 
 
 ## Can the picker fire from here: holding on with a second arm free.
@@ -127,8 +158,11 @@ func enter(_previous: ActorState) -> void:
 		_tilt_v = 0.0
 	_tip = _hand(_arm_side)
 	var f := flat(target - actor.global_position)
-	if f != Vector3.ZERO:
+	if f != Vector3.ZERO and not _holding:
 		actor.facing = f.normalized()
+	# (chaining from a wall: already turned round at it while lining up - kept off the wall)
+	if _holding:
+		aim_free_turn(target)
 	if _chain == null or not is_instance_valid(_chain):
 		_chain = SpringArmChain.new()
 		actor.get_parent().add_child(_chain)
@@ -150,6 +184,7 @@ func exit(_next: ActorState) -> void:
 	for s in ["R", "L"]:
 		_aim(s, Vector3.ZERO, 0.0)
 	actor.set_meta(&"pose_crouch", 0.0)
+	actor.set_meta(&"pose_wall", 0.0)
 	actor.set_meta(&"pose_arm_up", 0.0)
 	actor.set_meta(&"pose_fly", 0.0)
 	actor.set_meta(&"pose_free_out", 1.0)
@@ -276,6 +311,7 @@ func move_actor(delta: float) -> bool:
 				_aim(_hold_side, Vector3.ZERO, 0.0)
 				_chain2.visible = false
 				actor.set_meta(&"pose_crouch", 0.0)
+				actor.set_meta(&"pose_wall", 0.0)
 		Phase.REEL:
 			_reel(delta)
 			if phase != Phase.REEL:
@@ -284,6 +320,7 @@ func move_actor(delta: float) -> bool:
 		Phase.HOLD:
 			_tip = target
 			actor.velocity = Vector3.ZERO
+			_turn_to_want(delta)
 			if _ceiling:
 				_sway(delta)
 			else:
@@ -312,10 +349,22 @@ func move_actor(delta: float) -> bool:
 	return true
 
 
+## Holding on: the body turned towards _face_want at HOLD_TURN.
+func _turn_to_want(delta: float) -> void:
+	if _face_want == Vector3.ZERO:
+		return
+	var a := actor.facing.signed_angle_to(_face_want, Vector3.UP)
+	# (in real time: lining up a shot slows the world, the turn round to it stays quick)
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	var step := clampf(a, -HOLD_TURN * real, HOLD_TURN * real)
+	actor.facing = actor.facing.rotated(Vector3.UP, step).normalized()
+
+
 ## While the other arm goes out from holding on: the holding pose kept (sway / settle).
 func _hold_pose(delta: float) -> void:
 	if not _holding:
 		return
+	_turn_to_want(delta)
 	if _ceiling:
 		_sway(delta)
 	else:
@@ -404,8 +453,10 @@ func _on_arrive() -> void:
 		if climb and climbable(wall) and climb.has_method(&"grab_at") and climb.call(&"grab_at", wall, false):
 			return
 	phase = Phase.HOLD
-	actor.facing = -n if n != Vector3.ZERO else actor.facing
-	actor.set_meta(&"pose_crouch", 0.0 if _ceiling else 0.85)  # (on a wall: knees bent, feet on it)
+	# (on a wall: turning round out from it - the back to the wall, as Link)
+	_face_want = n if n != Vector3.ZERO else actor.facing
+	actor.set_meta(&"pose_crouch", 0.0)
+	actor.set_meta(&"pose_wall", 0.0 if _ceiling else 1.0)  # (on a wall: knees up and out, feet back on it)
 	# (snapped into the hold: no ragdoll swing from the flight pose)
 	if _ceiling:
 		# hanging straight under the claw, the arm up; a small swing left from the flight
