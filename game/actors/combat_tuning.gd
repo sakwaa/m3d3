@@ -62,6 +62,9 @@ const PATH := "res://game/actors/combat_tuning.tres"
 @export_range(0.0, 0.5, 0.01) var attack_move_after := 0.03
 ## Moving off out of a swing starts at this much of the run's speed (not from a standstill).
 @export_range(0.0, 1.0, 0.05) var attack_move_kick := 0.6
+## An attack pressed mid-swing, before the chain ("cancel") window opens, is held and chains
+## the moment it opens (TUNIC). Off: such presses are dropped (MM's rule).
+@export var attack_buffer := true
 ## (clips without windows: this far through)
 @export_range(0.3, 1.0, 0.01) var attack_move_cancel := 0.55
 

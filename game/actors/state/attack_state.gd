@@ -52,6 +52,7 @@ var last_blade: Array = []
 ## Targets in reach the blade hasn't touched yet (Combat.settle when the window closes).
 var pending := {}
 var _lunged := false
+var _queued := false  # an early press held for the cancel window (CombatTuning.attack_buffer)
 var _lunge_now := false
 var _was_active := false
 
@@ -65,6 +66,7 @@ func enter(previous: ActorState) -> void:
 	_was_active = false
 	last_blade = []
 	_lunged = false
+	_queued = false
 	if player_tuned:
 		time_scale = CombatTuning.shared().attack_speed
 	Combat.aim_swing(self)
@@ -77,7 +79,11 @@ func update(delta: float) -> void:
 		go(land_state, true)
 		return
 	if drop_early_presses and windows.has(&"cancel") and not in_window(&"cancel"):
-		actor.intent.take(&"attack")
+		if actor.intent.take(&"attack") and player_tuned and CombatTuning.shared().attack_buffer:
+			_queued = true  # (held for the window - TUNIC; MM drops it)
+	if _queued and in_window(&"cancel"):
+		_queued = false
+		actor.intent.press(&"attack")
 	super.update(delta)
 	var active := in_window(&"active")
 	if _was_active and not active and not pending.is_empty():
@@ -89,7 +95,7 @@ func update(delta: float) -> void:
 		actor.set_meta(&"pose_lunge", int(actor.get_meta(&"pose_lunge", 0)) + 1)  # (MotionPose: the back foot pushes off)
 	# moving off: the recovery given up for the stick (an attack press waiting still chains)
 	if player_tuned and land_state == &"" and progress() >= _move_cancel_at() \
-			and actor.intent.move.length() > 0.3 and not actor.intent.pressed(&"attack") and next_state != &"":
+			and actor.intent.move.length() > 0.3 and not actor.intent.pressed(&"attack") and not _queued and next_state != &"":
 		if go(next_state, true):
 			# (off at a stride, not from a standstill: part of the run's speed at once)
 			var loco := actor.machine(&"Locomotion")

@@ -112,12 +112,18 @@ func _ready() -> void:
 			p.intent.move = Vector3(0, 0, -1) if i < 62 else (Vector3(1, 0, 0) if i < 75 else Vector3.ZERO)
 			if i == 30 or i == 62:
 				p.intent.press(&"attack")
+		if case == "chain":
+			# (CASE=chain: stood, attack at 30 and again at 36 - early, mid-swing: buffered, it
+			# chains when the cancel window opens)
+			p.intent.move = Vector3.ZERO
+			if i == 30 or i == 36:
+				p.intent.press(&"attack")
 		if case == "guard":
 			# (CASE=guard: stood, guard held from 20)
 			p.intent.move = Vector3.ZERO
 			p.intent.hold(&"guard", i >= 20)
 			p.call(&"_update_sword", 1.0 / 60.0)  # (scripted: drive() doesn't draw it)
-		if case != "ledge" and case != "lunge" and case != "guard" and i == 30:  # (CASE=runroll: the stick held throughout)
+		if case != "ledge" and case != "lunge" and case != "guard" and case != "chain" and i == 30:  # (CASE=runroll: the stick held throughout)
 			p.intent.press(&"roll")
 		if case == "buffer" and i == 36:
 			var r = p.machine(&"Locomotion").current
