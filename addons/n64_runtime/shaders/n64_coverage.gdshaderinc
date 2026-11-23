@@ -71,8 +71,14 @@ float n64_coverage_tag(float tri, float alpha, float code) {
 float n64_object_code(mat4 model) {
 	vec3 p = floor(model[3].xyz * 4.0);
 	float h = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-	return 64.0 + floor(h * 62.99);
+	float c = 64.0 + floor(h * 61.99);
+	return c >= 125.0 ? c + 1.0 : c;  // (125: N64_DETAIL_CODE, kept for detail decals)
 }
+
+// Detail decals (n64_actor `detail_part`: the wanderer's back emblem) - drawn at the full render
+// size in pixel art, not resolved into pixel-art blocks. An object code no ID or hash takes
+// (Actor ids run 1..60).
+#define N64_DETAIL_CODE 125.0
 
 // An object's code with an explicit ID (instance `object_id` 1..62: stable, so the video
 // output can count or outline that object), or 127 while it's dither-faded (N64VideoOut's

@@ -219,7 +219,7 @@ func _ready() -> void:
 	add_child(_label, false, INTERNAL_MODE_BACK)
 	# One coverage ID for all of this actor's meshes (n64_actor object_id): the video output
 	# treats it as one object - its own parts never outline, seam or count against each other.
-	_next_object_id = _next_object_id % 62 + 1
+	_next_object_id = _next_object_id % 60 + 1  # (1..60: 61 -> code 125 is the detail decals', 62 the ladders')
 	object_id = _next_object_id
 	_apply_param.call_deferred(self, &"object_id", object_id)
 

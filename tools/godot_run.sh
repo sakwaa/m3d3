@@ -5,7 +5,12 @@
 # Godot's output; exits 0, or 124 on timeout, 125 on a script error.
 #   tools/godot_run.sh [godot args...]        e.g.  tools/godot_run.sh --headless --path . tests/x.tscn
 #   TIMEOUT=300 tools/godot_run.sh --path . --resolution 1280x720 tests/zones/shot.tscn
-G="${GODOT:-/Users/sakwa/Library/Application Support/Godot/app_userdata/Godots/versions/Godot_v4_7_2-stable_mono_macos_universal/Godot_mono.app/Contents/MacOS/Godot}"
+# The patched engine (engine/patches: coverage built-ins - the pixel-art stage's outlines,
+# highlights and palette need them) when it's built, else the stock Godots build. GODOT= overrides.
+PATCHED="$HOME/workspace/godot-m3d3/Godot_m3d3.app/Contents/MacOS/Godot"
+STOCK="/Users/sakwa/Library/Application Support/Godot/app_userdata/Godots/versions/Godot_v4_7_2-stable_mono_macos_universal/Godot_mono.app/Contents/MacOS/Godot"
+if [ -x "$PATCHED" ]; then DEFAULT_G="$PATCHED"; else DEFAULT_G="$STOCK"; fi
+G="${GODOT:-$DEFAULT_G}"
 exec perl -e '
 	use strict;
 	my $timeout = $ENV{TIMEOUT} || 120;

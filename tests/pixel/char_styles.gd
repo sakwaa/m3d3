@@ -88,6 +88,7 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 				em.set_shader_parameter(&"use_vertex_color", false)
 				em.set_shader_parameter(&"untextured", false)
 				em.set_shader_parameter(&"alpha_cut", true)
+				em.set_shader_parameter(&"detail_part", true)  # (drawn at the full render size in pixel art)
 				mesh.surface_set_material(1, em)
 			m.mesh = mesh
 			m.set_meta(&"pixel_recoloured", true)

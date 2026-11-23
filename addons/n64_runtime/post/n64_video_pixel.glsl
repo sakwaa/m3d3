@@ -127,6 +127,10 @@ layout(push_constant, std430) uniform Params {
 // Surface code of pixel-art leaves (pixel_surface PX_LEAVES): a tree's blobs are one crown -
 // no outline where one stands a little in front of another (up to LEAF_DEPTH metres).
 #define LEAF_CODE 59.0
+// Surface code of detail decals (n64_actor `detail_part`: the wanderer's back emblem): an
+// object, but its samples are kept at the full render size (toned as their block) - no edge
+// against the object it's on.
+#define DETAIL_CODE 125.0
 #define LEAF_DEPTH 0.9
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
@@ -442,7 +446,8 @@ void mark_edges(ivec2 xy) {
 			if (code == LEAF_CODE && n.y == LEAF_CODE && abs(gap) < LEAF_DEPTH) {
 				continue;  // (blob in front of blob, in one crown)
 			}
-			bool other_obj = OUTLINE_OBJECTS > 0.0 && n.y != code && (is_object(code) || is_object(n.y));
+			bool other_obj = OUTLINE_OBJECTS > 0.0 && n.y != code && (is_object(code) || is_object(n.y))
+				&& code != DETAIL_CODE && n.y != DETAIL_CODE;  // (a decal is part of what it's on)
 			if (gap > tol || n.y < 0.0 || (other_obj && gap > tol * 0.25)) {
 				t = 1.0;  // (we're the nearer surface: the outline is ours)
 				break;
@@ -1229,8 +1234,18 @@ void main() {
 		if (OSRC.x > 0.5) {
 			fc = ortho_colour(b, fc);
 		}
+		bool detail = imageLoad(info, xy).y == DETAIL_CODE;
+		if (detail) {
+			// (a detail decal: its own sample, toned as the block it's in - the block's finish
+			// over the block's average - so it keeps the full render size's detail)
+			vec3 avg = max(imageLoad(bcol, wb).rgb, vec3(0.02));
+			fc = clamp(imageLoad(color, xy).rgb * fc / avg, vec3(0.0), vec3(4.0));
+		}
 		if (SCREEN_LINES > 0.5) {
 			ad = imageLoad(bout, wb).a;  // (the block's line, for the screen layer)
+		}
+		if (detail && p.ortho > 0.5 && SCREEN_LINES < 0.5 && OSRC.x < 0.5) {
+			ad = -1.0;  // (the screen layer reads this pixel itself, not its block)
 		}
 		imageStore(color, xy, vec4(fc, ad));  // (stage 3)
 	}

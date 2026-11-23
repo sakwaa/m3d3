@@ -720,7 +720,7 @@ void fragment() {
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
-		vec3 col = surface_col(TEXTURE, code, q, bp, bsz).rgb;
+		vec3 col = code == 125.0 ? texelFetch(TEXTURE, sp, 0).rgb : surface_col(TEXTURE, code, q, bp, bsz).rgb;  // (125: a detail decal, its render pixel)
 		bool probed = osrc_on && osrc_persp && main_pz.y != 0.0;
 		bool probe_hit = false;
 		if (probed) {
@@ -944,6 +944,18 @@ void fragment() {
 			}
 		}
 		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
+		{
+			// (a detail decal - code 125: its render pixel, not its block's)
+			ivec2 spd = clampi(ivec2(floor(win / max(factor, 1e-3) + off + inset)));
+			// (the pixel stage marks a detail pixel's alpha -1: orthographic, no screen lines)
+			vec4 dp = texelFetch(TEXTURE, spd, 0);
+			if (dp.a < -0.5) {
+				col = dp.rgb;
+				if (debug_code == 125) {
+					col = vec3(1.0, 0.0, 1.0);
+				}
+			}
+		}
 		if (osrc_on && osrc_persp) {
 			// (this window pixel's surface point looked up in the probes - probe_surface; else
 			// this frame's own picture)

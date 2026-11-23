@@ -8,11 +8,15 @@ stencil_mode write, compare_always, 1;
 #include "res://addons/n64_runtime/shaders/n64_shine.gdshaderinc"
 // Coverage code: object_id (stable ID: counted / outlined by N64VideoOut), 127 while faded.
 // `glow_part`: a glowing part (pixel-art eyes) - unlit, the pixel stage's GLOW_CODE (58).
-#define N64_OBJECT_CODE (glow_part ? 58.0 : n64_object_code_id(MODEL_MATRIX, object_id, fade))
+// `detail_part`: a detail decal drawn at the full render size in pixel art (N64_DETAIL_CODE 125).
+#define N64_OBJECT_CODE (glow_part ? 58.0 : (detail_part && fade >= 0.999 ? 125.0 : n64_object_code_id(MODEL_MATRIX, object_id, fade)))
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool glow_part = false;
+// (a detail decal - the wanderer's back emblem: kept at the full render size by the pixel stage,
+// its samples toned as the block they sit in, instead of averaged into one pixel-art block)
+uniform bool detail_part = false;
 // (a decal: the texture's clear texels cut out - the wanderer's back emblem)
 uniform bool alpha_cut = false;
 // (a glowing part on a bone - the eyes: snapped for its depth from this far below it - the
