@@ -754,7 +754,8 @@ void fragment() {
 		if (splash_on && rain.x > 0.01 && here.z > 0.0 && here.y < 56.0) {
 			vec3 wp = world_at(pos, here.z);
 			if (splash_at(wp) && faces_up(sp, here.y)) {
-				col = enc(splash_col);
+				// (the surface lifted, not a flat light colour: dim in shadow and at night)
+				col = enc(min(dec(col) * 1.4 + splash_col * 0.03, splash_col));
 			}
 		}
 		if (here.x < 0.999 && here.y >= 0.0) {
