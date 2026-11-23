@@ -32,12 +32,13 @@ const REEL_MIN := 2.5
 const BACK_SPEED := 45.0
 ## A hit closer than this short of the target counts as blocked.
 const BLOCK_SLACK := 0.25
-## Flight: the body's forward pitch flying level (radians; less climbing steeply, none
-## straight up), about the hand.
-const FLY_PITCH := 1.0
-## Clinging to a wall: the body's lean out from it about the hand (radians, negative: the feet
-## in to the wall); the swing in on arrival's spring (rad/s) and damping (per second).
-const WALL_LEAN := -0.32
+## Flight: the body in a straight line along the path, feet to head pointing at the target
+## (pitched about the hand); Actor._pose_body's lean is positive BACK, so forward is negative.
+## At most this far past level (a dive down to a low target).
+const FLY_MAX := 2.0
+## Clinging to a wall: the body's lean out from it about the hand (radians, positive: back -
+## the feet in to the wall); the swing in on arrival's spring (rad/s) and damping (per second).
+const WALL_LEAN := 0.32
 const SETTLE_W := 9.0
 const SETTLE_DAMP := 6.0
 ## Hanging from a ceiling: the pendulum's damping (per second) and the least swing an arrival
@@ -299,9 +300,10 @@ func _reel(delta: float) -> void:
 	_reel_v = minf(_reel_v, maxf(sqrt(2.0 * REEL_EASE * dist), REEL_MIN))
 	var step := _reel_v * delta
 	# the body pitched along the line (less climbing steeply), the legs trailing
-	var dir := (target - actor.global_position).normalized()
-	var elev := asin(clampf(dir.y, -1.0, 1.0))
-	var want := FLY_PITCH * cos(elev) * clampf(_reel_v / 6.0, 0.0, 1.0)
+	# (from the hand's height: the line the body lies along runs feet - hand - claw)
+	var dir := (target - (actor.global_position + Vector3.UP * 1.95 * body_k())).normalized()
+	var off_vertical := acos(clampf(dir.y, -1.0, 1.0))  # (0 straight up, PI/2 level)
+	var want := -minf(off_vertical, FLY_MAX) * clampf(_reel_v / 4.0, 0.0, 1.0)
 	_tilt = lerpf(_tilt, want, clampf(14.0 * delta, 0.0, 1.0))
 	actor.set_meta(&"pose_fly", clampf(_reel_v / 8.0, 0.0, 1.0))
 	if dist <= step:

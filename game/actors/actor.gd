@@ -480,7 +480,7 @@ func _move(delta: float) -> void:
 		elif is_on_floor():
 			h = _ground_feel(h, delta)
 			roll = _turn_roll
-			tilt = -SKID_LEAN if _skidding else 0.0
+			tilt = SKID_LEAN if _skidding else 0.0  # (the lean is positive back: reclined into the skid)
 		velocity.x = h.x
 		velocity.z = h.z
 	# speed < 0 everywhere (e.g. in the air): keep momentum.
