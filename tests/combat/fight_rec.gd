@@ -1,0 +1,73 @@
+extends Node
+## A recorded lab fight (INJECT for tests/pixel/play_override.tscn, ZONE = the combat lab): a
+## simple bot Aspect against one Wolfos - closes in, swings a 3-cut string, rolls away when the
+## Wolfos winds up. Frames every 2nd physics frame to OUT/f_####.png; a log line per event.
+## Env: OUT, SECS (default 10).
+var p: Actor
+var w: Actor
+var _f := 0
+var _cuts := 0
+var _cool := 0.0
+var _last := ""
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(OS.get_environment("OUT"))
+	for i in 40:
+		await get_tree().process_frame
+	while Cutscenes.is_playing():
+		await get_tree().process_frame
+	var lab := get_tree().current_scene.get_node_or_null(^"CombatLab")
+	p = ZoneManager.player
+	p.scripted = true
+	lab.meter.visible = true
+	lab._wolfos(1)
+	w = lab.spawned[0]
+	w.global_position = p.global_position + Vector3(0, 0, -5)
+	var secs := float(OS.get_environment("SECS")) if OS.get_environment("SECS") != "" else 10.0
+	for i in int(secs * 60):
+		await get_tree().physics_frame
+		_bot(1.0 / 60.0)
+		_log()
+		if i % 2 == 0:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT").path_join("f_%04d.png" % _f))
+			_f += 1
+	get_tree().quit()
+
+func _bot(dt: float) -> void:
+	if not is_instance_valid(w) or w.is_dead():
+		p.intent.move = Vector3.ZERO
+		return
+	_cool -= dt
+	var to := w.global_position - p.global_position
+	to.y = 0
+	var d := to.length()
+	var wa := w.state_of(Actor.ACTION)
+	if wa is AttackState and (wa as AttackState).progress() < 0.35 and d < 3.5 and _cool <= 0.0:
+		var away := -to.normalized()
+		p.intent.move = away
+		p.intent.press(&"roll")
+		_cool = 0.6
+		return
+	if _cool > 0.0:
+		return
+	if d > 1.7:
+		var n := to.normalized()
+		p.intent.move = n
+	else:
+		p.intent.move = Vector3.ZERO
+		p.facing = Vector3(to.x, 0, to.z).normalized()
+		p.intent.press(&"attack")
+		_cuts += 1
+		_cool = 0.16
+		if _cuts % 3 == 0:
+			_cool = 1.0
+
+func _log() -> void:
+	var s := "%s/%s P%d | %s/%s W%d d=%.1f" % [p.state_of(Actor.ACTION).name, p.machine(&"Locomotion").current.name, p.health,
+		w.state_of(Actor.ACTION).name if is_instance_valid(w) else "-", w.machine(&"Brain").current.name if is_instance_valid(w) else "-", w.health if is_instance_valid(w) else 0,
+		(w.global_position - p.global_position).length() if is_instance_valid(w) else 0.0]
+	var key := s.split(" d=")[0]
+	if key != _last:
+		print("t=%.2f %s" % [Engine.get_physics_frames() / 60.0, s])
+		_last = key
