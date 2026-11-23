@@ -610,7 +610,9 @@ const SKID_RELEASE := 0.8
 
 
 func _ground_feel(h: Vector3, delta: float) -> Vector3:
-	var v := Vector2(velocity.x, velocity.z) - Vector2(impulse.x, impulse.z)
+	# (velocity holds no impulse here: _move adds it round move_and_slide and takes it off again -
+	# taking it off a second time ran away: a lunge threw the body backwards ever faster)
+	var v := Vector2(velocity.x, velocity.z)
 	var want := Vector2(h.x, h.z)
 	var vs := v.length()
 	var ws := want.length()
