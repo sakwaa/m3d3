@@ -222,6 +222,7 @@ func _adopt_current_scene(spawn_id: StringName, dropped := false) -> void:
 	GameState.current_zone_path = zone.scene_file_path
 	GameState.current_spawn = spawn.spawn_id if spawn else &""
 	GameState.time_running = zone.time_flows
+	ZoneMap.for_zone(zone)
 	zone_changed.emit(zone)
 	# The area's intro the first time here (not when the editor's "Play here" put us down).
 	if spawn == found and not dropped:

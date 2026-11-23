@@ -11,6 +11,10 @@ signal room_changed(room: Room)
 ## Defaults to the scene file name.
 @export var zone_id: StringName
 @export var display_name := ""
+## Map area this zone belongs to (ZoneMap): the item "map_<area>" charts it. Empty = zone_id,
+## else the scene's file name. Off = no map here (the minimap hides).
+@export var map_area := &""
+@export var has_map := true
 ## Whether the GameState clock runs here (off for dungeons and interiors).
 @export var time_flows := true
 ## Darkness of actors' projected shadows here (0 = none, 1 = black). Match it to the

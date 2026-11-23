@@ -39,6 +39,8 @@ var items := {}
 var equipped := ""
 ## The name the player chose ("" = the "player" character's name).
 var player_name := ""
+## Zone maps found (ZoneMap): zone path -> its saved grid.
+var maps := {}
 
 ## Items and registered flags (Project Settings > n64/story/database).
 var story: StoryDatabase
@@ -298,6 +300,8 @@ func _set_count(id: StringName, n: int) -> void:
 # --- Save / load --------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
+	if ZoneMap.current:
+		ZoneMap.current.flush()
 	return {
 		version = SAVE_VERSION,
 		time_of_day = time_of_day,
@@ -309,6 +313,7 @@ func to_dict() -> Dictionary:
 		weather = String(weather),
 		zone = current_zone_path,
 		spawn = String(current_spawn),
+		maps = maps.duplicate(true),
 	}
 
 
@@ -332,6 +337,7 @@ func from_dict(data: Dictionary) -> void:
 	temp_flags.clear()
 	current_zone_path = data.get("zone", "")
 	current_spawn = StringName(data.get("spawn", ""))
+	maps = data.get("maps", {}).duplicate(true)
 
 
 func has_save(slot := 0) -> bool:

@@ -176,6 +176,13 @@ func _ready() -> void:
 	add_child(item_targeting)
 	hud.add_child(item_targeting.marks())
 	RenderScale.video_hud(hud)
+	# The map (ZoneMap): its own layer, drawn sharp over the picture (not routed through the video).
+	var map_hud := CanvasLayer.new()
+	map_hud.name = "MapHud"
+	map_hud.layer = 5
+	add_child(map_hud)
+	map_hud.add_child(Minimap.new())
+	map_hud.add_child(MapScreen.new())
 
 	_outline.call_deferred()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -531,6 +538,8 @@ static func _ensure_input_actions() -> void:
 	# from above (C / Z, the d-pad's right / left).
 	# The item for item targeting: the next one (Tab, the pad's Back / Select button).
 	_add_action(&"item_cycle", [KEY_TAB], [JOY_BUTTON_BACK])
+	# The map screen (MapScreen): M, Start.
+	_add_action(&"map", [KEY_M], [JOY_BUTTON_START])
 	_add_action(&"camera_rotate_cw", [KEY_C], [JOY_BUTTON_DPAD_RIGHT])
 	_add_action(&"camera_rotate_ccw", [KEY_Z], [JOY_BUTTON_DPAD_LEFT])
 	# Left stick moves (with WASD / arrows), right stick turns the camera.
