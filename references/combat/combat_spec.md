@@ -20,7 +20,7 @@ player must read and time. Damage comes in **punish windows**, which are short a
 | **Attack** | Attack | The swing we already have (picked by stick direction, MM-style). 3-hit string, then a finisher with a small lunge. | ~0.2 s between hits |
 | **Block** | hold Guard | GuardState: covers a 140° arc in front. Blocked hits do no damage but push Aspect back. | hold |
 | **Parry** | **tap** Guard (released within 0.2 s) | A 0.25 s swipe that is **active for its first 0.15 s**. Any hit landing then is parried: every attacker hitting at that moment is stunned and projectiles fly back. | window 0.15 s (a stat that upgrades can widen) |
-| **Roll** | Jump while moving, or the roll button | 0.40 s tumble plus 0.15 s get-up, covering about 3 body lengths. Invincible from 0.03 to 0.28 s. Can be cancelled into an attack from the get-up. | i-frames 0.25 s |
+| **Roll** | **Roll** (the old jump button: there is no jump - running off a ledge jumps automatically, as in OoT) | 0.40 s tumble plus 0.15 s get-up, covering about 3 body lengths. Invincible from 0.03 to 0.28 s. Can be cancelled into an attack from the get-up. | i-frames 0.25 s |
 
 **Parry success:**
 - a 0.50 s freeze with a small zoom-in and the shield glowing;
@@ -61,14 +61,15 @@ and each of the three ways past the shield (parry, roll behind, punish the recov
   not red, so the player learns "that was the timing".
 - **No camera shake** on normal hits (Tunic doesn't shake either).
 
-## Decisions needed (yours)
+## Decisions
 
-1. **Roll input:** its own button, or Jump while moving / locked on (as in OoT/MM)?
-2. **Late parry:** a full hit (as above), or half damage as a softer rule?
-3. **Stun extended by hits?** Each hit adds time up to a cap, or a fixed 2 s?
-4. **Story fit:** "restoration, not defeat" — does a finished enemy die, or is it freed or mended
-   (its broken seams glowing)? This changes the finisher and death effects.
-5. **Heavy / charged attack:** none in Tunic. Should we have one (to crack armour), or leave armour to items?
+Decided (2026-11-23):
+- the Roll button replaces Jump;
+- a late parry is a full hit;
+- the stun starts at a fixed 2 s.
+
+Still open: (4) story fit, whether finished enemies die or are freed / mended; (5) a heavy or
+charged attack.
 
 ## Next build steps
 
@@ -80,5 +81,5 @@ and each of the three ways past the shield (parry, roll behind, punish the recov
    - a **frame overlay**: Aspect's and the enemy's wind-up / active / recovery bars and the
      parry window, with each press marked early / on time / late;
    - an input log and replay for clips.
-3. Parry and roll states on Aspect (a tap vs hold split on GuardState; a new RollState).
+3. ~~Roll~~ (LocoRoll, built); parry on Aspect (a tap vs hold split on GuardState).
 4. The shielded Wolfos (guard tracking, tell flash, thrust, stun).
