@@ -23,6 +23,8 @@ func _ready() -> void:
 	p = ZoneManager.player
 	p.scripted = true
 	lab.meter.visible = true
+	if OS.get_environment("HP") != "":
+		p.health = int(OS.get_environment("HP"))  # (HP=1: the death and respawn)
 	lab._wolfos(1)
 	w = lab.spawned[0]
 	w.global_position = p.global_position + Vector3(0, 0, -5)
@@ -96,6 +98,8 @@ func _bot(dt: float) -> void:
 
 func _log() -> void:
 	var tl = w.machine(&"Brain").current.get(&"_tell") if is_instance_valid(w) else null
+	if p.is_dead() or p.health <= 0:
+		pass
 	var s := ("TELL " if tl != null and float(tl) >= 0.0 else "") + "%s/%s P%d | %s/%s W%d d=%.1f" % [p.state_of(Actor.ACTION).name, p.machine(&"Locomotion").current.name, p.health,
 		w.state_of(Actor.ACTION).name if is_instance_valid(w) else "-", w.machine(&"Brain").current.name if is_instance_valid(w) else "-", w.health if is_instance_valid(w) else 0,
 		(w.global_position - p.global_position).length() if is_instance_valid(w) else 0.0]

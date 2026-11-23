@@ -48,6 +48,10 @@ const PATH := "res://game/actors/combat_tuning.tres"
 @export var dizzy_time := 0.5
 @export var dizzy_bounce := 0.35
 
+@export_group("Getting hit")
+## After a hit Aspect can't be hit again for this long (blinking), so a crowd can't chain hits.
+@export var hurt_iframes := 0.8
+
 @export_group("Sword")
 ## The player's swings played this much faster than their clips (wind-up, blow and recovery
 ## alike). 1.7: SlashH's 0.87 s clip - wind-up 0.15 s, blow 0.1 s, the next cut chained about

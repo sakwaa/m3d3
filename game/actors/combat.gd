@@ -58,7 +58,7 @@ static func update_attacks(attacker: Actor) -> void:
 			continue
 		if swing.resolved.has(target) or not swing.reaches(target):
 			continue
-		if target.has_meta(&"invulnerable"):
+		if target.has_meta(&"invulnerable") or target.has_meta(&"hurt_invulnerable"):
 			continue  # (a roll's i-frames: the blade passes through - still live if they end inside the window)
 		var points := StrikePoint.of(target)
 		var met: StrikePoint = null

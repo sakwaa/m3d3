@@ -192,6 +192,10 @@ func _ready() -> void:
 	add_child(map_hud)
 	map_hud.add_child(Minimap.new())
 	map_hud.add_child(MapScreen.new())
+	var hearts := HealthHud.new()
+	hearts.actor = self
+	map_hud.add_child(hearts)
+	damaged.connect(_on_hurt)
 
 	_outline.call_deferred()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -708,8 +712,29 @@ func _recoil_roll() -> void:
 		machine(ACTION).request(&"Ready", true)
 
 
+## Hit: CombatTuning.hurt_iframes of no more hits, the model blinking.
+var _hurt_inv := 0.0
+
+func _on_hurt(amount: int, _by: Actor) -> void:
+	if amount > 0 and not is_dead():
+		_hurt_inv = CombatTuning.shared().hurt_iframes
+
+
+func _hurt_blink(delta: float) -> void:
+	if _hurt_inv <= 0.0:
+		return
+	_hurt_inv = maxf(_hurt_inv - delta, 0.0)
+	if _hurt_inv > 0.0:
+		set_meta(&"hurt_invulnerable", true)
+		_model.visible = int(_hurt_inv * 15.0) % 2 == 0 or is_dead()
+	else:
+		remove_meta(&"hurt_invulnerable")
+		_model.visible = true
+
+
 func drive(delta: float) -> void:
 	_recoil_roll()
+	_hurt_blink(delta)
 	if scripted:
 		return  # a cutscene sets intent
 	if is_dead():

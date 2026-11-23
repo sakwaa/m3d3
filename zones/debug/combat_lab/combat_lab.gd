@@ -23,7 +23,7 @@ func _ready() -> void:
 	layer.add_child(meter)
 	_help = Label.new()
 	_help.text = "COMBAT LAB   1 dummy  2 shield  3 armoured  4 Wolfos  5 two Wolfos  Bksp clear  ` meter"
-	_help.position = Vector2(24, 18)
+	_help.position = Vector2(24, 84)  # (under the hearts)
 	_help.add_theme_font_size_override(&"font_size", 22)
 	_help.add_theme_color_override(&"font_color", Color(0.95, 0.9, 0.75))
 	_help.add_theme_color_override(&"font_shadow_color", Color(0, 0, 0, 0.8))
