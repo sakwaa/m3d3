@@ -157,10 +157,72 @@ func tell() -> void:
 			flash(TELL_COLOR, 5.0 / 60.0, 6.0 / 60.0))
 
 
+## Taking turns (TUNIC: a crowd mostly attacks one at a time): one attack token per target;
+## an enemy must hold it to attack (WolfosBrain.Attack), and the next can't take it until
+## TOKEN_GAP after the last let go.
+const TOKEN_GAP := 0.35
+static var _tokens := {}  # target -> [holder, released at (s)]
+
+
+func take_token() -> bool:
+	if target == null:
+		return true
+	var now := Time.get_ticks_msec() / 1000.0
+	var e: Array = _tokens.get(target, [null, -INF])
+	var holder = e[0]
+	if holder == self:
+		return true
+	if holder != null and is_instance_valid(holder) and not (holder as Actor).is_dead():
+		return false
+	if now - float(e[1]) < TOKEN_GAP:
+		return false
+	_tokens[target] = [self, now]
+	return true
+
+
+## Whether take_token() would succeed now (without taking it).
+func token_free() -> bool:
+	if target == null:
+		return true
+	var e: Array = _tokens.get(target, [null, -INF])
+	var holder = e[0]
+	if holder == self:
+		return true
+	if holder != null and is_instance_valid(holder) and not (holder as Actor).is_dead():
+		return false
+	return Time.get_ticks_msec() / 1000.0 - float(e[1]) >= TOKEN_GAP
+
+
+func release_token() -> void:
+	if target and _tokens.has(target) and _tokens[target][0] == self:
+		_tokens[target] = [null, Time.get_ticks_msec() / 1000.0]
+
+
+## Finished: after the body has gone down, it blinks white and is gone in a burst of motes
+## (ReleaseMotes; the Death brain state frees it).
+const RELEASE_AFTER := 0.7
+
 func _on_died() -> void:
+	release_token()
 	targetable.enabled = false
 	collision_layer = 0
 	intent.clear()
+	# (not a dither fade: in pixel mode its dropped pixels outline into a dark checker - a white
+	# blink, then gone in the burst)
+	var tw := create_tween()
+	tw.tween_interval(RELEASE_AFTER)
+	tw.tween_callback(func(): flash(Color(1, 1, 1, 0.95), 3.0 / 60.0, 0.01))
+	tw.tween_interval(3.0 / 60.0)
+	tw.tween_callback(func():
+		var at := global_position + Vector3.UP * 0.5 * size
+		if body:
+			at = body.global_position + Vector3.UP * 0.5 * size
+			body.visible = false
+		for c in get_children():
+			if c is ProjectedShadow:
+				(c as Node3D).visible = false
+		remove_from_group(&"actors")  # (the pixel room's floor blob goes with it)
+		ReleaseMotes.spawn(at))
 	var brain := machine(BRAIN)
 	if brain and brain.states.has(&"Death"):
 		brain.request(&"Death", true)

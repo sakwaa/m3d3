@@ -25,11 +25,15 @@ func _ready() -> void:
 	lab.meter.visible = true
 	if OS.get_environment("HP") != "":
 		p.health = int(OS.get_environment("HP"))  # (HP=1: the death and respawn)
-	if OS.get_environment("ENEMY") == "shield":
+	if OS.get_environment("ENEMY") == "two":
+		lab._wolfos(2)
+	elif OS.get_environment("ENEMY") == "shield":
 		lab._shield_wolfos()
 	else:
 		lab._wolfos(1)
 	w = lab.spawned[0]
+	if OS.get_environment("WHP") != "":
+		w.health = int(OS.get_environment("WHP"))  # (WHP=1: the kill)
 	w.global_position = p.global_position + Vector3(0, 0, -5)
 	var secs := float(OS.get_environment("SECS")) if OS.get_environment("SECS") != "" else 10.0
 	for i in int(secs * 60):
@@ -101,7 +105,17 @@ func _bot(dt: float) -> void:
 		if _cuts % 3 == 0:
 			_cool = 1.0
 
+var _claw := {}
+
 func _log() -> void:
+	# (every enemy starting a claw: taking turns, ENEMY=two)
+	for e in get_tree().get_nodes_in_group(&"actors"):
+		if e is Enemy and is_instance_valid(e):
+			var a = (e as Actor).state_of(Actor.ACTION)
+			var c: bool = a != null and a.name == &"Claw"
+			if c and not _claw.get(e, false):
+				print("CLAW %s t=%.2f" % [e.get_instance_id() % 1000, Engine.get_physics_frames() / 60.0])
+			_claw[e] = c
 	var tl = w.machine(&"Brain").current.get(&"_tell") if is_instance_valid(w) else null
 	if p.is_dead() or p.health <= 0:
 		pass

@@ -22,6 +22,9 @@ const KILL_HITSTOP := 12.0 / 60.0
 const FLASH_COLOR := Color(1.0, 0.12, 0.1, 0.85)
 const FLASH_HOLD := 14.0 / 60.0
 const FLASH_FADE := 4.0 / 60.0
+const ENEMY_STROBE := Color(1.0, 0.55, 0.12, 0.95)
+const ENEMY_STROBE_ALT := Color(0.04, 0.02, 0.02, 0.95)
+const ENEMY_STROBE_HOLD := 16.0 / 60.0
 const BURST_EDGE := Color(1.0, 0.35, 0.45)
 const KILL_EDGE := Color(0.7, 0.35, 1.0)
 ## A turned blade: a short hot streak, a white flash on the part, a brief stop.
@@ -227,7 +230,12 @@ static func _juice_hit(attacker: Actor, swing: AttackState, target: Actor, at: V
 		attacker.hitstop(t)
 		target.hitstop(t)
 	if juice.flash:
-		target.flash(FLASH_COLOR, FLASH_HOLD, FLASH_FADE)
+		if target is Enemy:
+			# (TUNIC: an enemy hit strobes an orange / black silhouette, 2 frames each, on for a
+			# while after the last blow - Aspect's own hurt stays the red flash)
+			target.flash(ENEMY_STROBE, ENEMY_STROBE_HOLD, FLASH_FADE, ENEMY_STROBE_ALT, 2.0 / 60.0)
+		else:
+			target.flash(FLASH_COLOR, FLASH_HOLD, FLASH_FADE)
 	if juice.burst and hit_fx != HitFx.OOT:
 		var f := attacker.facing
 		var right := f.cross(Vector3.UP).normalized()

@@ -297,6 +297,8 @@ var _flash_left := 0.0
 var _flash_hold := 0.0
 var _flash_fade := 0.1
 var _flash_color := Color.RED
+var _flash_alt := Color(0, 0, 0, 0)  # (strobing: the other colour)
+var _flash_period := 0.0
 
 
 ## The striking stretch of the blade swung by this actor ([low end, high end], world), or []
@@ -334,7 +336,9 @@ func hitstop(seconds: float) -> void:
 
 
 ## Tints the whole model `color` for `hold` seconds, then fades it out over `fade` (hit flash).
-func flash(color: Color, hold: float, fade: float) -> void:
+## With `alt` and `period`: strobes color / alt every `period` seconds through the hold (an
+## enemy hit: TUNIC's orange / black silhouette).
+func flash(color: Color, hold: float, fade: float, alt := Color(0, 0, 0, 0), period := 0.0) -> void:
 	if _flash_mat == null:
 		_flash_mat = StandardMaterial3D.new()
 		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -344,6 +348,8 @@ func flash(color: Color, hold: float, fade: float) -> void:
 		for g in model.find_children("*", "MeshInstance3D", true, false):
 			(g as MeshInstance3D).material_overlay = _flash_mat
 	_flash_color = color
+	_flash_alt = alt
+	_flash_period = period
 	_flash_hold = hold
 	_flash_fade = maxf(fade, 0.01)
 	_flash_left = hold + fade
@@ -356,7 +362,12 @@ func _process(delta: float) -> void:
 		return
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	var a := 1.0 if _flash_left > _flash_fade else _flash_left / _flash_fade
-	_flash_mat.albedo_color = Color(_flash_color, _flash_color.a * a)
+	var c := _flash_color
+	if _flash_period > 0.0 and _flash_left > _flash_fade:
+		var since := _flash_hold + _flash_fade - _flash_left
+		if int(since / _flash_period) % 2 == 1:
+			c = _flash_alt
+	_flash_mat.albedo_color = Color(c, c.a * a)
 
 func is_dead() -> bool:
 	return health <= 0

@@ -91,6 +91,11 @@ class Lost extends BrainState:
 ## Faces the target and circles it, waiting for an opening; now and then stands with its
 ## guard up (get round it, or wait for its attack). Strikes when walked into.
 class SquareOff extends BrainState:
+	## (only when it's this one's turn: another's attacking, keep circling)
+	func _attack() -> void:
+		if enemy.token_free():
+			go(&"Attack")
+
 	var _side := 1.0
 	var _next_turn := 0.0
 	var _next_decision := 0.0
@@ -131,11 +136,11 @@ class SquareOff extends BrainState:
 		if _was_hurt:
 			_was_hurt = false
 			if randf() < enemy.by_condition(profile().aggression) * 0.6:
-				go(&"Attack")
+				_attack()
 				return
 		# Punish: the target is open (recovering from a swing, reeling) or we just blocked.
 		if enemy.counter_left > 0.0 or (t.in_window(&"opening") and dist() < profile().attack_range + 1.5):
-			go(&"Attack")
+			_attack()
 			return
 		# Threat: the target has been swinging close by for a moment (a reaction: the first
 		# cuts of a string land).
@@ -144,7 +149,7 @@ class SquareOff extends BrainState:
 			return
 		# Walked into its reach: it strikes (the tell gives time to roll or back off).
 		if dist() < profile().attack_range and not t.has_tag(&"attacking") and not _stance:
-			go(&"Attack")
+			_attack()
 			return
 		if time > _next_turn:
 			_side = -_side
@@ -164,7 +169,7 @@ class SquareOff extends BrainState:
 		if time > _next_decision:
 			_next_decision = time + randf_range(profile().decision_time.x, profile().decision_time.y)
 			if randf() < enemy.by_condition(profile().aggression):
-				go(&"Attack")
+				_attack()
 
 
 ## Closes in, flashes the tell (stood still), strikes once, then backs off to square off
@@ -172,18 +177,25 @@ class SquareOff extends BrainState:
 class Attack extends BrainState:
 	var _struck := false
 	var _tell := -1.0
+	var _turn := false  # holds the attack token (else another's attacking: back to circling)
 
 	func enter(_p: ActorState) -> void:
 		enemy.face_target = target()
 		enemy.intent.hold(&"guard", false)
 		_struck = false
 		_tell = -1.0
+		_turn = enemy.take_token()
 
 	func update(_d: float) -> void:
 		var t := target()
 		if t == null or t.is_dead():
 			go(&"Lost")
 			return
+		if not _struck and not _turn:
+			_turn = enemy.take_token()
+			if not _turn:
+				go(&"SquareOff")  # (another one's turn)
+				return
 		if not _struck:
 			if body_reeling() or (_tell < 0.0 and time > 2.5):
 				go(&"SquareOff")
@@ -221,6 +233,7 @@ class Attack extends BrainState:
 
 	func exit(_n: ActorState) -> void:
 		actor.remove_meta(&"committed")
+		enemy.release_token()
 
 	func _claw() -> AttackState:
 		var m := actor.machine(Actor.ACTION)
@@ -229,6 +242,10 @@ class Attack extends BrainState:
 
 ## Shield up while the target swings; counters right after a block, else backs off.
 class Defend extends BrainState:
+	func _attack() -> void:
+		if enemy.token_free():
+			go(&"Attack")
+
 	var _guard := true
 
 	func enter(_p: ActorState) -> void:
@@ -244,7 +261,7 @@ class Defend extends BrainState:
 			go(&"Lost")
 			return
 		if enemy.counter_left > 0.0:
-			go(&"Attack")
+			_attack()
 			return
 		if _guard:
 			enemy.stop()
