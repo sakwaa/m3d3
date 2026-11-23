@@ -393,7 +393,7 @@ func take_hit(damage: int, by: Actor, knockback: float, hit := {}) -> void:
 	dir = dir.normalized() if dir.length() > 0.01 else away
 	var strength: float = hit.get("strength", 1.0)
 	var heavy: bool = hit.get("heavy", false)
-	_queued_impulse = dir * knockback * strength / maxf(mass, 0.1) * (0.2 if has_meta(&"committed") else 1.0)  # (committed: holds its ground)
+	_queued_impulse = dir * knockback * strength / maxf(mass, 0.1) * (0.2 if has_meta(&"committed") or has_tag(&"stunned") else 1.0)  # (committed / stunned: holds its ground - a stun is a punish window, not a chase)
 	_queued_pop = (2.6 if heavy or health <= 0 else 0.0) / maxf(mass, 0.1)
 	if not in_hitstop():
 		_release_shove()
@@ -403,7 +403,7 @@ func take_hit(damage: int, by: Actor, knockback: float, hit := {}) -> void:
 	if is_dead():
 		react(&"Death")
 		died.emit()
-	elif not has_meta(&"committed"):  # (mid-attack, committed to it: takes the hit, no flinch)
+	elif not has_meta(&"committed") and not has_tag(&"stunned"):  # (mid-attack, committed to it / stunned: takes the hit, no flinch)
 		react(&"Hurt")
 
 
@@ -446,6 +446,11 @@ static func add_reaction_states(action: StateMachine, ready_state: StringName) -
 			r.next_state = ready_state
 			r.tags = PackedStringArray(["reeling"])
 		action.add_child(r)
+	# (parried: Combat._parry)
+	var stun := StunnedState.new()
+	stun.name = "Stunned"
+	stun.next_state = ready_state
+	action.add_child(stun)
 
 
 func _move(delta: float) -> void:

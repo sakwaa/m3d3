@@ -100,4 +100,5 @@ func _action() -> StateMachine:
 	guard.tags = PackedStringArray(["guarding"])
 	m.add_child(guard)
 	Actor.add_reaction_states(m, &"Ready")
+	(m.get_node(^"Stunned") as StunnedState).marker_height = 1.25
 	return m

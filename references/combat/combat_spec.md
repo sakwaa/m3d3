@@ -43,6 +43,17 @@ target line (`CombatTuning.side_roll_from` 50°, `backflip_from` 135°):
   eases in over it.
 - Stick forward or at rest: the forward roll, as before.
 
+**Parry, built (2026-11-23).** Aspect has a shield (a stand-in round buckler,
+`characters/props/practice_shield.tscn`: on the left arm while fighting, slung on the back
+otherwise). A fresh Guard press is the parry swipe (ParryState: `parry_swipe` 0.25 s, the first
+`parry_window` 0.15 s parries); held on past the swipe it's the block (GuardState). Parried:
+both freeze `parry_freeze` with the shield glowing and the attacker white, a RingBurst
+(`parry_ring`) shoves the attacker back 1.2 m, StunnedState for `parry_stun` (stars overhead;
+GUARD / ARMOR points open; hits land without ending it and shove it a fifth as far). A hit
+after the window lands in full. The lab's frame meter shows the window and grades each guard
+press against the enemy's blow: ON TIME / EARLY / LATE by n frames.
+Not yet: projectiles parried back (no enemy shoots yet), the camera's zoom on the freeze.
+
 ## Enemy defences (the strike points we already have)
 
 | Defence | How it holds | Ways past it |

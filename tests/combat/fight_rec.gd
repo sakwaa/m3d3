@@ -2,7 +2,8 @@ extends Node
 ## A recorded lab fight (INJECT for tests/pixel/play_override.tscn, ZONE = the combat lab): a
 ## simple bot Aspect against one Wolfos - closes in, swings a 3-cut string, rolls away when the
 ## Wolfos winds up. Frames every 2nd physics frame to OUT/f_####.png; a log line per event.
-## SMART=1: rolls away on the Wolfos's tell, waits out its guard. Env: OUT, SECS (default 10).
+## SMART=1: rolls away on the Wolfos's tell, waits out its guard. PARRY=1: parries it instead -
+## guard pressed PARRY_AT s after the flash (default: the window's middle on the blow). Env: OUT, SECS (default 10).
 ## Log lines starting TELL: the Wolfos is between its tell flash and its blow.
 var p: Actor
 var w: Actor
@@ -10,6 +11,7 @@ var _f := 0
 var _cuts := 0
 var _cool := 0.0
 var _last := ""
+var _pressed_for := -1.0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OS.get_environment("OUT"))
@@ -47,6 +49,20 @@ func _bot(dt: float) -> void:
 	var wa := w.state_of(Actor.ACTION)
 	var winding: bool = wa is AttackState and (wa as AttackState).progress() < (wa as AttackState).windows[&"active"].x
 	var telling: bool = brain.name == &"Attack" and float(brain.get(&"_tell")) >= 0.0 and (not brain.get(&"_struck") or winding)
+	if OS.get_environment("PARRY") == "1" and not w.has_tag(&"stunned"):
+		var tl := float(brain.get(&"_tell")) if brain.name == &"Attack" else -1.0
+		var at := float(OS.get_environment("PARRY_AT")) if OS.get_environment("PARRY_AT") != "" else CombatTuning.shared().tell_flash - CombatTuning.shared().parry_window * 0.5
+		if tl >= 0.0 and not _pressed_for == tl and brain.time - tl >= at:
+			_pressed_for = tl
+			p.intent.move = Vector3.ZERO
+			p.facing = Vector3(to.x, 0, to.z).normalized()
+			p.intent.press(&"parry")
+			p.set_meta(&"debug_parry_press", true)
+			_cool = 0.4
+			return
+		if tl >= 0.0:
+			p.intent.move = Vector3.ZERO
+			return
 	if OS.get_environment("SMART") == "1":
 		# reads the fight: rolls away on the tell, punishes the rest, waits out a guard
 		if telling and d < 3.5 and _cool <= 0.3 and not p.machine(&"Locomotion").current is LocoRoll:

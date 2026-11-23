@@ -4,6 +4,7 @@ extends Control
 ## nearest), each frame coloured by what that actor was doing:
 ##   grey idle / dark grey moving   orange wind-up   red active   blue recovery
 ##   green roll   pale green invincible   cyan guarding   purple hurt / reeling
+##   white parry window (then pale blue: the swipe's late part)   gold stunned
 ##   yellow top line: hitstop
 ## Ticks above Aspect's row: the presses (A attack, R roll, G guard). Under the rows: the last
 ## finished attack of each - frames of wind-up / active / recovery - and the roll's i-frames.
@@ -21,6 +22,12 @@ const C_GUARD := Color(0.2, 0.85, 0.9)
 const C_HURT := Color(0.7, 0.3, 0.85)
 const C_DEAD := Color(0.05, 0.05, 0.05)
 const C_HITSTOP := Color(1.0, 0.9, 0.2)
+const C_PARRY := Color(0.95, 1.0, 0.98)
+const C_SWIPE := Color(0.55, 0.7, 0.8)
+const C_STUN := Color(0.85, 0.7, 0.2)
+const C_ONTIME := Color(0.4, 1.0, 0.5)
+const C_EARLY := Color(1.0, 0.85, 0.3)
+const C_LATE := Color(1.0, 0.35, 0.3)
 
 var _rows := [[], []]  # per row: [[colour, hitstop], ...]
 var _ticks := []  # [frame index from the end, letter]
@@ -29,6 +36,13 @@ var _focus: Actor
 var _cur := [{}, {}]  # per row: the attack being counted {wind, active, recover, name}
 var _last := ["", ""]  # per row: the last attack's frame data, as text
 var _inv_run := 0
+## Parry timing: the last guard press (frame) and the enemy's last blow starting (frame), and
+## the verdict text / colour of the last press.
+var _guard_press := -1000
+var _blow_start := -1000
+var _was_active := false
+var _parry_text := ""
+var _parry_col := Color.WHITE
 var _inv_last := 0
 
 
@@ -52,6 +66,26 @@ func _physics_process(_delta: float) -> void:
 	for spec in [[&"attack", "A"], [&"roll", "R"], [&"guard", "G"]]:
 		if InputMap.has_action(spec[0]) and Input.is_action_just_pressed(spec[0]):
 			_ticks.append([_frame, spec[1]])
+			if spec[0] == &"guard":
+				_guard_press = _frame
+				# (pressed after the blow started: late)
+				if _frame - _blow_start <= 30:
+					_verdict(_blow_start - _frame)
+	if p.has_meta(&"debug_parry_press"):
+		# (a scripted press: the probes)
+		p.remove_meta(&"debug_parry_press")
+		_ticks.append([_frame, "G"])
+		_guard_press = _frame
+		if _frame - _blow_start <= 30:
+			_verdict(_blow_start - _frame)
+	# the focused enemy's blow starting (its active window opening)
+	var fa := _focus.state_of(Actor.ACTION) if _focus and is_instance_valid(_focus) else null
+	var active := fa is AttackState and (fa as AttackState).in_window(&"active")
+	if active and not _was_active:
+		_blow_start = _frame
+		if _frame - _guard_press <= 30:
+			_verdict(_frame - _guard_press)
+	_was_active = active
 	_ticks = _ticks.filter(func(t): return _frame - int(t[0]) < FRAMES)
 	# the roll's invincible run
 	if p.has_meta(&"invulnerable"):
@@ -60,6 +94,25 @@ func _physics_process(_delta: float) -> void:
 		_inv_last = _inv_run
 		_inv_run = 0
 	queue_redraw()
+
+
+## `d`: frames from the guard press to the blow starting (< 0: the press came after it).
+## Inside the parry window: on time; more: early; less than 0: late.
+func _verdict(d: int) -> void:
+	var w := int(round(CombatTuning.shared().parry_window * 60.0))
+	if d < 0:
+		_parry_text = "parry LATE by %d f" % -d
+		_parry_col = C_LATE
+	elif d > w:
+		_parry_text = "parry EARLY by %d f (window %d f)" % [d - w, w]
+		_parry_col = C_EARLY
+	else:
+		_parry_text = "parry ON TIME (%d f before the blow, window %d f)" % [d, w]
+		_parry_col = C_ONTIME
+	for t in _ticks:
+		if int(t[0]) == _guard_press:
+			t.resize(3)
+			t[2] = _parry_col
 
 
 ## The locked target's actor, else the nearest living enemy.
@@ -99,6 +152,10 @@ func _sample(a: Actor, row: int) -> Array:
 		_count(row, String(at.name), phase, at.time)
 		return [C_ACTIVE if phase == "active" else (C_WIND if phase == "wind" else C_RECOVER), stop]
 	_count(row, "", "")
+	if act is ParryState:
+		return [C_PARRY if (act as ParryState).in_window(&"parry") else C_SWIPE, stop]
+	if act and act.has_tag(&"stunned"):
+		return [C_STUN, stop]
 	if act and act.has_tag(&"reeling"):
 		return [C_HURT, stop]
 	if a.has_meta(&"invulnerable"):
@@ -146,13 +203,16 @@ func _draw() -> void:
 		draw_string(font, Vector2(origin.x - 8.0 - 80.0, y + 16.0), String(names[row]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 14, Color(0.9, 0.9, 0.85))
 	for t in _ticks:
 		var x := origin.x + (FRAMES - (_frame - int(t[0])) - 1) * CELL.x
-		draw_line(Vector2(x + 3, origin.y - 4), Vector2(x + 3, origin.y - 14), Color.WHITE, 2.0)
-		draw_string(font, Vector2(x - 2, origin.y - 18), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		var tc: Color = t[2] if t.size() > 2 and t[2] is Color else Color.WHITE
+		draw_line(Vector2(x + 3, origin.y - 4), Vector2(x + 3, origin.y - 14), tc, 2.0)
+		draw_string(font, Vector2(x - 2, origin.y - 18), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
 	var ty := origin.y + 2.0 * (CELL.y + 6.0) + 16.0
 	draw_string(font, Vector2(origin.x, ty), "Aspect: " + (_last[0] if _last[0] != "" else "-") + ("    roll i-frames %d f" % _inv_last if _inv_last > 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.9, 0.85))
 	draw_string(font, Vector2(origin.x, ty + 20.0), "%s: %s" % [names[1], _last[1] if _last[1] != "" else "-"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.9, 0.85))
+	if _parry_text != "":
+		draw_string(font, Vector2(origin.x + w - 330.0, ty), _parry_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, _parry_col)
 	var lx := origin.x
-	for leg in [["idle", C_IDLE], ["move", C_MOVE], ["wind-up", C_WIND], ["active", C_ACTIVE], ["recovery", C_RECOVER], ["roll", C_ROLL], ["invincible", C_INV], ["guard", C_GUARD], ["hurt", C_HURT], ["hitstop", C_HITSTOP]]:
+	for leg in [["parry", C_PARRY], ["stunned", C_STUN], ["idle", C_IDLE], ["move", C_MOVE], ["wind-up", C_WIND], ["active", C_ACTIVE], ["recovery", C_RECOVER], ["roll", C_ROLL], ["invincible", C_INV], ["guard", C_GUARD], ["hurt", C_HURT], ["hitstop", C_HITSTOP]]:
 		draw_rect(Rect2(lx, ty + 32.0, 10, 10), leg[1])
 		draw_string(font, Vector2(lx + 14, ty + 42.0), leg[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.85, 0.8))
 		lx += 14 + font.get_string_size(leg[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14

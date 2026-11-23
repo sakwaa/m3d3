@@ -107,6 +107,10 @@ static func _resolve(attacker: Actor, swing: AttackState, target: Actor, met: St
 			_log(attacker, "clash with %s: loses, staggers" % target.name)
 			attacker.react(&"Stagger")
 		return
+	var parry := target.state_of(Actor.ACTION) as ParryState
+	if parry and parry.parrying() and parry.covers(attacker):
+		_parry(attacker, swing, target, parry)
+		return
 	if met and met.defends_from(attacker.global_position + Vector3.UP * 1.1, attacker.blade_power()):
 		_ricochet(attacker, swing, target, met)
 		return
@@ -129,6 +133,41 @@ static func _resolve(attacker: Actor, swing: AttackState, target: Actor, met: St
 		Effects.spawn(HIT_EFFECT, at, (attacker.global_position - target.global_position).normalized())
 	target.take_hit(damage, attacker, swing.knockback, _hit_info(attacker, swing, target, at, motion))
 	_juice_hit(attacker, swing, target, at)
+
+
+## Parried (ParryState, TUNIC's): both freeze CombatTuning.parry_freeze with the defender's
+## shield glowing and the attacker flashing white; then a ring bursts from the shield, shoves
+## the attacker back and leaves it stunned (StunnedState, parry_stun). The defender is free
+## the moment the freeze ends.
+const PARRY_FLASH := Color(1.0, 1.0, 1.0, 0.9)
+const PARRY_RING := Color(0.55, 1.0, 0.85)
+const PARRY_SHOVE := 1.2  # (m)
+
+static func _parry(attacker: Actor, swing: AttackState, target: Actor, parry: ParryState) -> void:
+	_log(attacker, "parried by %s" % target.name)
+	var t := CombatTuning.shared()
+	parry.succeeded = true
+	var at := _between(attacker, target)
+	if target.has_method(&"shield_point"):
+		at = target.call(&"shield_point")
+	target.hitstop(t.parry_freeze)
+	attacker.hitstop(t.parry_freeze)
+	attacker.flash(PARRY_FLASH, t.parry_freeze, 0.1)
+	if target.has_method(&"parry_glow"):
+		target.call(&"parry_glow", t.parry_freeze)
+	attacker.remove_meta(&"committed")
+	var tree := attacker.get_tree()
+	if tree == null:
+		return
+	tree.create_timer(t.parry_freeze, false).timeout.connect(func():
+		if not is_instance_valid(attacker) or attacker.is_dead():
+			return
+		RingBurst.spawn(at, 1.6, t.parry_ring, PARRY_RING)
+		var away := attacker.global_position - target.global_position if is_instance_valid(target) else -attacker.facing
+		away.y = 0.0
+		away = away.normalized() if away.length() > 0.01 else -attacker.facing
+		attacker.impulse = away * Actor.impulse_for(PARRY_SHOVE)
+		attacker.react(&"Stunned"))
 
 
 ## A blade turned by armour or a guard: the attacker bounces off (recoils, open to a

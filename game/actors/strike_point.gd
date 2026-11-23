@@ -145,6 +145,8 @@ func hardness_value() -> int:
 
 ## Up now: ARMOR always, GUARD while its actor guards.
 func defends() -> bool:
+	if actor != null and actor.has_tag(&"stunned"):
+		return false  # (parried: guard down, armour loosened)
 	match kind:
 		Kind.ARMOR:
 			return true

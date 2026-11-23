@@ -72,6 +72,9 @@ func _ready() -> void:
 	cam.fov = 40.0
 	add_child(cam)
 	cam.look_at(Vector3(0, 0.6, 3.6))
+	if case == "guard":
+		cam.position = Vector3(2.2, 1.3, 4.6)
+		cam.look_at(Vector3(0, 0.9, 7.0))
 	if zcase:
 		# (from behind and above: the side roll's lean and the flip's arc both show)
 		cam.position = Vector3(2.5, 2.2, 13.5) if case.begins_with("side") else Vector3(6.0, 1.2, 7.5)
@@ -109,7 +112,12 @@ func _ready() -> void:
 			p.intent.move = Vector3(0, 0, -1) if i < 62 else (Vector3(1, 0, 0) if i < 75 else Vector3.ZERO)
 			if i == 30 or i == 62:
 				p.intent.press(&"attack")
-		if case != "ledge" and case != "lunge" and i == 30:  # (CASE=runroll: the stick held throughout)
+		if case == "guard":
+			# (CASE=guard: stood, guard held from 20)
+			p.intent.move = Vector3.ZERO
+			p.intent.hold(&"guard", i >= 20)
+			p.call(&"_update_sword", 1.0 / 60.0)  # (scripted: drive() doesn't draw it)
+		if case != "ledge" and case != "lunge" and case != "guard" and i == 30:  # (CASE=runroll: the stick held throughout)
 			p.intent.press(&"roll")
 		if case == "buffer" and i == 36:
 			var r = p.machine(&"Locomotion").current
@@ -119,6 +127,12 @@ func _ready() -> void:
 		var loco: StringName = p.machine(&"Locomotion").current.name
 		var act: StringName = p.machine(&"Action").current.name
 		log_f.store_line("%d x %.3f face %s z %.3f y %.3f vz %.2f %s %s inv %s roll %s headup %.2f chestup %.2f headback %.0f hipsup %s lift %.2f" % [i, p.global_position.x, p.facing.snapped(Vector3.ONE * 0.01), p.global_position.z, p.global_position.y, p.velocity.z, loco, act, p.has_meta(&"invulnerable"), p.get_meta(&"pose_roll", Vector2.ZERO), _pose[0], _pose[1], _pose[2], _hips_up.snapped(Vector3.ONE * 0.01), float(p.get_meta(&"pose_roll_lift", 0.0))])
+		if case == "guard" and i % 10 == 0:
+			var sh = p.get(&"_shield")
+			if sh:
+				var b: Basis = sh.global_basis.orthonormalized()
+				var rel: Vector3 = sh.global_position - p.global_position
+				print("SHIELD %d normal %s up(z) %s rel %s facing %s" % [i, b.y.snapped(Vector3.ONE * 0.01), b.z.snapped(Vector3.ONE * 0.01), rel.snapped(Vector3.ONE * 0.01), p.facing])
 		if i % 2 == 0:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join("v_%04d.png" % n))

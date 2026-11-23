@@ -39,6 +39,13 @@ var _mouse_pending := Vector2.ZERO
 const STICK_DEADZONE := 0.2
 const MODEL := preload("res://characters/player_model.tscn")
 const SWORD := preload("res://characters/props/practice_sword.tscn")  # generated stand-in (0.64 m)
+## The shield (a stand-in: a round wooden buckler, its face along its +Y): on the left forearm
+## while fighting (SHIELD_ARM, prop_L space), slung on the back when the sword's put away.
+const SHIELD := preload("res://characters/props/practice_shield.tscn")
+## (its face turned out from the back of the hand: forward, a little up, in the Guard pose -
+## measured, tests/combat/roll.tscn CASE=guard; held just off the hand)
+static var SHIELD_ARM := Transform3D(Basis(Quaternion(Vector3.UP, Vector3(-0.617, -0.762, -0.196).normalized())), Vector3(-0.617, -0.762, -0.196).normalized() * 0.05)
+const SHIELD_BACK := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(90.0)), Vector3(0.0, 0.12, 0.2))
 
 ## Z-targeting.
 var lock: TargetLock
@@ -59,6 +66,7 @@ static func sword_hip() -> Transform3D:
 	return Transform3D(b, Vector3(-0.2, -0.03, -0.08) - b.y * 0.07)  # (the guard at that point)
 var _model: Node3D
 var _sword: Node3D
+var _shield: Node3D
 var _sheathed := false
 var _combat_left := 0.0
 ## Seconds dead (respawn after RESPAWN_TIME).
@@ -104,6 +112,7 @@ func _ready() -> void:
 	body.add_child(model)
 	_model = model
 	_sword = ActorSockets.attach(model, &"prop_R", SWORD.instantiate())
+	_shield = ActorSockets.attach(model, &"prop_L", SHIELD.instantiate())
 	# (the blade hangs from the grip on a spring - looks only, the trigger stays true; the
 	# trail follows the blade as drawn)
 	_sway = SwordSway.install(_sword, self, _swinging, _strike_window) if _sword else null
@@ -354,7 +363,7 @@ func _build_machines() -> void:
 		&"lock_back": &"SlashH", &"lock_right": &"SlashH2", &"air": &"JumpSlash"}
 	var ready_state := ActionState.new()
 	ready_state.name = "Ready"
-	ready_state.inputs = {&"attack": ActionState.PICK, &"jump_attack": &"JumpSlash"}
+	ready_state.inputs = {&"attack": ActionState.PICK, &"jump_attack": &"JumpSlash", &"parry": &"Parry"}
 	ready_state.attacks = attacks
 	ready_state.holds = {&"guard": &"Guard", &"aim": &"Aim"}
 	var swings: Array[AttackState] = [_attack("SlashH", 1, 2.0), _attack("SlashH2", 1, 2.0), _attack("SlashD", 1, 1.5),
@@ -407,6 +416,15 @@ func _build_machines() -> void:
 	for a in swings:
 		action.add_child(a)
 	action.add_child(guard)
+	# Parry: a fresh Guard press swipes the shield (ParryState); held on, the block above.
+	var parry := ParryState.new()
+	parry.name = "Parry"
+	parry.restrict = guard.restrict
+	parry.move_scale = 0.4
+	parry.inputs = {&"attack": ActionState.PICK}
+	parry.attacks = attacks
+	parry.blocked_by_tags = PackedStringArray(["airborne"])
+	action.add_child(parry)
 	# Bow (TOTK aiming: references/aiming/totk_aim_reference.md): hold Aim, Attack shoots.
 	action.add_child(AimState.new())
 	Actor.add_reaction_states(action, &"Ready")
@@ -518,6 +536,37 @@ func _sheathe(on_back: bool) -> void:
 			ActorSockets.move(_model, _sword, &"chest", SWORD_BACK)
 	else:
 		ActorSockets.move(_model, _sword, &"prop_R")
+	if _shield:
+		if on_back:
+			ActorSockets.move(_model, _shield, &"chest", SHIELD_BACK)
+		else:
+			ActorSockets.move(_model, _shield, &"prop_L", SHIELD_ARM)
+
+
+## Where the shield is (the parry's ring bursts from it).
+func shield_point() -> Vector3:
+	if _shield and _shield.is_inside_tree():
+		return _shield.global_position
+	return global_position + Vector3.UP * 1.1 * size + facing * 0.4
+
+
+## The shield glowing through a parry's freeze, fading after.
+func parry_glow(hold: float) -> void:
+	if _shield == null:
+		return
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.75, 1.0, 0.9, 0.95)
+	for g in _shield.find_children("*", "MeshInstance3D", true, false):
+		(g as MeshInstance3D).material_overlay = m
+	var tw := create_tween()
+	tw.tween_interval(hold)
+	tw.tween_property(m, ^"albedo_color:a", 0.0, 0.15)
+	tw.tween_callback(func():
+		if _shield:
+			for g in _shield.find_children("*", "MeshInstance3D", true, false):
+				(g as MeshInstance3D).material_overlay = null)
 
 
 ## Enables/disables player control (doors and cutscenes move the player themselves).
@@ -707,6 +756,8 @@ func drive(delta: float) -> void:
 		else:
 			intent.press(&"attack")
 	intent.hold(&"guard", Input.is_action_pressed(&"guard") and not climbing and not loco_now is LocoRoll)
+	if Input.is_action_just_pressed(&"guard") and not climbing and not loco_now is LocoRoll:
+		intent.press(&"parry")  # (the parry swipe; held on, it becomes the block)
 	intent.hold(&"aim", Input.is_action_pressed(&"aim") and not climbing)
 	intent.hold(&"grab", Input.is_action_pressed(&"interact") and not climbing)
 
