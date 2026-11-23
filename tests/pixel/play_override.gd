@@ -65,6 +65,9 @@ func _ready() -> void:
 			var d := CombatDummy.new()
 			zone.add_child(d)
 			d.global_position = hit.position if not hit.is_empty() else Vector3(at.x, 0.0, at.z)
+	# WEATHER=id: that weather at once (game/weather.tres: rainy, stormy, mountain_rain...)
+	if OS.get_environment("WEATHER") != "":
+		GameState.set_weather(StringName(OS.get_environment("WEATHER")), 0.0)
 	# INJECT=path.gd: a script added to the tree this run (a scripted walk, a probe)
 	if OS.get_environment("INJECT") != "":
 		get_tree().root.add_child((load(OS.get_environment("INJECT")) as GDScript).new())
