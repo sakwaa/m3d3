@@ -3,16 +3,21 @@ extends ClimbState
 ## The spring arm (a hookshot; ItemTargeting starts it at a picked HookPoint - start()):
 ##   - Out: the arm shoots from the hand at the item's speed; anything in the way first and it
 ##     springs back (the user stays put).
-##   - Reel: the claw bites and the user is pulled along the arm at REEL_SPEED, straight.
+##   - Bite: at a valid target the claw bites in over BITE_TIME, its prongs closing, the user
+##     still.
+##   - Reel: the user is pulled along the arm at REEL_SPEED, straight.
 ##   - Arrive: on a top (floor, ledge top) the user lands there; on a wall with a ledge within
 ##     reach above, hangs from the ledge (Hang); on a climbable wall, holds it (Climb);
 ##     otherwise hangs from the claw (Hold) - Jump / Interact drops, up with a ledge above pulls
 ##     up, the item picker picks the next hook (the second arm, later: from Hold to Hold).
 ## No grip spent. While out or reeling gravity and input are off.
 
-enum Phase { OUT, REEL, HOLD, BACK }
+enum Phase { OUT, BITE, REEL, HOLD, BACK }
 
 const REEL_SPEED := 17.0
+## Seconds the claw takes to bite into a valid target before the pull starts (its prongs close
+## meanwhile; the user holds still).
+const BITE_TIME := 0.18
 const BACK_SPEED := 45.0
 ## A hit closer than this short of the target counts as blocked.
 const BLOCK_SLACK := 0.25
@@ -25,6 +30,7 @@ var _tip := Vector3.ZERO
 var _len := 0.0
 var _chain: SpringArmChain
 var _arrive := Vector3.ZERO
+var _bite := 0.0
 var _lands := false  # (arriving stood on the ground: a low hook on a wall)
 
 
@@ -114,6 +120,12 @@ func move_actor(delta: float) -> bool:
 			if not hit.is_empty() and hand.distance_to(hit.position) < dist - BLOCK_SLACK:
 				phase = Phase.BACK
 			elif _len >= dist - 0.001:
+				phase = Phase.BITE
+				_bite = 0.0
+		Phase.BITE:
+			_tip = target
+			_bite += delta
+			if _bite >= BITE_TIME:
 				phase = Phase.REEL
 		Phase.REEL:
 			var to := _arrive - actor.global_position
@@ -140,7 +152,8 @@ func move_actor(delta: float) -> bool:
 			if _len <= 0.0:
 				go(idle_or_fall(), true)
 	if _chain and is_instance_valid(_chain) and (phase != Phase.BACK or _len > 0.0):
-		_chain.set_ends(_hand(), _tip, 1.0 if phase == Phase.OUT else 0.3)
+		var open := 1.0 if phase == Phase.OUT else (1.0 - 0.7 * clampf(_bite / BITE_TIME, 0.0, 1.0) if phase == Phase.BITE else 0.3)
+		_chain.set_ends(_hand(), _tip, open)
 	return true
 
 
