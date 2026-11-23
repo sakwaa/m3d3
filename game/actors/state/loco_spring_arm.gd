@@ -25,10 +25,10 @@ enum Phase { OUT, BITE, REEL, HOLD, BACK }
 const BITE_TIME := 0.18
 ## Reel: m/s2 getting going, the peak, m/s2 easing off towards the end (the speed never under
 ## REEL_MIN until there).
-const REEL_ACCEL := 140.0
-const REEL_PEAK := 18.0
-const REEL_EASE := 55.0
-const REEL_MIN := 2.5
+const REEL_ACCEL := 600.0
+const REEL_PEAK := 40.0
+const REEL_EASE := 140.0
+const REEL_MIN := 5.0
 const BACK_SPEED := 45.0
 ## A hit closer than this short of the target counts as blocked.
 const BLOCK_SLACK := 0.25
