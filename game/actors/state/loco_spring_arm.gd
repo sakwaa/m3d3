@@ -8,8 +8,10 @@ extends ClimbState
 ##   - Reel: the user is pulled along the arm at REEL_SPEED, straight.
 ##   - Arrive: on a top (floor, ledge top) the user lands there; on a wall with a ledge within
 ##     reach above, hangs from the ledge (Hang); on a climbable wall, holds it (Climb);
-##     otherwise hangs from the claw (Hold) - Jump / Interact drops, up with a ledge above pulls
-##     up, the item picker picks the next hook (the second arm, later: from Hold to Hold).
+##     otherwise clings to the wall at the claw (Hold: crouched, feet on the wall, the arm up) -
+##     Jump / Interact drops, up with a ledge above pulls up. A ceiling target: hangs under it on
+##     the arm (Hold), stick down lowers on it (up to CEILING_MAX), up climbs back.
+## Arriving: a landing's crouch (MotionPose "pose_land").
 ## No grip spent. While out or reeling gravity and input are off.
 
 enum Phase { OUT, BITE, REEL, HOLD, BACK }
@@ -31,6 +33,11 @@ var _len := 0.0
 var _chain: SpringArmChain
 var _arrive := Vector3.ZERO
 var _bite := 0.0
+var _ceiling := false  # (the target is under a ceiling: hanging on the arm)
+var _drop := 0.0  # (hanging from a ceiling: how much arm let out below the claw, m)
+const CEILING_MIN := 0.25
+const CEILING_MAX := 5.0
+const LOWER_SPEED := 2.2
 var _lands := false  # (arriving stood on the ground: a low hook on a wall)
 
 
@@ -67,15 +74,28 @@ func enter(_previous: ActorState) -> void:
 func exit(_next: ActorState) -> void:
 	if _chain and is_instance_valid(_chain):
 		_chain.visible = false
+	actor.set_meta(&"pose_arm_up", 0.0)
+	actor.set_meta(&"pose_crouch", 0.0)
 
 
-## The hand the arm leaves from (chest height, a little ahead).
+## The hand the arm leaves from (chest height, a little ahead; holding on - over the head).
 func _hand() -> Vector3:
+	if phase == Phase.HOLD:
+		return actor.global_position + Vector3.UP * 2.05 * body_k() + (actor.facing * 0.12 * body_k() if not _ceiling else Vector3.ZERO)
 	return actor.global_position + Vector3.UP * 1.25 * body_k() + actor.facing * 0.25 * body_k()
+
+
+## Hanging under a ceiling claw on `_drop` m of arm: the feet that far below.
+func _ceiling_origin() -> Vector3:
+	return target - Vector3.UP * (_drop + 2.05 * body_k())
 
 
 ## Where the user ends up: standing on a top; on a wall, hands at the claw.
 func _arrive_point() -> Vector3:
+	_ceiling = normal.y < -0.6
+	if _ceiling:
+		_drop = CEILING_MIN
+		return _ceiling_origin()
 	if normal.y > 0.7:
 		return target + Vector3.UP * 0.02
 	var n := flat(normal)
@@ -98,7 +118,11 @@ func update(_delta: float) -> void:
 			return
 		# up with a ledge just over the claw: pull up onto it
 		var st: Vector2 = actor.intent.stick if actor.intent.get(&"stick") != null else Vector2.ZERO
-		if st.y < -0.6 or (actor.intent.move.length() > 0.6 and actor.intent.move.normalized().dot(-flat(normal)) > 0.6):
+		if _ceiling:
+			return  # (lowering / climbing: move_actor)
+		if flat(normal) == Vector3.ZERO:
+			return
+		if st.y > 0.6 or (actor.intent.move.length() > 0.6 and actor.intent.move.normalized().dot(-flat(normal)) > 0.6):
 			var ledge := find_ledge(actor.global_position, -flat(normal), 1.2 * body_k(), 2.6 * body_k())
 			if not ledge.is_empty():
 				var spot := pull_up_spot(ledge.edge, -flat(normal))
@@ -146,6 +170,18 @@ func move_actor(delta: float) -> bool:
 		Phase.HOLD:
 			_tip = target
 			actor.velocity = Vector3.ZERO
+			if _ceiling:
+				# stick down (towards the camera / back) lets arm out, up takes it in
+				var st: Vector2 = actor.intent.stick if actor.intent.get(&"stick") != null else Vector2.ZERO
+				var want := _drop - st.y * LOWER_SPEED * delta
+				want = clampf(want, CEILING_MIN, CEILING_MAX * body_k())
+				if want > _drop:
+					# (not into the floor: stop a little above it)
+					var floor := ray(actor.global_position + Vector3.UP * 0.3, Vector3.DOWN, want - _drop + 0.35)
+					if not floor.is_empty():
+						want = _drop
+				_drop = want
+				actor.global_position = _ceiling_origin()
 		Phase.BACK:
 			_len = maxf(_len - BACK_SPEED * delta, 0.0)
 			_tip = hand + (_tip - hand).normalized() * _len if _len > 0.0 else hand
@@ -159,24 +195,30 @@ func move_actor(delta: float) -> bool:
 
 func _on_arrive() -> void:
 	var n := flat(normal)
-	if normal.y > 0.7 or _lands:
+	if _ceiling:
+		n = Vector3.ZERO
+	elif normal.y > 0.7 or _lands:
 		if n != Vector3.ZERO and _lands:
 			actor.facing = -n
+		actor.set_meta(&"pose_land", 1.0)
 		go(&"Idle", true)
 		return
 	# a ledge within reach above the claw: hang from it
 	var hang := sibling(&"Hang") as LocoHang
-	if hang and n != Vector3.ZERO:
+	if hang and n != Vector3.ZERO and not _ceiling:
 		var ledge := find_ledge(actor.global_position, -n, 1.4 * body_k(), 2.3 * body_k())
 		if not ledge.is_empty() and hang.hang_at(ledge):
 			return
 	# a climbable wall: hold it
 	var wall := ray(actor.global_position + Vector3.UP * _center, -n, 1.0)
 	var climb := sibling(&"Climb") as LocoClimb
-	if climb and climbable(wall) and climb.has_method(&"grab_at") and climb.call(&"grab_at", wall, false):
+	if climb and not _ceiling and climbable(wall) and climb.has_method(&"grab_at") and climb.call(&"grab_at", wall, false):
 		return
 	phase = Phase.HOLD
 	actor.facing = -n if n != Vector3.ZERO else actor.facing
+	actor.set_meta(&"pose_land", 1.0)
+	actor.set_meta(&"pose_arm_up", 1.0)
+	actor.set_meta(&"pose_crouch", 0.15 if _ceiling else 0.8)  # (on a wall: knees bent, feet on it)
 
 
 ## Back on the ground or falling.

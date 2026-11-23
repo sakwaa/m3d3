@@ -94,6 +94,7 @@ func _open() -> void:
 	_dome.visible = true
 	_time_before = Engine.time_scale
 	Engine.time_scale = SLOW
+	player.set_meta(&"pose_crouch", 0.45)  # (a slight crouch while picking: MotionPose)
 	if player.get(&"aim_item") is AimItem:
 		item = player.get(&"aim_item")
 	_dome.mesh = _dome_mesh(1.0)
@@ -106,6 +107,7 @@ func _open() -> void:
 ## `fire`: let go - the item at the selected target.
 func _close(fire: bool) -> void:
 	active = false
+	player.set_meta(&"pose_crouch", 0.0)
 	_dome.visible = false
 	Engine.time_scale = _time_before if _time_before > 0.0 else 1.0
 	if fire and selected and is_instance_valid(selected) and selected.enabled:
@@ -223,7 +225,7 @@ func _toward(d: Vector2) -> Targetable:
 ## which pitches (degrees), and the nearest two found points may be (m).
 const SCAN_EVERY := 0.25
 const SCAN_YAW := 32
-const SCAN_PITCH := [-25.0, -8.0, 10.0, 28.0, 48.0]
+const SCAN_PITCH := [-25.0, -8.0, 10.0, 28.0, 48.0, 68.0, 84.0]  # (high: ceilings)
 const SCAN_SPACING := 1.2
 const SCAN_MAX := 24
 var _scan_t := 0.0

@@ -19,6 +19,17 @@ const TURN_SMOOTH := 8.0
 
 var _skid := 0.0
 var _turn := 0.0
+## Held poses (actor metas, 0..1, smoothed here in real time): "pose_crouch" (knees bent, hips
+## down - aiming, clinging to a wall), "pose_land" (a landing's give, set to 1 and decaying),
+## "pose_arm_up" (the right arm up over the head - holding the spring arm's claw).
+var _crouch := 0.0
+var _arm_up := 0.0
+var _land := 0.0
+var _base_pos := Vector3.ZERO
+var _out_pos := Vector3.INF
+const CROUCH_DEG := 38.0
+const CROUCH_DROP := 0.17
+const POSE_SMOOTH := 14.0
 var _base := {}
 var _out := {}
 
@@ -55,13 +66,54 @@ func _process_modification_with_delta(delta: float) -> void:
 		_apply_skid(skel, sk)
 	if absf(turn) > 0.02:
 		_apply_turn(skel, turn)
+	# held poses
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	var k := clampf(POSE_SMOOTH * real, 0.0, 1.0)
+	_crouch = lerpf(_crouch, float(actor.get_meta(&"pose_crouch", 0.0)), k)
+	_arm_up = lerpf(_arm_up, float(actor.get_meta(&"pose_arm_up", 0.0)), k)
+	var land_in := float(actor.get_meta(&"pose_land", 0.0))
+	if land_in > 0.0:
+		_land = maxf(_land, land_in)
+		actor.set_meta(&"pose_land", 0.0)
+	_land = move_toward(_land, 0.0, real / 0.28)
+	var cw := clampf(_crouch + _land * (1.0 - _land) * 4.0 * 0.8, 0.0, 1.2)  # (the land: a quick dip and back)
+	if cw > 0.001:
+		_apply_crouch(skel, cw)
+	if _arm_up > 0.001:
+		_apply_arm_up(skel, _arm_up)
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
-	if sk > 0.001:
-		var hb := skel.find_bone(&"hips")
-		if hb >= 0:
-			var h := skel.get_bone_pose_position(hb)
-			skel.set_bone_pose_position(hb, h + Vector3.DOWN * SKID_DROP * sk)
+	# the hips' height: the animation's own where it hasn't moved since this last wrote
+	var hb := skel.find_bone(&"hips")
+	if hb >= 0:
+		var hp := skel.get_bone_pose_position(hb)
+		if not hp.is_equal_approx(_out_pos):
+			_base_pos = hp
+		var drop := SKID_DROP * sk + CROUCH_DROP * cw
+		skel.set_bone_pose_position(hb, _base_pos + Vector3.DOWN * drop)
+		_out_pos = skel.get_bone_pose_position(hb)
+
+
+## Knees bent, hips down (the drop applied above), the body over the feet.
+func _apply_crouch(skel: Skeleton3D, w: float) -> void:
+	for t in [["thigh_L", CROUCH_DEG], ["thigh_R", CROUCH_DEG], ["shin_L", -CROUCH_DEG * 2.0], ["shin_R", -CROUCH_DEG * 2.0], ["spine", -10.0], ["head", 6.0]]:
+		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
+
+
+## The right arm up over the head (and the left out a little: balance).
+func _apply_arm_up(skel: Skeleton3D, w: float) -> void:
+	_add(skel, "upper_arm_R", Vector3.RIGHT, 165.0 * w)
+	_add(skel, "upper_arm_L", Vector3.BACK, 25.0 * w)
+
+
+func _add(skel: Skeleton3D, bone: String, axis: Vector3, deg: float) -> void:
+	var bi := skel.find_bone(bone)
+	if bi < 0:
+		return
+	var parent := _global_basis(skel, skel.get_bone_parent(bi))
+	var local := Basis(skel.get_bone_pose_rotation(bi))
+	var posed := parent.inverse() * Basis(axis, deg_to_rad(deg)) * parent * local
+	skel.set_bone_pose_rotation(bi, posed.orthonormalized().get_rotation_quaternion())
 
 
 const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R"]
