@@ -102,7 +102,7 @@ class SquareOff extends BrainState:
 		_side = 1.0 if randf() < 0.5 else -1.0
 		_next_turn = time + randf_range(1.5, 3.0)
 		_next_decision = time + randf_range(profile().decision_time.x, profile().decision_time.y)
-		_stance = false
+		_stance = randf() < enemy.by_condition(profile().guard_chance) * profile().stance_chance
 		_was_hurt = false
 
 	func exit(_n: ActorState) -> void:
@@ -149,9 +149,13 @@ class SquareOff extends BrainState:
 		if time > _next_turn:
 			_side = -_side
 			_next_turn = time + randf_range(1.5, 3.0)
-			_stance = randf() < enemy.by_condition(profile().guard_chance) * 0.6
+			_stance = randf() < enemy.by_condition(profile().guard_chance) * profile().stance_chance
 		if _stance:
-			enemy.stop()
+			# (inching in behind it, if the profile says, to striking distance)
+			if profile().stance_advance > 0.0 and dist() > profile().attack_range * 0.9:
+				enemy.move_toward(t.global_position, profile().stance_advance)
+			else:
+				enemy.stop()
 			enemy.intent.hold(&"guard", true)
 		else:
 			enemy.intent.hold(&"guard", false)

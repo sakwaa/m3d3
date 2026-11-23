@@ -2,7 +2,7 @@ extends Node
 ## A recorded lab fight (INJECT for tests/pixel/play_override.tscn, ZONE = the combat lab): a
 ## simple bot Aspect against one Wolfos - closes in, swings a 3-cut string, rolls away when the
 ## Wolfos winds up. Frames every 2nd physics frame to OUT/f_####.png; a log line per event.
-## SMART=1: rolls away on the Wolfos's tell, waits out its guard. PARRY=1: parries it instead -
+## ENEMY=shield: the shield Wolfos. SMART=1: rolls away on the Wolfos's tell, waits out its guard. PARRY=1: parries it instead -
 ## guard pressed PARRY_AT s after the flash (default: the window's middle on the blow). Env: OUT, SECS (default 10).
 ## Log lines starting TELL: the Wolfos is between its tell flash and its blow.
 var p: Actor
@@ -25,7 +25,10 @@ func _ready() -> void:
 	lab.meter.visible = true
 	if OS.get_environment("HP") != "":
 		p.health = int(OS.get_environment("HP"))  # (HP=1: the death and respawn)
-	lab._wolfos(1)
+	if OS.get_environment("ENEMY") == "shield":
+		lab._shield_wolfos()
+	else:
+		lab._wolfos(1)
 	w = lab.spawned[0]
 	w.global_position = p.global_position + Vector3(0, 0, -5)
 	var secs := float(OS.get_environment("SECS")) if OS.get_environment("SECS") != "" else 10.0
@@ -51,6 +54,8 @@ func _bot(dt: float) -> void:
 	var wa := w.state_of(Actor.ACTION)
 	var winding: bool = wa is AttackState and (wa as AttackState).progress() < (wa as AttackState).windows[&"active"].x
 	var telling: bool = brain.name == &"Attack" and float(brain.get(&"_tell")) >= 0.0 and (not brain.get(&"_struck") or winding)
+	if brain.name != &"Attack":
+		_pressed_for = -1.0  # (a new attack: a new tell)
 	if OS.get_environment("PARRY") == "1" and not w.has_tag(&"stunned"):
 		var tl := float(brain.get(&"_tell")) if brain.name == &"Attack" else -1.0
 		var at := float(OS.get_environment("PARRY_AT")) if OS.get_environment("PARRY_AT") != "" else CombatTuning.shared().tell_flash - CombatTuning.shared().parry_window * 0.5

@@ -38,6 +38,10 @@ extends Resource
 @export var recover_time := 0.8
 ## Stops its lunge this far from the target (weapon range, not inside the target).
 @export var strike_distance := 1.1
+## Squaring off, how likely it stands guarding instead of circling (times guard_chance).
+@export_range(0.0, 1.0) var stance_chance := 0.6
+## Guarding in that stance, it inches in at this stick strength (0: stands).
+@export_range(0.0, 1.0) var stance_advance := 0.0
 ## Seconds between attack decisions while squaring off (random in this range).
 @export var decision_time := Vector2(0.8, 1.8)
 ## Critical: run away instead of fighting on.

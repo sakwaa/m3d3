@@ -1,12 +1,14 @@
 extends Node3D
 ## The combat lab's tools (zones/debug: never exported). Keys:
-##   1 dummy   2 shield dummy   3 armoured dummy   4 Wolfos   5 two Wolfos   Backspace clear
+##   1 dummy   2 shield dummy   3 armoured dummy   4 Wolfos   5 two Wolfos   6 shield Wolfos
+##   Backspace clear
 ##   ` (backquote) the frame meter on / off
 ## Enemies are placed in the yard ahead of Aspect. The frame meter (CombatMeter) shows Aspect's
 ## and the focused enemy's (the locked target, else the nearest) last 2.5 s frame by frame.
 ## Numbers: game/actors/combat_tuning.tres (live). Spec: references/combat/combat_spec.md.
 
 const WOLFOS := preload("res://game/actors/enemies/wolfos/wolfos.gd")
+const SHIELD_WOLFOS := preload("res://game/actors/enemies/wolfos/shield_wolfos.gd")
 const DUMMY := preload("res://tests/targeting/combat_dummy.gd")
 const METER := preload("res://zones/debug/combat_lab/combat_meter.gd")
 
@@ -22,7 +24,7 @@ func _ready() -> void:
 	meter = METER.new()
 	layer.add_child(meter)
 	_help = Label.new()
-	_help.text = "COMBAT LAB   1 dummy  2 shield  3 armoured  4 Wolfos  5 two Wolfos  Bksp clear  ` meter"
+	_help.text = "COMBAT LAB   1 dummy  2 shield  3 armoured  4 Wolfos  5 two Wolfos  6 shield Wolfos  Bksp clear  ` meter"
 	_help.position = Vector2(24, 84)  # (under the hearts)
 	_help.add_theme_font_size_override(&"font_size", 22)
 	_help.add_theme_color_override(&"font_color", Color(0.95, 0.9, 0.75))
@@ -45,6 +47,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_wolfos(1)
 		KEY_5:
 			_wolfos(2)
+		KEY_6:
+			_shield_wolfos()
 		KEY_BACKSPACE:
 			clear()
 		KEY_QUOTELEFT:
@@ -98,6 +102,12 @@ func _wolfos(count: int) -> void:
 		var w: Node3D = WOLFOS.new()
 		w.name = "Wolfos"
 		_place(w, _alive())
+
+
+func _shield_wolfos() -> void:
+	var w: Node3D = SHIELD_WOLFOS.new()
+	w.name = "Shield Wolfos"
+	_place(w, _alive())
 
 
 func clear() -> void:
