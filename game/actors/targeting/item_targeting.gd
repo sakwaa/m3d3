@@ -92,8 +92,15 @@ func _process(_delta: float) -> void:
 	_dome.scale = Vector3(1.0, e, 1.0) * reach() * maxf(e, 0.05)
 	_refresh()
 	_steer(real)
-	# (a hook item: the arm already raised at the selected point)
-	if item.hook and selected and is_instance_valid(selected):
+	# (a hook item: the arm already raised at the selected point - clinging on, the free arm,
+	# the body staying put on the wall as Link's does lining up the next shot)
+	var hold := _on_arm()
+	if item.hook and hold:
+		if selected and is_instance_valid(selected):
+			hold.aim_free(selected.global_position, 0.9)
+		else:
+			hold.aim_free(Vector3.ZERO, 0.0)
+	elif item.hook and selected and is_instance_valid(selected):
 		player.set_meta(&"pose_aim", 0.7)
 		player.set_meta(&"pose_aim_at", selected.global_position)
 		var fl := selected.global_position - player.global_position
@@ -110,7 +117,8 @@ func _open() -> void:
 	_dome.visible = true
 	_time_before = Engine.time_scale
 	Engine.time_scale = SLOW
-	player.set_meta(&"pose_crouch", 0.45)  # (a slight crouch while picking: MotionPose)
+	if not _on_arm():
+		player.set_meta(&"pose_crouch", 0.45)  # (a slight crouch while picking: MotionPose)
 	if player.get(&"aim_item") is AimItem:
 		item = player.get(&"aim_item")
 	_dome.mesh = _dome_mesh(1.0)
@@ -123,7 +131,11 @@ func _open() -> void:
 ## `fire`: let go - the item at the selected target.
 func _close(fire: bool) -> void:
 	active = false
-	player.set_meta(&"pose_crouch", 0.0)
+	var arm := _on_arm()
+	if arm:
+		arm.aim_free(Vector3.ZERO, 0.0)
+	else:
+		player.set_meta(&"pose_crouch", 0.0)
 	player.set_meta(&"pose_aim", 0.0)
 	_dome.visible = false
 	Engine.time_scale = _time_before if _time_before > 0.0 else 1.0
@@ -237,6 +249,14 @@ func _toward(d: Vector2) -> Targetable:
 			best_s = s
 			best = t
 	return best
+
+
+## The spring arm state when the player's holding on with it (chaining from there), else null.
+func _on_arm() -> LocoSpringArm:
+	var arm = player.get_node_or_null(^"Locomotion/SpringArm")
+	if arm is LocoSpringArm and player.state_of(&"Locomotion") == arm:
+		return arm
+	return null
 
 
 # --- Spring arm: hook points on painted faces --------------------------------------------------

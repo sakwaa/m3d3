@@ -93,10 +93,19 @@ func start(p: Vector3, n: Vector3, p_arm_speed := 38.0, p_arms := 1) -> bool:
 		_arm_side = "L" if _arm_side == "R" else "R"
 	else:
 		_arm_side = "R"
+		_hold_side = "L"  # (not the one firing: after a chain it was left on it, and cleared its aim)
 	target = p
 	normal = n.normalized() if n.length() > 0.01 else Vector3.UP
 	arm_speed = p_arm_speed
 	return machine.request(name, true, true)
+
+
+## Holding on, lining up the next shot (the picker): the free arm (the one that fires next)
+## reaching out at `at`, weight `w` (0: back at the side).
+func aim_free(at: Vector3, w: float) -> void:
+	if phase != Phase.HOLD:
+		return
+	_aim("L" if _arm_side == "R" else "R", at, w)
 
 
 ## Can the picker fire from here: holding on with a second arm free.
@@ -159,6 +168,25 @@ func _hand(side := "R") -> Vector3:
 	if _skel == null or not is_instance_valid(_skel):
 		var sk := actor.find_children("*", "Skeleton3D", true, false)
 		_skel = sk[0] if not sk.is_empty() else null
+	# (an arm aimed at its claw - MotionPose straightens it at it after the animation, which the
+	# bone poses read here don't show: the hand from the shoulder out along the arm's length
+	# towards it, as it's drawn)
+	var aim_at := Vector3.INF
+	if side == _arm_side and phase != Phase.BACK:
+		aim_at = target
+	elif _holding and side == _hold_side:
+		aim_at = _hold_target
+	if _skel and aim_at != Vector3.INF:
+		var si := _skel.find_bone(StringName("upper_arm_" + side))
+		var ei := _skel.find_bone(StringName("forearm_" + side))
+		var wi := _skel.find_bone(StringName("hand_" + side))
+		if si >= 0 and ei >= 0 and wi >= 0:
+			var sp := _skel.global_transform * _skel.get_bone_global_pose(si).origin
+			var ep := _skel.global_transform * _skel.get_bone_global_pose(ei).origin
+			var wp := _skel.global_transform * _skel.get_bone_global_pose(wi).origin
+			var reach := sp.distance_to(ep) + ep.distance_to(wp) + 0.07 * body_k()
+			var to := aim_at - sp
+			return sp + to.normalized() * minf(reach, to.length())
 	if _skel:
 		var hi := _skel.find_bone(StringName("hand_" + side))
 		var fi := _skel.find_bone(StringName("forearm_" + side))

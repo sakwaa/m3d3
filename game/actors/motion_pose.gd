@@ -152,7 +152,18 @@ func _aim_arm(skel: Skeleton3D, at: Vector3, w: float, side := "R") -> void:
 		var b := skel.get_bone_global_pose(ci).origin
 		if (b - a).length() < 1e-4 or (to - a).length() < 1e-3:
 			return
-		var q := Quaternion((b - a).normalized(), (to - a).normalized())
+		var d0 := (b - a).normalized()
+		var d1 := (to - a).normalized()
+		var q: Quaternion
+		if d0.dot(d1) < -0.6:
+			# (near opposite - an arm hanging down, a claw straight overhead: the arc between them
+			# is undefined, and came back as no turn at all) raised through the front
+			var m := Vector3(0.0, 0.0, -1.0)
+			if absf(m.dot(d0)) > 0.9:
+				m = Vector3.RIGHT
+			q = Quaternion(m, d1) * Quaternion(d0, m)
+		else:
+			q = Quaternion(d0, d1)
 		q = Quaternion.IDENTITY.slerp(q, w)
 		var parent := _global_basis(skel, skel.get_bone_parent(bi))
 		var local := Basis(skel.get_bone_pose_rotation(bi))

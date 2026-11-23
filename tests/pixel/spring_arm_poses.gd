@@ -73,8 +73,15 @@ func _ready() -> void:
 	await _pick_ring(wall_ring)
 	await _go(60)
 	print("ARM wall: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
-	# chain to the ceiling ring with the other arm, straight from the wall
-	await _pick_ring(ceil_ring)
+	# chain to the ceiling ring with the other arm, straight from the wall (lining it up a moment)
+	Input.action_press(&"item_target"); await _go(30)
+	var it2 = p.item_targeting
+	for t in it2.targets:
+		if not t.scanned and t.get_parent() and t.get_parent().get_parent() == ceil_ring:
+			it2.selected = t
+	await _go(30)
+	print("ARM lining up: aimR %s aimL %s crouch %s" % [p.get_meta("pose_aim_R", -1), p.get_meta("pose_aim_L", -1), p.get_meta("pose_crouch", -1)])
+	Input.action_release(&"item_target")
 	var arm = p.get_node(^"Locomotion/SpringArm")
 	for i in 40:
 		await _go(1)
@@ -82,13 +89,21 @@ func _ready() -> void:
 			print("ARM chain f%d phase %s holding %s side %s at %s" % [i, LocoSpringArm.Phase.keys()[arm.phase], arm._holding, arm._arm_side, p.global_position.snapped(Vector3.ONE * 0.01)])
 	await _go(40)
 	print("ARM chained to ceiling: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
+	var sk: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]
+	for sd in ["L", "R"]:
+		var hb := sk.find_bone("hand_" + sd)
+		var sb := sk.find_bone("upper_arm_" + sd)
+		print("ARM hang %s: shoulder %s hand %s aim %s" % [sd, (sk.global_transform * sk.get_bone_global_pose(sb).origin).snapped(Vector3.ONE * 0.01), (sk.global_transform * sk.get_bone_global_pose(hb).origin).snapped(Vector3.ONE * 0.01), p.get_meta("pose_aim_" + sd, 0.0)])
+	print("ARM claw at ", arm.target, " side ", arm._arm_side)
+	Input.action_press(&"jump"); await _go(8); Input.action_release(&"jump")
+	await _go(40)
 	Input.action_press(&"jump"); await _go(8); Input.action_release(&"jump")
 	await _go(40)
 	p.teleport(Transform3D(Basis.IDENTITY, Vector3(0.5, g + 0.1, -5.2)))
 	await _go(10)
 	await _pick_ring(ceil_ring)
 	await _go(50)
-	print("ARM ceiling: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01))
+	print("ARM ceiling: ", p.state_of(&"Locomotion").name, " ", p.global_position.snapped(Vector3.ONE * 0.01), " aimR ", p.get_meta("pose_aim_R", -1), " aimL ", p.get_meta("pose_aim_L", -1), " side ", p.get_node("Locomotion/SpringArm")._arm_side, " phase ", p.get_node("Locomotion/SpringArm").phase)
 	Input.action_press(&"move_back"); await _go(40); Input.action_release(&"move_back")
 	print("ARM lowered: ", p.global_position.snapped(Vector3.ONE * 0.01))
 	Input.action_press(&"move_forward"); await _go(25); Input.action_release(&"move_forward")
