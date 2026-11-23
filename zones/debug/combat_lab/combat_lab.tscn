@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/world/zone.gd" id="1_6timn"]
+[ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="2_qmdl4"]
+[ext_resource type="Script" path="res://game/world/day_night_sun.gd" id="3_tkxfu"]
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="4_2u4mt"]
+[ext_resource type="Resource" path="res://zones/debug/combat_lab/combat_lab_level.res" id="5_4hy20"]
+[ext_resource type="Script" path="res://game/world/spawn_point.gd" id="6_diw6p"]
+[ext_resource type="Script" path="res://zones/debug/combat_lab/combat_lab.gd" id="7_qmdl4"]
+
+[sub_resource type="Environment" id="Environment_iromf"]
+background_mode = 2
+
+[node name="CombatLab" type="Node3D" unique_id=217587280]
+script = ExtResource("1_6timn")
+display_name = "Combat Lab"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1555050045]
+environment = SubResource("Environment_iromf")
+script = ExtResource("2_qmdl4")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1074376320]
+transform = Transform3D(0.8660254, -0.38302222, 0.32139382, 0, 0.64278764, 0.76604444, -0.5, -0.66341394, 0.5566704, 0, 0, 0)
+script = ExtResource("3_tkxfu")
+
+[node name="Level" type="Node3D" parent="." unique_id=2090586739]
+script = ExtResource("4_2u4mt")
+data = ExtResource("5_4hy20")
+
+[node name="Spawn_default" type="Marker3D" parent="." unique_id=393814513]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
+script = ExtResource("6_diw6p")
+
+[node name="CombatLab" type="Node3D" parent="." unique_id=1666170692]
+script = ExtResource("7_qmdl4")

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## F3 toggle, hold T to fast-forward time, F2 save slot 0, F4 load slot 0, F6 next weather,
 ## F7 profiler, F8 actor state labels, F9 collision view (surfaces), F10 wireframe (over
 ## the game, lines only, off: where the triangles pile up), F11 fullscreen,
-## F5 warp to the climb sandbox (zones/debug: never exported).
+## F5 warp to the climb sandbox, Shift+F5 the combat lab (zones/debug: never exported).
 
 const FAST_TIME_SCALE := 60.0
 ## Profiler budgets (rough N64 / OoT-style targets); counts turn yellow past 80 %, red past 100 %.
@@ -15,6 +15,7 @@ const BUDGET_FRAME_MS := 1000.0 / 60.0
 const PROFILE_INTERVAL := 0.25
 
 const CLIMB_SANDBOX := "res://zones/debug/climb_sandbox/climb_sandbox.tscn"
+const COMBAT_LAB := "res://zones/debug/combat_lab/combat_lab.tscn"
 
 var _label: Label
 var _profile: RichTextLabel
@@ -84,8 +85,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_wireframe.queue_free()
 				_wireframe = null
 		KEY_F5:
-			if OS.is_debug_build() and ResourceLoader.exists(CLIMB_SANDBOX):
-				ZoneManager.travel(CLIMB_SANDBOX)
+			# (Shift: the combat lab)
+			var to := COMBAT_LAB if event.shift_pressed else CLIMB_SANDBOX
+			if OS.is_debug_build() and ResourceLoader.exists(to):
+				ZoneManager.travel(to)
 		KEY_F12:
 			if event.shift_pressed:
 				_cycle_combiner()
