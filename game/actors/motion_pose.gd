@@ -754,6 +754,7 @@ func _apply_crouch(skel: Skeleton3D, w: float) -> void:
 ## Weight `w` (the get-up uncurls it).
 const ROLL_IN := 0.05
 const ROLL_OUT := 0.16
+const ROLL_HEAD_UP := Vector2(0.6, 1.0)  # (of the tumble: the head uncurls over this)
 var _roll_w := 0.0
 var _roll_turns := 0.0
 const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["shin_R", -115.0],
@@ -766,8 +767,13 @@ func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
 		var bi := skel.find_bone(t[0])
 		if bi >= 0:
 			skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(skel.get_bone_rest(bi).basis.get_rotation_quaternion(), w))
+	# (the head comes up first: neck and head uncurl over the tumble's last part, ROLL_HEAD_UP,
+	# so it's looking ahead as the feet come round)
+	var turn := fposmod(turns, 1.0) if turns < 1.0 else 1.0
+	var head_k := 1.0 - smoothstep(ROLL_HEAD_UP.x, ROLL_HEAD_UP.y, turn)
 	for t in ROLL_TUCK:
-		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
+		var k: float = head_k if t[0] == "neck" or t[0] == "head" else 1.0
+		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w * k)
 	# (not weighted: a whole turn is upright again, the get-up only uncurls)
 	_add(skel, "hips", Vector3.RIGHT, -360.0 * fposmod(turns, 1.0))
 	var hp := skel.get_bone_pose_position(hb)
