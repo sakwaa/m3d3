@@ -159,9 +159,13 @@ float shaft_hash(vec2 p) {
 // Rain (pixel-art rooms, mode 3): x amount (0 off), y slant (pixels across per pixel down),
 // z time (s). Thin streaks a pixel wide falling at 24 fps steps, a splash where each lands.
 uniform vec4 rain = vec4(0.0);
+// The streaks drawn over the picture (add_rain / world_rain). Off: the 3D rain (Rain, vertical
+// drops in the scene) is the only rain - both showed at once, a white slanted layer over it.
+// rain.x still drives the ground splashes.
+uniform bool rain_streaks = false;
 
 vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
-	if (rain.x <= 0.01) {
+	if (rain.x <= 0.01 || !rain_streaks) {
 		return c;
 	}
 	float t = floor(rain.z * 24.0) / 24.0;
@@ -217,7 +221,7 @@ const float RAIN_NEAR = 1.0;
 const float RAIN_FAR = 0.25;
 
 vec3 world_rain(vec3 c, vec2 rpos, float raw) {
-	if (rain.x <= 0.01 || rain_px.y <= 0.0) {
+	if (rain.x <= 0.01 || rain_px.y <= 0.0 || !rain_streaks) {
 		return c;
 	}
 	float zs = min(raw > 0.0 ? main_pz.y / (raw + main_pz.x) : 1e6, rain_px.y + RAIN_BACK);
