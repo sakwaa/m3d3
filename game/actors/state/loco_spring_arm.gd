@@ -5,7 +5,7 @@ extends ClimbState
 ##   - Out: the arm shoots from the hand at the item's speed, the body planted; anything in the
 ##     way first and it springs back.
 ##   - Bite: at a valid target the claw bites in over BITE_TIME, its prongs closing.
-##   - Reel: pulled along the arm - quickly up to REEL_PEAK, easing off over the last stretch -
+##   - Reel: pulled along the arm at a constant REEL_SPEED, slowing a touch over the last stretch -
 ##     arm first: the body pitched along the line (pivoting at the hand), the legs trailing
 ##     (MotionPose pose_fly), the spring drawn taut.
 ##   - Arrive: on a top the user lands there; on a wall with a ledge within reach above, hangs
@@ -23,12 +23,11 @@ enum Phase { OUT, BITE, REEL, HOLD, BACK }
 
 ## Seconds the claw takes to bite into a valid target before the pull starts.
 const BITE_TIME := 0.18
-## Reel: m/s2 getting going, the peak, m/s2 easing off towards the end (the speed never under
-## REEL_MIN until there).
-const REEL_ACCEL := 600.0
-const REEL_PEAK := 40.0
-const REEL_EASE := 140.0
-const REEL_MIN := 5.0
+## Reel: a constant speed from the first frame (m/s), slowing over the last REEL_EASE_DIST (m)
+## to REEL_END of it at the claw - only a touch.
+const REEL_SPEED := 26.0
+const REEL_EASE_DIST := 0.6
+const REEL_END := 0.6
 const BACK_SPEED := 45.0
 ## A hit closer than this short of the target counts as blocked.
 const BLOCK_SLACK := 0.25
@@ -375,8 +374,7 @@ func _hold_pose(delta: float) -> void:
 func _reel(delta: float) -> void:
 	var to := _arrive - actor.global_position
 	var dist := to.length()
-	_reel_v = minf(_reel_v + REEL_ACCEL * delta, REEL_PEAK)
-	_reel_v = minf(_reel_v, maxf(sqrt(2.0 * REEL_EASE * dist), REEL_MIN))
+	_reel_v = REEL_SPEED * lerpf(REEL_END, 1.0, smoothstep(0.0, REEL_EASE_DIST, dist))
 	var step := _reel_v * delta
 	# the body pitched along the line (less climbing steeply), the legs trailing
 	# (from the hand's height: the line the body lies along runs feet - hand - claw)
