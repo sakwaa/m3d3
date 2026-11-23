@@ -25,6 +25,10 @@ var _turn := 0.0
 var _crouch := 0.0
 var _arm_up := 0.0
 var _land := 0.0
+## "pose_aim" (0..1) / "pose_aim_at" (world): the right arm pointed straight at a point - the
+## spring arm's target while picking, out, reeling and holding on.
+var _aim := 0.0
+var _aim_at := Vector3.ZERO
 var _base_pos := Vector3.ZERO
 var _out_pos := Vector3.INF
 const CROUCH_DEG := 38.0
@@ -81,6 +85,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		_apply_crouch(skel, cw)
 	if _arm_up > 0.001:
 		_apply_arm_up(skel, _arm_up)
+	_aim = lerpf(_aim, float(actor.get_meta(&"pose_aim", 0.0)), k)
+	if actor.has_meta(&"pose_aim_at"):
+		_aim_at = actor.get_meta(&"pose_aim_at")
+	if _aim > 0.001:
+		_aim_arm(skel, _aim_at, _aim)
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
 	# the hips' height: the animation's own where it hasn't moved since this last wrote
@@ -106,6 +115,27 @@ func _apply_arm_up(skel: Skeleton3D, w: float) -> void:
 	_add(skel, "upper_arm_L", Vector3.BACK, 25.0 * w)
 
 
+## The right upper arm, then the forearm, turned (in model space) so each points at `at`
+## (world): the arm straight out at it, weight `w`.
+func _aim_arm(skel: Skeleton3D, at: Vector3, w: float) -> void:
+	var to := skel.global_transform.affine_inverse() * at
+	for pair in [["upper_arm_R", "forearm_R"], ["forearm_R", "hand_R"]]:
+		var bi := skel.find_bone(pair[0])
+		var ci := skel.find_bone(pair[1])
+		if bi < 0 or ci < 0:
+			return
+		var a := skel.get_bone_global_pose(bi).origin
+		var b := skel.get_bone_global_pose(ci).origin
+		if (b - a).length() < 1e-4 or (to - a).length() < 1e-3:
+			return
+		var q := Quaternion((b - a).normalized(), (to - a).normalized())
+		q = Quaternion.IDENTITY.slerp(q, w)
+		var parent := _global_basis(skel, skel.get_bone_parent(bi))
+		var local := Basis(skel.get_bone_pose_rotation(bi))
+		var posed := parent.inverse() * Basis(q) * parent * local
+		skel.set_bone_pose_rotation(bi, posed.orthonormalized().get_rotation_quaternion())
+
+
 func _add(skel: Skeleton3D, bone: String, axis: Vector3, deg: float) -> void:
 	var bi := skel.find_bone(bone)
 	if bi < 0:
@@ -116,7 +146,7 @@ func _add(skel: Skeleton3D, bone: String, axis: Vector3, deg: float) -> void:
 	skel.set_bone_pose_rotation(bi, posed.orthonormalized().get_rotation_quaternion())
 
 
-const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R"]
+const BONES := ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "upper_arm_L", "upper_arm_R", "forearm_R", "hand_R"]
 
 
 ## [bone, model axis, degrees, eased (towards: legs) or added] - read from a reference skid

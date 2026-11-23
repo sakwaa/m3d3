@@ -86,6 +86,16 @@ func _process(_delta: float) -> void:
 	_dome.scale = Vector3(1.0, e, 1.0) * reach() * maxf(e, 0.05)
 	_refresh()
 	_steer(real)
+	# (a hook item: the arm already raised at the selected point)
+	if item.hook and selected and is_instance_valid(selected):
+		player.set_meta(&"pose_aim", 0.7)
+		player.set_meta(&"pose_aim_at", selected.global_position)
+		var fl := selected.global_position - player.global_position
+		fl.y = 0.0
+		if fl.length() > 0.05:
+			player.facing = player.facing.slerp(fl.normalized(), clampf(12.0 * real, 0.0, 1.0)).normalized()
+	elif item.hook:
+		player.set_meta(&"pose_aim", 0.0)
 
 
 func _open() -> void:
@@ -108,6 +118,7 @@ func _open() -> void:
 func _close(fire: bool) -> void:
 	active = false
 	player.set_meta(&"pose_crouch", 0.0)
+	player.set_meta(&"pose_aim", 0.0)
 	_dome.visible = false
 	Engine.time_scale = _time_before if _time_before > 0.0 else 1.0
 	if fire and selected and is_instance_valid(selected) and selected.enabled:

@@ -69,17 +69,36 @@ func enter(_previous: ActorState) -> void:
 		actor.get_parent().add_child(_chain)
 	_chain.visible = true
 	_arrive = _arrive_point()
+	actor.set_meta(&"pose_aim", 1.0)
+	actor.set_meta(&"pose_aim_at", target)
 
 
 func exit(_next: ActorState) -> void:
 	if _chain and is_instance_valid(_chain):
 		_chain.visible = false
-	actor.set_meta(&"pose_arm_up", 0.0)
+	actor.set_meta(&"pose_aim", 0.0)
 	actor.set_meta(&"pose_crouch", 0.0)
 
 
-## The hand the arm leaves from (chest height, a little ahead; holding on - over the head).
+## The hand the arm leaves from: the right hand bone's (the arm is pointed at the target -
+## MotionPose pose_aim), a little past the wrist along the forearm; without a skeleton, a guess.
+var _skel: Skeleton3D
+
 func _hand() -> Vector3:
+	if _skel == null or not is_instance_valid(_skel):
+		var sk := actor.find_children("*", "Skeleton3D", true, false)
+		_skel = sk[0] if not sk.is_empty() else null
+	if _skel:
+		var hi := _skel.find_bone(&"hand_R")
+		var fi := _skel.find_bone(&"forearm_R")
+		if hi >= 0 and fi >= 0:
+			var h := _skel.global_transform * _skel.get_bone_global_pose(hi).origin
+			var f := _skel.global_transform * _skel.get_bone_global_pose(fi).origin
+			return h + (h - f).normalized() * 0.07 * body_k()
+	return _hand_guess()
+
+
+func _hand_guess() -> Vector3:
 	if phase == Phase.HOLD:
 		return actor.global_position + Vector3.UP * 2.05 * body_k() + (actor.facing * 0.12 * body_k() if not _ceiling else Vector3.ZERO)
 	return actor.global_position + Vector3.UP * 1.25 * body_k() + actor.facing * 0.25 * body_k()
@@ -217,7 +236,6 @@ func _on_arrive() -> void:
 	phase = Phase.HOLD
 	actor.facing = -n if n != Vector3.ZERO else actor.facing
 	actor.set_meta(&"pose_land", 1.0)
-	actor.set_meta(&"pose_arm_up", 1.0)
 	actor.set_meta(&"pose_crouch", 0.15 if _ceiling else 0.8)  # (on a wall: knees bent, feet on it)
 
 
