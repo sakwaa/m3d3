@@ -327,7 +327,6 @@ func _build_machines() -> void:
 	# LocoGround.ledge_jump_state). Roll takes the Action machine down to Ready.
 	var roll_st := LocoRoll.new()
 	roll_st.name = "Roll"
-	roll_st.animation = &"Idle"
 	roll_st.restrict = {&"Action": PackedStringArray(["Ready"])}
 	for s in [idle, walk, run] + strafes:
 		s.roll_state = &"Roll"

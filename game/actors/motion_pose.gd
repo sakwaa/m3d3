@@ -196,11 +196,17 @@ func _process_modification_with_delta(delta: float) -> void:
 		skel.set_bone_pose_position(hb, hp)
 		_out_pos = skel.get_bone_pose_position(hb)
 	# the dodge roll (LocoRoll: meta pose_roll = turns through the tumble, weight)
+	# (eased: curling in fast, uncurling over ROLL_OUT into whatever's next - the run's stride
+	# already going under it)
 	var rp: Vector2 = actor.get_meta(&"pose_roll", Vector2.ZERO)
-	if rp.y > 0.001 and hb >= 0:
-		_roll_pose(skel, hb, rp.x, rp.y)
-		run.plant = 0.0
-		walk.w = 0.0
+	if rp.y > 0.001:
+		_roll_turns = rp.x
+	_roll_w = move_toward(_roll_w, rp.y, real / (ROLL_IN if rp.y > _roll_w else ROLL_OUT))
+	if _roll_w > 0.001 and hb >= 0:
+		var rw := _roll_w * _roll_w * (3.0 - 2.0 * _roll_w)
+		_roll_pose(skel, hb, _roll_turns, rw)
+		run.plant = float(run.plant) * (1.0 - rw)
+		walk.w = float(walk.w) * (1.0 - rw)
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
 		_leg_ik(skel, run.side, run.ankle, run.plant)
@@ -746,11 +752,20 @@ func _apply_crouch(skel: Skeleton3D, w: float) -> void:
 ## The dodge roll's tumble: curled into a ball (knees to the chest, head down, arms in) and
 ## turned forward head over heels `turns` times round the hips, which sink to the ball's middle.
 ## Weight `w` (the get-up uncurls it).
+const ROLL_IN := 0.05
+const ROLL_OUT := 0.16
+var _roll_w := 0.0
+var _roll_turns := 0.0
 const ROLL_TUCK := [["thigh_L", 95.0], ["thigh_R", 85.0], ["shin_L", -120.0], ["shin_R", -115.0],
 	["spine", -35.0], ["chest", -30.0], ["neck", -20.0], ["head", -25.0],
 	["upper_arm_L", 55.0], ["upper_arm_R", 45.0], ["forearm_L", 95.0], ["forearm_R", 90.0]]
 
 func _roll_pose(skel: Skeleton3D, hb: int, turns: float, w: float) -> void:
+	# (the clip's own pose - the run's stride, carrying on under it - eased out, the ball in)
+	for t in ROLL_TUCK:
+		var bi := skel.find_bone(t[0])
+		if bi >= 0:
+			skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(skel.get_bone_rest(bi).basis.get_rotation_quaternion(), w))
 	for t in ROLL_TUCK:
 		_add(skel, t[0], Vector3.RIGHT, float(t[1]) * w)
 	# (not weighted: a whole turn is upright again, the get-up only uncurls)

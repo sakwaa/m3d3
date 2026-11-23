@@ -59,7 +59,9 @@ func _ready() -> void:
 	var run_for := 150 if case == "ledge" else 60
 	for i in frames:
 		p.intent.move = Vector3(0, 0, -1) if i < run_for else Vector3.ZERO
-		if case != "ledge" and i == 30:
+		if case == "runroll":
+			p.intent.move = Vector3(0, 0, -1)
+		if case != "ledge" and i == 30:  # (CASE=runroll: the stick held throughout)
 			p.intent.press(&"roll")
 		if case == "buffer" and i == 36:
 			var r = p.machine(&"Locomotion").current
