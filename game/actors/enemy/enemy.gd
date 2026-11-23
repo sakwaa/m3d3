@@ -12,6 +12,7 @@ const BRAIN := &"Brain"
 const CONDITION := &"Condition"
 
 @export var profile: EnemyProfile
+const TELL_COLOR := Color(0.78, 0.45, 1.0, 1.0)  # (violet: reads on pale and dark bodies; red is a hit)
 
 ## The actor being fought / watched (the player for now).
 var target: Actor
@@ -21,6 +22,8 @@ var since_seen := INF
 ## Seconds since last hit.
 var since_hit := INF
 var home := Vector3.ZERO
+## How long the target has been swinging close by, without a break (guards react to it).
+var threat_time := 0.0
 var targetable: Targetable
 
 
@@ -48,6 +51,10 @@ func build() -> void:
 func drive(delta: float) -> void:
 	target = get_tree().get_first_node_in_group(&"player") as Actor
 	since_hit += delta
+	if target and target.has_tag(&"attacking") and distance_to_target() < 3.0:
+		threat_time += delta
+	else:
+		threat_time = 0.0
 	since_seen += delta
 	if target and not target.is_dead() and (can_see(target) or can_hear(target)):
 		last_seen = target.global_position
@@ -139,6 +146,15 @@ func _on_damaged(_amount: int, by: Actor) -> void:
 			cond.request(&"Critical", true)
 		elif r < profile.wounded_below:
 			cond.request(&"Wounded", true)
+
+
+## The attack tell (TUNIC): the whole body flickers pale twice, CombatTuning.tell_flash
+## before the blow lands.
+func tell() -> void:
+	flash(TELL_COLOR, 5.0 / 60.0, 2.0 / 60.0)
+	get_tree().create_timer(9.0 / 60.0, false).timeout.connect(func():
+		if is_instance_valid(self) and not is_dead():
+			flash(TELL_COLOR, 5.0 / 60.0, 6.0 / 60.0))
 
 
 func _on_died() -> void:

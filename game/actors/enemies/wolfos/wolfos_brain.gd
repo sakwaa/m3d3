@@ -88,17 +88,25 @@ class Lost extends BrainState:
 				go(&"Idle")
 
 
-## Faces the target and circles it, waiting for an opening.
+## Faces the target and circles it, waiting for an opening; now and then stands with its
+## guard up (get round it, or wait for its attack). Strikes when walked into.
 class SquareOff extends BrainState:
 	var _side := 1.0
 	var _next_turn := 0.0
 	var _next_decision := 0.0
+	var _stance := false  # guard up, standing (a shield to get round or wait out)
+	var _was_hurt := false
 
 	func enter(_p: ActorState) -> void:
 		enemy.face_target = target()
 		_side = 1.0 if randf() < 0.5 else -1.0
 		_next_turn = time + randf_range(1.5, 3.0)
 		_next_decision = time + randf_range(profile().decision_time.x, profile().decision_time.y)
+		_stance = false
+		_was_hurt = false
+
+	func exit(_n: ActorState) -> void:
+		enemy.intent.hold(&"guard", false)
 
 	func update(_d: float) -> void:
 		var t := target()
@@ -111,35 +119,61 @@ class SquareOff extends BrainState:
 		if dist() > profile().engage_range * 1.6 or enemy.since_seen > 0.5:
 			go(&"Chase")
 			return
-		if not body_ready():
+		var guarding := actor.state_of(Actor.ACTION) is GuardState
+		if body_reeling():
+			_was_hurt = true
+			_stance = false
+			enemy.intent.hold(&"guard", false)
+		if not body_ready() and not guarding:
 			enemy.stop()
 			return
+		# Hit and over it: sometimes snaps back at once (with its tell), else squares off.
+		if _was_hurt:
+			_was_hurt = false
+			if randf() < enemy.by_condition(profile().aggression) * 0.6:
+				go(&"Attack")
+				return
 		# Punish: the target is open (recovering from a swing, reeling) or we just blocked.
 		if enemy.counter_left > 0.0 or (t.in_window(&"opening") and dist() < profile().attack_range + 1.5):
 			go(&"Attack")
 			return
-		# Threat: the target is swinging close by.
-		if t.has_tag(&"attacking") and dist() < 3.0:
+		# Threat: the target has been swinging close by for a moment (a reaction: the first
+		# cuts of a string land).
+		if t.has_tag(&"attacking") and dist() < 3.0 and enemy.threat_time >= profile().guard_reaction:
 			go(&"Defend")
+			return
+		# Walked into its reach: it strikes (the tell gives time to roll or back off).
+		if dist() < profile().attack_range and not t.has_tag(&"attacking") and not _stance:
+			go(&"Attack")
 			return
 		if time > _next_turn:
 			_side = -_side
 			_next_turn = time + randf_range(1.5, 3.0)
-		var keep := profile().circle_distance + (profile().wounded_distance if enemy.condition_index() > 0 else 0.0)
-		enemy.circle(t.global_position, keep, _side)
+			_stance = randf() < enemy.by_condition(profile().guard_chance) * 0.6
+		if _stance:
+			enemy.stop()
+			enemy.intent.hold(&"guard", true)
+		else:
+			enemy.intent.hold(&"guard", false)
+			var keep := profile().circle_distance + (profile().wounded_distance if enemy.condition_index() > 0 else 0.0)
+			enemy.circle(t.global_position, keep, _side)
 		if time > _next_decision:
 			_next_decision = time + randf_range(profile().decision_time.x, profile().decision_time.y)
 			if randf() < enemy.by_condition(profile().aggression):
 				go(&"Attack")
 
 
-## Closes in and strikes once, then backs off to square off again.
+## Closes in, flashes the tell (stood still), strikes once, then backs off to square off
+## again. Hit during the tell: the attack is off.
 class Attack extends BrainState:
 	var _struck := false
+	var _tell := -1.0
 
 	func enter(_p: ActorState) -> void:
 		enemy.face_target = target()
+		enemy.intent.hold(&"guard", false)
 		_struck = false
+		_tell = -1.0
 
 	func update(_d: float) -> void:
 		var t := target()
@@ -147,19 +181,46 @@ class Attack extends BrainState:
 			go(&"Lost")
 			return
 		if not _struck:
-			if body_reeling() or time > 2.5:
+			if body_reeling() or (_tell < 0.0 and time > 2.5):
 				go(&"SquareOff")
 				return
-			if dist() > profile().attack_range:
-				enemy.move_toward(t.global_position, 1.0)
+			if _tell < 0.0:
+				if dist() > profile().attack_range:
+					enemy.move_toward(t.global_position, 1.0)
+				elif body_ready():
+					enemy.stop()
+					enemy.tell()
+					_tell = time
+					# (from the flash to the blow it is committed: hits hurt it but don't stop
+					# it - get out of the way, or trade)
+					actor.set_meta(&"committed", true)
+				else:
+					enemy.stop()
 			else:
 				enemy.stop()
-				enemy.intent.press(&"attack")
-				_struck = true
+				var claw := _claw()
+				# the blow lands tell_flash after the flash: the wind-up is part of it
+				var windup := claw.windows[&"active"].x * claw.length if claw else 0.0
+				if time - _tell >= maxf(CombatTuning.shared().tell_flash - windup, 0.0):
+					if claw:
+						# (lunge to weapon range, not into the target)
+						claw.lunge = Actor.impulse_for(clampf(dist() - profile().strike_distance, 0.0, 1.5))
+					enemy.intent.press(&"attack")
+					_struck = true
 		else:
 			enemy.stop()
+			var claw := _claw()
+			if actor.has_meta(&"committed") and time > 0.2 and (actor.state_of(Actor.ACTION) != claw or claw.progress() > claw.windows[&"active"].y):
+				actor.remove_meta(&"committed")
 			if body_ready() and time > 0.3:
 				go(&"SquareOff")
+
+	func exit(_n: ActorState) -> void:
+		actor.remove_meta(&"committed")
+
+	func _claw() -> AttackState:
+		var m := actor.machine(Actor.ACTION)
+		return m.states.get(&"Claw") as AttackState if m else null
 
 
 ## Shield up while the target swings; counters right after a block, else backs off.

@@ -2,7 +2,8 @@ extends Node
 ## A recorded lab fight (INJECT for tests/pixel/play_override.tscn, ZONE = the combat lab): a
 ## simple bot Aspect against one Wolfos - closes in, swings a 3-cut string, rolls away when the
 ## Wolfos winds up. Frames every 2nd physics frame to OUT/f_####.png; a log line per event.
-## Env: OUT, SECS (default 10).
+## SMART=1: rolls away on the Wolfos's tell, waits out its guard. Env: OUT, SECS (default 10).
+## Log lines starting TELL: the Wolfos is between its tell flash and its blow.
 var p: Actor
 var w: Actor
 var _f := 0
@@ -42,7 +43,21 @@ func _bot(dt: float) -> void:
 	var to := w.global_position - p.global_position
 	to.y = 0
 	var d := to.length()
+	var brain := w.machine(&"Brain").current
 	var wa := w.state_of(Actor.ACTION)
+	var winding: bool = wa is AttackState and (wa as AttackState).progress() < (wa as AttackState).windows[&"active"].x
+	var telling: bool = brain.name == &"Attack" and float(brain.get(&"_tell")) >= 0.0 and (not brain.get(&"_struck") or winding)
+	if OS.get_environment("SMART") == "1":
+		# reads the fight: rolls away on the tell, punishes the rest, waits out a guard
+		if telling and d < 3.5 and _cool <= 0.3 and not p.machine(&"Locomotion").current is LocoRoll:
+			var away2 := -to.normalized()
+			p.intent.move = away2
+			p.intent.press(&"roll")
+			_cool = 0.6
+			return
+		if wa is GuardState and _cool <= 0.0:
+			p.intent.move = Vector3.ZERO
+			return
 	if wa is AttackState and (wa as AttackState).progress() < 0.35 and d < 3.5 and _cool <= 0.0:
 		var away := -to.normalized()
 		p.intent.move = away
@@ -64,7 +79,8 @@ func _bot(dt: float) -> void:
 			_cool = 1.0
 
 func _log() -> void:
-	var s := "%s/%s P%d | %s/%s W%d d=%.1f" % [p.state_of(Actor.ACTION).name, p.machine(&"Locomotion").current.name, p.health,
+	var tl = w.machine(&"Brain").current.get(&"_tell") if is_instance_valid(w) else null
+	var s := ("TELL " if tl != null and float(tl) >= 0.0 else "") + "%s/%s P%d | %s/%s W%d d=%.1f" % [p.state_of(Actor.ACTION).name, p.machine(&"Locomotion").current.name, p.health,
 		w.state_of(Actor.ACTION).name if is_instance_valid(w) else "-", w.machine(&"Brain").current.name if is_instance_valid(w) else "-", w.health if is_instance_valid(w) else 0,
 		(w.global_position - p.global_position).length() if is_instance_valid(w) else 0.0]
 	var key := s.split(" d=")[0]

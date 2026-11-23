@@ -68,13 +68,13 @@ func _action() -> StateMachine:
 	ready_state.inputs = {&"attack": &"Claw"}
 	ready_state.holds = {&"guard": &"Guard"}
 	m.add_child(ready_state)
-	# Lunging swipe: telegraphed wind-up, lunge into the active frames, long recovery
-	# (the player's opening).
+	# Lunging swipe: the brain flashes the tell first (CombatTuning.tell_flash before the
+	# blow), wind-up, lunge into the active frames, then Rest (the player's opening).
 	var claw := AttackState.new()
 	claw.name = "Claw"
 	claw.length = 0.9
 	claw.exit_mode = ActorState.Exit.FINISH
-	claw.next_state = &"Ready"
+	claw.next_state = &"Rest"
 	claw.windows = {&"windup": Vector2(0.0, 0.4), &"active": Vector2(0.4, 0.55), &"opening": Vector2(0.6, 1.0)}
 	claw.restrict = {&"Locomotion": PackedStringArray(["Idle"])}
 	claw.can_turn = false
@@ -82,6 +82,17 @@ func _action() -> StateMachine:
 	claw.reach = 1.3
 	claw.tags = PackedStringArray(["attacking"])
 	m.add_child(claw)
+	# After the claw: stands open (no guard, no attack) - the player's punish window.
+	var rest := ActorState.new()
+	rest.name = "Rest"
+	rest.length = profile.recover_time
+	rest.exit_mode = ActorState.Exit.FINISH
+	rest.next_state = &"Ready"
+	rest.can_turn = false
+	rest.restrict = {&"Locomotion": PackedStringArray(["Idle"])}
+	rest.windows = {&"opening": Vector2(0.0, 1.0)}
+	rest.tags = PackedStringArray(["recovering"])
+	m.add_child(rest)
 	var guard := GuardState.new()
 	guard.name = "Guard"
 	guard.restrict = {&"Locomotion": PackedStringArray(["Idle"])}

@@ -44,6 +44,9 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## is no jump button); slower, it steps off and falls.
 @export_range(0.0, 1.0) var ledge_jump_above := 0.75
 
+## Bounced off a guard (Recoil): Roll gets out of it from this far in (s).
+@export var recoil_roll_from := 0.2
+
 @export_group("Parry")
 ## Guard tapped (released within parry_tap) is a parry; held, a block.
 @export var parry_tap := 0.2

@@ -83,3 +83,20 @@ charged attack.
    - an input log and replay for clips.
 3. ~~Roll~~ (LocoRoll, built); parry on Aspect (a tap vs hold split on GuardState).
 4. The shielded Wolfos (guard tracking, tell flash, thrust, stun).
+
+**Wolfos rebuild (2026-11-23, after comparing a recorded lab fight with TUNIC).** Before it,
+the Wolfos guarded 2 frames after a swing started and countered every block; Aspect's 0.5 s
+recoil outlasted the counter, so every swing at its front cost a heart. Now:
+- guards only after the target has kept swinging `EnemyProfile.guard_reaction` (0.3 s): the
+  first cuts of a string land;
+- now and then stands with its guard up while squaring off (go round it, or wait it out);
+- strikes when walked into, sometimes snaps back after being hit;
+- every claw starts with the **tell**: a violet double flicker `CombatTuning.tell_flash`
+  (0.6 s) before the blow, stood still; from the flash to the blow it is **committed** (hits
+  hurt it but don't stop it, and shove it a fifth as far): roll away, or trade;
+- lunges only to `strike_distance` (1.1 m), never into Aspect;
+- after the claw, **Rest** (`recover_time` 0.8 s): open, no guard - the punish window.
+- Aspect's Recoil is `ricochet_lock` (0.4 s) and a roll gets out of it from
+  `recoil_roll_from` (0.2 s).
+Check: `tests/combat/fight_rec.gd` (SMART=1 reads the tell and rolls: no damage; the
+masher trades hits).

@@ -410,6 +410,9 @@ func _build_machines() -> void:
 	# Bow (TOTK aiming: references/aiming/totk_aim_reference.md): hold Aim, Attack shoots.
 	action.add_child(AimState.new())
 	Actor.add_reaction_states(action, &"Ready")
+	# (bounced off a guard or armour: locked CombatTuning.ricochet_lock, shorter than an
+	# enemy's tell, so its counter can be rolled away from)
+	(action.get_node(^"Recoil") as ActorState).length = CombatTuning.shared().ricochet_lock
 	add_machine(action)
 
 
@@ -643,7 +646,16 @@ func _process(delta: float) -> void:
 	WorldVines.bender = Vector4(p.x, p.y, p.z, 0.4)  # (hanging vines part round the body)
 
 
+## Bounced off a guard: a roll (pressed then or just before) gets out of the recoil once
+## CombatTuning.recoil_roll_from has passed.
+func _recoil_roll() -> void:
+	var act := state_of(ACTION)
+	if act and act.name == &"Recoil" and act.time >= CombatTuning.shared().recoil_roll_from and intent.pressed(&"roll"):
+		machine(ACTION).request(&"Ready", true)
+
+
 func drive(delta: float) -> void:
+	_recoil_roll()
 	if scripted:
 		return  # a cutscene sets intent
 	if is_dead():
