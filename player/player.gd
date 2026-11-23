@@ -425,6 +425,7 @@ func _attack(state_name: String, damage: int, knockback: float, lunge := 0.0) ->
 	a.knockback = 4.0 + knockback
 	a.lunge = lunge * size
 	a.reach *= size
+	a.player_tuned = true
 	a.tags = PackedStringArray(["attacking"])
 	a.blocked_by_tags = PackedStringArray(["airborne"])
 	return a

@@ -872,12 +872,18 @@ func play_state_animation(_state: ActorState = null) -> void:
 			if _anim.current_animation != anim or (not _anim.is_playing() and s.time < 0.05):
 				_anim.play(anim, s.blend_time)
 				if _stop_left <= 0.0:
-					_anim.speed_scale = 1.0  # (an analog gait's clip rate isn't another clip's)
+					_anim.speed_scale = s.time_scale  # (an analog gait's clip rate isn't another clip's)
+				else:
+					_anim_speed = s.time_scale
 			elif s.time < 0.05 and not s.is_loop():
 				# The same clip again from its start (a repeated cut): played under a second
 				# name, so it blends from where the last one is instead of carrying on. (A
 				# looping one carries on: walk -> run on the one cycle keeps the feet in step.)
 				_anim.play(_again(anim), s.blend_time)
+				if _stop_left <= 0.0:
+					_anim.speed_scale = s.time_scale
+				else:
+					_anim_speed = s.time_scale
 			return
 
 

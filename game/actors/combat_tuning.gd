@@ -26,6 +26,19 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## Body turns over in the tumble (1 = a full forward roll).
 @export var roll_turns := 1.0
 
+@export_group("Sword")
+## The player's swings played this much faster than their clips (wind-up, blow and recovery
+## alike). 1.7: SlashH's 0.87 s clip - wind-up 0.15 s, blow 0.1 s, the next cut chained about
+## 0.26 s after the last (TUNIC's 0.17-0.27 s).
+@export_range(0.5, 3.0, 0.05) var attack_speed := 1.7
+## Once a swing's blow is over (its "active" window), the stick ends it into movement after
+## this long (s); the recovery is only played out standing still.
+@export_range(0.0, 0.5, 0.01) var attack_move_after := 0.03
+## Moving off out of a swing starts at this much of the run's speed (not from a standstill).
+@export_range(0.0, 1.0, 0.05) var attack_move_kick := 0.6
+## (clips without windows: this far through)
+@export_range(0.3, 1.0, 0.01) var attack_move_cancel := 0.55
+
 @export_group("Ledges")
 ## Running off a ledge at least this fraction of run speed jumps off it (OoT's auto-jump: there
 ## is no jump button); slower, it steps off and falls.

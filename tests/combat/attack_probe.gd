@@ -29,11 +29,13 @@ func _ready() -> void:
 	var z0 := p.global_position
 	for i in 100:
 		if OS.get_environment("STICK") == "1":
-			if i < 50:
+			var hold_to := int(OS.get_environment("HOLD_TO")) if OS.get_environment("HOLD_TO") != "" else 50
+			if i < hold_to:
 				Input.action_press(&"move_forward")  # (every frame: a lost focus drops held actions)
-			elif i == 50:
+			elif i == hold_to:
 				Input.action_release(&"move_forward")
-		if i == 5 or i == 45:
+		var second := int(OS.get_environment("SECOND")) if OS.get_environment("SECOND") != "" else 45
+		if i == 5 or (i == second and OS.get_environment("ONE") == ""):
 			_press(&"attack")
 		await get_tree().physics_frame
 		var a = p.machine(&"Action").current

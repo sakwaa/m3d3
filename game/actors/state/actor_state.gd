@@ -50,6 +50,9 @@ enum Exit {
 ## attacks: "airborne").
 @export var blocked_by_tags: PackedStringArray
 
+## How fast this state's time (and its clip) runs: 1 = as made (AttackState: the player's swings
+## from CombatTuning.attack_speed).
+var time_scale := 1.0
 var machine: StateMachine
 var actor: Actor
 

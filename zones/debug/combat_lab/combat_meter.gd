@@ -96,7 +96,7 @@ func _sample(a: Actor, row: int) -> Array:
 	if act is AttackState:
 		var at := act as AttackState
 		var phase := "active" if at.in_window(&"active") else ("wind" if not at.windows.has(&"active") or at.progress() < at.windows[&"active"].x else "recover")
-		_count(row, String(at.name), phase)
+		_count(row, String(at.name), phase, at.time)
 		return [C_ACTIVE if phase == "active" else (C_WIND if phase == "wind" else C_RECOVER), stop]
 	_count(row, "", "")
 	if act and act.has_tag(&"reeling"):
@@ -112,15 +112,17 @@ func _sample(a: Actor, row: int) -> Array:
 
 
 ## Counts an attack's frames by phase; when it ends, its frame data becomes the row's "last".
-func _count(row: int, attack: String, phase: String) -> void:
+func _count(row: int, attack: String, phase: String, t := 0.0) -> void:
 	var cur: Dictionary = _cur[row]
-	if attack != "" and cur.get("name", "") == attack:
+	# (the same cut again restarts its time: a new swing, counted on its own)
+	if attack != "" and cur.get("name", "") == attack and t >= float(cur.get("t", 0.0)):
 		cur[phase] = int(cur.get(phase, 0)) + 1
+		cur["t"] = t
 		return
 	if cur.has("name"):
 		_last[row] = "%s  %d wind-up / %d active / %d recovery  (%d f = %.2f s)" % [cur.name, cur.get("wind", 0), cur.get("active", 0), cur.get("recover", 0),
 			int(cur.get("wind", 0)) + int(cur.get("active", 0)) + int(cur.get("recover", 0)), (int(cur.get("wind", 0)) + int(cur.get("active", 0)) + int(cur.get("recover", 0))) / 60.0]
-	_cur[row] = {"name": attack, phase: 1} if attack != "" else {}
+	_cur[row] = {"name": attack, phase: 1, "t": t} if attack != "" else {}
 
 
 func _draw() -> void:

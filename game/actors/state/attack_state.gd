@@ -31,6 +31,9 @@ const STEP_LUNGE := 0.9
 ## Presses before the "cancel" window (during the swing itself) are dropped, not saved
 ## (MM: the next attack can only start in the recovery).
 @export var drop_early_presses := true
+## The player's swings: their speed from CombatTuning.attack_speed, and once the blow is done
+## (attack_move_cancel of the swing) the stick ends the recovery into movement.
+@export var player_tuned := false
 ## Leaps on starting, if on the ground: speed forward and up (jump slash).
 @export var launch := Vector2.ZERO
 ## Airborne attack (jump slash, OoT): its animation holds its last pose for as long as the
@@ -62,6 +65,8 @@ func enter(previous: ActorState) -> void:
 	_was_active = false
 	last_blade = []
 	_lunged = false
+	if player_tuned:
+		time_scale = CombatTuning.shared().attack_speed
 	Combat.aim_swing(self)
 	if launch != Vector2.ZERO and actor.is_on_floor():
 		actor.velocity = actor.facing * launch.x + Vector3.UP * launch.y
@@ -81,6 +86,30 @@ func update(delta: float) -> void:
 	if (lunge > 0.0 or _lunge_now) and not _lunged and in_window(&"active"):
 		_lunged = true
 		actor.impulse = actor.facing * maxf(lunge, Actor.impulse_for(STEP_LUNGE) if _lunge_now else 0.0)
+	# moving off: the recovery given up for the stick (an attack press waiting still chains)
+	if player_tuned and land_state == &"" and progress() >= _move_cancel_at() \
+			and actor.intent.move.length() > 0.3 and not actor.intent.pressed(&"attack") and next_state != &"":
+		if go(next_state, true):
+			# (off at a stride, not from a standstill: part of the run's speed at once)
+			var loco := actor.machine(&"Locomotion")
+			var run := loco.states.get(&"Run") as ActorState if loco else null
+			var mv := actor.intent.move
+			mv.y = 0.0
+			if loco and loco.current and loco.current.name == &"Idle":
+				loco.request(&"Run" if mv.length() > 0.7 else &"Walk", true)  # (not a frame stood in Idle)
+			if run and run.speed > 0.0 and actor.is_on_floor():
+				var v := mv.normalized() * run.speed * CombatTuning.shared().attack_move_kick * minf(mv.length(), 1.0)
+				actor.velocity.x = v.x
+				actor.velocity.z = v.z
+
+
+## Where (progress) the stick may end this swing: its blow's end (the "active" window's) plus
+## CombatTuning.attack_move_after seconds; without windows, attack_move_cancel of it.
+func _move_cancel_at() -> float:
+	var t := CombatTuning.shared()
+	if windows.has(&"active"):
+		return windows[&"active"].y + t.attack_move_after * time_scale / maxf(length, 0.01)
+	return t.attack_move_cancel
 
 
 ## How long the blade's trigger is now (1 = as made; finishers start longer).

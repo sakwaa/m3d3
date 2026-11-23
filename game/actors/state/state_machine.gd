@@ -138,7 +138,7 @@ func _switch(target: ActorState, previous: ActorState) -> void:
 func tick(delta: float) -> void:
 	if current == null:
 		return
-	current.time += delta
+	current.time += delta * current.time_scale
 	current.update(delta)
 	# Windows opening / closing.
 	for w in current.windows:
