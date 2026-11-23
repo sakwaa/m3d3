@@ -14,6 +14,14 @@ extends SkeletonModifier3D
 ##   the hips shifted out over the planted foot and back to the middle by the next contact, the
 ##   torso in over it, the head tilted away from it (stepping on the right, the head goes left);
 ##   the planted foot held on the floor (two-bone IK) under the moved hips.
+##   Air (a vertical jump tutorial: stand, squat, up with the legs straight off the ground, the
+##   legs straightened again to meet it, a chicken squat landing, overlap down the spine): the
+##   Jump / Fall clips replaced by poses picked from how it's really moving - pushing off
+##   (straight up from a stand, a leap from a run: the planted leg pushing, the swinging one
+##   leading), tucked rising to the top, the Fall the descent's second half: the leading leg
+##   reaching down, arms up and out; straightened just before the ground (a ray); landing, a
+##   squash and an uneven arm flap by how hard (less running on), the run / walk picked up from
+##   the leading foot's contact so the stride carries on. Spine, neck, head follow a little late.
 ##   Walk (a walk cycle tutorial built on Richard Williams' walk: contact, down, passing, up), by
 ##   Actor.gait (1 the run .. 0 the walk), over the same run clip so the two blend on the stick:
 ##   both feet placed by IK - each down 62% of the cycle (both down after each contact, no
@@ -126,6 +134,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_apply_skid(skel, sk)
 	if absf(turn) > 0.02:
 		_apply_turn(skel, turn)
+	var squash := _air_pose(skel, delta)
 	# held poses
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	var k := clampf(POSE_SMOOTH * real, 0.0, 1.0)
@@ -141,7 +150,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_land = maxf(_land, land_in)
 		actor.set_meta(&"pose_land", 0.0)
 	_land = move_toward(_land, 0.0, real / 0.28)
-	var cw := clampf(_crouch + _land * (1.0 - _land) * 4.0 * 0.8, 0.0, 1.2)  # (the land: a quick dip and back)
+	var cw := clampf(_crouch + _land * (1.0 - _land) * 4.0 * 0.8 + squash, 0.0, 1.2)  # (the land: a quick dip and back)
 	if cw > 0.001:
 		_apply_crouch(skel, cw)
 	if _arm_up > 0.001:
@@ -359,6 +368,151 @@ func _foot_pitch(skel: Skeleton3D, side: String, pitch: float, w: float) -> void
 	var parent := skel.get_bone_global_pose(pi).basis.orthonormalized()
 	var local := (parent.inverse() * want).orthonormalized().get_rotation_quaternion()
 	skel.set_bone_pose_rotation(fi, skel.get_bone_pose_rotation(fi).slerp(local, w))
+
+
+## The air (see the top): the Jump / Fall clips' legs, arms and body replaced by poses picked from how
+## the actor's really moving - [lead thigh, lead shin, lead foot, trail thigh, trail shin, trail foot,
+## lead-side arm forward, out, forearm, other arm forward, out, forearm, spine, head] (deg; thighs /
+## arms + forward, shins + would bend the wrong way, feet + toes up, spine / head + back), _V
+## straight up from a stand, _R a running leap, mixed by the speed at the take-off.
+const AIR_STRETCH_V := [-6.0, -4.0, -35.0, -6.0, -4.0, -35.0, 150.0, 5.0, 10.0, 150.0, 5.0, 10.0, 5.0, 6.0]
+const AIR_STRETCH_R := [55.0, -70.0, -10.0, -22.0, -25.0, -40.0, -30.0, 5.0, 30.0, 50.0, 5.0, 40.0, -6.0, 0.0]
+const AIR_TUCK_V := [70.0, -105.0, -15.0, 55.0, -90.0, -15.0, 30.0, 28.0, 45.0, 25.0, 25.0, 40.0, -10.0, -4.0]
+const AIR_TUCK_R := [70.0, -90.0, -10.0, 20.0, -95.0, -25.0, 20.0, 22.0, 40.0, 22.0, 20.0, 45.0, -10.0, -2.0]
+const AIR_REACH_V := [22.0, -30.0, -20.0, 10.0, -25.0, -20.0, 20.0, 40.0, 60.0, 15.0, 35.0, 55.0, 3.0, -10.0]
+const AIR_REACH_R := [35.0, -20.0, -10.0, -5.0, -65.0, -30.0, 10.0, 28.0, 45.0, 18.0, 25.0, 45.0, -2.0, -8.0]
+const AIR_PRE_V := [10.0, -10.0, -10.0, 6.0, -10.0, -10.0, 25.0, 35.0, 50.0, 20.0, 32.0, 50.0, 0.0, -10.0]
+const AIR_PRE_R := [28.0, -8.0, 5.0, -8.0, -45.0, -25.0, 15.0, 22.0, 40.0, 20.0, 20.0, 40.0, -2.0, -6.0]
+const AIR_CLIPS := [&"Jump", &"Fall"]
+const AIR_IN := 14.0     # weight in / out (per second): the run's stride eases into the take-off
+const AIR_OUT := 10.0
+const AIR_PRE_T := 0.14  # seconds from the ground the legs are straightened to meet it
+const TOUCH_T := 0.34    # the landing's squash and arm flap (seconds)
+var _air := 0.0
+var _air_on := false
+var _air_jumped := false # (went up: a jump, not walking off an edge - no tuck)
+var _air_lead := "L"     # the leg reaching ahead (lands first); the run carries on from its contact
+var _air_hs := 0.0       # speed at the take-off, 0 standing .. 1 running
+var _air_vl := 7.0       # the jump's launch speed (the scale for "fast")
+var _air_vy := 0.0       # held at 24 fps (the hand-drawn steps)
+var _air_tg := 9.0       # seconds to the ground at this speed
+var _air_acc := 1.0
+var _air_last_vy := 0.0
+var _last_run_ph := -1.0
+var _touch := 9.0        # seconds since touching down
+var _touch_k := 0.0      # its strength
+var _touch_seek := false # the run / walk clip still to be lined up with the landing foot
+var _ov := {}            # spine / neck / head pitch, each following a little later (overlap)
+
+
+func _air_pose(skel: Skeleton3D, delta: float) -> float:
+	var ap: AnimationPlayer = actor._anim
+	if ap == null:
+		return 0.0
+	var on := ap.current_animation in AIR_CLIPS
+	if ap.current_animation == RUN_CLIP and ap.has_animation(RUN_CLIP):
+		_last_run_ph = fposmod(ap.current_animation_position / maxf(ap.get_animation(RUN_CLIP).length, 1e-3), 1.0)
+	var hv := Vector2(actor.velocity.x, actor.velocity.z).length()
+	var vrun := maxf(float(actor.get(&"size")) * 6.0, 1.0)
+	if on and not _air_on:
+		# taking off (or walking off an edge): which leg leads - from a run, the one swinging
+		# forward (the planted one pushes); standing, the other one from last time
+		_air_jumped = actor.velocity.y > 0.5
+		_air_hs = clampf(hv / vrun, 0.0, 1.0)
+		if _last_run_ph >= 0.0 and _run > 0.3:
+			_air_lead = "R" if fposmod(_last_run_ph - RUN_CONTACT["L"], 1.0) < 0.5 else "L"
+		else:
+			_air_lead = "R" if _air_lead == "L" else "L"
+		var loco: StateMachine = actor.machine(&"Locomotion") if actor.has_method(&"machine") else null
+		var js = loco.states.get(&"Jump") if loco else null
+		if js and float(js.get(&"launch_velocity")) > 0.0:
+			_air_vl = float(js.get(&"launch_velocity"))
+		_air_acc = 1.0
+	elif not on and _air_on and _air > 0.3:
+		# touching down: a squash and flap by how hard (less running on), the run / walk
+		# picked up from the leading foot's contact
+		_touch = 0.0
+		_touch_k = clampf(-_air_last_vy / _air_vl, 0.35, 1.3) * (1.0 - 0.65 * clampf(hv / vrun, 0.0, 1.0))
+		_touch_seek = true
+	_air_on = on
+	_air = move_toward(_air, 1.0 if on else 0.0, (AIR_IN if on else AIR_OUT) * delta)
+	if on:
+		_air_last_vy = actor.velocity.y
+	_touch += delta
+	if _touch_seek:
+		if ap.current_animation == RUN_CLIP and ap.has_animation(RUN_CLIP):
+			var len := ap.get_animation(RUN_CLIP).length
+			ap.seek(fposmod(RUN_CONTACT[_air_lead] + 0.04, 1.0) * len, false)
+			_touch_seek = false
+		elif _touch > 0.12:
+			_touch_seek = false
+	# the landing: squash (added to the crouch by the caller) and the arms flapping out unevenly
+	var squash := 0.0
+	if _touch < TOUCH_T:
+		var q := sin(_touch / 0.05 * PI * 0.5) if _touch < 0.05 else 1.0 - smoothstep(0.05, TOUCH_T, _touch)
+		squash = q * _touch_k * 0.9
+		var f := sin(PI * _touch / 0.14) if _touch < 0.14 else -0.25 * sin(PI * (_touch - 0.14) / (TOUCH_T - 0.14))
+		_add(skel, "upper_arm_L", Vector3.BACK, -34.0 * f * _touch_k)
+		_add(skel, "upper_arm_R", Vector3.BACK, 26.0 * f * _touch_k)
+		_add(skel, "forearm_L", Vector3.RIGHT, 30.0 * f * _touch_k)
+		_add(skel, "forearm_R", Vector3.RIGHT, 22.0 * f * _touch_k)
+	var w := _air
+	if w < 0.001:
+		_ov.clear()
+		return squash
+	# what it's doing, held at 24 fps
+	_air_acc += delta
+	if _air_acc >= 1.0 / 24.0:
+		_air_acc = 0.0
+		_air_vy = actor.velocity.y
+		_air_tg = 9.0
+		if _air_vy < -0.1 and actor.is_inside_tree():
+			var from := actor.global_position + Vector3.UP * 0.05
+			var qp := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 6.0, actor.collision_mask, [actor.get_rid()])
+			var hit := actor.get_world_3d().direct_space_state.intersect_ray(qp)
+			if hit:
+				_air_tg = (from.y - 0.05 - hit.position.y) / -_air_vy
+	var up := _air_vy / _air_vl
+	var s := smoothstep(0.7, 1.0, up) if _air_jumped else 0.0
+	var e := smoothstep(0.0, 0.55, -up)
+	var pre := 1.0 - smoothstep(AIR_PRE_T * 0.4, AIR_PRE_T, _air_tg)
+	var tuck := (1.0 - s) * (1.0 - e) if _air_jumped else 0.0
+	var reach := (1.0 - s) * (1.0 - tuck) * (1.0 - pre)
+	var wp := (1.0 - s) * (1.0 - tuck) * pre
+	var h := _air_hs
+	var pose := []
+	for i in AIR_STRETCH_V.size():
+		var v := lerpf(AIR_STRETCH_V[i], AIR_STRETCH_R[i], h) * s
+		v += lerpf(AIR_TUCK_V[i], AIR_TUCK_R[i], h) * tuck
+		v += lerpf(AIR_REACH_V[i], AIR_REACH_R[i], h) * reach
+		v += lerpf(AIR_PRE_V[i], AIR_PRE_R[i], h) * wp
+		pose.append(v)
+	# the clip's own pose eased out, the air's in
+	for bn in ["spine", "chest", "neck", "head", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R"]:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(skel.get_bone_rest(bi).basis.get_rotation_quaternion(), w))
+	var ld := _air_lead
+	var tr := "R" if ld == "L" else "L"
+	_add(skel, "thigh_" + ld, Vector3.RIGHT, pose[0] * w)
+	_add(skel, "shin_" + ld, Vector3.RIGHT, pose[1] * w)
+	_add(skel, "foot_" + ld, Vector3.RIGHT, pose[2] * w)
+	_add(skel, "thigh_" + tr, Vector3.RIGHT, pose[3] * w)
+	_add(skel, "shin_" + tr, Vector3.RIGHT, pose[4] * w)
+	_add(skel, "foot_" + tr, Vector3.RIGHT, pose[5] * w)
+	for a in [[ld, 6], [tr, 9]]:
+		var sd: String = a[0]
+		var o: int = a[1]
+		_add(skel, "upper_arm_" + sd, Vector3.BACK, (pose[o + 1] if sd == "R" else -pose[o + 1]) * w)
+		_add(skel, "upper_arm_" + sd, Vector3.RIGHT, pose[o] * w)
+		_add(skel, "forearm_" + sd, Vector3.RIGHT, pose[o + 2] * w)
+	# the body after the hips, each part a little later (spine, then neck, then head: 1-3 frames)
+	for t in [["spine", pose[12] * 0.6, 30.0], ["chest", pose[12] * 0.4, 22.0], ["neck", pose[13] * 0.4, 15.0], ["head", pose[13] * 0.6, 11.0]]:
+		var cur := float(_ov.get(t[0], t[1]))
+		cur = lerpf(cur, t[1], clampf(float(t[2]) * delta, 0.0, 1.0))
+		_ov[t[0]] = cur
+		_add(skel, t[0], Vector3.RIGHT, cur * w)
+	return squash
 
 
 ## The clip's mean hips height (its hips position track, sampled).
