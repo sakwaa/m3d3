@@ -22,6 +22,7 @@ extends SkeletonModifier3D
 ##   reaching down, arms up and out; straightened just before the ground (a ray); landing, a
 ##   squash and an uneven arm flap by how hard (less running on), the run / walk picked up from
 ##   the leading foot's contact so the stride carries on. Spine, neck, head follow a little late.
+##   Reaching for a hold coming up (wall or ledge): both arms out at it before the catch.
 ##   Long falls flail: arms windmilling, legs pedalling, head down - back to the reach to land.
 ##   Walk (a walk cycle tutorial built on Richard Williams' walk: contact, down, passing, up), by
 ##   Actor.gait (1 the run .. 0 the walk), over the same run clip so the two blend on the stick:
@@ -135,6 +136,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_apply_skid(skel, sk)
 	if absf(turn) > 0.02:
 		_apply_turn(skel, turn)
+	_handover_check()
 	var squash := _air_pose(skel, delta)
 	# held poses
 	var real := delta / maxf(Engine.time_scale, 0.01)
@@ -200,6 +202,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		for side in ["L", "R"]:
 			_leg_ik(skel, side, walk.feet[side][0], walk.w, Vector3.FORWARD)
 			_foot_pitch(skel, side, walk.feet[side][1], walk.w)
+	if _hand_t < 1.0:
+		# (from the last pose shown before the switch to this one: min-jerk)
+		_hand_t = minf(_hand_t + delta / HANDOVER_T, 1.0)
+		var e := _hand_t * _hand_t * _hand_t * (10.0 - 15.0 * _hand_t + 6.0 * _hand_t * _hand_t)
+		for bi in _hand_from:
+			skel.set_bone_pose_rotation(bi, (_hand_from[bi] as Quaternion).slerp(skel.get_bone_pose_rotation(bi), e))
 	for bi in touched:
 		_out[bi] = skel.get_bone_pose_rotation(bi)
 
@@ -397,8 +405,25 @@ const FLAIL_FULL := 0.7
 const FLAIL_ARM := 560.0  # deg a second round (about 1.5 turns)
 const FLAIL_LEG := 2.6    # pedals a second
 var _air_desc := 0.0     # seconds coming down
+## Reaching for a hold: in the air, a climbable wall or a ledge coming up within reach along the
+## way it's going (the climb states' own tests, REACH_LOOK seconds ahead): both arms reach out
+## at it (shoulder width), head up, knees up towards a wall - the hands already there as the
+## catch plants them (the climb rig blends in under the air pose fading out).
+const REACH_LOOK := 0.22
+var _reach := 0.0
+var _reach_at := Vector3.ZERO
+var _reach_want := 0.0
+var _reach_wall := false
 var _flail_t := 0.0      # seconds flailing (the windmill's angle)
 var _air := 0.0
+## Air <-> climbing (a catch from a jump, a leap or let-go off a hold): the last pose shown
+## crossfaded into the new one over HANDOVER_T (min-jerk) - not each faded through the rest
+## pose (the arms dropped to the sides for a moment at a catch). The air pose goes / comes at
+## once under it.
+const HANDOVER_T := 0.22
+var _hand_from := {}
+var _hand_t := 1.0
+var _family := &""
 var _air_on := false
 var _air_jumped := false # (went up: a jump, not walking off an edge - no tuck)
 var _air_lead := "L"     # the leg reaching ahead (lands first); the run carries on from its contact
@@ -420,7 +445,7 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 	if ap == null:
 		return 0.0
 	# (the Fall clip doesn't loop: a long fall outlasts it, the player then has none playing)
-	var on := ap.current_animation in AIR_CLIPS or (ap.current_animation == &"" and actor.has_tag(&"airborne") and not actor.is_on_floor())
+	var on := (ap.current_animation in AIR_CLIPS or (ap.current_animation == &"" and actor.has_tag(&"airborne") and not actor.is_on_floor())) and _family != &"climb"
 	if ap.current_animation == RUN_CLIP and ap.has_animation(RUN_CLIP):
 		_last_run_ph = fposmod(ap.current_animation_position / maxf(ap.get_animation(RUN_CLIP).length, 1e-3), 1.0)
 	var hv := Vector2(actor.velocity.x, actor.velocity.z).length()
@@ -439,7 +464,9 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 		if js and float(js.get(&"launch_velocity")) > 0.0:
 			_air_vl = float(js.get(&"launch_velocity"))
 		_air_acc = 1.0
-	elif not on and _air_on and _air > 0.3:
+		_reach = 0.0
+		_reach_want = 0.0
+	elif not on and _air_on and _air > 0.3 and actor.is_on_floor():
 		# touching down: a squash and flap by how hard (less running on), the run / walk
 		# picked up from the leading foot's contact
 		_touch = 0.0
@@ -486,6 +513,7 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 			var hit := actor.get_world_3d().direct_space_state.intersect_ray(qp)
 			if hit:
 				_air_tg = (from.y - 0.05 - hit.position.y) / -_air_vy
+		_find_hold()
 	var up := _air_vy / _air_vl
 	var s := smoothstep(0.7, 1.0, up) if _air_jumped else 0.0
 	var e := smoothstep(0.0, 0.55, -up)
@@ -543,7 +571,73 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 		cur = lerpf(cur, t[1], clampf(float(t[2]) * delta, 0.0, 1.0))
 		_ov[t[0]] = cur
 		_add(skel, t[0], Vector3.RIGHT, cur * w)
+	_reach = move_toward(_reach, _reach_want if on else _reach, 8.0 * delta)
+	var rw := _reach * w
+	if rw > 0.001:
+		var right := actor.facing.cross(Vector3.UP).normalized()
+		_aim_arm(skel, _reach_at - right * 0.18 * float(actor.get(&"size")), rw, "L")
+		_aim_arm(skel, _reach_at + right * 0.18 * float(actor.get(&"size")), rw, "R")
+		_add(skel, "head", Vector3.RIGHT, 12.0 * rw)
+		if _reach_wall:
+			for t2 in [["thigh_L", 35.0], ["thigh_R", 20.0], ["shin_L", -50.0], ["shin_R", -40.0]]:
+				_add(skel, t2[0], Vector3.RIGHT, float(t2[1]) * rw)
 	return squash
+
+
+## Air <-> climb switches: start the handover crossfade (see HANDOVER_T).
+func _handover_check() -> void:
+	var fam := &""
+	var loco: StateMachine = actor.machine(&"Locomotion") if actor.has_method(&"machine") else null
+	if loco and loco.current is ClimbState:
+		fam = &"climb"
+	elif actor.has_tag(&"airborne") and not actor.is_on_floor():
+		fam = &"air"
+	if fam != _family and fam != &"" and _family != &"" and not _out.is_empty():
+		_hand_from = _out.duplicate()
+		_hand_t = 0.0
+		if fam == &"climb":
+			_air = 0.0       # (no fade through the rest pose: the crossfade carries it)
+			_air_on = false
+		else:
+			_air = 1.0
+	_family = fam
+
+
+## (24 fps, in the air) a hold coming up: sets _reach_want (0..1 as it nears) and _reach_at.
+func _find_hold() -> void:
+	_reach_want = 0.0
+	var loco: StateMachine = actor.machine(&"Locomotion") if actor.has_method(&"machine") else null
+	if loco == null:
+		return
+	var climb := loco.states.get(&"Climb") as LocoClimb
+	var hang := loco.states.get(&"Hang") as LocoHang
+	var hv := Vector3(actor.velocity.x, 0.0, actor.velocity.z)
+	var dir := hv.normalized() if hv.length() > 0.5 else actor.facing
+	var k := float(actor.get(&"size"))
+	var look := maxf(hv.length() * REACH_LOOK, 0.35 * k)
+	var o := actor.global_position
+	if climb and climb.can_grab():
+		climb.read_capsule()
+		var grab := climb._radius + LocoClimb.REACH * k
+		for h in [climb._center + 0.6 * k, climb._center]:
+			var hit := climb.ray(o + Vector3.UP * h, dir, grab + look)
+			if climb.holds_wall(hit) and hit.normal.dot(dir) < -0.3:
+				var d: float = (hit.position - (o + Vector3.UP * h)).length() - grab
+				_reach_want = 1.0 - smoothstep(0.0, look, d)
+				_reach_at = hit.position + Vector3.UP * 0.45 * k + hit.normal * 0.05
+				_reach_wall = true
+				return
+	if hang and hang.can_grab():
+		hang.read_capsule()
+		# (from where it'll be: ahead, and up while it's still rising)
+		var lift := Vector3.UP * maxf(actor.velocity.y * REACH_LOOK * 0.5, 0.0)
+		for ahead in [0.0, look * 0.5, look]:
+			var ledge := hang.find_ledge(o + dir * ahead + lift, dir, hang.catch_low - 0.3 * k, hang.catch_high + 0.3 * k)
+			if not ledge.is_empty():
+				_reach_want = 1.0 - (ahead / maxf(look, 0.01)) * 0.3
+				_reach_at = ledge.edge + Vector3.UP * 0.05
+				_reach_wall = false
+				return
 
 
 ## The clip's mean hips height (its hips position track, sampled).
