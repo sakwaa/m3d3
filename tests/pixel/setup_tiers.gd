@@ -95,6 +95,8 @@ func _ready() -> void:
 		data.pixel_palette = load(PALETTE)
 	var out := OS.get_environment("LEVEL_OUT")
 	DirAccess.make_dir_recursive_absolute("res://zones/tiers")
+	# (what was changed in the editor since the last build stays: RegenKeep)
+	print("tiers kept from the editor: ", RegenKeep.rebuild(data, LEVEL))
 	print("tiers level: ", error_string(ResourceSaver.save(data, out if out != "" else LEVEL, ResourceSaver.FLAG_COMPRESS)), " brushes ", data.brushes.size())
 	if out == "":
 		_write_scene()

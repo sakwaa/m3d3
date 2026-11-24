@@ -116,6 +116,8 @@ func _build(m: String) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var out := OS.get_environment("LEVEL_OUT")
 	var path := (out.path_join("%s_level.res" % m)) if out != "" else "%s/%s_level.res" % [DIR, m]
+	# (what was changed in the editor since the last build stays: RegenKeep)
+	print("market tactics %s kept from the editor: %s" % [m, RegenKeep.rebuild(data, "%s/%s_level.res" % [DIR, m])])
 	print("market tactics %s: %s, %d brushes" % [m, error_string(ResourceSaver.save(data, path, ResourceSaver.FLAG_COMPRESS)), data.brushes.size()])
 	if out == "":
 		_write_scene(m)

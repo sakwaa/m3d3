@@ -66,11 +66,16 @@ func build() -> void:
 	# (town props that give light - street lamps, the kiln - add theirs)
 	var lamps: PackedVector4Array = cfg.lamps
 	var lamp_cols: PackedColorArray = cfg.lamp_colors
+	var ug_boxes: Array = cfg.underground_boxes
 	for b in data.brushes:
 		if b and b.is_prop() and b.prop.kind == PropSpec.Kind.TOWN_PROP and not root.is_brush_hidden(b):
 			for l in TownProp.level_lights(b):
 				lamps.append(l[0])
 				lamp_cols.append(l[1])
+		# (underground boxes placed as props add theirs)
+		elif b and b.is_prop() and b.prop.kind == PropSpec.Kind.UNDERGROUND:
+			ug_boxes.append(UndergroundZone.level_box(b))
+	cfg.underground_boxes = ug_boxes
 	cfg.lamps = lamps
 	cfg.lamp_colors = lamp_cols
 	_hide_level_meshes(true)

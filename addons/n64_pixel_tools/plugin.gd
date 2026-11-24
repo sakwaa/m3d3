@@ -21,9 +21,12 @@ var _inspector: EditorInspectorPlugin
 var _moss_button: OptionButton
 var _moss_radius := 0.6
 ## Brush modes (the 3D view's toolbar menu).
-enum Mode { OFF, MOSS, RAISE, LOWER, SMOOTH, FLATTEN, GRASS, ERASE_GRASS, POND, TILE_NEW, TILE_RAISE, TILE_LOWER, TILE_LEVEL, TILE_PAINT }
+enum Mode { OFF, MOSS, RAISE, LOWER, SMOOTH, FLATTEN, GRASS, ERASE_GRASS, POND, TILE_NEW, TILE_RAISE, TILE_LOWER, TILE_LEVEL, TILE_PAINT, TREES }
 var _radius := {Mode.MOSS: 0.6, Mode.RAISE: 1.5, Mode.LOWER: 1.5, Mode.SMOOTH: 1.5, Mode.FLATTEN: 1.5, Mode.GRASS: 1.0, Mode.ERASE_GRASS: 1.0, Mode.POND: 4.0,
-	Mode.TILE_RAISE: 0.0, Mode.TILE_LOWER: 0.0, Mode.TILE_LEVEL: 0.0, Mode.TILE_PAINT: 0.0}
+	Mode.TILE_RAISE: 0.0, Mode.TILE_LOWER: 0.0, Mode.TILE_LEVEL: 0.0, Mode.TILE_PAINT: 0.0, Mode.TREES: 3.0}
+## Tree scatter: metres kept between trees, and their heights.
+const TREE_SPACING := 2.4
+const TREE_HEIGHT := Vector2(3.6, 6.0)
 const TILE_MODES := [Mode.TILE_NEW, Mode.TILE_RAISE, Mode.TILE_LOWER, Mode.TILE_LEVEL, Mode.TILE_PAINT]
 var _kind_button: OptionButton
 var _tiles_done := {}  # (this stroke's tiles: a drag raises each once)
@@ -43,7 +46,7 @@ func _enter_tree() -> void:
 	_moss_button = OptionButton.new()
 	for label in ["Pixel brush: off", "Moss (Shift erases)", "Raise ground", "Lower ground", "Smooth ground", "Flatten ground",
 			"Grass in", "Grass out", "Pond (click)", "New tile terrain (click)", "Tile raise (Shift: 2)", "Tile lower (Shift: 2)",
-			"Tile level (to the first)", "Tile paint kind"]:
+			"Tile level (to the first)", "Tile paint kind", "Trees (scatter; Shift clears)"]:
 		_moss_button.add_item(label)
 	_moss_button.tooltip_text = "Pixel-art room brushes (LevelRoot selected). Drag to paint / sculpt; the ground is the grid brush under the cursor. Pond: click to place one. [ / ] change the radius."
 	_moss_button.flat = true
@@ -162,7 +165,7 @@ func _begin_stroke(mode: Mode) -> void:
 			_before[[_root.data, &"pixel_moss_spots"]] = _root.data.pixel_moss_spots.duplicate()
 		Mode.GRASS, Mode.ERASE_GRASS:
 			_before[[_root.data, &"pixel_grass_spots"]] = _root.data.pixel_grass_spots.duplicate()
-		Mode.POND, Mode.TILE_NEW:
+		Mode.POND, Mode.TILE_NEW, Mode.TREES:
 			_before[[_root.data, &"brushes"]] = _root.data.brushes.duplicate()
 	if mode in [Mode.RAISE, Mode.LOWER, Mode.SMOOTH, Mode.FLATTEN, Mode.POND]:
 		for b in _root.data.brushes:
@@ -201,6 +204,8 @@ func _apply(mode: Mode, hit: Dictionary, shift: bool) -> void:
 			if g:
 				PixelEdit.add_pond(_root.data, g, Vector2(p.x, p.z), r)
 				_root.call(&"_mark_dirty", g) if _root.has_method(&"_mark_dirty") else null
+		Mode.TREES:
+			_scatter_trees(p, r, shift)
 		Mode.TILE_NEW:
 			var nb := PixelEdit.add_terrain(_root.data, p)
 			_root.call(&"_mark_dirty", nb) if _root.has_method(&"_mark_dirty") else null
@@ -216,6 +221,31 @@ func _apply(mode: Mode, hit: Dictionary, shift: bool) -> void:
 			if PixelEdit.tile_edit(tb, p, r, tm, 2 if shift else 1, _level_to, _kind_button.selected, _tiles_done):
 				_root.call(&"_mark_dirty", tb) if _root.has_method(&"_mark_dirty") else null
 	_root.queue_pixel_room()
+
+
+## Trees: a few tries at a spot within `r` of `p` that's clear of other trees, each stood on
+## the ground straight below it (not on water, a roof or a steep face); Shift clears them.
+func _scatter_trees(p: Vector3, r: float, clear: bool) -> void:
+	if clear:
+		for b in PixelEdit.trees_near(_root.data, p, r):
+			_root.data.remove_brush(b)
+		return
+	var to_world := _root.global_transform
+	for i in 3:
+		var a := randf() * TAU
+		var d := sqrt(randf()) * r
+		var at := p + Vector3(cos(a) * d, 0.0, sin(a) * d)
+		if not PixelEdit.trees_near(_root.data, at, TREE_SPACING).is_empty():
+			continue
+		var from := to_world * (at + Vector3.UP * 30.0)
+		var hit := _root.raycast(from, (to_world.basis * Vector3.DOWN).normalized())
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.8:
+			continue
+		var hb: LevelBrush = hit.brush
+		if hb and hb.pixel and (hb.pixel.water or hb.pixel.tree):
+			continue
+		var foot := to_world.affine_inverse() * (hit.position as Vector3)
+		PixelEdit.add_tree(_root.data, foot, randf_range(TREE_HEIGHT.x, TREE_HEIGHT.y))
 
 
 func _end_stroke(mode: Mode) -> void:

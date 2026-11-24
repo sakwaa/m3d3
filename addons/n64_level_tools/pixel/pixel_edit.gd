@@ -128,6 +128,46 @@ static func paint_grass(data: LevelData, at: Vector3, radius: float, erase: bool
 	return true
 
 
+## A pixel tree (a cylinder brush whose look draws it as a tree: PixelSurface.tree) standing
+## at `at` (level space, its foot), `height` tall, the crown 0.7 of it across.
+static func add_tree(data: LevelData, at: Vector3, height: float, style := 0) -> LevelBrush:
+	var br := LevelBrush.new()
+	br.shape = BrushShapes.Shape.CYLINDER
+	br.size = Vector3(height * 0.7, height, height * 0.7)
+	br.segments = 8
+	br.tag = &"pixel_tree"
+	br.ensure_geometry()
+	var bb := AABB(br.vertices[0], Vector3.ZERO)
+	for v in br.vertices:
+		bb = bb.expand(v)
+	br.transform = Transform3D(Basis.IDENTITY, at) * Transform3D(Basis.IDENTITY, -Vector3(bb.get_center().x, bb.position.y, bb.get_center().z))
+	var ts := PixelSurface.new()
+	ts.tree = true
+	ts.tree_style = style
+	br.pixel = ts
+	data.add_brush(br)
+	return br
+
+
+## The pixel trees standing within `radius` of `at` (level space, on the ground plane).
+static func trees_near(data: LevelData, at: Vector3, radius: float) -> Array[LevelBrush]:
+	var out: Array[LevelBrush] = []
+	for b in data.brushes:
+		if b and b.pixel and b.pixel.tree:
+			var o := b.transform * Vector3.ZERO
+			var foot := Vector2(o.x, o.z)
+			# (the brush's origin is offset from its foot by the cylinder's own centre: use its bounds)
+			if not b.vertices.is_empty():
+				var c := Vector3.ZERO
+				for v in b.vertices:
+					c += v
+				c = b.transform * (c / b.vertices.size())
+				foot = Vector2(c.x, c.z)
+			if foot.distance_to(Vector2(at.x, at.z)) <= radius:
+				out.append(b)
+	return out
+
+
 enum Tile { RAISE, LOWER, LEVEL, PAINT }
 
 ## The tile-terrain brush under a level-space point (or the first one), or null.

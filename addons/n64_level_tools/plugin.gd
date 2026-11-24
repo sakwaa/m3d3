@@ -233,6 +233,7 @@ func _enter_tree() -> void:
 	world_menu.add_item("New Stair Texture (from selected texture)", 2)
 	world_menu.add_separator()
 	world_menu.add_item("Check Zone Links…", 3)
+	world_menu.add_item("Link Passages (this zone, both ways)", 5)
 	world_menu.add_separator()
 	world_menu.add_check_item("Show NPC Labels", 4)
 	var labels_on := bool(EditorInterface.get_editor_settings().get_project_metadata(SETTINGS_SECTION, "npc_labels", true))
@@ -921,6 +922,25 @@ func _on_world_menu(id: int) -> void:
 		WorldPreview.set_labels(on, get_tree())
 		EditorInterface.get_editor_settings().set_project_metadata(SETTINGS_SECTION, "npc_labels", on)
 		return
+	if id == 5:
+		# This zone's passages paired with the ones leading back from their zones: spawns named
+		# to match both ways, the other zones saved (ZonePairing).
+		var sr := EditorInterface.get_edited_scene_root()
+		if sr == null or sr.scene_file_path == "":
+			push_warning("N64 Level Tools: open a saved zone first.")
+			return
+		var res := ZonePairing.pair_all(sr, sr.scene_file_path)
+		for l in res.lines:
+			print("Link Passages: ", l)
+		EditorInterface.mark_scene_as_unsaved()
+		var dlg := AcceptDialog.new()
+		dlg.title = "Link Passages"
+		dlg.dialog_text = "\n".join(res.lines)
+		EditorInterface.get_base_control().add_child(dlg)
+		dlg.confirmed.connect(dlg.queue_free)
+		dlg.canceled.connect(dlg.queue_free)
+		dlg.popup_centered()
+		return
 	if id == 3:
 		# Every exit / zone door / passage must lead to an existing zone (also run on export).
 		var errors := ZoneLinks.report()
@@ -1024,6 +1044,8 @@ func _on_action(action: StringName) -> void:
 		&"light_shaft": _place_prop(PropSpec.Kind.LIGHT_SHAFT)
 		&"ambience": _place_prop(PropSpec.Kind.AMBIENCE)
 		&"no_climb": _place_prop(PropSpec.Kind.NO_CLIMB)
+		&"underground": _place_prop(PropSpec.Kind.UNDERGROUND)
+		&"neighbours": _neighbour_preview()
 		&"drips": _add_roof_drips()
 		&"house": _place_house()
 		&"shop": _place_house(true)
@@ -2967,6 +2989,26 @@ func _place_stall(kind: MarketStall.Kind) -> void:
 	elif kind == MarketStall.Kind.GOODS:
 		settings.size = Vector2(1.2, 1.0)
 	_place_prop(PropSpec.Kind.STALL, settings)
+
+
+## The neighbouring zones' near parts as scenery past this level's passages (NeighbourPreview),
+## replacing the last ones, as one undo step.
+func _neighbour_preview() -> void:
+	if not _ensure_paint_level():
+		push_warning("N64 Level Tools: open a scene with a level first.")
+		return
+	var root := level
+	var before := root.data.brushes.duplicate()
+	var res := NeighbourPreview.refresh(root, EditorInterface.get_edited_scene_root())
+	var after := root.data.brushes.duplicate()
+	var ur := get_undo_redo()
+	ur.create_action("Neighbour Previews", UndoRedo.MERGE_DISABLE, root)
+	ur.add_do_property(root.data, &"brushes", after)
+	ur.add_undo_property(root.data, &"brushes", before)
+	ur.commit_action(false)
+	print("Neighbour previews: %d brushes from %s" % [res.added.size(), ", ".join(res.zones)])
+	for l in res.missing:
+		push_warning("Neighbour previews: " + l)
 
 
 ## Drops a TownProp of `item` (TownProp.Item) where the view centre looks, facing the camera.
