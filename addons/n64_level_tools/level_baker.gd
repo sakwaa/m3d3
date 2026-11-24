@@ -134,15 +134,19 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 			0, no_collide)
 		if tile_tris:
 			var tt: TileTerrain = brush.pixel.terrain
-			var tris := PackedVector3Array()
 			var all := tt.quads()
+			# (each kind its own surface - the deadly sand's void-out, the hardpan's footsteps: the
+			# brush's faces come in the same order as quads(), so a kind's first face says it)
+			var f0 := 0
 			for k in all:
-				tris.append_array(TileTerrain.triangles(all[k], brush.transform))
-			var tf: Array[PackedInt32Array] = []
-			for t in range(0, tris.size() - 2, 3):
-				tf.append(PackedInt32Array([t, t + 2, t + 1]))  # (render order is clockwise: reversed, outward)
-			_add_source(sources, polys, tris, tf, Transform3D.IDENTITY, null, bi, false, true, stats,
-				PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), surf[0] if not surf.is_empty() else 0)
+				var tris := TileTerrain.triangles(all[k], brush.transform)
+				var tf: Array[PackedInt32Array] = []
+				for t in range(0, tris.size() - 2, 3):
+					tf.append(PackedInt32Array([t, t + 2, t + 1]))  # (render order is clockwise: reversed, outward)
+				var sk: int = surf[f0] if f0 < surf.size() else (surf[0] if not surf.is_empty() else 0)
+				f0 += all[k].size()
+				_add_source(sources, polys, tris, tf, Transform3D.IDENTITY, null, bi, false, true, stats,
+					PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), sk)
 		if tree_trunk:
 			var tk := _trunk_faces(brush)
 			_add_source(sources, polys, tk.verts, tk.faces, Transform3D.IDENTITY, null, bi, false, true, stats,

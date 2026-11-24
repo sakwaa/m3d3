@@ -44,3 +44,15 @@ height = 3.0
 depth = 4.000000
 fade_enabled = false
 trigger_start = 0.45
+
+[node name="ToEdge" type="Node3D" parent="."]
+transform = Transform3D(-1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, -0.000000, -0.000000, -1.000000, -0.000000, 1.000000, -10.000000)
+script = ExtResource("9_pass")
+target_zone = "res://zones/desert_tactics/edge.tscn"
+target_spawn = &"from_kiln"
+spawn_id = &"from_edge"
+width = 3.0
+height = 3.0
+depth = 4.000000
+fade_enabled = false
+trigger_start = 0.45

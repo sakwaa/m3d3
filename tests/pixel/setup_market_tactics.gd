@@ -18,13 +18,22 @@ extends Node
 ## (the mill on the river), Kiln Street south (the inn, the potter's kiln) - each through a gate in
 ## the wall. Plan extras: ground rects marked "beyond" run on past the map's edge (the river, the
 ## hill, fields) - every map's, so the neighbours agree; "features" (set pieces: _features_all).
-const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln"]
+const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas"]
+## The desert south of Kiln Street (references/zones/desert: desert_<map>.json; zones/desert_tactics):
+## the Edge (the road in), the Oasis (camps, the waystation), the Mesas (ruins, the temple gate).
+## Same world and layout as the town; their own ground, light and kit. SET=desert builds these,
+## SET=all every map; by default the town's.
+const DESERT := ["edge", "oasis", "mesas"]
 ## The maps inside the town wall.
 const TOWN := ["plaza", "green", "lanes"]
 ## Exit names ("to" in a plan, lower case, its start) -> map.
-const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street"}
+const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street",
+	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas"}
+const DESERT_DIR := "res://zones/desert_tactics"
 const DIR := "res://zones/market_tactics"
 const PALETTE := "res://zones/tactics/tactics_palette.png"
+## The desert's palette (built from its rooms by Pixel Tools' Build palette; none until then).
+const DESERT_PALETTE := "res://zones/desert_tactics/desert_palette.png"
 const VIEW := 15.625
 const STEP := 0.5
 const STOREY := 2.2
@@ -41,7 +50,8 @@ const LANE_W := 3.0
 ## green and the plaza, Kiln Street south of the green - each a lane (GAP) from its town map, the
 ## wall across the lane's middle.
 const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0),
-	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25)}
+	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25),
+	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
 ## ...and through the town wall (it hides most of it): less, for the triangle budget.
@@ -66,16 +76,28 @@ var _house_n := 0
 
 func _ready() -> void:
 	var only := OS.get_environment("MAP")
+	var set := OS.get_environment("SET")
 	for m in MAPS:
 		if only != "" and only != m:
+			continue
+		if only == "" and set != "all" and (m in DESERT) != (set == "desert"):
 			continue
 		_build(m)
 	get_tree().quit()
 
 
+## Where a map's zone lives, and its plan.
+static func dir_of(m: String) -> String:
+	return DESERT_DIR if m in DESERT else DIR
+
+
+static func plan_path(m: String) -> String:
+	return "res://references/zones/desert/desert_%s.json" % m if m in DESERT else "res://references/zones/market_tactics_%s.json" % m
+
+
 func _build(m: String) -> void:
 	for k in MAPS:
-		plans[k] = JSON.parse_string(FileAccess.get_file_as_string("res://references/zones/market_tactics_%s.json" % k))
+		plans[k] = JSON.parse_string(FileAccess.get_file_as_string(plan_path(k)))
 	plan = plans[m]
 	me = m
 	data = LevelData.new()
@@ -110,14 +132,25 @@ func _build(m: String) -> void:
 	data.pixel_texture_contrast = 0.75
 	data.pixel_wear_image = "ground/brown_earth_2"
 	data.pixel_backdrop = Color(0.04, 0.04, 0.06)
+	if me in DESERT:
+		# (the desert: the same room, a higher whiter sun, shade a little cooler (violet, so the
+		# terracotta's shade doesn't go to mud), sand wear; its own palette once built)
+		data.pixel_sun = Vector3(-0.5, 0.78, 0.38)
+		data.pixel_cap_tint = Color(0.74, 0.72, 0.84)
+		data.pixel_grade = Vector3(0.98, 1.0, 0.55)
+		data.pixel_grass_density = 1.4
+		data.pixel_wear_image = "ground/sand_2"
+		data.pixel_backdrop = Color(0.07, 0.05, 0.05)
 	_lamp_lights()
-	if ResourceLoader.exists(PALETTE) and OS.get_environment("NO_PALETTE") == "":
-		data.pixel_palette = load(PALETTE)
-	DirAccess.make_dir_recursive_absolute(DIR)
+	var pal := DESERT_PALETTE if me in DESERT else PALETTE
+	if ResourceLoader.exists(pal) and OS.get_environment("NO_PALETTE") == "":
+		data.pixel_palette = load(pal)
+	var dir := dir_of(m)
+	DirAccess.make_dir_recursive_absolute(dir)
 	var out := OS.get_environment("LEVEL_OUT")
-	var path := (out.path_join("%s_level.res" % m)) if out != "" else "%s/%s_level.res" % [DIR, m]
+	var path := (out.path_join("%s_level.res" % m)) if out != "" else "%s/%s_level.res" % [dir, m]
 	# (what was changed in the editor since the last build stays: RegenKeep)
-	print("market tactics %s kept from the editor: %s" % [m, RegenKeep.rebuild(data, "%s/%s_level.res" % [DIR, m])])
+	print("market tactics %s kept from the editor: %s" % [m, RegenKeep.rebuild(data, "%s/%s_level.res" % [dir, m])])
 	print("market tactics %s: %s, %d brushes" % [m, error_string(ResourceSaver.save(data, path, ResourceSaver.FLAG_COMPRESS)), data.brushes.size()])
 	if out == "":
 		_write_scene(m)
@@ -247,17 +280,32 @@ func _terrain() -> void:
 	var water := PixelSurface.new()
 	water.color = Color(0.2, 0.38, 0.78)
 	looks[TileTerrain.Kind.WATER] = water
+	var desert := me in DESERT
+	if desert:
+		_desert_looks(looks)
+		water.color = Color(0.22, 0.46, 0.5)
+		var sf := PackedInt32Array()
+		sf.resize(TileTerrain.Kind.FLOW + 1)
+		# (the deadly sand: touching it turns you to dust - a void-out to the last safe spot)
+		sf[TileTerrain.Kind.DUNE] = Surface.VOID | Surface.Sound.SAND
+		sf[TileTerrain.Kind.FLOW] = Surface.VOID | Surface.Sound.SAND
+		sf[DI] = Surface.Sound.DIRT
+		sf[TileTerrain.Kind.CLAY] = Surface.Sound.DIRT
+		sf[TileTerrain.Kind.ROCK] = Surface.Sound.STONE
+		tt.surfaces = sf
 	tt.looks = looks
 	# (water: a sand bed under the terrain's water level - plan y -1)
-	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA, "water": SA}
+	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA, "water": SA,
+		"deadsand": TileTerrain.Kind.DUNE, "shiftsand": TileTerrain.Kind.FLOW, "hardpan": DI, "clay": TileTerrain.Kind.CLAY,
+		"rock": TileTerrain.Kind.ROCK, "reeds": G}
 	var hw := sz.x * 0.5
 	var hd := sz.y * 0.5
 	for j in tt.size.y:
 		for i in tt.size.x:
 			var x := -hw - MARGIN + i + 0.5
 			var z := -hd - MARGIN + j + 0.5
-			var h := 0.0
-			var k := G
+			var h := 0.5 if desert else 0.0
+			var k: int = TileTerrain.Kind.DUNE if desert else G
 			var src := plan
 			var lx := x
 			var lz := z
@@ -286,7 +334,7 @@ func _terrain() -> void:
 				var lane := _lane_at(x, z)
 				if lane.size() > 0:
 					h = lane[0]
-					k = P
+					k = DI if desert else P
 			if not src.is_empty():
 				for g in src["ground"]:
 					if _in(g["rect"], lx, lz):
@@ -390,6 +438,9 @@ func _house(h: Dictionary) -> void:
 	var roof := String(h["roof"])
 	var door: Array = h["door"]
 	var side := String(door[2])
+	if String(h.get("look", "")) == "adobe":
+		_adobe(lo, hi, side, door, storeys, roof == "dome")
+		return
 	if roof == "flat":
 		_shed(lo, hi, side, door)
 		return
@@ -648,6 +699,8 @@ func _props_all() -> void:
 				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
+			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
+				_desert_prop(kind, c)
 			"rack":
 				# (drying racks: end posts, three shelves, pots on them)
 				var a := pt(float(r[0]), float(r[1]), y)
@@ -739,6 +792,8 @@ func _features_all() -> void:
 				box("hedge", pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y + float(f.get("h", 1.2))), hedge)
 			"forest":
 				_forest(f["rect"], int(f.get("n", 10)), y)
+			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch":
+				_desert_feature(String(f["kind"]), f, c, y)
 
 
 ## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
@@ -1014,6 +1069,11 @@ func _lamp_lights() -> void:
 		lamps.append(Vector4(-c.x, c.y, -c.z, 5.5))  # (turned with the level)
 		cols.append(Color(1.0, 0.72, 0.38, 0.9))
 	for f in plan.get("features", []):
+		if String(f["kind"]) == "campfire":
+			var cf := pt(float(f["at"][0]), float(f["at"][1]), float(f.get("y", 0.0)) + 0.5)
+			lamps.append(Vector4(-cf.x, cf.y, -cf.z, 4.5))
+			cols.append(Color(1.0, 0.55, 0.22, 1.0))
+			continue
 		if String(f["kind"]) != "kiln":
 			continue
 		var c := pt(float(f["at"][0]) - float(f.get("r", 1.3)) - 0.4, float(f["at"][1]), float(f.get("y", 0.0)) + 0.5)
@@ -1037,7 +1097,7 @@ func _exits_floor() -> void:
 		var out: Vector3 = info[1]
 		var side := out.cross(Vector3.UP).normalized()
 		var nb := _neighbour_for(e)
-		if nb == "" or (me in TOWN) != (nb in TOWN):
+		if nb == "" or (me in TOWN) != (nb in TOWN) or me in DESERT:
 			continue
 		var h := 1.1
 		for sd: float in [-1.0, 1.0]:
@@ -1180,6 +1240,9 @@ func _town_walls() -> void:
 ## Outside the wall: the grass runs on - big flat slabs round the terrain (about 40 m each way),
 ## a road out from each gate, a few trees.
 func _outskirts() -> void:
+	if me in DESERT:
+		_desert_outskirts()
+		return
 	var grass := look("grass/grass_meadow", 0.0, 0.0, 0.0, Color(0.78, 0.92, 0.62))
 	var road := look("ground/brown_earth_2", 0.1, 0.0, 0.0, Color(1.05, 0.98, 0.9))
 	var sz := _size()
@@ -1323,11 +1386,11 @@ func _write_scene(m: String) -> void:
 	var out := PackedStringArray()
 	for l in src.split("\n"):
 		if l.contains("tactics_level.res"):
-			l = l.replace("res://zones/tactics/tactics_level.res", "%s/%s_level.res" % [DIR, m])
+			l = l.replace("res://zones/tactics/tactics_level.res", "%s/%s_level.res" % [dir_of(m), m])
 		elif l.begins_with("[node name=\"Tactics\""):
 			l = l.replace("Tactics", "MarketTactics" + m.capitalize())
 		elif l.begins_with("zone_id"):
-			l = "zone_id = &\"market_tactics_%s\"" % m
+			l = ("zone_id = &\"desert_%s\"" if m in DESERT else "zone_id = &\"market_tactics_%s\"") % m
 		elif l.begins_with("display_name"):
 			l = "display_name = \"%s\"" % title
 		elif l.begins_with("pixel_view_height"):
@@ -1354,8 +1417,380 @@ func _write_scene(m: String) -> void:
 		var bz := o
 		var bx := Vector3.UP.cross(bz).normalized()
 		nodes += "\n[node name=\"To%s\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f)\nscript = ExtResource(\"9_pass\")\ntarget_zone = \"%s/%s.tscn\"\ntarget_spawn = &\"from_%s\"\nspawn_id = &\"from_%s\"\nwidth = %s\nheight = 3.0\ndepth = %f\nfade_enabled = false\ntrigger_start = 0.45\n" % [
-			to.capitalize(), bx.x, bx.y, bx.z, 0.0, 1.0, 0.0, bz.x, bz.y, bz.z, c.x, c.y, c.z, DIR, to, m, to, LANE_W, CORRIDOR]
+			to.capitalize(), bx.x, bx.y, bx.z, 0.0, 1.0, 0.0, bz.x, bz.y, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, CORRIDOR]
 	text = text.rstrip("\n") + "\n" + nodes
-	var f := FileAccess.open("%s/%s.tscn" % [DIR, m], FileAccess.WRITE)
+	var f := FileAccess.open("%s/%s.tscn" % [dir_of(m), m], FileAccess.WRITE)
 	f.store_string(text)
 	f.close()
+
+
+# --- The desert ------------------------------------------------------------------------------
+
+## The desert's tile looks: hardpan (DIRT), cracked clay, sandstone (ROCK, its cliffs banded),
+## the deadly sand (DUNE: pale ripples) and the flowing sand (FLOW: a warmer run), sandstone
+## paving (STONE), reeds at the water (GRASS: the room's tufts), a sand bed (SAND).
+func _desert_looks(looks: Array[PixelSurface]) -> void:
+	looks.resize(TileTerrain.Kind.FLOW + 1)
+	var hard := look("ground/brown_earth_2", 0.0, 0.0, 0.0, Color(1.12, 1.0, 0.86))
+	hard.grime = 0.3
+	looks[DI] = hard
+	var clay := look("ground/brown_earth_1", 0.0, 0.0, 0.0, Color(1.12, 0.86, 0.72))
+	looks[TileTerrain.Kind.CLAY] = clay
+	var rock := look("rock/sandstone_2", 0.0, 0.05, 0.0, Color(1.1, 0.84, 0.74))
+	rock.grime = 0.45
+	rock.wall_blend = 0.4
+	looks[TileTerrain.Kind.ROCK] = rock
+	looks[TileTerrain.Kind.DUNE] = look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.22, 1.12, 0.94))
+	looks[TileTerrain.Kind.FLOW] = look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.3, 1.04, 0.8))
+	var pave := look("ground/stone_blocks_sandstone", 0.0, 0.0, 0.0, Color(1.1, 1.0, 0.92))
+	pave.grime = 0.5
+	looks[ST] = pave
+	var reeds := look("rock/sandstone_1", 0.0, 0.0, 0.0, Color(1.0, 0.9, 0.8))
+	reeds.cap = true
+	reeds.cap_depth = 0.3
+	reeds.moss = 0.2
+	looks[G] = reeds
+	looks[SA] = look("ground/sand_2", 0.0, 0.0, 0.0, Color(0.9, 0.82, 0.7))
+
+
+## An adobe house: rounded-off walls in limewashed mud, a flat roof behind a parapet with
+## roof beams poking out, small deep windows, a door (`side`); `dome`: one storey under a dome;
+## two storeys: the upper set back on the door side, stairs up the outside to its roof.
+func _adobe(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, dome: bool) -> void:
+	var tint: Color = [Color(1.18, 1.0, 0.82), Color(1.12, 0.94, 0.8), Color(1.2, 1.04, 0.88)][_house_n % 3]
+	var mud := look("rock/travertine", 0.0, 0.05, 0.0, tint)
+	mud.grime = 0.6
+	var trim := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.4, 0.3))
+	var cap := look("rock/travertine", 0.0, 0.0, 0.0, tint * 1.08)
+	var storey := 2.4
+	var top := lo.y + storey
+	box("adobe", lo, Vector3(hi.x, top, hi.z), mud)
+	# (parapet, beams out under it)
+	_parapet(lo, Vector3(hi.x, top, hi.z), cap)
+	var ns := side == "n" or side == "s"
+	var n := int((hi.x - lo.x) / 1.2) if ns else int((hi.z - lo.z) / 1.2)
+	for i in maxi(n, 1):
+		var t := (i + 0.5) / maxi(n, 1)
+		var by := top - 0.35
+		if ns:
+			var x := lerpf(lo.x, hi.x, t)
+			var zf := hi.z if side == "s" else lo.z
+			var o := 1.0 if side == "s" else -1.0
+			box("adobe", Vector3(x - 0.06, by, zf), Vector3(x + 0.06, by + 0.12, zf + o * 0.35), trim, LevelBrush.BakeMode.VISUAL_ONLY)
+		else:
+			var z := lerpf(lo.z, hi.z, t)
+			var xf := hi.x if side == "e" else lo.x
+			var o := 1.0 if side == "e" else -1.0
+			box("adobe", Vector3(xf, by, z - 0.06), Vector3(xf + o * 0.35, by + 0.12, z + 0.06), trim, LevelBrush.BakeMode.VISUAL_ONLY)
+	if dome:
+		var c := Vector3((lo.x + hi.x) * 0.5, top, (lo.z + hi.z) * 0.5)
+		var r := minf(hi.x - lo.x, hi.z - lo.z) * 0.42
+		var dm := look("rock/travertine", 0.0, 0.0, 0.0, tint * 1.05)
+		for k in 4:
+			var t0 := float(k) / 4.0
+			var rr := r * cos(t0 * PI * 0.5)
+			place(BrushShapes.Shape.CYLINDER, Vector3(rr * 2.0, r * 0.26, rr * 2.0), c + Vector3(0, r * sin(t0 * PI * 0.5) * 0.95, 0), dm, 0.0, 10, "dome")
+	elif storeys >= 2:
+		# (the upper storey set back from the door side, the roof below it a terrace; stairs up)
+		var ulo := lo
+		var uhi := Vector3(hi.x, top + storey * 0.85, hi.z)
+		var d := (hi.z - lo.z) * 0.45 if ns else (hi.x - lo.x) * 0.45
+		match side:
+			"s": uhi.z -= d
+			"n": ulo.z += d
+			"e": uhi.x -= d
+			"w": ulo.x += d
+		ulo.y = top
+		box("adobe", ulo, uhi, mud)
+		_parapet(ulo, uhi, cap)
+		var dark := look("", 0.0, 0.0, 0.0, Color(0.08, 0.06, 0.05))
+		# (its door onto the terrace, a window)
+		var mid := Vector3((ulo.x + uhi.x) * 0.5, top, (ulo.z + uhi.z) * 0.5)
+		match side:
+			"s": box("door", Vector3(mid.x - 0.4, top, uhi.z - 0.1), Vector3(mid.x + 0.4, top + 1.7, uhi.z + 0.01), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+			"n": box("door", Vector3(mid.x - 0.4, top, ulo.z - 0.01), Vector3(mid.x + 0.4, top + 1.7, ulo.z + 0.1), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+			"e": box("door", Vector3(uhi.x - 0.1, top, mid.z - 0.4), Vector3(uhi.x + 0.01, top + 1.7, mid.z + 0.4), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+			"w": box("door", Vector3(ulo.x - 0.01, top, mid.z - 0.4), Vector3(ulo.x + 0.1, top + 1.7, mid.z + 0.4), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+		# outside stairs up the side wall (its +X side, or +Z for an east / west door), climbing to the door side
+		var steps := look("rock/travertine", 0.0, 0.0, 0.0, tint * 0.95)
+		if ns:
+			var x0 := hi.x
+			var o := 1.0 if side == "s" else -1.0
+			var zfoot := (hi.z if side == "s" else lo.z) - o * ((hi.z - lo.z) - 0.2)
+			var c := Vector3(x0 + 0.5, lo.y, (zfoot + (hi.z if side == "s" else lo.z)) * 0.5)
+			place(BrushShapes.Shape.STAIRS, Vector3(1.0, storey, (hi.z - lo.z) - 0.2), c, steps, 0.0 if side == "n" else PI, 5, "adobe_stairs")
+		else:
+			var o := 1.0 if side == "e" else -1.0
+			var c := Vector3((lo.x + hi.x) * 0.5, lo.y, hi.z + 0.5)
+			place(BrushShapes.Shape.STAIRS, Vector3(1.0, storey, (hi.x - lo.x) - 0.2), c, steps, PI * 0.5 * o, 5, "adobe_stairs")
+	_adobe_facade(lo, Vector3(hi.x, top, hi.z), side, door, trim)
+
+
+func _parapet(lo: Vector3, hi: Vector3, s: PixelSurface) -> void:
+	var t := 0.18
+	var h := 0.35
+	box("adobe", Vector3(lo.x - 0.05, hi.y, lo.z - 0.05), Vector3(hi.x + 0.05, hi.y + h, lo.z + t), s)
+	box("adobe", Vector3(lo.x - 0.05, hi.y, hi.z - t), Vector3(hi.x + 0.05, hi.y + h, hi.z + 0.05), s)
+	box("adobe", Vector3(lo.x - 0.05, hi.y, lo.z + t), Vector3(lo.x + t, hi.y + h, hi.z - t), s)
+	box("adobe", Vector3(hi.x - t, hi.y, lo.z + t), Vector3(hi.x + 0.05, hi.y + h, hi.z - t), s)
+
+
+## The adobe door (a dark arch-topped opening, a plank leaf, a striped awning over it) and
+## small deep windows either side.
+func _adobe_facade(lo: Vector3, hi: Vector3, side: String, door: Array, trim: PixelSurface) -> void:
+	var dark := look("", 0.0, 0.0, 0.0, Color(0.08, 0.06, 0.05))
+	var leaf := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.62, 0.44, 0.3))
+	var blue := look("wood/boards_weathered_blue", 0.0, 0.0, 0.0, Color(0.9, 1.0, 1.08))
+	var ns := side == "n" or side == "s"
+	var face := lo.z if side == "n" else (hi.z if side == "s" else (lo.x if side == "w" else hi.x))
+	var out := -1.0 if side == "n" or side == "w" else 1.0
+	var a0 := lo.x if ns else lo.z
+	var a1 := hi.x if ns else hi.z
+	var dpos := clampf(float(door[0]) if ns else float(door[1]), a0 + 0.7, a1 - 0.7)
+	var on_face := func(a: float, b: float, y0: float, y1: float, inset: float, proud: float, s: PixelSurface) -> void:
+		var f0 := face - out * inset
+		var f1 := face + out * proud
+		if ns:
+			box("door", Vector3(a, y0, f0), Vector3(b, y1, f1), s, LevelBrush.BakeMode.VISUAL_ONLY)
+		else:
+			box("door", Vector3(f0, y0, a), Vector3(f1, y1, b), s, LevelBrush.BakeMode.VISUAL_ONLY)
+	on_face.call(dpos - 0.45, dpos + 0.45, lo.y, lo.y + 1.9, 0.2, 0.01, dark)
+	on_face.call(dpos - 0.3, dpos + 0.3, lo.y + 1.9, lo.y + 2.05, 0.2, 0.01, dark)
+	on_face.call(dpos - 0.4, dpos + 0.4, lo.y, lo.y + 1.8, 0.16, 0.02, leaf)
+	# (a striped awning on two poles over the door)
+	var cloth := [look("fabric/parchment_1", 0, 0, 0, Color(0.95, 0.9, 0.8)), look("fabric/parchment_1", 0, 0, 0, Color(0.72, 0.28, 0.24))]
+	for i in 4:
+		var a := dpos - 1.0 + i * 0.5
+		if ns:
+			box("awning", Vector3(a, lo.y + 2.1, face), Vector3(a + 0.5, lo.y + 2.18, face + out * 1.1), cloth[i % 2], LevelBrush.BakeMode.VISUAL_ONLY)
+		else:
+			box("awning", Vector3(face, lo.y + 2.1, a), Vector3(face + out * 1.1, lo.y + 2.18, a + 0.5), cloth[i % 2], LevelBrush.BakeMode.VISUAL_ONLY)
+	for sd in [-1.0, 1.0]:
+		var pa: float = dpos + sd * 0.95
+		var pf := face + out * 1.05
+		if ns:
+			box("awning", Vector3(pa - 0.04, lo.y, pf - 0.04), Vector3(pa + 0.04, lo.y + 2.1, pf + 0.04), trim)
+		else:
+			box("awning", Vector3(pf - 0.04, lo.y, pa - 0.04), Vector3(pf + 0.04, lo.y + 2.1, pa + 0.04), trim)
+	for wx in [a0 + 0.6, a1 - 0.6]:
+		if absf(wx - dpos) > 1.3:
+			on_face.call(wx - 0.18, wx + 0.18, lo.y + 1.1, lo.y + 1.6, 0.2, 0.01, dark)
+			on_face.call(wx - 0.24, wx + 0.24, lo.y + 1.04, lo.y + 1.1, 0.0, 0.06, blue)
+
+
+## Plants, rocks and small things of the desert, built from brushes: a date palm (a leaning
+## ringed trunk and a crown of drooping fronds), a dead tree, a saguaro-style cactus, an agave,
+## a boulder, bones, a clay jar.
+func _desert_prop(kind: String, c: Vector3) -> void:
+	match kind:
+		"palm":
+			var bark := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.72, 0.56, 0.42))
+			var frond := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.62, 0.82, 0.42))
+			var h := rng.randf_range(3.6, 4.6)
+			var lean := Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6))
+			var segs := 5
+			for i in segs:
+				var t := float(i) / segs
+				var p := c + lean * (t * t) + Vector3(0, h * t, 0)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.34 - t * 0.08, h / segs + 0.02, 0.34 - t * 0.08), p, bark, 0.0, 6, "palm", LevelBrush.BakeMode.VISUAL_ONLY if i > 0 else LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			var top := c + lean + Vector3(0, h, 0)
+			for k in 7:
+				var a := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
+				var dir := Vector3(cos(a), 0, sin(a))
+				var droop := rng.randf_range(0.55, 0.85)
+				var xf := Transform3D(Basis.looking_at(dir).rotated(dir.cross(Vector3.UP).normalized(), -droop), top + dir * 0.75 + Vector3(0, -0.2, 0))
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.38, 0.06, 1.6), xf, frond, 1, "palm")
+		"deadtree":
+			var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.4, 0.36))
+			var h := rng.randf_range(1.8, 2.6)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.22, h, 0.22), c, wood, 0.0, 5, "deadtree")
+			for k in 4:
+				var a := TAU * k / 4.0 + rng.randf_range(-0.4, 0.4)
+				var dir := Vector3(cos(a), 0, sin(a))
+				var up := rng.randf_range(0.6, 1.0)
+				var xf := Transform3D(Basis.looking_at((dir + Vector3(0, up, 0)).normalized()), c + Vector3(0, h * rng.randf_range(0.55, 0.9), 0) + (dir + Vector3(0, up, 0)).normalized() * 0.45)
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.08, 0.08, 0.9), xf, wood, 1, "deadtree")
+		"cactus":
+			var green := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.55, 0.74, 0.46))
+			var h := rng.randf_range(1.6, 2.4)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.36, h, 0.36), c, green, 0.0, 8, "cactus")
+			for sd in [-1.0, 1.0]:
+				if rng.randf() < 0.8:
+					var ay := h * rng.randf_range(0.35, 0.55)
+					var ax := Vector3(sd * 0.45, 0, 0).rotated(Vector3.UP, rng.randf_range(0, TAU))
+					place(BrushShapes.Shape.BLOCK, Vector3(0.45, 0.22, 0.22).abs(), c + Vector3(ax.x * 0.5, ay, ax.z * 0.5), green, atan2(-ax.z, ax.x), 1, "cactus", LevelBrush.BakeMode.VISUAL_ONLY)
+					place(BrushShapes.Shape.CYLINDER, Vector3(0.24, h * 0.35, 0.24), c + ax + Vector3(0, ay, 0), green, 0.0, 6, "cactus", LevelBrush.BakeMode.VISUAL_ONLY)
+		"agave":
+			var leaf := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.64, 0.78, 0.62))
+			for k in 6:
+				var a := TAU * k / 6.0 + rng.randf_range(-0.2, 0.2)
+				var dir := Vector3(cos(a), 0, sin(a))
+				var xf := Transform3D(Basis.looking_at((dir + Vector3(0, 1.3, 0)).normalized()), c + Vector3(0, 0.3, 0) + dir * 0.18)
+				place_xf(BrushShapes.Shape.PYRAMID, Vector3(0.18, 0.08, 0.75), xf, leaf, 3, "agave")
+		"boulder":
+			var rock := look("rock/sandstone_2", 0.0, 0.05, 0.08, Color(1.08, 0.8, 0.7))
+			var s := rng.randf_range(0.9, 1.5)
+			place(BrushShapes.Shape.CYLINDER, Vector3(s * 1.3, s * 0.8, s), c, rock, rng.randf_range(0, TAU), 6, "boulder")
+			place(BrushShapes.Shape.PYRAMID, Vector3(s * 1.1, s * 0.35, s * 0.85), c + Vector3(0, s * 0.8, 0), rock, rng.randf_range(0, TAU), 6, "boulder", LevelBrush.BakeMode.VISUAL_ONLY)
+		"bones":
+			var bone := look("", 0.0, 0.0, 0.0, Color(0.92, 0.88, 0.8))
+			box("bones", c + Vector3(-0.5, 0, -0.06), c + Vector3(0.5, 0.08, 0.06), bone, LevelBrush.BakeMode.VISUAL_ONLY)
+			for i in 4:
+				var x := -0.36 + i * 0.24
+				box("bones", c + Vector3(x - 0.03, 0, -0.3), c + Vector3(x + 0.03, 0.14, 0.3), bone, LevelBrush.BakeMode.VISUAL_ONLY)
+			box("bones", c + Vector3(0.55, 0, -0.12), c + Vector3(0.85, 0.16, 0.12), bone, LevelBrush.BakeMode.VISUAL_ONLY)
+		"jar":
+			_pot(c)
+
+
+## Desert set pieces: tents, cookfires, fallen arches and broken columns, rock spires, sand
+## skiffs, the spring out of its cave, the edge sign, the temple gate, No climb boxes, ladders,
+## the natural rock arch.
+func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
+	var sandstone := look("rock/sandstone_3", 0.1, 0.05, 0.0, Color(1.12, 0.96, 0.84))
+	sandstone.grime = 0.5
+	var r: Array = f.get("rect", [])
+	var rc := Vector3.ZERO
+	var rs := Vector2.ZERO
+	if not r.is_empty():
+		rc = pt((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5, y)
+		rs = Vector2(absf(float(r[2]) - float(r[0])), absf(float(r[3]) - float(r[1])))
+	match kind:
+		"tent":
+			# (a ridge tent: two cloth slopes over a pole frame, the front open, a striped one now and then)
+			var long_x := rs.x >= rs.y
+			var lx := maxf(rs.x, rs.y) - 0.2
+			var lz := minf(rs.x, rs.y) - 0.2
+			var yaw := 0.0 if long_x else PI * 0.5
+			var cols := [Color(0.96, 0.9, 0.78), Color(0.88, 0.8, 0.66), Color(0.78, 0.5, 0.36)]
+			var cloth := look("fabric/parchment_1", 0.0, 0.0, 0.0, cols[rng.randi_range(0, 2)])
+			var hgt := 1.7
+			for sd in [1.0, -1.0]:
+				place(BrushShapes.Shape.RAMP, Vector3(lx, hgt, lz * 0.5), rc + Vector3(0, 0, sd * lz * 0.25).rotated(Vector3.UP, yaw), cloth, yaw + (0.0 if sd > 0 else PI), 1, "tent")
+			var pole := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+			for e in [-1.0, 1.0]:
+				var pp := rc + Vector3(e * (lx * 0.5 + 0.05), 0, 0).rotated(Vector3.UP, yaw)
+				box("tent", pp - Vector3(0.05, 0, 0.05), pp + Vector3(0.05, hgt + 0.15, 0.05), pole)
+			var rug := look("fabric/carpet_3", 0.0, 0.0, 0.0, Color(1.0, 0.9, 0.85))
+			place(BrushShapes.Shape.BLOCK, Vector3(1.2, 0.04, 0.9), rc + Vector3(0, 0, lz * 0.5 + 0.6).rotated(Vector3.UP, yaw), rug, yaw, 1, "tent", LevelBrush.BakeMode.VISUAL_ONLY)
+		"campfire":
+			var stone := look("rock/stone_wall_rubble", 0.0, 0.0, 0.0, Color(0.9, 0.82, 0.78))
+			for k in 7:
+				var a := TAU * k / 7.0
+				var p := c + Vector3(cos(a), 0, sin(a)) * 0.45
+				box("campfire", p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 0.18, 0.12), stone)
+			var logs := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.42, 0.3, 0.24))
+			place(BrushShapes.Shape.BLOCK, Vector3(0.7, 0.1, 0.12), c + Vector3(0, 0.02, 0), logs, 0.5, 1, "campfire", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.7, 0.1, 0.12), c + Vector3(0, 0.1, 0), logs, -0.6, 1, "campfire", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.35, 0.3), c + Vector3(0, 0.16, 0), look("", 0, 0, 0, Color(1.0, 0.6, 0.2)), 0.0, 4, "campfire", LevelBrush.BakeMode.VISUAL_ONLY)
+		"arch":
+			# (a trilithon: two weathered posts and a lintel across, along the rect's long side)
+			var long_x := rs.x >= rs.y
+			var span := maxf(rs.x, rs.y)
+			var yaw := 0.0 if long_x else PI * 0.5
+			var hgt := rng.randf_range(2.6, 3.2)
+			for e in [-1.0, 1.0]:
+				var pp := rc + Vector3(e * (span * 0.5 - 0.3), 0, 0).rotated(Vector3.UP, yaw)
+				place(BrushShapes.Shape.BLOCK, Vector3(0.55, hgt, 0.6), pp, sandstone, yaw + rng.randf_range(-0.06, 0.06), 1, "arch")
+			if rng.randf() < 0.75:
+				place(BrushShapes.Shape.BLOCK, Vector3(span + 0.3, 0.5, 0.7), rc + Vector3(0, hgt, 0), sandstone, yaw + rng.randf_range(-0.05, 0.05), 1, "arch")
+			else:
+				# (fallen: the lintel down beside it)
+				place(BrushShapes.Shape.BLOCK, Vector3(span + 0.3, 0.5, 0.7), rc + Vector3(0, 0, 0.9).rotated(Vector3.UP, yaw), sandstone, yaw + 0.25, 1, "arch")
+		"column":
+			var hgt := rng.randf_range(1.2, 2.6)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.95, 0.3, 0.95), c, sandstone, 0.0, 8, "column")
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.7, hgt, 0.7), c + Vector3(0, 0.3, 0), sandstone, 0.0, 8, "column")
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.7, 0.4, 0.7), c + Vector3(0.9, 0.0, 0.3), sandstone, 0.0, 8, "column", LevelBrush.BakeMode.VISUAL_ONLY)
+		"spire":
+			var rock := look("rock/sandstone_2", 0.0, 0.05, 0.0, Color(1.08, 0.76, 0.66))
+			rock.grime = 0.4
+			var hgt := rng.randf_range(7.0, 11.0)
+			var w := rng.randf_range(2.2, 3.0)
+			var layers := 4
+			for k in layers:
+				var t := float(k) / layers
+				var ww := w * (1.0 - t * 0.55)
+				place(BrushShapes.Shape.CYLINDER, Vector3(ww, hgt / layers + 0.05, ww * 0.85), c + Vector3(rng.randf_range(-0.2, 0.2), hgt * t, rng.randf_range(-0.2, 0.2)), rock, rng.randf_range(0, TAU), 6, "spire")
+			place(BrushShapes.Shape.PYRAMID, Vector3(w * 0.45, 1.2, w * 0.4), c + Vector3(0, hgt, 0), rock, 0.0, 5, "spire", LevelBrush.BakeMode.VISUAL_ONLY)
+		"skiff":
+			# (a sand-skiff: a narrow hull on two runners, a mast and a furled sail)
+			var hull := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.78, 0.6, 0.44))
+			var yaw := rng.randf_range(-0.5, 0.5)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.9, 0.35, 2.6), c + Vector3(0, 0.2, 0), hull, yaw, 1, "skiff", LevelBrush.BakeMode.VISUAL_ONLY)
+			for sd in [-0.55, 0.55]:
+				place(BrushShapes.Shape.BLOCK, Vector3(0.08, 0.12, 3.0), c + Vector3(sd, 0, 0).rotated(Vector3.UP, yaw), hull, yaw, 1, "skiff", LevelBrush.BakeMode.VISUAL_ONLY)
+			box("skiff", c + Vector3(-0.05, 0.5, -0.05), c + Vector3(0.05, 3.2, 0.05), hull, LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.18, 0.18, 1.6), c + Vector3(0, 1.0, 0.4).rotated(Vector3.UP, yaw), look("fabric/parchment_1", 0, 0, 0, Color(0.95, 0.9, 0.82)), yaw, 1, "skiff", LevelBrush.BakeMode.VISUAL_ONLY)
+		"spring":
+			# (the cave mouth in the knot's face, the water falling from it to the channel below)
+			var dark := look("", 0.0, 0.0, 0.0, Color(0.06, 0.05, 0.05))
+			box("spring", c + Vector3(-0.9, 0, 0.0), c + Vector3(0.9, 1.6, 0.2), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+			prop(PropSpec.Kind.WATERFALL, c + Vector3(0, 0.2, 0.3) - Vector3(0, y + 0.3, 0), {height = y + 0.5, width = 1.2}, PI)
+		"sign":
+			prop(PropSpec.Kind.SIGN, c, {text = "Turn back. The sand beyond the road takes the living: whoever sets foot on it is dust before they fall.", board_size = Vector2(1.2, 0.6)}, PI)
+		"temple_gate":
+			# (two battered pylons, a heavy lintel, a dark doorway; drifted sand piled against it)
+			var pl := look("rock/sandstone_1", 0.15, 0.1, 0.0, Color(1.15, 1.0, 0.86))
+			pl.grime = 0.7
+			# (the gate's face along the rect's long side, facing the way it opens: `dir`, default west)
+			var dirs := {"w": Vector3(-1, 0, 0), "e": Vector3(1, 0, 0), "n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1)}
+			var face: Vector3 = dirs.get(String(f.get("dir", "w")), Vector3(-1, 0, 0))
+			# (plan to level: x and z negated with the level turn - pt() does it for points)
+			var yaw := atan2(face.x, face.z)
+			var w := maxf(rs.x, rs.y)
+			var d := minf(rs.x, rs.y)
+			var b := Basis(Vector3.UP, yaw)
+			var blk := func(a: Vector3, c2: Vector3, s2: PixelSurface, mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION) -> void:
+				place_xf(BrushShapes.Shape.BLOCK, (c2 - a).abs(), Transform3D(b, rc + b * ((a + c2) * 0.5)), s2, 1, "temple", mode)
+			blk.call(Vector3(-w * 0.5, 0, -d * 0.5), Vector3(-w * 0.18, 4.2, d * 0.5), pl)
+			blk.call(Vector3(w * 0.18, 0, -d * 0.5), Vector3(w * 0.5, 4.2, d * 0.5), pl)
+			blk.call(Vector3(-w * 0.55, 4.2, -d * 0.55), Vector3(w * 0.55, 5.1, d * 0.55), pl)
+			blk.call(Vector3(-w * 0.18, 0, d * 0.3), Vector3(w * 0.18, 3.6, d * 0.52), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.RAMP, Vector3(w * 1.1, 1.1, 1.6), rc + b * Vector3(0, 0, d * 0.5 + 0.8), look("ground/sand_ripples", 0, 0, 0, Color(1.22, 1.12, 0.94)), yaw + PI, 1, "temple")
+		"no_climb":
+			var h := 4.0
+			prop(PropSpec.Kind.NO_CLIMB, rc + Vector3(0, h * 0.5, 0), {size = Vector3(rs.x, h, rs.y)}, 0.0)
+		"ladder":
+			prop(PropSpec.Kind.LADDER, c, {height = 1.6}, PI)
+		"rock_arch":
+			# (a natural arch over the flowing sand: a walkable slab on two legs, open under it)
+			var rock := look("rock/sandstone_2", 0.0, 0.05, 0.0, Color(1.1, 0.78, 0.68))
+			var long_x := rs.x >= rs.y
+			var a := pt(float(r[0]), float(r[1]), y)
+			var b := pt(float(r[2]), float(r[3]), y)
+			box("rock_arch", Vector3(a.x, b.y - 0.6, a.z), Vector3(b.x, b.y, b.z), rock)
+			for e in [0.0, 1.0]:
+				if long_x:
+					var x := lerpf(a.x, b.x, e)
+					box("rock_arch", Vector3(x - 0.4, Y0 - 0.5, a.z), Vector3(x + 0.4, b.y - 0.6, b.z), rock)
+
+
+## Past the desert map: the deadly sand runs on (big flat slabs at its height, void-out), with
+## spires standing in it and the far peaks round the edge.
+func _desert_outskirts() -> void:
+	var dune := look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.2, 1.06, 0.82))
+	var sz := _size()
+	var x0 := -sz.x * 0.5 - MARGIN
+	var x1 := sz.x * 0.5 + MARGIN
+	var z0 := -sz.y * 0.5 - MARGIN
+	var z1 := sz.y * 0.5 + MARGIN
+	var far := 40.0
+	for rr in [[x0 - far, z0 - far, x1 + far, z0], [x0 - far, z1, x1 + far, z1 + far], [x0 - far, z0, x0, z1], [x1, z0, x1 + far, z1]]:
+		var br := box("outskirts", Vector3(rr[0], -2.5, rr[1]), Vector3(rr[2], Y0 + 0.5, rr[3]), dune)
+		var fs := PackedInt32Array()
+		br.ensure_geometry()
+		fs.resize(br.face_counts.size())
+		fs.fill(Surface.VOID | Surface.Sound.SAND)
+		br.face_surfaces = fs
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(me + "spires")
+	var placed := 0
+	var tries := 0
+	while placed < 6 and tries < 60:
+		tries += 1
+		var p := Vector2(g.randf_range(x0 - 10.0, x1 + 10.0), g.randf_range(z0 - 10.0, z1 + 10.0))
+		if _near_map_or_road(p) or Rect2(Vector2(-sz.x * 0.5, -sz.y * 0.5), Vector2(sz)).grow(4.0).has_point(p):
+			continue
+		_desert_feature("spire", {}, Vector3(p.x, Y0 + 0.5, p.y), 0.5)
+		placed += 1

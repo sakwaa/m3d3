@@ -10,8 +10,10 @@ extends Resource
 ## Edited in the editor with Pixel Tools' tile brushes (raise, lower, paint a kind).
 ## The grid's corner is the brush's origin; x along +X, z along +Z.
 
-enum Kind { GRASS, PATH, DIRT, SAND, STONE, WATER }
-const KIND_NAMES := ["Grass", "Path", "Dirt", "Sand", "Stone", "Water"]
+## (the desert's: CLAY cracked hardpan, ROCK sandstone, DUNE the deadly sand, FLOW deadly sand
+## that runs - their surfaces set by `surfaces`)
+enum Kind { GRASS, PATH, DIRT, SAND, STONE, WATER, CLAY, ROCK, DUNE, FLOW }
+const KIND_NAMES := ["Grass", "Path", "Dirt", "Sand", "Stone", "Water", "Clay", "Rock", "Dune", "Flow"]
 ## Flooded tiles' look (a river bed), whatever their kind.
 const BED := 99
 ## A hole: no column at all - a shaft down through the terrain (its neighbours' sides run down
@@ -168,6 +170,12 @@ static func default_look(k: int) -> PixelSurface:
 		Kind.STONE:
 			s.image = "rock/stone_blocks_granite"
 			s.moss = 0.3
+		Kind.CLAY:
+			s.image = "ground/brown_earth_1"
+		Kind.ROCK:
+			s.image = "rock/sandstone_2"
+		Kind.DUNE, Kind.FLOW:
+			s.image = "ground/sand_ripples"
 		BED:
 			s.image = "ground/mud"
 	_defaults[k] = s
@@ -314,13 +322,24 @@ func falls() -> Array:
 	return out
 
 
-## The brush's polygons from the grid (every face, outward; the underside one big quad).
+## Each kind's surface (Surface: a sound and flags, e.g. the deadly sand's VOID) given to its
+## faces (LevelBrush.face_surfaces; 0 = from the look). Index by Kind.
+@export var surfaces := PackedInt32Array():
+	set(v):
+		surfaces = v
+		emit_changed()
+
+
+## The brush's polygons from the grid (every face, outward; the underside one big quad), each
+## kind's faces with its surface (`surfaces`).
 func build_into(b: LevelBrush) -> void:
 	var bl := BrushShapes.Builder.new()
 	var all := quads()
+	var fs := PackedInt32Array()
 	for k in all:
 		for q: Array in all[k]:
 			bl.face(q, _outward(q))
+			fs.append(surfaces[k] if k >= 0 and k < surfaces.size() else 0)
 	var w := size.x * tile
 	var d := size.y * tile
 	if not kinds.has(HOLE):
@@ -340,6 +359,16 @@ func build_into(b: LevelBrush) -> void:
 	b.vertices = bl.verts
 	b.face_indices = bl.indices
 	b.face_counts = bl.counts
+	var has_surface := false
+	for v in fs:
+		if v != 0:
+			has_surface = true
+			break
+	if has_surface:
+		fs.resize(bl.counts.size())  # (the underside's faces: none)
+		b.face_surfaces = fs
+	elif not b.face_surfaces.is_empty():
+		b.face_surfaces = PackedInt32Array()
 	b.hand_edited = true
 
 
