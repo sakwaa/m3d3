@@ -22,8 +22,23 @@ extends ActorState
 @export var climb_state: StringName
 
 
+## One launch's upward speed instead of launch_velocity (a ledge hop / jump up to a ledge:
+## LocoGround sets it just before going here); used once.
+var launch_once := 0.0
+## And its speed across (world, horizontal), held through the jump: the wall it starts against
+## would otherwise slide it to nothing before the body is over the top.
+var carry_once := Vector3.ZERO
+var _carry := Vector3.ZERO
+
+
 func enter(_previous: ActorState) -> void:
-	if launch_velocity > 0.0:
+	_carry = Vector3.ZERO
+	if launch_once > 0.0:
+		actor.velocity.y = launch_once
+		launch_once = 0.0
+		_carry = carry_once
+		carry_once = Vector3.ZERO
+	elif launch_velocity > 0.0:
 		actor.velocity.y = launch_velocity
 
 
@@ -32,6 +47,9 @@ func can_enter() -> bool:
 
 
 func update(_delta: float) -> void:
+	if _carry != Vector3.ZERO:
+		actor.velocity.x = _carry.x
+		actor.velocity.z = _carry.z
 	if climb_state != &"":
 		var climb := machine.states.get(climb_state) as LocoClimb
 		if climb and climb.try_catch():

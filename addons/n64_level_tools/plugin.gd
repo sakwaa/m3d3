@@ -1023,6 +1023,7 @@ func _on_action(action: StringName) -> void:
 		&"waterfall": _place_prop(PropSpec.Kind.WATERFALL)
 		&"light_shaft": _place_prop(PropSpec.Kind.LIGHT_SHAFT)
 		&"ambience": _place_prop(PropSpec.Kind.AMBIENCE)
+		&"no_climb": _place_prop(PropSpec.Kind.NO_CLIMB)
 		&"drips": _add_roof_drips()
 		&"house": _place_house()
 		&"shop": _place_house(true)

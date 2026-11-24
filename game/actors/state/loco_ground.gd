@@ -23,6 +23,12 @@ extends ActorState
 @export var fall_state: StringName = &"Fall"
 ## Walking into a climbable wall grabs it (a LocoClimb state; empty = can't climb).
 @export var climb_state: StringName
+## Walking into a ledge low enough climbs it, OoT style (ClimbTuning "Ledge climb"): hops up
+## onto it (ledge_hop_state, a LocoAir jump), climbs up (this LocoPullUp state), or jumps up
+## and hangs from it (ledge_hop_state again; the air state's climb_state catches it). Not over
+## a NoClimbZone or a wall / top painted No ledge grab. Empty = never.
+@export var ledge_climb_state: StringName
+@export var ledge_hop_state: StringName
 ## Holding Grab facing a PushBlock's face takes hold of it (a LocoPush state; empty = can't).
 @export var push_state: StringName
 ## Holding Grab beside a Capstan's spoke takes hold of it (a LocoCapstan state; empty = can't).
@@ -62,6 +68,7 @@ const GAIT_RATE := 3.0
 
 var _air := 0.0
 var _gait_fresh := false
+var _into_wall := 0.0  # seconds pushed into a wall (ledge climbs)
 
 
 ## Crossfade into this state's clip from another ground state's (idle / walk / run): in pixel
@@ -108,6 +115,8 @@ func update(delta: float) -> void:
 		var climb := machine.states.get(climb_state) as LocoClimb
 		if climb and climb.try_grab(actor.intent.move):
 			return
+	if ledge_climb_state != &"" and _try_ledge_climb(delta):
+		return
 	if roll_state != &"" and actor.intent.take(&"roll"):
 		go(roll_state)
 		return
@@ -136,6 +145,90 @@ func update(delta: float) -> void:
 		go(faster)
 	elif slower != &"" and m < slower_below:
 		go(slower)
+
+
+## OoT's ledge climbs: pushed into a wall long enough with a ledge in reach over it - a hop,
+## a climb up (short or full) or a jump up to hang, by its height. True if one started.
+func _try_ledge_climb(delta: float) -> bool:
+	var mv := Vector3(actor.intent.move.x, 0.0, actor.intent.move.z)
+	if not actor.is_on_floor() or mv.length() < 0.5:
+		_into_wall = 0.0
+		return false
+	var wall := Vector3.ZERO
+	for i in actor.get_slide_collision_count():
+		var n := actor.get_slide_collision(i).get_normal()
+		if absf(n.y) < 0.5 and Vector3(n.x, 0.0, n.z).normalized().dot(-mv.normalized()) > 0.7:
+			wall = Vector3(n.x, 0.0, n.z).normalized()
+			break
+	if wall == Vector3.ZERO:
+		_into_wall = 0.0
+		return false
+	_into_wall += delta
+	var t := ClimbTuning.shared()
+	if _into_wall < minf(t.hop_delay, t.climb_delay):
+		return false
+	var pull := machine.states.get(ledge_climb_state) as LocoPullUp
+	if pull == null:
+		return false
+	pull.read_capsule()
+	var k := actor.size
+	var tall := 1.6 * k
+	var top_band := 0.0
+	for b in [t.hop_max, t.low_max, t.high_max, t.grab_max]:
+		if b <= 0.0:
+			break
+		top_band = b
+	if top_band <= 0.0:
+		return false
+	var feet := actor.global_position
+	var ledge := pull.find_ledge(feet, -wall, Actor.STEP_MAX * k + 0.02, top_band * tall)
+	if ledge.is_empty() or NoClimbZone.blocks(get_tree(), ledge.edge):
+		return false
+	var h: float = ledge.top.y - feet.y
+	var band := 0
+	for b in [t.hop_max, t.low_max, t.high_max, t.grab_max]:
+		if h <= b * tall:
+			break
+		band += 1
+	if _into_wall < (t.hop_delay if band == 0 else t.climb_delay):
+		return false
+	var into: Vector3 = -ledge.normal
+	if band < 3:
+		var spot := pull.pull_up_spot(ledge.edge, into)
+		if spot == Vector3.INF:
+			return false
+		actor.facing = into
+		if band == 0:
+			return _launch(sqrt(2.0 * _jump_gravity() * (h + t.hop_clear * k)), into * t.hop_speed * sqrt(k))
+		_into_wall = 0.0
+		return pull.start(spot, t.low_time if band == 1 else t.high_time)
+	# (too high to climb: a jump straight up, the hands to the edge - the air state hangs from it)
+	if not pull.can_grab():
+		return false
+	actor.facing = into
+	var rise := maxf(h - ClimbState.HANDS * k + 0.1 * k, 0.1)
+	return _launch(sqrt(2.0 * _jump_gravity() * rise), into * 0.3)
+
+
+func _launch(up: float, across: Vector3) -> bool:
+	var air := machine.states.get(ledge_hop_state) as LocoAir
+	if air == null:
+		return false
+	air.launch_once = up
+	air.carry_once = across
+	actor.velocity.x = across.x
+	actor.velocity.z = across.z
+	_into_wall = 0.0
+	if go(ledge_hop_state, true):
+		return true
+	air.launch_once = 0.0
+	air.carry_once = Vector3.ZERO
+	return false
+
+
+func _jump_gravity() -> float:
+	var air := machine.states.get(ledge_hop_state) as ActorState
+	return actor._gravity * (air.gravity_scale if air else 1.0)
 
 
 ## Speed from the stick's strength `m` (clamped at this state's switches), the pose's gait and the

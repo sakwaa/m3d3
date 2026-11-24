@@ -217,6 +217,30 @@ enum Ease { LINEAR, SMOOTHSTEP, MIN_JERK, EASE_OUT, SKEWED }
 ## How high a foot swings over the edge on its way up onto the top.
 @export var over_edge := 0.3
 
+@export_group("Ledge climb (from the ground)")
+## OoT's ledge climbs (z_player.c: Player_ActionHandler_12, adult sAgeProperties): walking into
+## a ledge with its top this high over the feet (x the body's height, 1.6 m at size 1; OoT
+## adult 56 units) climbs it once pushed into for a moment. Below step height the feet just
+## step up (Actor.STEP_MAX). Up to `hop_max` a hop up onto it (OoT 41 u: a jump, no hands);
+## to `low_max` a quick climb up (OoT 59 u: 100step_up); to `high_max` a full climb up (OoT
+## 79.4 u: 150step_up); to `grab_max` a jump up to hang from it (OoT 111 u: 250jump_start),
+## then pull up as from any hang. 0 turns a band off (and every band above it).
+@export_range(0.0, 2.5, 0.01) var hop_max := 0.73
+@export_range(0.0, 2.5, 0.01) var low_max := 1.05
+@export_range(0.0, 2.5, 0.01) var high_max := 1.42
+@export_range(0.0, 2.5, 0.01) var grab_max := 1.98
+## Seconds pushed into the wall before it climbs (OoT: 3 frames for the hop, 6 for the rest
+## at 20 Hz).
+@export var hop_delay := 0.15
+@export var climb_delay := 0.3
+## The hop: clearance over the top (metres) and speed onto it (m/s; OoT 2.5 u/frame).
+@export var hop_clear := 0.2
+@export var hop_speed := 1.4
+## The climb ups' lengths (OoT 28 / 45 frames at 1.3x speed, 20 Hz: 1.08 s / 1.73 s; ours a
+## little quicker, as the ladder's).
+@export var low_time := 0.9
+@export var high_time := 1.3
+
 @export_group("Limbs")
 ## How hands and feet move between holds (see Ease), and where a SKEWED move is fastest
 ## (share of the way).

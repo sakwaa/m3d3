@@ -344,6 +344,11 @@ func _build_machines() -> void:
 	for s in [idle, walk, run] + strafes:
 		s.roll_state = &"Roll"
 		s.ledge_jump_state = &"Jump"
+	# Walking into a low ledge climbs it, OoT style (LocoGround._try_ledge_climb): a hop, a
+	# climb up, or a jump up to hang.
+	for s in [idle, walk, run]:
+		s.ledge_climb_state = &"ClimbUp"
+		s.ledge_hop_state = &"Jump"
 	for s in [idle, walk, run, jump, fall, land, roll_st] + strafes:
 		loco.add_child(s)
 	for s in climbing:

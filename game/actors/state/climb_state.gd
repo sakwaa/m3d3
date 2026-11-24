@@ -356,7 +356,8 @@ func is_floor(hit: Dictionary) -> bool:
 
 
 ## A ledge in front along `dir` (horizontal) whose top is `low` .. `high` above `origin`:
-## a walkable top with a steep wall under its edge, neither painted No ledge grab.
+## a walkable top with a steep wall under its edge, neither painted No ledge grab, its edge
+## not in a NoClimbZone that stops ledge grabs.
 ## {edge: point on the top edge, normal: the wall's (flat) normal, top: point on top} or {}.
 func find_ledge(origin: Vector3, dir: Vector3, low: float, high: float) -> Dictionary:
 	dir = flat(dir)
@@ -380,6 +381,8 @@ func find_ledge(origin: Vector3, dir: Vector3, low: float, high: float) -> Dicti
 		if not ray(Vector3(back.x, top_y + 0.15, back.z), dir, to_wall + 0.12).is_empty():
 			continue
 		var p: Vector3 = wall.position
+		if NoClimbZone.blocks(actor.get_tree(), Vector3(p.x, top_y, p.z), true):
+			return {}
 		return {edge = Vector3(p.x, top_y, p.z), normal = flat(wall.normal), top = top.position}
 	return {}
 
