@@ -1014,6 +1014,19 @@ func _on_action(action: StringName) -> void:
 	if String(action).begins_with("town_prop:"):
 		_place_town_prop(int(String(action).get_slice(":", 1)))
 		return
+	if String(action).begins_with("kit:"):
+		var piece := int(String(action).get_slice(":", 1))
+		var settings := {piece = piece}
+		match piece:
+			KitPiece.Piece.WALL, KitPiece.Piece.FENCE:
+				settings.width = 4.0
+			KitPiece.Piece.TOWN_WALL:
+				settings.width = 10.0
+			KitPiece.Piece.STAIRS:
+				settings.width = 2.0
+				settings.depth = 2.0
+		_place_prop(PropSpec.Kind.KIT, settings)
+		return
 	match action:
 		&"rotate_ccw": _rotate_brushes(-1.0)
 		&"rotate_cw": _rotate_brushes(1.0)

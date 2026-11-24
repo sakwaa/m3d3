@@ -1066,6 +1066,73 @@ func _sync_props() -> void:
 			if is_instance_valid(_prop_nodes[brush]):
 				_prop_nodes[brush].queue_free()
 			_prop_nodes.erase(brush)
+	if Engine.is_editor_hint() and data and not _kit_queued:
+		_kit_queued = true
+		_sync_kits.call_deferred()
+
+
+## Kit pieces (PropSpec KIT): each one's brushes made from its settings (TacticsKit), again
+## when they or its place change; brushes of pieces that are gone go too. Editor only: in the
+## game they're the level's own brushes.
+const KIT_OWNER := &"kit_owner"
+const KIT_SIG := &"kit_sig"
+var _kit_queued := false
+
+
+func _sync_kits() -> void:
+	_kit_queued = false
+	if data == null:
+		return
+	var pieces := {}
+	for b in data.brushes:
+		if b and b.is_prop() and b.prop.kind == PropSpec.Kind.KIT:
+			pieces[b.tag] = b
+	var owned := {}
+	var orphans := false
+	for b in data.brushes:
+		if b and b.has_meta(KIT_OWNER):
+			var o: StringName = b.get_meta(KIT_OWNER)
+			if not pieces.has(o):
+				orphans = true
+			else:
+				if not owned.has(o):
+					owned[o] = []
+				owned[o].append(b)
+	var redo := []
+	for tag in pieces:
+		var pb: LevelBrush = pieces[tag]
+		var node = _prop_nodes.get(pb)
+		if node == null or not is_instance_valid(node) or not node.has_method(&"kit_settings"):
+			continue
+		var settings: Dictionary = node.kit_settings()
+		var sig := hash(var_to_str([settings, pb.transform]))
+		if int(pb.get_meta(KIT_SIG, 0)) == sig and owned.has(tag):
+			continue
+		redo.append([pb, settings, sig])
+	if redo.is_empty() and not orphans:
+		return
+	var drop := {}
+	for r in redo:
+		for b in owned.get(r[0].tag, []):
+			drop[b] = true
+	var out: Array[LevelBrush] = []
+	for b in data.brushes:
+		if b == null or drop.has(b):
+			continue
+		if b.has_meta(KIT_OWNER) and not pieces.has(b.get_meta(KIT_OWNER)):
+			continue
+		out.append(b)
+	var kit: GDScript = load("res://addons/n64_level_tools/pixel/tactics_kit.gd")
+	for r in redo:
+		var pb: LevelBrush = r[0]
+		var settings: Dictionary = r[1]
+		settings.tag = "kit_" + String(pb.tag)
+		for m: LevelBrush in kit.build(settings):
+			m.transform = pb.transform * m.transform
+			m.set_meta(KIT_OWNER, pb.tag)
+			out.append(m)
+		pb.set_meta(KIT_SIG, r[2])
+	data.brushes = out
 
 
 ## A prop brush's geometry: only a pick box round its node (prop_bounds(), else its meshes'

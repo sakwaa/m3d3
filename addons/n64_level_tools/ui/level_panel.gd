@@ -536,6 +536,7 @@ func _build_props_popup() -> void:
 		[_svg("no_climb"), "No climb: a box where the player can't climb ledges up from the ground (the hop, climb\nups and jump up to hang that walking into a low ledge does). Tick Ledges to stop catching and\nhanging from ledges in it too. Size in the Inspector (NoClimb); shown only in the editor.", &"no_climb", "Nc"],
 		[_svg("underground"), "Underground: a box where a pixel room's underground is - the player inside it counts as\nunderground, and everything above the cut dissolves away (cut and switch heights: the level's\nPixel Underground). Size in the Inspector (Underground); shown only in the editor (blue).", &"underground", "Ug"],
 		[_svg("neighbours"), "Neighbours: draws the near part of each zone this level's passages lead to (8 m past\ntheir doorways) as scenery, lined up so the corridors meet - the next map seen down a loading\nlane, in its own look. Visual only; press again after changing a neighbour (replaces the last).\nPair the passages first (Project > Tools > M3D World > Link Passages).", &"neighbours", "Nb"],
+		[_svg("kit"), "Kit: a menu of tactics building pieces - house, shed, low wall, fence, town wall (crenels, a gate\nwith towers), tower, stairs (0.5 m steps) - dropped where the view looks. Size, storeys, look, roof,\ndoor, gate and the rest in the Inspector (Kit): the level remakes the piece's brushes as you change them\nor move it (real brushes, baked like the rest); deleting the piece takes them with it.", &"kit_menu", "Kt"],
 		[_svg("sign"), "Sign: drops a signpost where the view looks, facing you, and selects it.\nSet what it says (Text) and its look in the Inspector; the player reads it with interact.", &"sign", "S"],
 		[_svg("house"), "House: drops a Kakariko-style house where the view looks, its front facing you,\nwith a door (to its own interior zone) and windows, and selects it. Size, storeys,\nroof, textures, trim posts / rails and the shop opening's place in the Inspector (House).\nDrag the door, windows and sign along its walls; add more with the Door tool and Window.", &"house", "H"],
 		[_svg("shop"), "Shop: a house with a shopfront (counter, awning and noren curtain, shelves inside)\nand a sign over it, placed like House. Shopfront settings in the Inspector (House > Shop).", &"shop", "Sh"],
@@ -552,6 +553,8 @@ func _build_props_popup() -> void:
 		var b := _button(spec[0], spec[1], false, spec[3])
 		if spec[2] == &"town_menu":
 			b.pressed.connect(func(): _props_popup.hide(); _open_town_menu(b))
+		elif spec[2] == &"kit_menu":
+			b.pressed.connect(func(): _props_popup.hide(); _kit_menu.position = Vector2i(b.get_screen_position() + Vector2(0, b.size.y)); _kit_menu.popup())
 		else:
 			b.pressed.connect(func(): _props_popup.hide(); action_requested.emit(spec[2]))
 		row.add_child(b)
@@ -561,6 +564,16 @@ func _build_props_popup() -> void:
 		_town_menu.add_item(TOWN_ITEMS[i], i)
 	_town_menu.id_pressed.connect(func(id: int): action_requested.emit(StringName("town_prop:%d" % id)))
 	add_child(_town_menu)
+	_kit_menu = PopupMenu.new()
+	for i in KIT_PIECES.size():
+		_kit_menu.add_item(KIT_PIECES[i], i)
+	_kit_menu.id_pressed.connect(func(id: int): action_requested.emit(StringName("kit:%d" % id)))
+	add_child(_kit_menu)
+
+
+## KitPiece.Piece's names, in its order.
+const KIT_PIECES := ["House", "Shed", "Low wall", "Fence", "Town wall", "Tower", "Stairs"]
+var _kit_menu: PopupMenu
 
 
 ## TownProp.Item's names, in its order.
