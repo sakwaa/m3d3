@@ -381,9 +381,21 @@ func _build_machines() -> void:
 	var fin_v := _attack("SlashVFin", 2, 3.0)
 	fin_v.trigger_boost = 1.5
 	swings.append(fin_v)
+	# Strings (TUNIC): forehand, backhand, then the heavy chop - each press answers the last.
+	var chains: Dictionary[StringName, PackedStringArray] = {
+		&"SlashH": PackedStringArray(["SlashH", "SlashH2", "SlashVFin"]),
+		&"SlashH2": PackedStringArray(["SlashH2", "SlashH", "SlashVFin"]),
+		&"SlashV": PackedStringArray(["SlashV", "SlashH2", "SlashVFin"]),
+	}
+	swings[1].twist = -1.0  # (SlashH2: the backhand)
+	swings[3].twist = 0.0   # (the chop: the back bends into it)
+	swings[4].twist = 0.0
+	fin_v.twist = 0.0
 	for a in swings:
 		a.attacks = attacks
 		a.inputs = {&"attack": ActionState.PICK}
+		a.chains = chains
+	ready_state.chains = chains
 	for s in [ready_state] + swings:
 		s.turn_to_stick = true
 	# Jump slash (OoT): the leap holds the sword up for as long as it's airborne; the chop
@@ -413,6 +425,7 @@ func _build_machines() -> void:
 	guard.move_scale = 0.6
 	guard.inputs = {&"attack": ActionState.PICK}
 	guard.attacks = attacks
+	guard.chains = chains
 	guard.turn_to_stick = true
 	guard.tags = PackedStringArray(["guarding"])
 	guard.blocked_by_tags = PackedStringArray(["airborne"])
@@ -427,6 +440,7 @@ func _build_machines() -> void:
 	parry.move_scale = 0.4
 	parry.inputs = {&"attack": ActionState.PICK}
 	parry.attacks = attacks
+	parry.chains = chains
 	parry.blocked_by_tags = PackedStringArray(["airborne"])
 	action.add_child(parry)
 	# Bow (TOTK aiming: references/aiming/totk_aim_reference.md): hold Aim, Attack shoots.
@@ -524,7 +538,7 @@ func _swing_trail() -> bool:
 	if SwordTrail.style == SwordTrail.Style.OOT:
 		# (OoT: from the swing's first frame to the end of its hit window, then fades out)
 		return p >= 0.0 and p <= w.y
-	return p >= w.x - 0.08 and p <= w.y + 0.03
+	return p >= w.x - 0.08 and p <= w.y  # (not into the follow-through: the blade's on its way down)
 
 
 ## Draws the sword while fighting (attacking, guarding, locked onto an enemy), sheathes it a moment
@@ -700,7 +714,31 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Input -> intent: camera-relative move (Left Alt = walk strength), button presses.
 ## Grass parts round the player (n64_bender0: position, radius).
+## The blade through a swing's blow: drawn as light (n64_fx_glow, pale steel) so the cut reads
+## - a grey pixel-wide sword didn't, at the game's distance.
+const BLADE_GLINT_COLOR := Color(0.88, 0.97, 1.0)
+static var _glint: ShaderMaterial
+var _glinting := false
+
+func _blade_glint() -> void:
+	if _sword == null:
+		return
+	var on := _strike_window() and not _sheathed
+	if on == _glinting:
+		return
+	_glinting = on
+	if _glint == null:
+		_glint = ShaderMaterial.new()
+		_glint.shader = preload("res://addons/n64_runtime/shaders/n64_fx_glow.gdshader")
+		_glint.set_shader_parameter(&"tint", BLADE_GLINT_COLOR)
+	for n in [&"Blade", &"Tip"]:
+		var m := _sword.get_node_or_null(NodePath(n)) as MeshInstance3D
+		if m:
+			m.material_override = _glint if on else null
+
+
 func _process(delta: float) -> void:
+	_blade_glint()
 	if Input.is_action_just_pressed(&"item_cycle") and not (item_targeting and item_targeting.active):
 		aim_item = aim_items[(aim_items.find(aim_item) + 1) % aim_items.size()]
 		print("Item: ", aim_item.display_name)

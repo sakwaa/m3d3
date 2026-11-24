@@ -222,6 +222,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	_dizzy_t = _dizzy_t + real if _dizzy_w > 0.0 else 0.0
 	if _dizzy_w > 0.001:
 		_dizzy_pose(skel, _dizzy_w * _dizzy_w * (3.0 - 2.0 * _dizzy_w), _dizzy_t)
+	# a swing (AttackState, the player's: meta pose_swing = phase, twist, on): the body throws
+	# the cut, and the shield arm tucked in to the chest out of the blade's way
+	var sw: Vector3 = actor.get_meta(&"pose_swing", Vector3.ZERO)
+	_swing_w = move_toward(_swing_w, sw.z, real / (SWING_IN if sw.z > _swing_w else SWING_OUT))
+	if _swing_w > 0.001:
+		var e := _swing_w * _swing_w * (3.0 - 2.0 * _swing_w)
+		_swing_body(skel, sw.x, sw.y, e)
+		if actor.get(&"_shield") != null:
+			_shield_tuck(skel, e)
 	_lunge_feet(skel, real)
 	# (the planted foot back on the floor under the moved hips)
 	if run.plant > 0.001:
@@ -891,6 +900,48 @@ func _dizzy_pose(skel: Skeleton3D, w: float, t: float) -> void:
 	_add(skel, "upper_arm_R", Vector3.BACK, -(18.0 - 6.0 * c) * w)
 	_add(skel, "forearm_L", Vector3.RIGHT, 20.0 * w)
 	_add(skel, "forearm_R", Vector3.RIGHT, 20.0 * w)
+
+
+## A swing's body (meta pose_swing): `phase` -1 the wind-up's peak .. +1 the blow's end (held
+## through the follow-through) .. 0; `twist` +1 a forehand (the chest wound back to the right,
+## then round to the left through the cut), -1 a backhand, 0 a chop (the back arches up, then
+## bends down into it). The hips turn a little against the chest, the head leads the cut.
+const SWING_IN := 0.05
+const SWING_OUT := 0.12
+const SWING_CHEST := 28.0  # deg, each way
+const SWING_HIPS := 0.35   # of the chest, against it
+const SWING_HEAD := 0.3    # of the chest, ahead
+const SWING_CHOP := 16.0   # deg (twist 0: the back's arch / bend)
+var _swing_w := 0.0
+
+func _swing_body(skel: Skeleton3D, phase: float, twist: float, w: float) -> void:
+	var a := phase * w
+	if absf(twist) > 0.01:
+		# (about +Y: + turns the model - facing -Z - to its left; a forehand winds to the right,
+		# phase -1, and cuts round to the left)
+		var turn := SWING_CHEST * a * twist
+		_add(skel, "chest", Vector3.UP, turn * 0.6)
+		_add(skel, "spine", Vector3.UP, turn * 0.4)
+		_add(skel, "hips", Vector3.UP, -turn * SWING_HIPS)
+		_add(skel, "head", Vector3.UP, -turn * (1.0 - SWING_HEAD))  # (kept mostly to the front: it leads, the chest follows)
+	else:
+		_add(skel, "spine", Vector3.RIGHT, -SWING_CHOP * a * 0.6)
+		_add(skel, "chest", Vector3.RIGHT, -SWING_CHOP * a * 0.4)
+
+
+## The shield arm through a swing: the upper arm in to the side, the forearm folded across the
+## chest - the shield held against the body (it hung by the shins).
+const SHIELD_TUCK := [["upper_arm_L", Vector3.RIGHT, 30.0], ["upper_arm_L", Vector3.BACK, 18.0], ["forearm_L", Vector3.RIGHT, 125.0]]
+
+func _shield_tuck(skel: Skeleton3D, w: float) -> void:
+	for t in SHIELD_TUCK:
+		var bi := skel.find_bone(t[0])
+		if bi < 0:
+			continue
+		# (the clip's arm eased to rest, the tuck on that)
+		skel.set_bone_pose_rotation(bi, skel.get_bone_pose_rotation(bi).slerp(skel.get_bone_rest(bi).basis.get_rotation_quaternion(), w))
+	for t in SHIELD_TUCK:
+		_add(skel, t[0], t[1], float(t[2]) * w)
 
 
 ## The right arm up over the head (and the left out a little: balance).

@@ -34,6 +34,9 @@ const STEP_LUNGE := 0.9
 ## The player's swings: their speed from CombatTuning.attack_speed, and once the blow is done
 ## (attack_move_cancel of the swing) the stick ends the recovery into movement.
 @export var player_tuned := false
+## Which way the body turns through the cut (MotionPose's swing layer: meta pose_swing): +1 a
+## forehand (right to left), -1 a backhand, 0 a chop or stab (the back bends into it instead).
+@export var twist := 1.0
 ## Leaps on starting, if on the ground: speed forward and up (jump slash).
 @export var launch := Vector2.ZERO
 ## Airborne attack (jump slash, OoT): its animation holds its last pose for as long as the
@@ -68,14 +71,48 @@ func enter(previous: ActorState) -> void:
 	_lunged = false
 	_queued = false
 	if player_tuned:
-		time_scale = CombatTuning.shared().attack_speed
+		time_scale = _beat_speed(0.0)
 		reach = CombatTuning.shared().sword_reach * actor.size
 	Combat.aim_swing(self)
 	if launch != Vector2.ZERO and actor.is_on_floor():
 		actor.velocity = actor.facing * launch.x + Vector3.UP * launch.y
 
 
+## The playback rate at progress `p` (CombatTuning.swing_beats): see there.
+func _beat_speed(p: float) -> float:
+	var t := CombatTuning.shared()
+	if not t.swing_beats or not windows.has(&"active"):
+		return t.attack_speed
+	var w: Vector2 = windows[&"active"]
+	if p < w.x:
+		return t.beat_apex if p >= w.x * (1.0 - t.beat_apex_share) else t.beat_windup
+	if p < w.y:
+		return t.beat_strike
+	if p < w.y + t.beat_follow / maxf(length, 0.01):
+		return t.beat_follow_speed
+	return t.beat_settle
+
+
+## Where the swing is (MotionPose): -1 the wind-up's peak, through 0 to +1 at the end of the
+## blow, holding there through the follow-through, back to 0 by the end.
+func swing_phase() -> float:
+	if not windows.has(&"active"):
+		return 0.0
+	var w: Vector2 = windows[&"active"]
+	var p := progress()
+	if p < w.x:
+		return -smoothstep(0.0, w.x, p)
+	if p < w.y:
+		return lerpf(-1.0, 1.0, (p - w.x) / maxf(w.y - w.x, 1e-3))
+	var hold := w.y + CombatTuning.shared().beat_follow / maxf(length, 0.01)
+	return 1.0 - smoothstep(hold, 1.0, p)
+
+
 func update(delta: float) -> void:
+	if player_tuned:
+		time_scale = _beat_speed(progress())
+		actor.set_anim_speed(time_scale)
+		actor.set_meta(&"pose_swing", Vector3(swing_phase(), twist, 1.0))
 	if land_state != &"" and time > 0.1 and _ground_close():
 		go(land_state, true)
 		return
@@ -109,6 +146,12 @@ func update(delta: float) -> void:
 				var v := mv.normalized() * run.speed * CombatTuning.shared().attack_move_kick * minf(mv.length(), 1.0)
 				actor.velocity.x = v.x
 				actor.velocity.z = v.z
+
+
+func exit(next: ActorState) -> void:
+	super.exit(next)
+	if player_tuned:
+		actor.set_meta(&"pose_swing", Vector3(0.0, twist, 0.0))
 
 
 ## Where (progress) the stick may end this swing: its blow's end (the "active" window's) plus

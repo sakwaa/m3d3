@@ -761,6 +761,10 @@ static func _sculpt(skin: Skin, skel: Skeleton3D) -> ArrayMesh:
 ## deeper than wide and the legs their modelled length.
 const WANDERER_BUILD := [1.18, 1.0, 0.85, 0.82, 1.0, 1.4, 1.3, 1.0, 0.25]
 
+## How much of the poncho's sides follow the arms (1: wholly - a raised arm flares the side
+## out into a sheet that hid the sword arm through a swing).
+const PONCHO_ARM_FOLLOW := 0.45
+
 const WANDERER := {
 	cloak = Color("b33a22"), border = Color("7c2416"), stripe = Color("d8b98c"), lining = Color("4a1a12"),
 	suit = Color("2a2d3a"), boot = Color("1b1c24"), skin = Color("c99572"), hair = Color("1f1a1c"),
@@ -882,7 +886,11 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 		var fore := clampf((1.2 - p.y) / 0.2, 0.0, 1.0) * 0.8
 		var sd_up := al if p.x < 0.0 else ar
 		var sd_fo := fl if p.x < 0.0 else fr
-		var all := [[sd_up, side * (1.0 - fore)], [sd_fo, side * fore]]
+		# (the arm carries only part of it - PONCHO_ARM_FOLLOW - the rest stays with the chest: a
+		# swing's raised arm lifts the side part way instead of flaring it into a sheet over the
+		# blade; hanging arms look the same either way)
+		var arm := side * PONCHO_ARM_FOLLOW
+		var all := [[sd_up, arm * (1.0 - fore)], [sd_fo, arm * fore], [ch, side - arm]]
 		for m in mids:
 			all.append([m[0], float(m[1]) * (1.0 - side)])
 		all.sort_custom(func(x, y): return float(x[1]) > float(y[1]))

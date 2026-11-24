@@ -25,6 +25,10 @@ const PICK := &"@attack"
 const STICK_MIN := 0.9  # (MM: 55 of 60)
 @export var attacks: Dictionary[StringName, StringName] = {}
 @export var lunges: PackedStringArray = ["forward", "lock_forward"]
+## Combo strings (TUNIC: forehand, backhand, a heavier third): the same pick pressed again
+## plays the next of its string - {picked: [1st, 2nd, 3rd]}. A pick without one repeats itself
+## and takes "<name>Fin" third (MM).
+@export var chains: Dictionary[StringName, PackedStringArray] = {}
 
 
 func enter(previous: ActorState) -> void:
@@ -68,7 +72,10 @@ func _start_picked() -> void:
 		actor.combo_count = 1
 	actor.combo_attack = name
 	var start := name
-	if actor.combo_count >= 3 and machine.states.has(StringName(String(name) + "Fin")):
+	if chains.has(name):
+		var chain: PackedStringArray = chains[name]
+		start = StringName(chain[mini(actor.combo_count, chain.size()) - 1])
+	elif actor.combo_count >= 3 and machine.states.has(StringName(String(name) + "Fin")):
 		start = StringName(String(name) + "Fin")
 	var a := machine.states.get(start) as AttackState
 	if a:

@@ -1,6 +1,7 @@
 extends Node
 ## Aspect's swings close up in the combat lab (INJECT for tests/pixel/play_override.tscn):
-## a dummy 1.6 m ahead, three cuts (SlashH, SlashH2, the chop), every physics frame to
+## a dummy 1.6 m ahead, three cuts 35 frames apart (CHAIN=1: pressed 12 frames apart - the
+## string: forehand, backhand, chop), every physics frame to
 ## OUT/s_####.png with Aspect's screen position (OUT/pos.txt) for cropping. Real input.
 func _ready() -> void:
 	var out := OS.get_environment("OUT")
@@ -20,9 +21,10 @@ func _ready() -> void:
 	var f := FileAccess.open(out.path_join("pos.txt"), FileAccess.WRITE)
 	var vp := get_viewport()
 	for i in 110:
-		if i in [5, 40, 75]:
+		var presses := [5, 17, 29] if OS.get_environment("CHAIN") == "1" else [5, 40, 75]
+		if i in presses:
 			Input.action_press(&"attack")
-		if i in [8, 43, 78]:
+		if i - 3 in presses:
 			Input.action_release(&"attack")
 		if i == 74:
 			Input.action_press(&"move_forward", 0.6)

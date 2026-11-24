@@ -335,6 +335,16 @@ func hitstop(seconds: float) -> void:
 	_stop_left = maxf(_stop_left, seconds)
 
 
+## The animation's playback rate now (kept through a hitstop: applied when it ends).
+func set_anim_speed(s: float) -> void:
+	if _anim == null:
+		return
+	if _stop_left > 0.0:
+		_anim_speed = s
+	else:
+		_anim.speed_scale = s
+
+
 ## Tints the whole model `color` for `hold` seconds, then fades it out over `fade` (hit flash).
 ## With `alt` and `period`: strobes color / alt every `period` seconds through the hold (an
 ## enemy hit: TUNIC's orange / black silhouette).

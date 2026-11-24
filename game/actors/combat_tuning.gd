@@ -64,6 +64,19 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## alike). 1.7: SlashH's 0.87 s clip - wind-up 0.15 s, blow 0.1 s, the next cut chained about
 ## 0.26 s after the last (TUNIC's 0.17-0.27 s).
 @export_range(0.5, 3.0, 0.05) var attack_speed := 1.7
+## Swing timing in beats (the pixel-art way) instead of one even speed-up: through the wind-up
+## fast (beat_windup x) then slowing into its peak (the last beat_apex_share of it at
+## beat_apex x: the held anticipation), the strike fast (beat_strike x: ~3 frames), the
+## follow-through held (beat_follow clip seconds at beat_follow_speed x: ~4-5 frames), then
+## a quick settle (beat_settle x). Off: every part at attack_speed.
+@export var swing_beats := true
+@export_range(0.5, 5.0, 0.05) var beat_windup := 2.6
+@export_range(0.0, 1.0, 0.05) var beat_apex_share := 0.3
+@export_range(0.3, 3.0, 0.05) var beat_apex := 1.0
+@export_range(0.5, 6.0, 0.05) var beat_strike := 3.0
+@export_range(0.0, 0.3, 0.01) var beat_follow := 0.06
+@export_range(0.2, 2.0, 0.05) var beat_follow_speed := 0.8
+@export_range(0.5, 6.0, 0.05) var beat_settle := 3.0
 ## Once a swing's blow is over (its "active" window), the stick ends it into movement after
 ## this long (s); the recovery is only played out standing still.
 @export_range(0.0, 0.5, 0.01) var attack_move_after := 0.03
