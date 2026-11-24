@@ -194,6 +194,22 @@ A charged or heavy attack was **not seen** in any clip.
 **Camera shake:** none visible on normal hits. The boss slams fill the screen with flash
 instead.
 
+### Sword reach and trail (PR, 60 fps, frames from 133.5 s; measured 2026-11-23)
+
+Read off 720p frames with the fox's height as the ruler (about 70 px on screen, ~10% of the
+screen height - Aspect in the lab is ~9%). The camera's tilt (~42°, from the floor tiles'
+diamonds) foreshortens depth, so these are ±25%.
+- **Hits land with the fox's centre ~1.3 body heights from the enemy's centre** - a little
+  further than the drawn blade + arm reaches (~0.85 body heights): the hit area runs past the
+  blade, so cuts connect as they look about to.
+- **The trail is a thin bright cyan-white smear** along the outer blade, gone in **3-4
+  frames** - not a wide fan. It reads by brightness, on any floor.
+- **The hit is the big effect**: white streaks shooting out radially for 12-15 frames.
+
+Ours after this (CombatTuning `sword_reach` 1.75 m - was 1.4 - and `blade_extend` 0.35 m;
+SwordTrail style TUNIC, 4-frame life; StreakBurst on every hit). In pixel art these effects
+are drawn with n64_fx_glow (code 55): kept as drawn, not palette-snapped.
+
 ## From narration / captions / guides (not measured)
 
 **Input, from HP:**

@@ -53,6 +53,13 @@ const PATH := "res://game/actors/combat_tuning.tres"
 @export var hurt_iframes := 0.8
 
 @export_group("Sword")
+## How far a swing reaches (m from Aspect's centre to the target's surface, at size 1). TUNIC
+## lands hits ~1.3 body heights centre to centre, a little past where its blade is drawn;
+## 1.75 matches it (was 1.4, the blade's own reach).
+@export_range(0.8, 3.0, 0.05) var sword_reach := 1.75
+## The blade's hit sweep runs this far past the drawn tip (m), so a cut connects as it looks
+## about to - not only when the blade visibly touches.
+@export_range(0.0, 1.0, 0.05) var blade_extend := 0.35
 ## The player's swings played this much faster than their clips (wind-up, blow and recovery
 ## alike). 1.7: SlashH's 0.87 s clip - wind-up 0.15 s, blow 0.1 s, the next cut chained about
 ## 0.26 s after the last (TUNIC's 0.17-0.27 s).

@@ -236,6 +236,9 @@ static func _juice_hit(attacker: Actor, swing: AttackState, target: Actor, at: V
 			target.flash(ENEMY_STROBE, ENEMY_STROBE_HOLD, FLASH_FADE, ENEMY_STROBE_ALT, 2.0 / 60.0)
 		else:
 			target.flash(FLASH_COLOR, FLASH_HOLD, FLASH_FADE)
+	if juice.burst:
+		# (TUNIC: white streaks shooting out from the hit, ~14 frames; a kill bigger)
+		StreakBurst.spawn(at, 1.5 if kill else 1.0, 11 if kill else 9)
 	if juice.burst and hit_fx != HitFx.OOT:
 		var f := attacker.facing
 		var right := f.cross(Vector3.UP).normalized()

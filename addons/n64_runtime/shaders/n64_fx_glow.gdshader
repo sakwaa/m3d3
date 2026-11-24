@@ -1,0 +1,44 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+// Effects drawn as light (sword trails, hit streaks, rings): solid, unlit, their own colour.
+// In pixel art they're tagged FX (code 55: n64_video_pixel.glsl) so the stage keeps their
+// colour as drawn - no tone bands, palette, tint or outline (an untagged blended effect over
+// the floor took the floor's code and came out palette-snapped: a cyan trail turned cream).
+// Opaque (coverage tags are opaque-pass only), so see-through = ordered dither in whole game
+// pixels: alpha < the 4x4 Bayer threshold drops the pixel - the N64 / pixel-art fade.
+// Colour: vertex COLOR x `tint` (rgb as light; alpha = how solid).
+#define N64_OBJECT_CODE 55.0
+#include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
+
+global uniform vec4 n64_pixel_snap;
+uniform vec4 tint : source_color = vec4(1.0);
+// Dither cell (m) when there's no pixel grid (n64_pixel_snap.w 0): ~a screen pixel or two.
+uniform float cell = 0.02;
+// Drawn over everything (hit streaks) or depth-tested (trails, rings).
+uniform bool on_top = false;
+
+float bayer4(vec2 p) {
+	ivec2 q = ivec2(mod(floor(p), 4.0));
+	int i = q.x + q.y * 4;
+	const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	return (m[i] + 0.5) / 16.0;
+}
+
+void vertex() {
+	if (on_top) {
+		// (pulled right up to the camera's near side along its ray: over what's in front)
+		vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+		POSITION = PROJECTION_MATRIX * v;
+		POSITION.z = POSITION.w * 0.999;
+	}
+}
+
+void fragment() {
+	vec4 c = COLOR * tint;
+	float px = n64_pixel_snap.w > 0.0 ? n64_pixel_snap.w : cell;
+	if (c.a < bayer4(VERTEX.xy / px)) {
+		discard;
+	}
+	ALBEDO = c.rgb;
+	N64_COVERAGE_OBJECT;
+}

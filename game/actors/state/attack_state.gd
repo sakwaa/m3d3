@@ -69,6 +69,7 @@ func enter(previous: ActorState) -> void:
 	_queued = false
 	if player_tuned:
 		time_scale = CombatTuning.shared().attack_speed
+		reach = CombatTuning.shared().sword_reach * actor.size
 	Combat.aim_swing(self)
 	if launch != Vector2.ZERO and actor.is_on_floor():
 		actor.velocity = actor.facing * launch.x + Vector3.UP * launch.y

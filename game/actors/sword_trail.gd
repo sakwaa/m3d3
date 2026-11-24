@@ -9,9 +9,14 @@ extends MeshInstance3D
 ##    the path turns sharply (>= 120 degrees, or the tip and hilt move 45 degrees apart: kept
 ##    straight). Untextured, alpha-blended, depth-tested, no depth write, both sides.
 ##  - REMAKE: the OoT remake's wide pale crescent (every physics tick, 0.1 s, Catmull-Rom).
+##  - TUNIC (default): TUNIC's - a bright cyan-white smear off the blade's outer half only,
+##    sampled every physics tick and gone in TUNIC_LIFE (4 frames), solid at the tip and
+##    dithered toward the blade's middle and as it ages (n64_fx_glow: drawn as light, kept as
+##    drawn in pixel art): a quick smear that reads on any floor, not a fan. Measured from 60 fps footage (references/combat/
+##    tunic_combat.md, "Sword reach and trail").
 
-enum Style { OOT, REMAKE }
-static var style := Style.OOT
+enum Style { OOT, REMAKE, TUNIC }
+static var style := Style.TUNIC
 
 # OoT
 const OOT_HZ := 20.0
@@ -22,6 +27,11 @@ const OOT_TIP := Color(1, 1, 1, 1.0)
 const OOT_HILT := Color(1, 1, 1, 64.0 / 255.0)
 # REMAKE
 const LIFE := 0.1
+# TUNIC
+const FX_GLOW := preload("res://addons/n64_runtime/shaders/n64_fx_glow.gdshader")
+const TUNIC_LIFE := 4.0 / 60.0
+const TUNIC_FROM := 0.4  # (of the blade's length, from the grip: the outer half)
+const TUNIC_COLOR := Color(0.72, 0.95, 1.0, 0.95)
 const STEPS := 4  # smoothing points between samples
 
 var blade: Node3D
@@ -57,20 +67,35 @@ func _init(p_blade: Node3D = null, p_swinging := Callable(), p_actor: Actor = nu
 	m.vertex_color_use_as_albedo = true
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	material_override = m
+	if style == Style.TUNIC:
+		# (drawn as light: solid, its own colour - kept as drawn in pixel art, dithered out)
+		var g := ShaderMaterial.new()
+		g.shader = FX_GLOW
+		g.set_shader_parameter(&"on_top", true)  # (the blade cuts through what it hits: the smear stays seen)
+		material_override = g
 
 
 ## Samples on the physics tick (steady however slowly frames draw), drawn each frame.
 func _physics_process(delta: float) -> void:
-	if actor and actor.in_hitstop():
+	var stopped := actor != null and actor.in_hitstop()
+	# (TUNIC: its life is real time - it fades through a hit's freeze, 4 frames whatever happens;
+	# the others freeze with the blade)
+	if stopped and style != Style.TUNIC:
 		return
 	if style == Style.OOT:
 		_oot_step(delta)
 		return
 	_time += delta
-	if _active():
+	var life := TUNIC_LIFE if style == Style.TUNIC else LIFE
+	if _active() and not stopped:
 		var xf := blade.global_transform
-		_samples.append([_time, xf * Vector3(0, base, 0), xf * Vector3(0, tip, 0)])
-	while not _samples.is_empty() and (_samples[0].size() != 3 or _time - _samples[0][0] > LIFE):
+		var lo := lerpf(base, tip, TUNIC_FROM) if style == Style.TUNIC else base
+		var tp := xf * Vector3(0, tip, 0)
+		# (TUNIC: only while the blade moves - a blade at rest lets the smear go, not a streak
+		# held in place)
+		if style != Style.TUNIC or _samples.is_empty() or (_samples[-1][2] as Vector3).distance_to(tp) > 0.03:
+			_samples.append([_time, xf * Vector3(0, lo, 0), tp])
+	while not _samples.is_empty() and (_samples[0].size() != 3 or _time - _samples[0][0] > life):
 		_samples.pop_front()
 
 
@@ -201,12 +226,15 @@ func _vertex(i: int, t: float) -> void:
 	var c: Array = _samples[i + 1]
 	var d: Array = _samples[mini(i + 2, n - 1)]
 	var age: float = _time - lerpf(b[0], c[0], t)
-	var k := clampf(1.0 - age / LIFE, 0.0, 1.0)
+	var tunic := style == Style.TUNIC
+	var k := clampf(1.0 - age / (TUNIC_LIFE if tunic else LIFE), 0.0, 1.0)
 	var lo := _cr(a[1], b[1], c[1], d[1], t)
 	var hi := _cr(a[2], b[2], c[2], d[2], t)
-	_im.surface_set_color(Color(color, 0.0))
+	var col := TUNIC_COLOR if tunic else color
+	# (TUNIC: alpha = how solid - the tip solid, the inner edge thinned out by the dither)
+	_im.surface_set_color(Color(col, 0.3 * k) if tunic else Color(col, 0.0))
 	_im.surface_add_vertex(lo)
-	_im.surface_set_color(Color(color, color.a * k * k))
+	_im.surface_set_color(Color(col, 1.15 * k) if tunic else Color(col, col.a * k * k))
 	_im.surface_add_vertex(hi)
 
 

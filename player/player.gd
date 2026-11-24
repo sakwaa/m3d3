@@ -495,7 +495,15 @@ func blade() -> Array:
 	if _sword == null or _sheathed:
 		return []
 	var a := state_of(ACTION) as AttackState
-	return _sword_trigger().segment(a.trigger_scale() if a else 1.0)
+	var seg := _sword_trigger().segment(a.trigger_scale() if a else 1.0)
+	# (the hit sweep runs CombatTuning.blade_extend past the drawn tip: TUNIC's cuts connect a
+	# little before the blade visibly touches)
+	var ext := CombatTuning.shared().blade_extend * size
+	if ext > 0.0:
+		var along: Vector3 = (seg[1] as Vector3) - (seg[0] as Vector3)
+		if along.length() > 0.001:
+			seg[1] = (seg[1] as Vector3) + along.normalized() * ext
+	return seg
 
 
 func blade_power() -> int:

@@ -124,6 +124,11 @@ layout(push_constant, std430) uniform Params {
 // Surface code of glowing pixels (n64_actor `glow`: eyes): their own colour as drawn - no
 // edges, bands, palette or hour's tint (they stay lit at night).
 #define GLOW_CODE 58.0
+// Surface code of effects drawn as light (n64_fx_glow.gdshader: sword trails, hit streaks,
+// rings): like GLOW - their own colour, no edges, bands, palette or tint - but areas, not
+// dots: a block a quarter or more covered by them takes their colour.
+#define FX_CODE 55.0
+#define FX_SHARE 0.25
 // Surface code of pixel-art leaves (pixel_surface PX_LEAVES): a tree's blobs are one crown -
 // no outline where one stands a little in front of another (up to LEAF_DEPTH metres).
 #define LEAF_CODE 59.0
@@ -286,6 +291,28 @@ void resolve_block(ivec2 b) {
 		if (weight[k] > weight[best] + 1e-4 || (abs(weight[k] - weight[best]) <= 1e-4 && raws[k] < raws[best])) {
 			best = k;
 		}
+	}
+	// An effect drawn as light (FX_CODE): the block takes its colour as drawn once enough of it
+	// is covered (read as a glowing pixel from here on: GLOW_CODE).
+	for (int k = 0; k < n; k++) {
+		if (codes[k] != FX_CODE || weight[k] < FX_SHARE * float(f * f)) {
+			continue;
+		}
+		vec3 fc = vec3(0.0);
+		float fn = 0.0;
+		for (int j = 0; j < f; j++) {
+			for (int i = 0; i < f; i++) {
+				ivec2 q = min(b * f + ivec2(i, j), ivec2(p.size) - 1);
+				if (imageLoad(info, q).y == FX_CODE) {
+					fc += imageLoad(color, q).rgb;
+					fn += 1.0;
+				}
+			}
+		}
+		imageStore(bnrm, b, vec4(0.0, 0.0, 1.0, p.temporal2.w));
+		imageStore(bcol, b, vec4(fc / max(fn, 1.0), 1.0));
+		imageStore(binfo, b, vec4(1.0, GLOW_CODE, raws[k], 0.0));
+		return;
 	}
 	// A glowing dot (an eye: GLOW_CODE) is exactly one pixel: the block holding most of it takes
 	// it outright - the dot is far smaller than a block, so it never wins a majority - and the
