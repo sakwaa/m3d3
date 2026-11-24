@@ -9,7 +9,7 @@ extends Resource
 ## from it at the brush (in the editor and in game, never saved with the scene; written out
 ## on export), like Door nodes from door brushes.
 
-enum Kind { SIGN, STALL, RAIN_DRIP, BIRD_FLOCK, NPC_SPOT, NPC_PATH, TREE, LADDER, ROOM, PUSH_BLOCK, BALANCE, VINES, CAPSTAN, SCREW_GATE, MACHINE_WATER, NORIA, MACHINE_DOOR, WATERFALL, LIGHT_SHAFT, AMBIENCE, FLOOR_SWITCH, HOOK_TARGET }
+enum Kind { SIGN, STALL, RAIN_DRIP, BIRD_FLOCK, NPC_SPOT, NPC_PATH, TREE, LADDER, ROOM, PUSH_BLOCK, BALANCE, VINES, CAPSTAN, SCREW_GATE, MACHINE_WATER, NORIA, MACHINE_DOOR, WATERFALL, LIGHT_SHAFT, AMBIENCE, FLOOR_SWITCH, HOOK_TARGET, TOWN_PROP }
 
 const SCRIPTS := {
 	Kind.SIGN: "res://game/world/props/signpost.gd",
@@ -34,10 +34,11 @@ const SCRIPTS := {
 	Kind.AMBIENCE: "res://game/world/props/ambient_sound.gd",
 	Kind.FLOOR_SWITCH: "res://game/world/machines/floor_switch.gd",
 	Kind.HOOK_TARGET: "res://game/world/props/hook_target.gd",
+	Kind.TOWN_PROP: "res://game/world/props/town_prop.gd",
 }
 const NAMES := {Kind.SIGN: "Sign", Kind.STALL: "Stall", Kind.RAIN_DRIP: "RainDrip", Kind.BIRD_FLOCK: "Birds",
 	Kind.NPC_SPOT: "Spot", Kind.NPC_PATH: "Path", Kind.TREE: "Tree", Kind.LADDER: "Ladder", Kind.ROOM: "Room",
-	Kind.PUSH_BLOCK: "PushBlock", Kind.BALANCE: "Balance", Kind.VINES: "Vines", Kind.CAPSTAN: "Capstan", Kind.SCREW_GATE: "ScrewGate", Kind.MACHINE_WATER: "Water", Kind.NORIA: "Noria", Kind.MACHINE_DOOR: "MachineDoor", Kind.WATERFALL: "Waterfall", Kind.LIGHT_SHAFT: "LightShaft", Kind.AMBIENCE: "Ambience", Kind.FLOOR_SWITCH: "FloorSwitch", Kind.HOOK_TARGET: "HookTarget"}
+	Kind.PUSH_BLOCK: "PushBlock", Kind.BALANCE: "Balance", Kind.VINES: "Vines", Kind.CAPSTAN: "Capstan", Kind.SCREW_GATE: "ScrewGate", Kind.MACHINE_WATER: "Water", Kind.NORIA: "Noria", Kind.MACHINE_DOOR: "MachineDoor", Kind.WATERFALL: "Waterfall", Kind.LIGHT_SHAFT: "LightShaft", Kind.AMBIENCE: "Ambience", Kind.FLOOR_SWITCH: "FloorSwitch", Kind.HOOK_TARGET: "HookTarget", Kind.TOWN_PROP: "TownProp"}
 
 ## What the prop is. Changing it starts the new kind from its defaults.
 @export var kind := Kind.SIGN:

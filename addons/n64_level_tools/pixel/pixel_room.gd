@@ -62,7 +62,17 @@ func build() -> void:
 		actor_shadows = data.pixel_actor_shadows, palette = data.pixel_palette, outline = data.pixel_outline,
 		blur = data.pixel_shadow_blur, expand = data.pixel_shadow_expand, ao = data.pixel_ao,
 		underground = data.pixel_underground, underground_boxes = data.pixel_underground_boxes.duplicate(),
-		lamps = data.pixel_lamps, lamp_colors = data.pixel_lamp_colors}
+		lamps = data.pixel_lamps.duplicate(), lamp_colors = data.pixel_lamp_colors.duplicate()}
+	# (town props that give light - street lamps, the kiln - add theirs)
+	var lamps: PackedVector4Array = cfg.lamps
+	var lamp_cols: PackedColorArray = cfg.lamp_colors
+	for b in data.brushes:
+		if b and b.is_prop() and b.prop.kind == PropSpec.Kind.TOWN_PROP and not root.is_brush_hidden(b):
+			for l in TownProp.level_lights(b):
+				lamps.append(l[0])
+				lamp_cols.append(l[1])
+	cfg.lamps = lamps
+	cfg.lamp_colors = lamp_cols
 	_hide_level_meshes(true)
 	var t0 := Time.get_ticks_msec()
 	_build_face_atlas()

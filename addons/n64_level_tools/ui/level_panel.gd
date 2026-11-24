@@ -532,6 +532,7 @@ func _build_props_popup() -> void:
 		[_svg("waterfall"), "Waterfall: water falling down a cliff in strands, from Height above its foot (where you\nplace it, at the pool) with its top Lean metres back into the cliff, and foam where it lands.\nWidth, strands, speed and colour in the Inspector (Waterfall). Visual only: the pool is water.", &"waterfall", "Wf"],
 		[_svg("light_shaft"), "Light shaft: a faint beam of daylight slanting down through mist, from where it enters\n(the prop's origin, up high) Length metres down, leaning Tilt degrees towards its front, and\nwidening as it falls. Placed with its foot where the view looks. Radius, colour, intensity and\nshimmer in the Inspector (LightShaft). Additive, fades into the fog and out at night.", &"light_shaft", "Ls"],
 		[_svg("ambience"), "Ambience: a looping environmental sound (rain, waterfall, stream, wind) dropped where\nthe view looks. Waterfall and stream are heard round it (full within a third of Radius,\ngone at Radius); rain and wind follow the listener (rain as loud as it is raining).\nSound, volume and radius in the Inspector (Ambience); silent in the editor unless Preview.", &"ambience", "Am"],
+		[_svg("town_prop"), "Town prop: a menu of small town dressing - crate, barrel, sack, clay pot, street lamp,\npostbox, bench, hand cart, well, flower bed, washing line, drying rack, fountain, kiln,\nrowing boat, road gateway, bell tower - dropped where the view looks, facing you.\nLength (lines, racks, benches, carts, gateways), size, seed, colour, stone and light in\nthe Inspector (TownProp). Lamps and the kiln light the walls round them at night.", &"town_menu", "Tp"],
 		[_svg("sign"), "Sign: drops a signpost where the view looks, facing you, and selects it.\nSet what it says (Text) and its look in the Inspector; the player reads it with interact.", &"sign", "S"],
 		[_svg("house"), "House: drops a Kakariko-style house where the view looks, its front facing you,\nwith a door (to its own interior zone) and windows, and selects it. Size, storeys,\nroof, textures, trim posts / rails and the shop opening's place in the Inspector (House).\nDrag the door, windows and sign along its walls; add more with the Door tool and Window.", &"house", "H"],
 		[_svg("shop"), "Shop: a house with a shopfront (counter, awning and noren curtain, shelves inside)\nand a sign over it, placed like House. Shopfront settings in the Inspector (House > Shop).", &"shop", "Sh"],
@@ -546,9 +547,28 @@ func _build_props_popup() -> void:
 		[_svg("fence"), "Fence: drops a fence on the ground where the view looks and selects it:\ndrag its points (snapped, on the ground), click a section's + to split it,\nShift+click the ground to extend, Alt+click a point / section to remove / open it.\nVertex mode with a line of vertices selected: follows them instead.", &"fence", "▥"],
 	]:
 		var b := _button(spec[0], spec[1], false, spec[3])
-		b.pressed.connect(func(): _props_popup.hide(); action_requested.emit(spec[2]))
+		if spec[2] == &"town_menu":
+			b.pressed.connect(func(): _props_popup.hide(); _open_town_menu(b))
+		else:
+			b.pressed.connect(func(): _props_popup.hide(); action_requested.emit(spec[2]))
 		row.add_child(b)
 	add_child(_props_popup)
+	_town_menu = PopupMenu.new()
+	for i in TOWN_ITEMS.size():
+		_town_menu.add_item(TOWN_ITEMS[i], i)
+	_town_menu.id_pressed.connect(func(id: int): action_requested.emit(StringName("town_prop:%d" % id)))
+	add_child(_town_menu)
+
+
+## TownProp.Item's names, in its order.
+const TOWN_ITEMS := ["Crate", "Barrel", "Sack", "Clay pot", "Street lamp", "Postbox", "Bench", "Hand cart", "Well",
+	"Flower bed", "Washing line", "Drying rack", "Fountain", "Kiln", "Rowing boat", "Gateway", "Bell tower"]
+var _town_menu: PopupMenu
+
+
+func _open_town_menu(from: Control) -> void:
+	_town_menu.position = Vector2i(from.get_screen_position() + Vector2(0, from.size.y))
+	_town_menu.popup()
 
 
 func _open_props_popup() -> void:

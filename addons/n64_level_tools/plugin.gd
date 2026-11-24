@@ -991,6 +991,9 @@ func _create_zone(path: String) -> void:
 
 
 func _on_action(action: StringName) -> void:
+	if String(action).begins_with("town_prop:"):
+		_place_town_prop(int(String(action).get_slice(":", 1)))
+		return
 	match action:
 		&"rotate_ccw": _rotate_brushes(-1.0)
 		&"rotate_cw": _rotate_brushes(1.0)
@@ -2963,6 +2966,21 @@ func _place_stall(kind: MarketStall.Kind) -> void:
 	elif kind == MarketStall.Kind.GOODS:
 		settings.size = Vector2(1.2, 1.0)
 	_place_prop(PropSpec.Kind.STALL, settings)
+
+
+## Drops a TownProp of `item` (TownProp.Item) where the view centre looks, facing the camera.
+func _place_town_prop(item: int) -> void:
+	var settings := {item = item, seed = randi() % 1000}
+	match item:
+		TownProp.Item.WASHING_LINE, TownProp.Item.DRYING_RACK:
+			settings.length = 3.0
+		TownProp.Item.BENCH:
+			settings.length = 1.8
+		TownProp.Item.CART:
+			settings.length = 1.6
+		TownProp.Item.GATEWAY:
+			settings.length = 3.8
+	_place_prop(PropSpec.Kind.TOWN_PROP, settings)
 
 
 ## Cuts a window into the wall where the view centre looks (centred there, snapped along
