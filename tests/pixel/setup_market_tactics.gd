@@ -288,7 +288,7 @@ func _terrain() -> void:
 		sf.resize(TileTerrain.Kind.FLOW + 1)
 		# (the deadly sand: touching it turns you to dust - a void-out to the last safe spot)
 		sf[TileTerrain.Kind.DUNE] = Surface.VOID | Surface.Sound.SAND
-		sf[TileTerrain.Kind.FLOW] = Surface.VOID | Surface.Sound.SAND
+		sf[TileTerrain.Kind.FLOW] = Surface.Sound.SAND  # (shifting sand: not deadly, it carries you - SandFlow)
 		sf[DI] = Surface.Sound.DIRT
 		sf[TileTerrain.Kind.CLAY] = Surface.Sound.DIRT
 		sf[TileTerrain.Kind.ROCK] = Surface.Sound.STONE
@@ -792,7 +792,7 @@ func _features_all() -> void:
 				box("hedge", pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y + float(f.get("h", 1.2))), hedge)
 			"forest":
 				_forest(f["rect"], int(f.get("n", 10)), y)
-			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch":
+			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch", "sand_flow":
 				_desert_feature(String(f["kind"]), f, c, y)
 
 
@@ -1431,7 +1431,7 @@ func _write_scene(m: String) -> void:
 ## paving (STONE), reeds at the water (GRASS: the room's tufts), a sand bed (SAND).
 func _desert_looks(looks: Array[PixelSurface]) -> void:
 	looks.resize(TileTerrain.Kind.FLOW + 1)
-	var hard := look("ground/brown_earth_2", 0.0, 0.0, 0.0, Color(1.12, 1.0, 0.86))
+	var hard := look("ground/dirt_ground", 0.0, 0.0, 0.0, Color(0.92, 0.8, 0.68))
 	hard.grime = 0.3
 	looks[DI] = hard
 	var clay := look("ground/brown_earth_1", 0.0, 0.0, 0.0, Color(1.12, 0.86, 0.72))
@@ -1440,7 +1440,7 @@ func _desert_looks(looks: Array[PixelSurface]) -> void:
 	rock.grime = 0.45
 	rock.wall_blend = 0.4
 	looks[TileTerrain.Kind.ROCK] = rock
-	looks[TileTerrain.Kind.DUNE] = look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.22, 1.12, 0.94))
+	looks[TileTerrain.Kind.DUNE] = look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.38, 1.3, 1.12))
 	looks[TileTerrain.Kind.FLOW] = look("ground/sand_ripples", 0.0, 0.0, 0.0, Color(1.3, 1.04, 0.8))
 	var pave := look("ground/stone_blocks_sandstone", 0.0, 0.0, 0.0, Color(1.1, 1.0, 0.92))
 	pave.grime = 0.5
@@ -1753,17 +1753,26 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			prop(PropSpec.Kind.NO_CLIMB, rc + Vector3(0, h * 0.5, 0), {size = Vector3(rs.x, h, rs.y)}, 0.0)
 		"ladder":
 			prop(PropSpec.Kind.LADDER, c, {height = 1.6}, PI)
+		"sand_flow":
+			# (shifting sand along the rect, flowing `dir` - the yaw turns -Z to it; plan to level the
+			# same way as everything else, the turn comes after)
+			var dirs := {"n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1), "e": Vector3(1, 0, 0), "w": Vector3(-1, 0, 0)}
+			var dv: Vector3 = dirs.get(String(f.get("dir", "s")), Vector3(0, 0, 1))
+			var along_z := absf(dv.z) > 0.5
+			prop(PropSpec.Kind.SAND_FLOW, rc + Vector3(0, 0.02, 0), {size = Vector2(rs.x if along_z else rs.y, rs.y if along_z else rs.x),
+				speed = float(f.get("speed", 2.6))}, atan2(-dv.x, -dv.z))
 		"rock_arch":
 			# (a natural arch over the flowing sand: a walkable slab on two legs, open under it)
 			var rock := look("rock/sandstone_2", 0.0, 0.05, 0.0, Color(1.1, 0.78, 0.68))
 			var long_x := rs.x >= rs.y
 			var a := pt(float(r[0]), float(r[1]), y)
 			var b := pt(float(r[2]), float(r[3]), y)
-			box("rock_arch", Vector3(a.x, b.y - 0.6, a.z), Vector3(b.x, b.y, b.z), rock)
+			# (thin: whatever the sand carries along under it passes - 1.35 m clear over the channel)
+			box("rock_arch", Vector3(a.x, b.y - 0.15, a.z), Vector3(b.x, b.y, b.z), rock)
 			for e in [0.0, 1.0]:
 				if long_x:
 					var x := lerpf(a.x, b.x, e)
-					box("rock_arch", Vector3(x - 0.4, Y0 - 0.5, a.z), Vector3(x + 0.4, b.y - 0.6, b.z), rock)
+					box("rock_arch", Vector3(x - 0.4, Y0 - 0.5, a.z), Vector3(x + 0.4, b.y - 0.15, b.z), rock)
 
 
 ## Past the desert map: the deadly sand runs on (big flat slabs at its height, void-out), with
