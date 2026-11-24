@@ -1,0 +1,136 @@
+"""Top-down plan of a tactics-scale map (references/zones/market_tactics_*.json).
+usage: plan_tactics.py layout.json out.png
+
+Format: x east, z south, metres = tiles (1 m). 'size' [w, d] tiles, origin at the map's centre.
+  ground: [{rect [x0,z0,x1,z1], y, look}]          drawn in order, later on top
+  steps:  [{rect, from_y, to_y, dir n|s|e|w}]       stairs climbing towards dir, 0.5 m a step
+  houses: [{rect, base_y, storeys, roof gable_ns|gable_ew|flat, door [x,z,dir], look}]
+  walls:  [{rect, y0, h, look}]                     low walls, fences (look fence), town wall
+  props:  [{kind, at [x,z] | rect, y}]              crate barrel stall well tree lamp cart bench sack bed
+"""
+import json, sys
+from PIL import Image, ImageDraw, ImageFont
+
+L = json.load(open(sys.argv[1]))
+W_T, D_T = L["size"]
+PPM = 34
+M = 2  # margin tiles
+X0, Z0 = -W_T / 2 - M, -D_T / 2 - M
+W, H = int((W_T + 2 * M) * PPM), int((D_T + 2 * M) * PPM)
+LEG = 330
+img = Image.new("RGB", (W + LEG, H), (236, 233, 224))
+d = ImageDraw.Draw(img)
+try:
+    F = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 14)
+    FB = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 18)
+    FS = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 11)
+except Exception:
+    F = FB = FS = ImageFont.load_default()
+
+
+def P(x, z):
+    return ((x - X0) * PPM, (z - Z0) * PPM)
+
+
+def R(r):
+    return [P(r[0], r[1]), P(r[2], r[3])]
+
+
+LOOK = {"cobble": (190, 182, 166), "flagstone": (204, 196, 176), "grass": (150, 182, 104), "dirt": (184, 156, 112),
+        "stone": (150, 144, 134), "plank": (170, 132, 92), "sand": (222, 203, 150), "water": (92, 140, 196)}
+
+
+def shade(c, y):
+    k = 1.0 + 0.09 * y
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+d.rectangle([0, 0, W, H], fill=(120, 150, 90))
+for g in L["ground"]:
+    d.rectangle(R(g["rect"]), fill=shade(LOOK.get(g["look"], (200, 200, 200)), g["y"]))
+    if g["y"] != 0:
+        d.rectangle(R(g["rect"]), outline=(70, 60, 50), width=3)
+# 1 m grid
+for i in range(int(W_T + 2 * M) + 1):
+    x = X0 + i
+    d.line([P(x, Z0), P(x, Z0 + D_T + 2 * M)], fill=(0, 0, 0, 40), width=1)
+for i in range(int(D_T + 2 * M) + 1):
+    z = Z0 + i
+    d.line([P(X0, z), P(X0 + W_T + 2 * M, z)], fill=(0, 0, 0, 40), width=1)
+# map edge
+d.rectangle(R([-W_T / 2, -D_T / 2, W_T / 2, D_T / 2]), outline=(40, 40, 40), width=2)
+for s in L.get("steps", []):
+    r = s["rect"]
+    d.rectangle(R(r), fill=(176, 168, 150), outline=(80, 70, 60), width=2)
+    n = max(int(round((s["to_y"] - s["from_y"]) / 0.5)), 1)
+    for k in range(1, n):
+        t = k / n
+        if s["dir"] in "ns":
+            z = r[3] - t * (r[3] - r[1]) if s["dir"] == "n" else r[1] + t * (r[3] - r[1])
+            d.line([P(r[0], z), P(r[2], z)], fill=(80, 70, 60), width=1)
+        else:
+            x = r[2] - t * (r[2] - r[0]) if s["dir"] == "w" else r[0] + t * (r[2] - r[0])
+            d.line([P(x, r[1]), P(x, r[3])], fill=(80, 70, 60), width=1)
+    cx, cz = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    d.text(P(cx - 0.35, cz - 0.3), {"n": "^", "s": "v", "e": ">", "w": "<"}[s["dir"]], fill=(40, 30, 20), font=FB)
+for w in L.get("walls", []):
+    col = (120, 84, 50) if w.get("look") == "fence" else (110, 104, 96)
+    d.rectangle(R(w["rect"]), fill=col)
+ROOF = {"gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96)}
+for h in L.get("houses", []):
+    r = h["rect"]
+    d.rectangle(R(r), fill=ROOF.get(h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
+    if h["roof"] == "gable_ns":
+        cx = (r[0] + r[2]) / 2
+        d.line([P(cx, r[1]), P(cx, r[3])], fill=(110, 40, 30), width=3)
+    elif h["roof"] == "gable_ew":
+        cz = (r[1] + r[3]) / 2
+        d.line([P(r[0], cz), P(r[2], cz)], fill=(110, 40, 30), width=3)
+    lab = "%ds" % h["storeys"]
+    d.text(P(r[0] + 0.15, r[1] + 0.1), lab, fill=(255, 240, 220), font=FS)
+    if "door" in h:
+        x, z, dr = h["door"]
+        d.rectangle(R([x - 0.4, z - 0.4, x + 0.4, z + 0.4]), fill=(70, 40, 20))
+PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall": ((220, 200, 120), "S"), "well": ((90, 120, 170), "W"),
+        "tree": ((70, 120, 60), "T"), "lamp": ((240, 210, 90), "L"), "cart": ((150, 100, 60), "K"), "bench": ((140, 100, 70), "b"),
+        "sack": ((210, 190, 140), "s"), "bed": ((110, 150, 70), "o")}
+for p in L.get("props", []):
+    col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
+    if "rect" in p:
+        d.rectangle(R(p["rect"]), fill=col, outline=(40, 30, 20), width=2)
+        cx, cz = (p["rect"][0] + p["rect"][2]) / 2, (p["rect"][1] + p["rect"][3]) / 2
+    else:
+        cx, cz = p["at"]
+        rr = 0.42 if p["kind"] in ("tree", "well", "bed") else 0.32
+        if p["kind"] == "tree":
+            rr = 0.9
+        d.ellipse([P(cx - rr, cz - rr), P(cx + rr, cz + rr)], fill=col, outline=(40, 30, 20), width=2)
+    d.text(P(cx - 0.18, cz - 0.3), ch, fill=(20, 20, 20), font=F)
+for e in L.get("exits", []):
+    x, z = e["at"]
+    d.polygon([P(x - 0.6, z - 0.6), P(x + 0.6, z - 0.6), P(x + 0.6, z + 0.6), P(x - 0.6, z + 0.6)], fill=(230, 60, 60))
+    d.text(P(x + 0.7, z - 0.35), e["to"], fill=(150, 20, 20), font=F)
+sx, sz = L["spawn"]
+d.ellipse([P(sx - 0.45, sz - 0.45), P(sx + 0.45, sz + 0.45)], fill=(255, 255, 255), outline=(0, 0, 0), width=2)
+# legend
+lx = W + 14
+d.text((lx, 12), L["title"], fill=(20, 20, 20), font=FB)
+y = 40
+for line in L["notes"]:
+    words, cur = line.split(), ""
+    for wd in words:
+        if d.textlength(cur + " " + wd, font=FS) > LEG - 24:
+            d.text((lx, y), cur.strip(), fill=(40, 40, 40), font=FS)
+            y += 15
+            cur = ""
+        cur += " " + wd
+    d.text((lx, y), cur.strip(), fill=(40, 40, 40), font=FS)
+    y += 21
+y += 6
+for k, (col, ch) in PROP.items():
+    d.rectangle([lx, y, lx + 16, y + 16], fill=col, outline=(40, 30, 20))
+    d.text((lx + 22, y), "%s  %s" % (ch, k), fill=(30, 30, 30), font=FS)
+    y += 20
+d.text((lx, y + 6), "1 square = 1 m tile; brighter ground = higher (0.5 m steps); ^>v< stairs climb that way; 1s/2s storeys; white dot spawn; red exits", fill=(30, 30, 30), font=FS)
+img.save(sys.argv[2])
+print("saved", sys.argv[2], img.size)

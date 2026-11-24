@@ -1,0 +1,449 @@
+{
+ "name": "market_tactics_plaza",
+ "title": "Market Plaza (tactics)",
+ "size": [
+  24,
+  20
+ ],
+ "spawn": [
+  -10,
+  1
+ ],
+ "notes": [
+  "Tactics scale (2026-11-23, user): the market square split into small maps, real-time play, 1 m tiles, 0.5 m height steps, small 1-2 storey houses (2.2 m a storey, steep roofs), props on the grid. Layout from the market's own plan (references/zones/market_square_green.json), compressed - nothing from other games.",
+  "The market's east plaza: a cobbled square round a well, stalls in two rows, a raised east terrace (1 m) with the town gate, houses packed along north and south.",
+  "Exits: west to the Green, north lane to the Back Lanes, east the town gate."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -12,
+    -10,
+    12,
+    10
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -3,
+    -3,
+    3,
+    3
+   ],
+   "y": 0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    7,
+    -4,
+    12,
+    6
+   ],
+   "y": 1.0,
+   "look": "flagstone"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    5,
+    0,
+    7,
+    3
+   ],
+   "from_y": 0,
+   "to_y": 1.0,
+   "dir": "e"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -12,
+    -10,
+    -7,
+    -6
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    -9.5,
+    -6,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -6,
+    -10,
+    -2,
+    -7
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    -4,
+    -7,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    2,
+    -10,
+    7,
+    -6
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    4.5,
+    -6,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    8,
+    -10,
+    12,
+    -6
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    10,
+    -6,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -12,
+    6,
+    -8,
+    10
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "door": [
+    -10,
+    6,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -7,
+    7,
+    -3,
+    10
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ew",
+   "door": [
+    -5,
+    7,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    1,
+    7,
+    6,
+    10
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    3.5,
+    7,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    7,
+    7,
+    12,
+    10
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    9,
+    7,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    8,
+    -4,
+    12,
+    -1
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    8,
+    -2.5,
+    "w"
+   ],
+   "look": "plaster"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    11.6,
+    2.5,
+    12,
+    6
+   ],
+   "y0": 1.0,
+   "h": 2.0,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    6.8,
+    3,
+    7.2,
+    6
+   ],
+   "y0": 0,
+   "h": 1.4,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    6.8,
+    -4,
+    7.2,
+    0
+   ],
+   "y0": 0,
+   "h": 1.4,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "well",
+   "y": 0,
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "kind": "stall",
+   "y": 0,
+   "rect": [
+    -7,
+    -4,
+    -4,
+    -3
+   ]
+  },
+  {
+   "kind": "stall",
+   "y": 0,
+   "rect": [
+    -7,
+    3,
+    -4,
+    4
+   ]
+  },
+  {
+   "kind": "stall",
+   "y": 0,
+   "rect": [
+    1,
+    -5,
+    4,
+    -4
+   ]
+  },
+  {
+   "kind": "stall",
+   "y": 1.0,
+   "rect": [
+    8,
+    3,
+    11,
+    4
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 0,
+   "at": [
+    -11.5,
+    -5.5
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 0,
+   "at": [
+    -10.5,
+    -5.5
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 0,
+   "at": [
+    -11.5,
+    -4.5
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 0,
+   "at": [
+    -1.5,
+    -6.5
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 0,
+   "at": [
+    -1.5,
+    -5.5
+   ]
+  },
+  {
+   "kind": "sack",
+   "y": 0,
+   "at": [
+    1.5,
+    6.5
+   ]
+  },
+  {
+   "kind": "sack",
+   "y": 0,
+   "at": [
+    0.5,
+    6.5
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 0,
+   "at": [
+    6.5,
+    -6.5
+   ]
+  },
+  {
+   "kind": "cart",
+   "y": 0,
+   "rect": [
+    -2,
+    4,
+    0,
+    6
+   ]
+  },
+  {
+   "kind": "lamp",
+   "y": 0,
+   "at": [
+    -3.5,
+    0
+   ]
+  },
+  {
+   "kind": "lamp",
+   "y": 0,
+   "at": [
+    3.5,
+    0
+   ]
+  },
+  {
+   "kind": "lamp",
+   "y": 1.0,
+   "at": [
+    9.5,
+    5.5
+   ]
+  },
+  {
+   "kind": "bench",
+   "y": 0,
+   "rect": [
+    -3,
+    -2,
+    -2,
+    0
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 1.0,
+   "at": [
+    11.5,
+    0.5
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 1.0,
+   "at": [
+    11.5,
+    -0.5
+   ]
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    -12,
+    1
+   ],
+   "to": "Green"
+  },
+  {
+   "at": [
+    0,
+    -10
+   ],
+   "to": "Back Lanes"
+  },
+  {
+   "at": [
+    12,
+    1
+   ],
+   "to": "gate (outside)"
+  }
+ ]
+}

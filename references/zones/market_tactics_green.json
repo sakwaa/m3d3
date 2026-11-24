@@ -1,0 +1,327 @@
+{
+ "name": "market_tactics_green",
+ "title": "Town Green (tactics)",
+ "size": [
+  22,
+  22
+ ],
+ "spawn": [
+  9,
+  0
+ ],
+ "notes": [
+  "Tactics scale (2026-11-23, user): the market square split into small maps, real-time play, 1 m tiles, 0.5 m height steps, small 1-2 storey houses (2.2 m a storey, steep roofs), props on the grid. Layout from the market's own plan (references/zones/market_square_green.json), compressed - nothing from other games.",
+  "The middle of town: a grass green crossed by two dirt paths, a big tree, the round flower bed, a raised garden corner (0.5 m) behind a low wall, small houses tucked in the four corners.",
+  "Exits: east to the Plaza, west to the Back Lanes."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -11,
+    -11,
+    11,
+    11
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -8,
+    -8,
+    8,
+    8
+   ],
+   "y": 0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -1,
+    -11,
+    1,
+    11
+   ],
+   "y": 0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -11,
+    -1,
+    11,
+    1
+   ],
+   "y": 0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    2,
+    -8,
+    8,
+    -2
+   ],
+   "y": 0.5,
+   "look": "grass"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    3,
+    -2,
+    5,
+    -1.5
+   ],
+   "from_y": 0,
+   "to_y": 0.5,
+   "dir": "n"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -11,
+    -11,
+    -8,
+    -8
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    -9.5,
+    -8,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    7,
+    -11,
+    11,
+    -9
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    9,
+    -9,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -11,
+    8,
+    -8,
+    11
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "door": [
+    -9.5,
+    8,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    8,
+    8,
+    11,
+    11
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ew",
+   "door": [
+    9.5,
+    8,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -11,
+    -6,
+    -9,
+    -3
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    -9,
+    -4.5,
+    "e"
+   ],
+   "look": "plaster"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    1.8,
+    -8,
+    2.2,
+    -2
+   ],
+   "y0": 0,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    5,
+    -2.2,
+    8,
+    -1.8
+   ],
+   "y0": 0,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -8,
+    7.8,
+    -2,
+    8.2
+   ],
+   "y0": 0,
+   "h": 0.7,
+   "look": "fence"
+  },
+  {
+   "rect": [
+    2,
+    7.8,
+    8,
+    8.2
+   ],
+   "y0": 0,
+   "h": 0.7,
+   "look": "fence"
+  }
+ ],
+ "props": [
+  {
+   "kind": "tree",
+   "y": 0,
+   "at": [
+    -5,
+    -5
+   ]
+  },
+  {
+   "kind": "bed",
+   "y": 0,
+   "at": [
+    -5,
+    5
+   ]
+  },
+  {
+   "kind": "bench",
+   "y": 0,
+   "rect": [
+    -7,
+    -3,
+    -5,
+    -2
+   ]
+  },
+  {
+   "kind": "lamp",
+   "y": 0,
+   "at": [
+    1.5,
+    1.5
+   ]
+  },
+  {
+   "kind": "lamp",
+   "y": 0,
+   "at": [
+    -1.5,
+    -1.5
+   ]
+  },
+  {
+   "kind": "tree",
+   "y": 0.5,
+   "at": [
+    5,
+    -5
+   ]
+  },
+  {
+   "kind": "bench",
+   "y": 0,
+   "rect": [
+    5,
+    4,
+    7,
+    5
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 0,
+   "at": [
+    -7.5,
+    -9.5
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 0,
+   "at": [
+    6.5,
+    -10.5
+   ]
+  },
+  {
+   "kind": "sack",
+   "y": 0,
+   "at": [
+    7.5,
+    9.5
+   ]
+  },
+  {
+   "kind": "cart",
+   "y": 0,
+   "rect": [
+    -10,
+    2,
+    -8,
+    4
+   ]
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    11,
+    0
+   ],
+   "to": "Plaza"
+  },
+  {
+   "at": [
+    -11,
+    0
+   ],
+   "to": "Back Lanes"
+  }
+ ]
+}
