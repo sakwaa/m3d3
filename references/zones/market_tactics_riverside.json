@@ -1,0 +1,524 @@
+{
+ "name": "market_tactics_riverside",
+ "title": "Riverside (tactics)",
+ "size": [
+  24,
+  26
+ ],
+ "spawn": [
+  10,
+  0
+ ],
+ "notes": [
+  "Tactics scale (2026-11-23, user): the market's outside districts beyond the town wall, same kit as the market maps (1 m tiles, 0.5 m steps, small houses). Layout from the town plan (maps/town1/00-overview, 03-hillside, 05-riverside), compressed - nothing from other games.",
+  "West of the back lanes, out of the wall's west gate onto a terrace (1.5 m), stairs down to the river's east bank (0.5 m): the bridge across, the postbox at its foot, the postkeeper's house, the boat shed and the net mender, the former collector's house of empty jars, the washhouse and the letter steps down into the water, a jetty and a boat; over the river the bell tower and the way to the mines.",
+  "The river runs on north and south past the map (beyond). Exits: east to the Back Lanes, west the Mines (outside)."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -28,
+    -28,
+    13.5,
+    24
+   ],
+   "y": 0.5,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    12,
+    -28,
+    16,
+    24
+   ],
+   "y": 1.5,
+   "look": "cobble",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -6,
+    -40,
+    -2,
+    40
+   ],
+   "y": -1.0,
+   "look": "water",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -40,
+    -1.5,
+    -12,
+    1.5
+   ],
+   "y": 0.5,
+   "look": "dirt",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -12,
+    -13,
+    12,
+    13
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -2,
+    -13,
+    1,
+    13
+   ],
+   "y": 0.5,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    6,
+    -13,
+    12,
+    13
+   ],
+   "y": 1.5,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -12,
+    -1.5,
+    6,
+    1.5
+   ],
+   "y": 0.5,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -6,
+    -13,
+    -2,
+    13
+   ],
+   "y": -1.0,
+   "look": "water"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    4,
+    -1.5,
+    6,
+    1.5
+   ],
+   "from_y": 0.5,
+   "to_y": 1.5,
+   "dir": "e"
+  },
+  {
+   "rect": [
+    -3.5,
+    4,
+    -2,
+    7
+   ],
+   "from_y": -1.0,
+   "to_y": 0.5,
+   "dir": "e"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -2,
+    -12.5,
+    2,
+    -8.5
+   ],
+   "base_y": 0.5,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    -2,
+    -10.5,
+    "w"
+   ],
+   "look": "plank"
+  },
+  {
+   "rect": [
+    2.5,
+    -12.5,
+    6,
+    -9
+   ],
+   "base_y": 0.5,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    4.25,
+    -9,
+    "s"
+   ],
+   "look": "stone"
+  },
+  {
+   "rect": [
+    1,
+    -7,
+    5,
+    -3
+   ],
+   "base_y": 0.5,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    3,
+    -3,
+    "s"
+   ],
+   "look": "lime"
+  },
+  {
+   "rect": [
+    1,
+    3,
+    5,
+    7
+   ],
+   "base_y": 0.5,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    3,
+    3,
+    "n"
+   ],
+   "look": "lime"
+  },
+  {
+   "rect": [
+    -1.5,
+    8.5,
+    3,
+    12.5
+   ],
+   "base_y": 0.5,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    0.75,
+    8.5,
+    "n"
+   ],
+   "look": "plank"
+  },
+  {
+   "rect": [
+    3.5,
+    10,
+    5.5,
+    12.5
+   ],
+   "base_y": 0.5,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    3.5,
+    11.25,
+    "w"
+   ],
+   "look": "plank"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    5.8,
+    -13,
+    6,
+    -1.5
+   ],
+   "y0": 0.5,
+   "h": 1.3,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    5.8,
+    1.5,
+    6,
+    13
+   ],
+   "y0": 0.5,
+   "h": 1.3,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "postbox",
+   "y": 0.5,
+   "at": [
+    -1.2,
+    2.2
+   ]
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -1.2,
+    -2.2
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    7,
+    2.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    7,
+    -2.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -6.8,
+    2
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "crate",
+   "y": 1.5,
+   "at": [
+    8,
+    -11
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 1.5,
+   "at": [
+    8.8,
+    -11.6
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 1.5,
+   "at": [
+    10.8,
+    -8
+   ]
+  },
+  {
+   "kind": "sack",
+   "y": 1.5,
+   "at": [
+    10.5,
+    8
+   ]
+  },
+  {
+   "kind": "bench",
+   "y": 1.5,
+   "rect": [
+    9,
+    4,
+    11,
+    5
+   ]
+  },
+  {
+   "kind": "line",
+   "y": 1.5,
+   "rect": [
+    7,
+    10.5,
+    11,
+    10.5
+   ]
+  },
+  {
+   "kind": "pot",
+   "y": 0.5,
+   "at": [
+    0.4,
+    -5
+   ]
+  },
+  {
+   "kind": "pot",
+   "y": 0.5,
+   "at": [
+    0.4,
+    -4.3
+   ]
+  },
+  {
+   "kind": "pot",
+   "y": 0.5,
+   "at": [
+    0.4,
+    -6
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 0.5,
+   "at": [
+    -1.3,
+    -7.5
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 0.5,
+   "at": [
+    0,
+    7.8
+   ]
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -10.5,
+    4
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -10.5,
+    7
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -10.5,
+    10
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -8,
+    12
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -9,
+    -12
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "sack",
+   "y": 0.5,
+   "at": [
+    -7.2,
+    -3
+   ]
+  }
+ ],
+ "features": [
+  {
+   "kind": "bridge",
+   "rect": [
+    -6.6,
+    -1.5,
+    -1.4,
+    1.5
+   ],
+   "y": 0.5,
+   "dir": "ew",
+   "look": "stone"
+  },
+  {
+   "kind": "jetty",
+   "rect": [
+    -5,
+    -9,
+    -2,
+    -7.4
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "boat",
+   "at": [
+    -4,
+    -11.2
+   ],
+   "dir": "ns"
+  },
+  {
+   "kind": "belltower",
+   "at": [
+    -9.5,
+    -7
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "gateway",
+   "at": [
+    -11.6,
+    0
+   ],
+   "y": 0.5,
+   "dir": "w",
+   "look": "stone"
+  },
+  {
+   "kind": "forest",
+   "rect": [
+    -28,
+    6,
+    -13,
+    24
+   ],
+   "n": 10,
+   "y": 0.5
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    12,
+    0
+   ],
+   "to": "Back Lanes"
+  },
+  {
+   "at": [
+    -12,
+    0
+   ],
+   "to": "Mines (outside)"
+  }
+ ]
+}

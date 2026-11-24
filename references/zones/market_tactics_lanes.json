@@ -12,7 +12,7 @@
  "notes": [
   "Tactics scale (2026-11-23, user): the market square split into small maps, real-time play, 1 m tiles, 0.5 m height steps, small 1-2 storey houses (2.2 m a storey, steep roofs), props on the grid. Layout from the market's own plan (references/zones/market_square_green.json), compressed - nothing from other games.",
   "The west side's packed rows: two-tile lanes between terraced houses, a raised back lane (1.5 m) up a stair, a yard with a well and stacked goods, a dead-end alley.",
-  "Exits: east to the Green, south lane to the Plaza."
+  "Exits: east to the Green, west off the raised back lane through the town wall to Riverside."
  ],
  "ground": [
   {
@@ -369,10 +369,10 @@
   },
   {
    "at": [
-    3,
-    12
+    -10,
+    -2
    ],
-   "to": "Plaza"
+   "to": "Riverside"
   }
  ]
 }

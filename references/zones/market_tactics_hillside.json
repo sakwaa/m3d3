@@ -1,0 +1,624 @@
+{
+ "name": "market_tactics_hillside",
+ "title": "The Hillside (tactics)",
+ "size": [
+  28,
+  26
+ ],
+ "spawn": [
+  -12,
+  3
+ ],
+ "notes": [
+  "Tactics scale (2026-11-23, user): the market's outside districts beyond the town wall, same kit as the market maps (1 m tiles, 0.5 m steps, small houses). Layout from the town plan (maps/town1/00-overview, 03-hillside, 05-riverside), compressed - nothing from other games.",
+  "East of the plaza's gate, a step up (1 m) onto the hill: the old amphitheatre on its mound (2 m) - three tiers round a stage, a door in the stage wall, Aspect's ramshackle home under an awning; the fountain (the orphan's spot) on its flagstones; the friend's house; the herbalist's and basket weaver's rows by the gate; the shrine garden and its shed; the spring god's shrine in a walled yard behind a gateway; the road east to the Old Forest gate, the trees thick beyond it.",
+  "Exits: west to the Plaza (through the town wall's east gate), east the Old Forest (outside)."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -28,
+    -27,
+    28,
+    27
+   ],
+   "y": 1.0,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    14,
+    1.5,
+    40,
+    4.5
+   ],
+   "y": 1.0,
+   "look": "dirt",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -14,
+    -13,
+    14,
+    13
+   ],
+   "y": 1.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14,
+    1.5,
+    14,
+    4.5
+   ],
+   "y": 1.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    0,
+    -12,
+    13,
+    -2
+   ],
+   "y": 2.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    0.5,
+    -9.5,
+    3.5,
+    -4.5
+   ],
+   "y": 2.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -9,
+    -5,
+    -3,
+    1
+   ],
+   "y": 1.0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -6,
+    6,
+    0,
+    12
+   ],
+   "y": 1.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    4,
+    7,
+    13,
+    13
+   ],
+   "y": 1.5,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    7.5,
+    4.5,
+    9.5,
+    7
+   ],
+   "y": 1.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    2,
+    -2,
+    4,
+    1.5
+   ],
+   "y": 1.0,
+   "look": "dirt"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    2,
+    -2,
+    4,
+    0
+   ],
+   "from_y": 1.0,
+   "to_y": 2.0,
+   "dir": "n"
+  },
+  {
+   "rect": [
+    7.5,
+    6,
+    9.5,
+    7
+   ],
+   "from_y": 1.0,
+   "to_y": 1.5,
+   "dir": "s"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -14,
+    -13,
+    -10,
+    -8
+   ],
+   "base_y": 1.0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "door": [
+    -10,
+    -10.5,
+    "e"
+   ],
+   "look": "lime"
+  },
+  {
+   "rect": [
+    -14,
+    -6,
+    -10,
+    -2
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    -10,
+    -4,
+    "e"
+   ],
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -8,
+    -12,
+    -3,
+    -8
+   ],
+   "base_y": 1.0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    -5.5,
+    -8,
+    "s"
+   ],
+   "look": "lime"
+  },
+  {
+   "rect": [
+    -14,
+    6,
+    -10,
+    10
+   ],
+   "base_y": 1.0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "door": [
+    -10,
+    8,
+    "e"
+   ],
+   "look": "lime"
+  },
+  {
+   "rect": [
+    -14,
+    10.5,
+    -11,
+    13
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    -11,
+    11.75,
+    "e"
+   ],
+   "look": "plank"
+  },
+  {
+   "rect": [
+    1,
+    8,
+    3,
+    10
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    1,
+    9,
+    "w"
+   ],
+   "look": "plank"
+  },
+  {
+   "rect": [
+    7,
+    9.5,
+    10.5,
+    12.5
+   ],
+   "base_y": 1.5,
+   "storeys": 1,
+   "roof": "gable_ew",
+   "door": [
+    8.75,
+    9.5,
+    "n"
+   ],
+   "look": "stone"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    0,
+    -12.2,
+    13,
+    -12
+   ],
+   "y0": 2.0,
+   "h": 0.7,
+   "look": "fence"
+  },
+  {
+   "rect": [
+    12.8,
+    -12,
+    13,
+    -2
+   ],
+   "y0": 2.0,
+   "h": 0.7,
+   "look": "fence"
+  },
+  {
+   "rect": [
+    4,
+    7,
+    7.5,
+    7.3
+   ],
+   "y0": 1.5,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    9.5,
+    7,
+    13,
+    7.3
+   ],
+   "y0": 1.5,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    4,
+    7,
+    4.3,
+    13
+   ],
+   "y0": 1.5,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    12.7,
+    7.3,
+    13,
+    13
+   ],
+   "y0": 1.5,
+   "h": 0.9,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -6.2,
+    5.8,
+    -2,
+    6
+   ],
+   "y0": 1.0,
+   "h": 0.7,
+   "look": "fence"
+  },
+  {
+   "rect": [
+    -6.2,
+    6,
+    -6,
+    12
+   ],
+   "y0": 1.0,
+   "h": 0.7,
+   "look": "fence"
+  }
+ ],
+ "props": [
+  {
+   "kind": "bench",
+   "y": 1.0,
+   "rect": [
+    -8.5,
+    -4.5,
+    -6.5,
+    -3.5
+   ]
+  },
+  {
+   "kind": "bench",
+   "y": 1.0,
+   "rect": [
+    -5,
+    -4.5,
+    -3,
+    -3.5
+   ]
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -8,
+    1
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    0,
+    5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    9,
+    1
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    6.5,
+    7.8
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    11,
+    7.8
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "bed",
+   "y": 1.0,
+   "at": [
+    -4.5,
+    8
+   ]
+  },
+  {
+   "kind": "bed",
+   "y": 1.0,
+   "at": [
+    -1.8,
+    10.5
+   ]
+  },
+  {
+   "kind": "sack",
+   "y": 1.0,
+   "at": [
+    0.5,
+    11
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 1.0,
+   "at": [
+    3.5,
+    10.5
+   ]
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -1,
+    -11
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    12,
+    -0.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    12.5,
+    6
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -8,
+    11
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -1.5,
+    -5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    10,
+    -4
+   ],
+   "y": 2.0
+  },
+  {
+   "kind": "crate",
+   "y": 1.0,
+   "at": [
+    -9.5,
+    12
+   ]
+  },
+  {
+   "kind": "crate",
+   "y": 1.0,
+   "at": [
+    -9.4,
+    -1
+   ]
+  },
+  {
+   "kind": "barrel",
+   "y": 1.0,
+   "at": [
+    -9.4,
+    5.5
+   ]
+  }
+ ],
+ "features": [
+  {
+   "kind": "amphitheatre",
+   "at": [
+    3.5,
+    -7
+   ],
+   "y": 2.0,
+   "radii": [
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "kind": "fountain",
+   "at": [
+    -6,
+    -1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "gateway",
+   "at": [
+    8.5,
+    6.7
+   ],
+   "y": 1.0,
+   "dir": "s",
+   "look": "wood",
+   "color": [
+    0.45,
+    0.7,
+    0.4
+   ]
+  },
+  {
+   "kind": "gateway",
+   "at": [
+    13.2,
+    3
+   ],
+   "y": 1.0,
+   "dir": "e",
+   "look": "wood",
+   "color": [
+    0.5,
+    0.75,
+    0.45
+   ]
+  },
+  {
+   "kind": "forest",
+   "rect": [
+    14.5,
+    -26,
+    28,
+    26
+   ],
+   "n": 34,
+   "y": 1.0
+  },
+  {
+   "kind": "forest",
+   "rect": [
+    -2,
+    13.5,
+    14,
+    24
+   ],
+   "n": 12,
+   "y": 1.0
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    -14,
+    3
+   ],
+   "to": "Plaza"
+  },
+  {
+   "at": [
+    14,
+    3
+   ],
+   "to": "Old Forest (outside)"
+  }
+ ]
+}

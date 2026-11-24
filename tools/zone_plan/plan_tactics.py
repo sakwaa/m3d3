@@ -50,6 +50,7 @@ for g in L["ground"]:
     d.rectangle(R(g["rect"]), fill=shade(LOOK.get(g["look"], (200, 200, 200)), g["y"]))
     if g["y"] != 0:
         d.rectangle(R(g["rect"]), outline=(70, 60, 50), width=3)
+d.rectangle([W, 0, W + LEG, H], fill=(236, 233, 224))  # (ground running on past the map stops at the legend)
 # 1 m grid
 for i in range(int(W_T + 2 * M) + 1):
     x = X0 + i
@@ -91,11 +92,60 @@ for h in L.get("houses", []):
     if "door" in h:
         x, z, dr = h["door"]
         d.rectangle(R([x - 0.4, z - 0.4, x + 0.4, z + 0.4]), fill=(70, 40, 20))
+import math
+FEAT = {"amphitheatre": (170, 160, 150), "fountain": (120, 170, 220), "bridge": (190, 180, 160), "jetty": (170, 130, 90),
+        "boat": (140, 100, 60), "belltower": (130, 125, 120), "waterwheel": (120, 90, 60), "kiln": (190, 90, 60),
+        "gateway": (60, 130, 70), "hedge": (70, 110, 60)}
+for f in L.get("features", []):
+    k = f["kind"]
+    col = FEAT.get(k, (200, 0, 200))
+    if k == "forest":
+        continue
+    if k == "amphitheatre":
+        cx, cz = f["at"]
+        rs = f["radii"]
+        for i in range(len(rs) - 1):
+            r1 = rs[i + 1]
+            shade_c = tuple(max(0, c - 18 * i) for c in col)
+            d.pieslice([P(cx - r1, cz - r1), P(cx + r1, cz + r1)], -90, 90, fill=shade_c, outline=(70, 60, 50))
+        r0 = rs[0]
+        d.pieslice([P(cx - r0, cz - r0), P(cx + r0, cz + r0)], -90, 90, fill=(184, 156, 112))
+        d.rectangle(R([cx - 2.2, cz - 1.9, cx + 1.0, cz + 1.9]), fill=(170, 130, 90), outline=(70, 50, 30), width=2)
+        d.rectangle(R([cx - 2.6, cz - 2.4, cx - 2.2, cz + 2.4]), fill=(110, 104, 96))
+        d.text(P(cx - 1.9, cz - 0.3), "stage", fill=(30, 20, 10), font=FS)
+        continue
+    if "rect" in f:
+        r = f["rect"]
+        d.rectangle(R(r), fill=col, outline=(40, 30, 20), width=2)
+        d.text(P(r[0] + 0.1, r[1] + 0.05), k, fill=(20, 20, 20), font=FS)
+        continue
+    cx, cz = f["at"]
+    rr = {"fountain": 1.3, "belltower": 1.5, "kiln": f.get("r", 1.3), "waterwheel": f.get("r", 1.4), "boat": 0.6, "gateway": 0.4}.get(k, 0.6)
+    if k == "belltower":
+        d.rectangle(R([cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5]), fill=col, outline=(40, 30, 20), width=3)
+    elif k == "waterwheel":
+        d.rectangle(R([cx - rr, cz - 0.35, cx + rr, cz + 0.35]), fill=col, outline=(40, 30, 20), width=2)
+    elif k == "boat":
+        d.ellipse(R([cx - 0.5, cz - 1.5, cx + 0.5, cz + 1.5]) if f.get("dir", "ns") == "ns" else R([cx - 1.5, cz - 0.5, cx + 1.5, cz + 0.5]), fill=col, outline=(40, 30, 20), width=2)
+    elif k == "gateway":
+        ns = f["dir"] in "ns"
+        for sd in (-1.9, 1.9):
+            px, pz = (cx + sd, cz) if ns else (cx, cz + sd)
+            d.rectangle(R([px - 0.25, pz - 0.25, px + 0.25, pz + 0.25]), fill=col, outline=(20, 40, 20))
+        d.line([P(cx - 2.3, cz), P(cx + 2.3, cz)] if ns else [P(cx, cz - 2.3), P(cx, cz + 2.3)], fill=col, width=4)
+    else:
+        d.ellipse([P(cx - rr, cz - rr), P(cx + rr, cz + rr)], fill=col, outline=(40, 30, 20), width=2)
+    d.text(P(cx + rr + 0.1, cz - 0.3), k, fill=(20, 20, 20), font=FS)
 PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall": ((220, 200, 120), "S"), "well": ((90, 120, 170), "W"),
         "tree": ((70, 120, 60), "T"), "lamp": ((240, 210, 90), "L"), "cart": ((150, 100, 60), "K"), "bench": ((140, 100, 70), "b"),
-        "sack": ((210, 190, 140), "s"), "bed": ((110, 150, 70), "o")}
+        "sack": ((210, 190, 140), "s"), "bed": ((110, 150, 70), "o"), "pot": ((200, 120, 80), "p"),
+        "postbox": ((200, 40, 30), "P"), "line": ((230, 230, 230), "~"), "rack": ((170, 130, 90), "R")}
 for p in L.get("props", []):
     col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
+    if p["kind"] == "line":
+        r = p["rect"]
+        d.line([P(r[0], r[1]), P(r[2], r[3])], fill=(90, 70, 60), width=3)
+        continue
     if "rect" in p:
         d.rectangle(R(p["rect"]), fill=col, outline=(40, 30, 20), width=2)
         cx, cz = (p["rect"][0] + p["rect"][2]) / 2, (p["rect"][1] + p["rect"][3]) / 2

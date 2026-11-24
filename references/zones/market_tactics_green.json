@@ -12,7 +12,7 @@
  "notes": [
   "Tactics scale (2026-11-23, user): the market square split into small maps, real-time play, 1 m tiles, 0.5 m height steps, small 1-2 storey houses (2.2 m a storey, steep roofs), props on the grid. Layout from the market's own plan (references/zones/market_square_green.json), compressed - nothing from other games.",
   "The middle of town: a grass green crossed by two dirt paths, a big tree, the round flower bed, a raised garden corner (0.5 m) behind a low wall, small houses tucked in the four corners.",
-  "Exits: east to the Plaza, west to the Back Lanes."
+  "Exits: east to the Plaza, west to the Back Lanes, north to Mill Row, south to Kiln Street (gates in the town wall)."
  ],
  "ground": [
   {
@@ -322,6 +322,20 @@
     0
    ],
    "to": "Back Lanes"
+  },
+  {
+   "at": [
+    0,
+    -11
+   ],
+   "to": "Mill Row"
+  },
+  {
+   "at": [
+    0,
+    11
+   ],
+   "to": "Kiln Street"
   }
  ]
 }

@@ -12,13 +12,24 @@ extends Node
 ## Built in the plan's coordinates (x east, z south, y the plan's heights, tile corners on whole
 ## metres); then the level turned 180 degrees so the plan's south faces the default camera.
 
-const MAPS := ["plaza", "green", "lanes"]
+## Outside the town wall (user, 2026-11-23): the districts round it from the town plan
+## (maps/town1/00-overview) - Riverside west (the river, the bridge, the bell tower), the Hillside
+## east (the amphitheatre home, the fountain, the shrine, the Old Forest gate), Mill Row north
+## (the mill on the river), Kiln Street south (the inn, the potter's kiln) - each through a gate in
+## the wall. Plan extras: ground rects marked "beyond" run on past the map's edge (the river, the
+## hill, fields) - every map's, so the neighbours agree; "features" (set pieces: _features_all).
+const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln"]
+## The maps inside the town wall.
+const TOWN := ["plaza", "green", "lanes"]
+## Exit names ("to" in a plan, lower case, its start) -> map.
+const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street"}
 const DIR := "res://zones/market_tactics"
 const PALETTE := "res://zones/tactics/tactics_palette.png"
 const VIEW := 15.625
 const STEP := 0.5
 const STOREY := 2.2
-const Y0 := 0.5  # (the plan's y 0 is tile height 1: a step of footing under everything)
+const Y0 := 1.0  # (the plan's y 0 is tile height 2: room under it for the river, plan y -1)
+const WATER_LEVEL := 2  # (steps: plan y < 0 floods - the surface at plan y -0.22)
 const MARGIN := 14  # (tiles round the map: the town goes on past its edge - walls, the lanes out, the next map's near part)
 ## The loading lanes between maps (m: edge to edge) - the Passage's trigger at their middle.
 const GAP := 4.0
@@ -26,9 +37,15 @@ const CORRIDOR := GAP
 const LANE_W := 3.0
 ## The town's layout: each map's centre (plan x east, z south) - the lanes west, the green in
 ## the middle, the plaza east (its west exit, z 1, meets the green's east one, z 0).
-const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0)}
+## Outside: Riverside west of the lanes, the Hillside east of the plaza, Mill Row north of the
+## green and the plaza, Kiln Street south of the green - each a lane (GAP) from its town map, the
+## wall across the lane's middle.
+const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0),
+	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
+## ...and through the town wall (it hides most of it): less, for the triangle budget.
+const PREVIEW_WALL := 5.0
 const TOWN_WALL_H := 3.2
 
 const G := TileTerrain.Kind.GRASS
@@ -69,6 +86,7 @@ func _build(m: String) -> void:
 	_walls_all()
 	_houses_all()
 	_props_all()
+	_features_all()
 	_exits_floor()
 	_town_walls()
 	_outskirts()
@@ -202,6 +220,8 @@ func _terrain() -> void:
 	tt.tile = 1.0
 	tt.step = STEP
 	tt.base = -3.0
+	tt.water_level = WATER_LEVEL
+	tt.water_drop = 0.22
 	var looks: Array[PixelSurface] = []
 	looks.resize(TileTerrain.Kind.WATER + 1)
 	var grass := PixelSurface.new()
@@ -222,8 +242,12 @@ func _terrain() -> void:
 	looks[ST] = flag
 	looks[DI] = look("ground/brown_earth_2", 0.1, 0.0, 0.0, Color(1.05, 0.98, 0.9))
 	looks[SA] = look("ground/sand_beach")
+	var water := PixelSurface.new()
+	water.color = Color(0.2, 0.38, 0.78)
+	looks[TileTerrain.Kind.WATER] = water
 	tt.looks = looks
-	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA}
+	# (water: a sand bed under the terrain's water level - plan y -1)
+	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA, "water": SA}
 	var hw := sz.x * 0.5
 	var hd := sz.y * 0.5
 	for j in tt.size.y:
@@ -237,10 +261,17 @@ func _terrain() -> void:
 			var lz := z
 			if not (absf(x) < hw and absf(z) < hd):
 				# (outside: the next map's ground where it lies, a loading lane, the town's cobbles up
-				# to its wall, else the grass outside it)
+				# to its wall, else any map's ground marked "beyond" (the river, the hill), else grass)
 				src = {}
 				if _town().grow(-0.2).has_point(Vector2(x, z) + LAYOUT[me]):
 					k = P
+				else:
+					for m2 in MAPS:
+						var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+						for g in plans[m2]["ground"]:
+							if g.get("beyond", false) and _in(g["rect"], x - o2.x, z - o2.y):
+								h = float(g["y"])
+								k = kinds.get(g["look"], G)
 				for m2 in MAPS:
 					if m2 == me:
 						continue
@@ -360,7 +391,9 @@ func _house(h: Dictionary) -> void:
 	if roof == "flat":
 		_shed(lo, hi, side, door)
 		return
-	var stone := storeys == 1 and _house_n % 2 == 1
+	# (look "stone" / "lime" says; "plaster" - the market's - every other one-storey house stone)
+	var lk := String(h.get("look", "plaster"))
+	var stone := lk == "stone" or (lk == "plaster" and storeys == 1 and _house_n % 2 == 1)
 	var wall: PixelSurface
 	var trim: PixelSurface
 	if stone:
@@ -603,6 +636,351 @@ func _props_all() -> void:
 					var rr := rng.randf_range(0.2, 0.72)
 					var fp := c + Vector3(cos(a) * rr, 0.42, sin(a) * rr)
 					box("bed", fp - Vector3(0.09, 0, 0.09), fp + Vector3(0.09, 0.14, 0.09), bloom[i % 3], LevelBrush.BakeMode.VISUAL_ONLY)
+			"pot":
+				_pot(c)
+			"postbox":
+				var red := look("", 0, 0, 0, Color(0.78, 0.16, 0.12))
+				box("postbox", c + Vector3(-0.06, 0, -0.06), c + Vector3(0.06, 1.0, 0.06), iron)
+				box("postbox", c + Vector3(-0.22, 1.0, -0.16), c + Vector3(0.22, 1.55, 0.16), red)
+				box("postbox", c + Vector3(-0.26, 1.55, -0.2), c + Vector3(0.26, 1.63, 0.2), iron, LevelBrush.BakeMode.VISUAL_ONLY)
+				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
+			"line":
+				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
+			"rack":
+				# (drying racks: end posts, three shelves, pots on them)
+				var a := pt(float(r[0]), float(r[1]), y)
+				var b := pt(float(r[2]), float(r[3]), y)
+				for e: Vector3 in [a, b]:
+					box("rack", e - Vector3(0.06, 0, 0.06) + (b - a).normalized() * 0.06, e + Vector3(0.06, 1.6, 0.06) + (b - a).normalized() * 0.06, wood)
+				for sy in [0.35, 0.85, 1.35]:
+					box("rack", a.min(b) + Vector3(0, sy, 0), a.max(b) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.45).abs(), wood)
+					var n := int(a.distance_to(b) / 0.7)
+					for i in n:
+						var pp := a.lerp(b, (i + 0.5) / n) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.22).abs()
+						if rng.randf() < 0.75:
+							place(BrushShapes.Shape.CYLINDER, Vector3(0.26, 0.3, 0.26), pp, look("", 0, 0, 0, Color(0.82, 0.55, 0.4) * rng.randf_range(0.9, 1.1)), 0.0, 6, "rack", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A clay pot (jars, the potter's).
+func _pot(c: Vector3) -> void:
+	var clay := look("", 0, 0, 0, Color(0.82, 0.5, 0.34))
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.42, 0.5, 0.42), c, clay, 0.0, 8, "pot")
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.08, 0.3), c + Vector3(0, 0.5, 0), clay, 0.0, 8, "pot", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A washing (or yarn) line from `a` to `b`: a post at each end, the line, cloths hanging.
+func _line(a: Vector3, b: Vector3, wood: PixelSurface) -> void:
+	for e: Vector3 in [a, b]:
+		box("line", e - Vector3(0.05, 0, 0.05), e + Vector3(0.05, 1.9, 0.05), wood)
+	var dir := (b - a).normalized()
+	var side := dir.cross(Vector3.UP).normalized().abs() * 0.02
+	box("line", a.min(b) + Vector3(0, 1.8, 0) - side, a.max(b) + Vector3(0, 1.83, 0) + side, look("", 0, 0, 0, Color(0.85, 0.8, 0.7)), LevelBrush.BakeMode.VISUAL_ONLY)
+	var cols := [Color(0.75, 0.25, 0.22), Color(0.3, 0.4, 0.7), Color(0.85, 0.7, 0.3), Color(0.92, 0.9, 0.85), Color(0.4, 0.6, 0.35), Color(0.6, 0.3, 0.6)]
+	var n := int(a.distance_to(b) / 0.85)
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		var w := dir.abs() * rng.randf_range(0.2, 0.3)
+		var hgt := rng.randf_range(0.4, 0.7)
+		box("line", p - w + Vector3(0, 1.8 - hgt, 0) - side, p + w + Vector3(0, 1.8, 0) + side, look("fabric/parchment_1", 0, 0, 0, cols[rng.randi_range(0, cols.size() - 1)]), LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+# --- Set pieces (the plan's "features") ------------------------------------------------------
+
+## A shaped brush centred on `xf`'s origin, turned by its basis (any axis).
+func place_xf(shape: BrushShapes.Shape, size: Vector3, xf: Transform3D, s: PixelSurface, segments := 1, tag := "kit", mode := LevelBrush.BakeMode.VISUAL_ONLY) -> LevelBrush:
+	var br := LevelBrush.new()
+	br.shape = shape
+	br.size = size
+	br.segments = segments
+	br.tag = StringName(tag)
+	br.bake_mode = mode
+	br.ensure_geometry()
+	var bb := AABB(br.vertices[0], Vector3.ZERO)
+	for v in br.vertices:
+		bb = bb.expand(v)
+	br.transform = xf * Transform3D(Basis.IDENTITY, -bb.get_center())
+	br.pixel = s
+	data.brushes.append(br)
+	return br
+
+
+func _features_all() -> void:
+	for f in plan.get("features", []):
+		var y := float(f.get("y", 0.0))
+		var at := Vector2.ZERO
+		if f.has("at"):
+			at = Vector2(float(f["at"][0]), float(f["at"][1]))
+		var c := pt(at.x, at.y, y)
+		match String(f["kind"]):
+			"amphitheatre":
+				_amphitheatre(c, f["radii"])
+			"fountain":
+				_fountain(c)
+			"bridge":
+				_bridge(f["rect"], y, String(f.get("dir", "ew")) == "ew", String(f.get("look", "stone")) == "wood")
+			"jetty":
+				_jetty(f["rect"], y)
+			"boat":
+				_boat(at, String(f.get("dir", "ns")) == "ns")
+			"belltower":
+				_belltower(c)
+			"waterwheel":
+				_waterwheel(at, float(f.get("r", 1.4)))
+			"kiln":
+				_kiln(c, float(f.get("r", 1.3)))
+			"gateway":
+				var col: Array = f.get("color", [0.62, 0.48, 0.36])
+				_gateway(c, String(f["dir"]), String(f.get("look", "wood")) == "stone", Color(col[0], col[1], col[2]))
+			"hedge":
+				var r: Array = f["rect"]
+				var hedge := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.5, 0.72, 0.42))
+				box("hedge", pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y + float(f.get("h", 1.2))), hedge)
+			"forest":
+				_forest(f["rect"], int(f.get("n", 10)), y)
+
+
+## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
+## each a step higher (`radii`: the rings' edges, m); a stone wall behind the stage with its
+## door, a patched awning off it over a bedroll, crates and a pot.
+func _amphitheatre(c: Vector3, radii: Array) -> void:
+	var seat := look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(1.06, 1.03, 0.98))
+	seat.grime = 0.6
+	var n := 9
+	for i in radii.size() - 1:
+		var r0 := float(radii[i])
+		var r1 := float(radii[i + 1])
+		var h := STEP * (i + 1)
+		for k in n:
+			var a := -PI * 0.5 + PI * (k + 0.5) / n
+			var d := Vector3(cos(a), 0, sin(a))
+			place(BrushShapes.Shape.BLOCK, Vector3(r1 - r0, h, PI * r1 / n * 1.06), c + d * (r0 + r1) * 0.5, seat, -a, 1, "amphitheatre")
+	var planks := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.85, 0.7, 0.55))
+	var wall := look("rock/stone_wall_stacked", 0.4, 0.1, 0.0, Color(0.98, 0.96, 0.92))
+	var cap := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.12, 1.1, 1.04))
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.6, 0.46, 0.34))
+	box("stage", c + Vector3(-2.2, 0, -1.9), c + Vector3(1.0, 0.4, 1.9), planks)
+	box("stage", c + Vector3(-2.6, 0, -2.4), c + Vector3(-2.2, 2.8, 2.4), wall)
+	box("stage", c + Vector3(-2.66, 2.8, -2.46), c + Vector3(-2.14, 2.95, 2.46), cap)
+	# the door in the stage wall
+	box("stage", c + Vector3(-2.27, 0.4, -0.45), c + Vector3(-2.18, 2.2, 0.45), look("", 0, 0, 0, Color(0.07, 0.05, 0.05)), LevelBrush.BakeMode.VISUAL_ONLY)
+	box("stage", c + Vector3(-2.22, 0.4, -0.4), c + Vector3(-2.14, 2.1, 0.4), look("wood/wood_planks_8", 0, 0, 0, Color(0.6, 0.4, 0.28)), LevelBrush.BakeMode.VISUAL_ONLY)
+	box("stage", c + Vector3(-2.2, 2.2, -0.55), c + Vector3(-2.1, 2.34, 0.55), wood, LevelBrush.BakeMode.VISUAL_ONLY)
+	# the home: an awning of patched cloth off the wall on two poles, a bedroll, things kept
+	var cloth := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.78, 0.6, 0.45))
+	place(BrushShapes.Shape.RAMP, Vector3(3.4, 0.6, 1.7), c + Vector3(-1.35, 2.3, 0.4), cloth, PI * 0.5, 1, "home", LevelBrush.BakeMode.VISUAL_ONLY)
+	for pz in [-1.25, 2.05]:
+		box("home", c + Vector3(-0.55, 0.4, pz - 0.05), c + Vector3(-0.45, 2.35, pz + 0.05), wood)
+	box("home", c + Vector3(-2.1, 0.4, 0.5), c + Vector3(-1.2, 0.56, 1.7), look("fabric/parchment_1", 0, 0, 0, Color(0.45, 0.55, 0.75)), LevelBrush.BakeMode.VISUAL_ONLY)
+	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.95, 0.8, 0.62))
+	place(BrushShapes.Shape.BLOCK, Vector3(0.6, 0.6, 0.6), c + Vector3(-1.75, 0.4, -1.4), crate, 0.2, 1, "home")
+	place(BrushShapes.Shape.BLOCK, Vector3(0.45, 0.45, 0.45), c + Vector3(-1.75, 1.0, -1.4), crate, -0.1, 1, "home")
+	_pot(c + Vector3(-1.0, 0.4, -1.5))
+
+
+## A fountain: a round stone basin, a pedestal with a bowl, water in both.
+func _fountain(c: Vector3) -> void:
+	var stone := look("rock/stone_blocks_granite", 0.3, 0.0, 0.0, Color(1.08, 1.06, 1.0))
+	var cap := look("rock/stone_blocks_granite", 0.1, 0.0, 0.0, Color(1.2, 1.17, 1.1))
+	var water := look("", 0.0, 0.0, 0.0, Color(0.28, 0.48, 0.8))
+	place(BrushShapes.Shape.CYLINDER, Vector3(2.6, 0.55, 2.6), c, stone, 0.0, 12, "fountain")
+	place(BrushShapes.Shape.CYLINDER, Vector3(2.8, 0.1, 2.8), c + Vector3(0, 0.55, 0), cap, 0.0, 12, "fountain", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(2.25, 0.05, 2.25), c + Vector3(0, 0.47, 0), water, 0.0, 12, "fountain", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.45, 1.3, 0.45), c, stone, 0.0, 8, "fountain")
+	place(BrushShapes.Shape.CYLINDER, Vector3(1.2, 0.18, 1.2), c + Vector3(0, 1.3, 0), cap, 0.0, 10, "fountain", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.95, 0.04, 0.95), c + Vector3(0, 1.45, 0), water, 0.0, 10, "fountain", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.16, 0.45, 0.16), c + Vector3(0, 1.45, 0), look("", 0, 0, 0, Color(0.6, 0.78, 0.95)), 0.0, 6, "fountain", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A bridge over the plan rect, its deck's top at `y` (the banks' height): stone - a cobbled deck,
+## parapets, a deeper band under its edges; wood - planks, posts down into the water, a rail.
+func _bridge(r: Array, y: float, ew: bool, wood: bool) -> void:
+	var x0 := float(r[0])
+	var z0 := float(r[1])
+	var x1 := float(r[2])
+	var z1 := float(r[3])
+	var deck := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.85, 0.72, 0.6)) if wood else look("rock/cobblestone_square", 0.2)
+	var side := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.6, 0.46, 0.34)) if wood else look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(1.05, 1.03, 0.98))
+	var trim := look("rock/stone_blocks_granite", 0.0, 0.0, 0.0, Color(1.22, 1.19, 1.12))
+	box("bridge", pt(x0, z0, y - 0.3), pt(x1, z1, y), deck)
+	# the long sides: (a, b) along the crossing, `s0` / `s1` the sides' lines
+	for sd in [0, 1]:
+		var lo: Vector3
+		var hi: Vector3
+		var t := 0.12 if wood else 0.25
+		if ew:
+			var zs := z0 if sd == 0 else z1 - t
+			lo = pt(x0, zs, y)
+			hi = pt(x1, zs + t, y)
+		else:
+			var xs := x0 if sd == 0 else x1 - t
+			lo = pt(xs, z0, y)
+			hi = pt(xs + t, z1, y)
+		if wood:
+			var n := 4
+			for i in n + 1:
+				var p := lo.lerp(Vector3(hi.x, lo.y, hi.z), float(i) / n)
+				box("bridge", p - Vector3(0.06, 1.3, 0.06), p + Vector3(0.06, 0.9, 0.06), side)
+			box("bridge", lo + Vector3(0, 0.8, 0), hi + Vector3(0, 0.9, 0), side, LevelBrush.BakeMode.VISUAL_ONLY)
+		else:
+			box("bridge", lo, hi + Vector3(0, 0.55, 0), side)
+			box("bridge", lo - Vector3(0.04, -0.55, 0.04), hi + Vector3(0.04, 0.63, 0.04), trim, LevelBrush.BakeMode.VISUAL_ONLY)
+			# (the arch's band under the edge, deeper at the ends)
+			box("bridge", lo + Vector3(0, -0.75, 0), hi + Vector3(0, -0.3, 0), side, LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A plank jetty on posts over the water, its top at `y`.
+func _jetty(r: Array, y: float) -> void:
+	var planks := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.8, 0.68, 0.56))
+	var post := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+	var lo := pt(float(r[0]), float(r[1]), y - 0.15)
+	var hi := pt(float(r[2]), float(r[3]), y)
+	box("jetty", lo, hi, planks)
+	for px in [lo.x + 0.1, hi.x - 0.2]:
+		for pz in [lo.z + 0.1, hi.z - 0.2]:
+			box("jetty", Vector3(px, Y0 - 1.0, pz), Vector3(px + 0.15, hi.y + 0.4, pz + 0.15), post)
+
+
+## A rowing boat on the water at `at` (long along z if `ns`).
+func _boat(at: Vector2, ns: bool) -> void:
+	var hull := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.75, 0.58, 0.42))
+	var inside := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.45, 0.34, 0.26))
+	var yaw := 0.0 if ns else PI * 0.5
+	var c := pt(at.x, at.y, -0.42)
+	place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.38, 2.4), c, hull, yaw, 1, "boat", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.BLOCK, Vector3(0.8, 0.05, 2.1), c + Vector3(0, 0.3, 0), inside, yaw, 1, "boat", LevelBrush.BakeMode.VISUAL_ONLY)
+	for e in [-1.0, 1.0]:
+		place(BrushShapes.Shape.PYRAMID, Vector3(1.0, 0.38, 0.6), c + Vector3(0, 0, e * 1.5).rotated(Vector3.UP, yaw), hull, yaw, 4, "boat", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.BLOCK, Vector3(0.9, 0.06, 0.25), c + Vector3(0, 0.3, 0), hull, yaw, 1, "boat", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## The bell tower: a stone shaft, an open belfry on four posts with the bell, a slate spire,
+## a door and slit windows facing the river (east).
+func _belltower(c: Vector3) -> void:
+	var stone := look("rock/stone_blocks_granite", 0.35, 0.05, 0.0, Color(1.04, 1.02, 1.0))
+	stone.grime = 0.7
+	var cap := look("rock/stone_blocks_granite", 0.1, 0.0, 0.0, Color(1.25, 1.22, 1.15))
+	var dark := look("", 0, 0, 0, Color(0.06, 0.05, 0.05))
+	var slate := look("roof/shingles_3", 0.15, 0.0, 0.0, Color(0.62, 0.8, 1.15))
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+	box("belltower", c + Vector3(-1.6, 0, -1.6), c + Vector3(1.6, 0.4, 1.6), look("rock/stone_wall_rubble", 0.45))
+	box("belltower", c + Vector3(-1.45, 0, -1.45), c + Vector3(1.45, 5.2, 1.45), stone)
+	box("belltower", c + Vector3(-1.6, 5.2, -1.6), c + Vector3(1.6, 5.42, 1.6), cap)
+	for sx in [-1.45, 1.05]:
+		for sz in [-1.45, 1.05]:
+			box("belltower", c + Vector3(sx, 5.42, sz), c + Vector3(sx + 0.4, 7.0, sz + 0.4), stone)
+	box("belltower", c + Vector3(-1.2, 6.7, -0.07), c + Vector3(1.2, 6.82, 0.07), wood, LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.95, 0.8, 0.95), c + Vector3(0, 5.85, 0), look("", 0, 0, 0, Color(0.78, 0.58, 0.28)), 0.0, 8, "belltower", LevelBrush.BakeMode.VISUAL_ONLY)
+	box("belltower", c + Vector3(-1.7, 7.0, -1.7), c + Vector3(1.7, 7.2, 1.7), cap)
+	place(BrushShapes.Shape.PYRAMID, Vector3(3.5, 2.2, 3.5), c + Vector3(0, 7.2, 0), slate, 0.0, 4, "belltower")
+	box("belltower", c + Vector3(1.42, 0.4, -0.5), c + Vector3(1.5, 2.3, 0.5), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	for sy in [2.8, 4.1]:
+		box("belltower", c + Vector3(1.42, sy, -0.12), c + Vector3(1.5, sy + 0.7, 0.12), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## The mill's waterwheel standing in the river at `at` (its axle north-south, into the mill's
+## wall), radius `r`, its foot on the river bed.
+func _waterwheel(at: Vector2, r: float) -> void:
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+	var paddle := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.75, 0.6, 0.45))
+	var c := pt(at.x, at.y, -1.0 + r + 0.05)
+	var axle := Basis(Vector3(1, 0, 0), PI * 0.5)  # (a cylinder's axis turned onto z)
+	for sz in [-0.32, 0.32]:
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(r * 2.0, 0.08, r * 2.0), Transform3D(axle, c + Vector3(0, 0, sz)), wood, 10, "wheel")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.8, 0.6), Transform3D(axle, c), wood, 8, "wheel")
+	box("wheel", c + Vector3(-0.09, -0.09, 0.0), c + Vector3(0.09, 0.09, 1.3), wood, LevelBrush.BakeMode.VISUAL_ONLY)
+	for k in 10:
+		var a := TAU * k / 10.0
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(0.55, 0.07, 0.72), Transform3D(Basis(Vector3(0, 0, 1), a), c + Vector3(cos(a), sin(a), 0) * (r - 0.1)), paddle, 1, "wheel")
+
+
+## The potter's kiln: a brick dome in stepped rings, a chimney, its mouth (west) glowing.
+func _kiln(c: Vector3, r: float) -> void:
+	var brick := look("brick/brick_3", 0.15, 0.05, 0.0, Color(0.95, 0.72, 0.62))
+	place(BrushShapes.Shape.CYLINDER, Vector3(r * 2.0, 1.0, r * 2.0), c, brick, 0.0, 10, "kiln", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place(BrushShapes.Shape.CYLINDER, Vector3(r * 1.7, 0.5, r * 1.7), c + Vector3(0, 1.0, 0), brick, 0.0, 10, "kiln")
+	place(BrushShapes.Shape.CYLINDER, Vector3(r * 1.2, 0.4, r * 1.2), c + Vector3(0, 1.5, 0), brick, 0.0, 8, "kiln")
+	place(BrushShapes.Shape.CYLINDER, Vector3(r * 0.6, 0.3, r * 0.6), c + Vector3(0, 1.9, 0), brick, 0.0, 8, "kiln")
+	box("kiln", c + Vector3(-0.25, 1.9, -0.25), c + Vector3(0.25, 3.3, 0.25), brick)
+	box("kiln", c + Vector3(-r - 0.05, 0, -0.42), c + Vector3(-r + 0.3, 0.95, 0.42), look("", 0, 0, 0, Color(0.08, 0.05, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
+	box("kiln", c + Vector3(-r + 0.02, 0.05, -0.3), c + Vector3(-r + 0.32, 0.6, 0.3), look("", 0, 0, 0, Color(1.0, 0.5, 0.18)), LevelBrush.BakeMode.VISUAL_ONLY)
+	# (stacked firewood beside it)
+	var logs := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.7, 0.52, 0.38))
+	box("kiln", c + Vector3(-0.6, 0, r + 0.15), c + Vector3(0.9, 0.7, r + 0.75), logs)
+
+
+## A gateway where a road leaves for somewhere else (the forest, the mines, upstream, the hot
+## springs): two posts and a lintel across the road (`dir`: the way out), a tie beam with a
+## board; painted `color` in wood, or plain stone piers.
+func _gateway(c: Vector3, dir: String, stone: bool, color: Color) -> void:
+	var across := Vector3(1, 0, 0) if dir == "n" or dir == "s" else Vector3(0, 0, 1)
+	var other := Vector3(0, 0, 1) if dir == "n" or dir == "s" else Vector3(1, 0, 0)
+	var half := 1.9
+	var paint := look("wood/wood_2", 0.0, 0.0, 0.0, color * 1.35)
+	var pier := look("rock/stone_blocks_granite", 0.35, 0.05, 0.0, Color(1.0, 0.98, 0.95))
+	var cap := look("rock/stone_blocks_granite", 0.1, 0.0, 0.0, Color(1.2, 1.17, 1.1))
+	var base := look("rock/stone_wall_rubble", 0.4)
+	var post_w := 0.36 if stone else 0.16
+	var post_h := 2.8 if stone else 3.0
+	for sd: float in [-1.0, 1.0]:
+		var p := c + across * sd * half
+		var e := Vector3(post_w, 0, post_w)
+		box("gateway", p - e - Vector3(0.08, 0, 0.08), p + e + Vector3(0.08, 0.35, 0.08), base)
+		box("gateway", p - e, p + e + Vector3(0, post_h, 0), pier if stone else paint)
+	var ext := across * (half + (0.7 if stone else 0.55)) + other * (0.45 if stone else 0.2)
+	ext = ext.abs()
+	if stone:
+		box("gateway", c - ext + Vector3(0, post_h, 0), c + ext + Vector3(0, post_h + 0.5, 0), cap)
+	else:
+		box("gateway", c - ext + Vector3(0, post_h - 0.15, 0), c + ext + Vector3(0, post_h + 0.15, 0), paint)
+		var tie := (across * half + other * 0.12).abs()
+		box("gateway", c - tie + Vector3(0, post_h - 0.75, 0), c + tie + Vector3(0, post_h - 0.6, 0), paint, LevelBrush.BakeMode.VISUAL_ONLY)
+		var board := (across * 0.45 + other * 0.05).abs()
+		box("gateway", c - board + Vector3(0, post_h - 0.6, 0), c + board + Vector3(0, post_h - 0.18, 0), look("wood/wood_planks_8", 0, 0, 0, Color(0.6, 0.45, 0.32)), LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## Trees scattered thick over a plan rect (inside or past the map), clear of the roads out.
+func _forest(r: Array, n: int, y: float) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash(String(plan["name"]) + str(r))
+	var sz := _size()
+	var placed := 0
+	var tries := 0
+	while placed < n and tries < n * 12:
+		tries += 1
+		var p := Vector2(rr.randf_range(float(r[0]), float(r[2])), rr.randf_range(float(r[1]), float(r[3])))
+		if absf(p.x) < sz.x * 0.5 + 0.5 and absf(p.y) < sz.y * 0.5 + 0.5:
+			# (inside the map: only on open grass, nothing built there)
+			if _occupied(p):
+				continue
+		var clear := true
+		for e in plan.get("exits", []):
+			var info := _exit_frame(e)
+			var ec: Vector3 = info[0]
+			var o: Vector3 = info[1]
+			var rel := p - Vector2(ec.x, ec.z)
+			var along := rel.dot(Vector2(o.x, o.z))
+			var across := absf(rel.dot(Vector2(-o.z, o.x)))
+			if along > -2.0 and across < 2.8:
+				clear = false
+		if not clear:
+			continue
+		var ts := PixelSurface.new()
+		ts.tree = true
+		var hgt := rr.randf_range(4.0, 6.2)
+		place(BrushShapes.Shape.CYLINDER, Vector3(hgt * 0.7, hgt, hgt * 0.7), pt(p.x, p.y, y), ts, 0.0, 8, "pixel_tree")
+		placed += 1
+
+
+## Whether a plan point lies on something built (a house, a wall, a prop, a step) or a path.
+func _occupied(p: Vector2) -> bool:
+	for key in ["houses", "walls", "steps"]:
+		for h in plan.get(key, []):
+			if _in((h["rect"] as Array), p.x - 1.5, p.y - 1.5) or _in(h["rect"], p.x, p.y) or _in(h["rect"], p.x + 1.5, p.y + 1.5):
+				return true
+	for g in plan["ground"]:
+		if String(g["look"]) != "grass" and _in(g["rect"], p.x, p.y) and not g.get("beyond", false):
+			return true
+	return false
 
 
 ## A wheel: a disc of `radius`, `thick`, centred at `c`, its face turned square to the axle
@@ -633,6 +1011,12 @@ func _lamp_lights() -> void:
 		var c := pt(float(p["at"][0]), float(p["at"][1]), float(p.get("y", 0.0))) + Vector3(0, 2.35, 0)
 		lamps.append(Vector4(-c.x, c.y, -c.z, 5.5))  # (turned with the level)
 		cols.append(Color(1.0, 0.72, 0.38, 0.9))
+	for f in plan.get("features", []):
+		if String(f["kind"]) != "kiln":
+			continue
+		var c := pt(float(f["at"][0]) - float(f.get("r", 1.3)) - 0.4, float(f["at"][1]), float(f.get("y", 0.0)) + 0.5)
+		lamps.append(Vector4(-c.x, c.y, -c.z, 4.0))
+		cols.append(Color(1.0, 0.45, 0.15, 1.0))
 	data.pixel_lamps = lamps
 	data.pixel_lamp_colors = cols
 
@@ -640,58 +1024,76 @@ func _lamp_lights() -> void:
 # --- Exits -----------------------------------------------------------------------------------
 
 ## Each exit's lane (its ground is the terrain's): low walls along it where it runs to the next
-## map (its preview beyond), the town wall's height and an archway at its end where it's an
-## alley off to a map that isn't next door (or the gate out).
+## map on the same side of the town wall (its preview beyond); through the wall the gate is the
+## wall's (_town_walls); a way out to somewhere else has its gateway (a plan feature).
 func _exits_floor() -> void:
 	var stone := look("rock/stone_wall_stacked", 0.35, 0.05)
 	var coping := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.15, 1.12, 1.06))
-	var dark := look("", 0.0, 0.0, 0.0, Color(0.05, 0.04, 0.04))
 	for e in plan.get("exits", []):
 		var info := _exit_frame(e)
 		var c: Vector3 = info[0]
 		var out: Vector3 = info[1]
 		var side := out.cross(Vector3.UP).normalized()
-		var nb := _neighbour_for(e) != ""
-		if not nb:
-			continue  # (out through the town wall's gate: the wall makes its own - _town_walls)
+		var nb := _neighbour_for(e)
+		if nb == "" or (me in TOWN) != (nb in TOWN):
+			continue
 		var h := 1.1
 		for sd: float in [-1.0, 1.0]:
 			var a := c + side * sd * (LANE_W * 0.5) + Vector3(0, -0.5, 0)
 			var b := a + side * sd * 0.5 + out * GAP + Vector3(0, h + 0.5, 0)
 			box("lane_wall", a.min(b), a.max(b), stone)
 			box("lane_wall", a.min(b) - Vector3(0.05, 0, 0.05) + Vector3(0, h + 0.5 - 0.12, 0), a.max(b) + Vector3(0.05, 0.0, 0.05), coping)
-		if not nb:
-			# (the alley's end: an archway, dark beyond - the way on into town, or the gate out)
-			var e0 := c + out * GAP
-			for sd: float in [-1.0, 1.0]:
-				var a := e0 + side * sd * (LANE_W * 0.5 + 0.5)
-				var b := e0 + side * sd * (LANE_W * 0.5) - out * 0.6 + Vector3(0, TOWN_WALL_H, 0)
-				box("arch", a.min(b), a.max(b), coping)
-			var la := e0 - side * (LANE_W * 0.5 + 0.5) - out * 0.6 + Vector3(0, 2.6, 0)
-			var lb := e0 + side * (LANE_W * 0.5 + 0.5) + Vector3(0, TOWN_WALL_H + 0.4, 0)
-			box("arch", la.min(lb), la.max(lb), coping)
-			var da := e0 - side * (LANE_W * 0.5) + Vector3(0, -0.1, 0)
-			var db := e0 + side * (LANE_W * 0.5) + out * 0.3 + Vector3(0, 2.6, 0)
-			box("arch", da.min(db), da.max(db), dark, LevelBrush.BakeMode.VISUAL_ONLY)
 
 
-## The map a plan exit leads into that lies right beyond it (its preview shown), else "".
+## The map a plan exit leads into that lies right beyond it, across one lane (its preview shown),
+## else "".
 func _neighbour_for(e: Dictionary) -> String:
 	var to := _exit_target(e)
 	if to == "":
 		return ""
 	var info := _exit_frame(e)
+	var c: Vector3 = info[0]
 	var out: Vector3 = info[1]
-	var o: Vector2 = LAYOUT[to] - LAYOUT[me]
-	return to if Vector2(out.x, out.z).dot(o.normalized()) > 0.9 else ""
+	var p: Vector2 = Vector2(c.x + out.x * GAP, c.z + out.z * GAP) + LAYOUT[me] - LAYOUT[to]
+	var s2 := Vector2(plans[to]["size"][0], plans[to]["size"][1]) * 0.5
+	return to if absf(p.x) <= s2.x + 0.6 and absf(p.y) <= s2.y + 0.6 else ""
 
 
-## The town (layout space - the green's frame): every map with its lanes, a cobbled strip to
-## the wall round it all.
+## Every lane through the town wall (layout space): [runs along z, its line (x, else z), from,
+## to (along its run)] - town maps' lanes to the outside maps (and any way out from the town).
+func _wall_lanes() -> Array:
+	var keep_plan := plan
+	var keep_me := me
+	var lanes := []
+	for m in MAPS:
+		if not m in TOWN:
+			continue
+		plan = plans[m]
+		me = m
+		for e in plan.get("exits", []):
+			var nb := _neighbour_for(e)
+			if nb != "" and nb in TOWN:
+				continue
+			var info := _exit_frame(e)
+			var c: Vector3 = info[0]
+			var o: Vector3 = info[1]
+			var lc: Vector2 = Vector2(c.x, c.z) + LAYOUT[m]
+			var reach := GAP if nb != "" else 60.0
+			if o.z != 0:
+				lanes.append([true, lc.x, lc.y, lc.y + o.z * reach, c.y])
+			else:
+				lanes.append([false, lc.y, lc.x, lc.x + o.x * reach, c.y])
+	plan = keep_plan
+	me = keep_me
+	return lanes
+
+
+## The town (layout space - the green's frame): every town map with its lanes, a cobbled strip
+## to the wall round it all.
 func _town() -> Rect2:
 	var r := Rect2()
 	var first := true
-	for m in MAPS:
+	for m in TOWN:
 		var sz := Vector2(plans[m]["size"][0], plans[m]["size"][1])
 		var mr := Rect2(LAYOUT[m] - sz * 0.5, sz)
 		r = mr if first else r.merge(mr)
@@ -710,15 +1112,19 @@ func _town_walls() -> void:
 	tr.position -= LAYOUT[me]
 	var sz := _size()
 	var reach := Vector2(sz.x * 0.5 + MARGIN, sz.y * 0.5 + MARGIN)
-	# gates: where an exit's lane crosses the wall (this map's exits that aren't next door)
-	var gates := []  # [edge outward, along]
-	for e in plan.get("exits", []):
-		if _neighbour_for(e) != "":
-			continue  # (next door: through the town, no gate)
-		var info := _exit_frame(e)
-		var o: Vector3 = info[1]
-		var c: Vector3 = info[0]
-		gates.append([Vector2(o.x, o.z), c.x if o.z != 0 else c.z])
+	# gates: where a lane crosses the wall (any map's - _wall_lanes), in this map's frame:
+	# [the edge's outward it crosses, along the edge, from, to]
+	var gates := []
+	var lm: Vector2 = LAYOUT[me]
+	for l in _wall_lanes():
+		if l[0]:
+			var a := float(l[2]) - lm.y
+			var b := float(l[3]) - lm.y
+			gates.append([Vector2(0, signf(b - a)), float(l[1]) - lm.x, minf(a, b), maxf(a, b), float(l[4])])
+		else:
+			var a := float(l[2]) - lm.x
+			var b := float(l[3]) - lm.x
+			gates.append([Vector2(signf(b - a), 0), float(l[1]) - lm.y, minf(a, b), maxf(a, b), float(l[4])])
 	# edges: [outward, a0, a1, fixed]
 	var edges := [[Vector2(0, -1), tr.position.x - t, tr.end.x + t, tr.position.y], [Vector2(0, 1), tr.position.x - t, tr.end.x + t, tr.end.y],
 		[Vector2(-1, 0), tr.position.y, tr.end.y, tr.position.x], [Vector2(1, 0), tr.position.y, tr.end.y, tr.end.x]]
@@ -735,9 +1141,11 @@ func _town_walls() -> void:
 				a = b
 				continue
 			var gate := false
+			var floor_y := Y0  # (the lane's floor through the gate: a raised lane, a higher arch)
 			for g in gates:
-				if (g[0] as Vector2).dot(o) > 0.9 and absf(mid - float(g[1])) < LANE_W * 0.5 + 0.4:
+				if (g[0] as Vector2).dot(o) > 0.9 and absf(mid - float(g[1])) < LANE_W * 0.5 + 0.4 and fx > float(g[2]) - 1.5 and fx < float(g[3]) + 1.5:
 					gate = true
+					floor_y = float(g[4])
 			var lo: Vector3
 			var hi: Vector3
 			if o.y != 0:
@@ -748,7 +1156,7 @@ func _town_walls() -> void:
 				hi = pt(fx + t if o.x > 0 else fx, b, TOWN_WALL_H)
 			if gate:
 				# (the gateway: open below, the wall carried over it)
-				box("town_gate", Vector3(lo.x, Y0 + 2.7, lo.z), hi, coping)
+				box("town_gate", Vector3(lo.x, floor_y + 2.6, lo.z), Vector3(hi.x, maxf(hi.y, floor_y + 3.1), hi.z), coping)
 			else:
 				box("town_wall", lo, Vector3(hi.x, hi.y - 0.15, hi.z), stone)
 				box("town_wall", Vector3(lo.x - 0.05, hi.y - 0.15, lo.z - 0.05), hi + Vector3(0.05, 0.0, 0.05), coping)
@@ -758,7 +1166,7 @@ func _town_walls() -> void:
 			a = b
 		# towers either side of each gate on this edge
 		for g in gates:
-			if (g[0] as Vector2).dot(o) < 0.9:
+			if (g[0] as Vector2).dot(o) < 0.9 or fx < float(g[2]) - 1.5 or fx > float(g[3]) + 1.5:
 				continue
 			for sd: float in [-1.0, 1.0]:
 				var along := float(g[1]) + sd * (LANE_W * 0.5 + 0.9)
@@ -801,7 +1209,7 @@ func _outskirts() -> void:
 	while spots < 7 and tries < 80:
 		tries += 1
 		var p := Vector2(rr.randf_range(x0 - 12.0, x1 + 12.0), rr.randf_range(z0 - 12.0, z1 + 12.0))
-		if tr.grow(3.0).has_point(p) or absf(p.y - (-1.0 if me == "plaza" else 0.0)) < 3.0 and absf(p.x) > tr.end.x:
+		if tr.grow(3.0).has_point(p) or _near_map_or_road(p):
 			continue
 		var ts := PixelSurface.new()
 		ts.tree = true
@@ -810,28 +1218,48 @@ func _outskirts() -> void:
 		spots += 1
 
 
+## Whether an outskirts point (this map's frame) is on or by any map, or on a road / lane out
+## of this one.
+func _near_map_or_road(p: Vector2) -> bool:
+	for m2 in MAPS:
+		var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+		var s2 := Vector2(plans[m2]["size"][0], plans[m2]["size"][1]) * 0.5
+		if Rect2(o2 - s2, s2 * 2.0).grow(2.5).has_point(p):
+			return true
+	for e in plan.get("exits", []):
+		var info := _exit_frame(e)
+		var ec: Vector3 = info[0]
+		var o: Vector3 = info[1]
+		var rel := p - Vector2(ec.x, ec.z)
+		if rel.dot(Vector2(o.x, o.z)) > -1.0 and absf(rel.dot(Vector2(-o.z, o.x))) < 3.5:
+			return true
+	return false
+
+
 ## The maps next door, their near part (PREVIEW m past the lane) drawn as scenery: their houses,
 ## walls, stairs and props built from their plans where they lie in the town (LAYOUT), drawn
 ## only - the loading lane takes the player there before they'd reach it.
 func _previews() -> void:
 	var mine: Dictionary = plan
 	var sz := _size()
-	for m2 in MAPS:
-		if m2 == me:
-			continue
+	var next := []
+	for e in plan.get("exits", []):
+		var nb := _neighbour_for(e)
+		if nb != "" and not nb in next:
+			next.append(nb)
+	for m2 in next:
 		var o: Vector2 = LAYOUT[m2] - LAYOUT[me]
-		var s2: Vector2 = Vector2(plans[m2]["size"][0], plans[m2]["size"][1]) * 0.5
-		# (next door only: edge to edge across one lane)
-		var adj := (absf(o.y) < 2.0 and absf(absf(o.x) - (sz.x * 0.5 + s2.x + GAP)) < 0.5) or (absf(o.x) < 2.0 and absf(absf(o.y) - (sz.y * 0.5 + s2.y + GAP)) < 0.5)
-		if not adj:
-			continue
 		var first := data.brushes.size()
+		var keep_n := _house_n
+		_house_n = 0  # (their houses dressed as in their own map)
 		plan = plans[m2]
 		_steps_all()
 		_walls_all()
 		_houses_all()
 		_props_all()
+		_features_all()
 		plan = mine
+		_house_n = keep_n
 		var shift := Transform3D(Basis.IDENTITY, Vector3(o.x, 0, o.y))
 		var keep: Array[LevelBrush] = []
 		for k in range(first, data.brushes.size()):
@@ -845,7 +1273,7 @@ func _previews() -> void:
 				c = br.transform * (acc / br.vertices.size())
 			# (how far past our own edge, towards it)
 			var past := maxf(absf(c.x) - sz.x * 0.5, absf(c.z) - sz.y * 0.5)
-			if past > GAP + PREVIEW:
+			if past > GAP + (PREVIEW if (me in TOWN) == (m2 in TOWN) else PREVIEW_WALL):
 				continue
 			if br.prop == null:
 				br.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY
@@ -872,8 +1300,10 @@ func _exit_frame(e: Dictionary) -> Array:
 ## The map an exit leads to and the spawn there ("" if it goes nowhere yet: the gate).
 func _exit_target(e: Dictionary) -> String:
 	var to := String(e["to"]).to_lower()
+	if to.contains("(outside)"):
+		return ""
 	for m in MAPS:
-		if to.begins_with({"plaza": "plaza", "green": "green", "lanes": "back lanes"}[m]):
+		if to.begins_with(NAMES[m]):
 			return m
 	return ""
 
