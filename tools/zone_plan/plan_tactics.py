@@ -37,7 +37,11 @@ def R(r):
 
 
 LOOK = {"cobble": (190, 182, 166), "flagstone": (204, 196, 176), "grass": (150, 182, 104), "dirt": (184, 156, 112),
-        "stone": (150, 144, 134), "plank": (170, 132, 92), "sand": (222, 203, 150), "water": (92, 140, 196)}
+        "stone": (150, 144, 134), "plank": (170, 132, 92), "sand": (222, 203, 150), "water": (92, 140, 196),
+        # desert: deadsand = the deadly sand (touch = dust: a void-out), shiftsand = deadly and flowing,
+        # hardpan / clay safe ground, rock sandstone tops
+        "deadsand": (232, 196, 120), "shiftsand": (238, 178, 96), "hardpan": (196, 168, 128), "clay": (170, 120, 92),
+        "rock": (176, 112, 92), "reeds": (120, 150, 90)}
 
 
 def shade(c, y):
@@ -77,7 +81,7 @@ for s in L.get("steps", []):
 for w in L.get("walls", []):
     col = (120, 84, 50) if w.get("look") == "fence" else (110, 104, 96)
     d.rectangle(R(w["rect"]), fill=col)
-ROOF = {"gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96)}
+ROOF = {"gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
 for h in L.get("houses", []):
     r = h["rect"]
     d.rectangle(R(r), fill=ROOF.get(h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
@@ -95,7 +99,10 @@ for h in L.get("houses", []):
 import math
 FEAT = {"amphitheatre": (170, 160, 150), "fountain": (120, 170, 220), "bridge": (190, 180, 160), "jetty": (170, 130, 90),
         "boat": (140, 100, 60), "belltower": (130, 125, 120), "waterwheel": (120, 90, 60), "kiln": (190, 90, 60),
-        "gateway": (60, 130, 70), "hedge": (70, 110, 60)}
+        "gateway": (60, 130, 70), "hedge": (70, 110, 60),
+        "tent": (214, 196, 160), "campfire": (230, 110, 40), "arch": (190, 165, 140), "column": (190, 165, 140),
+        "spire": (160, 96, 80), "skiff": (150, 110, 70), "spring": (110, 170, 200), "sign": (120, 80, 50),
+        "temple_gate": (200, 170, 120), "no_climb": (255, 140, 30), "ladder": (150, 110, 70), "rock_arch": (176, 112, 92)}
 for f in L.get("features", []):
     k = f["kind"]
     col = FEAT.get(k, (200, 0, 200))
@@ -113,6 +120,11 @@ for f in L.get("features", []):
         d.rectangle(R([cx - 2.2, cz - 1.9, cx + 1.0, cz + 1.9]), fill=(170, 130, 90), outline=(70, 50, 30), width=2)
         d.rectangle(R([cx - 2.6, cz - 2.4, cx - 2.2, cz + 2.4]), fill=(110, 104, 96))
         d.text(P(cx - 1.9, cz - 0.3), "stage", fill=(30, 20, 10), font=FS)
+        continue
+    if k == "no_climb":
+        r = f["rect"]
+        d.rectangle(R(r), outline=col, width=3)
+        d.text(P(r[0] + 0.1, r[1] + 0.05), "no climb", fill=(200, 90, 0), font=FS)
         continue
     if "rect" in f:
         r = f["rect"]
@@ -139,7 +151,9 @@ for f in L.get("features", []):
 PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall": ((220, 200, 120), "S"), "well": ((90, 120, 170), "W"),
         "tree": ((70, 120, 60), "T"), "lamp": ((240, 210, 90), "L"), "cart": ((150, 100, 60), "K"), "bench": ((140, 100, 70), "b"),
         "sack": ((210, 190, 140), "s"), "bed": ((110, 150, 70), "o"), "pot": ((200, 120, 80), "p"),
-        "postbox": ((200, 40, 30), "P"), "line": ((230, 230, 230), "~"), "rack": ((170, 130, 90), "R")}
+        "postbox": ((200, 40, 30), "P"), "line": ((230, 230, 230), "~"), "rack": ((170, 130, 90), "R"),
+        "palm": ((90, 130, 60), "Y"), "deadtree": ((100, 75, 60), "x"), "cactus": ((110, 140, 80), "c"), "agave": ((130, 150, 100), "a"),
+        "boulder": ((150, 110, 95), "o"), "bones": ((235, 228, 210), "%"), "jar": ((190, 110, 80), "j")}
 for p in L.get("props", []):
     col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
     if p["kind"] == "line":
@@ -151,8 +165,8 @@ for p in L.get("props", []):
         cx, cz = (p["rect"][0] + p["rect"][2]) / 2, (p["rect"][1] + p["rect"][3]) / 2
     else:
         cx, cz = p["at"]
-        rr = 0.42 if p["kind"] in ("tree", "well", "bed") else 0.32
-        if p["kind"] == "tree":
+        rr = 0.42 if p["kind"] in ("tree", "well", "bed", "boulder") else 0.32
+        if p["kind"] in ("tree", "palm"):
             rr = 0.9
         d.ellipse([P(cx - rr, cz - rr), P(cx + rr, cz + rr)], fill=col, outline=(40, 30, 20), width=2)
     d.text(P(cx - 0.18, cz - 0.3), ch, fill=(20, 20, 20), font=F)

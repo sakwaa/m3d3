@@ -1,0 +1,461 @@
+{
+ "name": "desert_oasis",
+ "title": "Desert 2: The Oasis (camps and the waystation)",
+ "size": [
+  34,
+  32
+ ],
+ "spawn": [
+  0,
+  -13
+ ],
+ "notes": [
+  "A ring of hardpan round a spring-fed pool in the deadly sand. Palms and reeds at the water; three encampments (tents, awnings, a cookfire, jars, skiffs).",
+  "The spring falls out of a cave in a sandstone knot (NE, y 2.5 / 3.5) and runs down a channel into the pool.",
+  "A few adobe houses: the waystation (2 storeys, flat roof, outside stairs), a domed house, a small house - the settlement.",
+  "West: the skiff dock out over the sand, skiffs drawn up - the camp folk sail the dune sea.",
+  "Exits: north to the Edge, east to the Mesas, south the road on to the hot-spring town (outside)."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -34,
+    -32,
+    34,
+    32
+   ],
+   "y": 0.5,
+   "look": "deadsand",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -13,
+    -12,
+    13,
+    12
+   ],
+   "y": 1.0,
+   "look": "hardpan"
+  },
+  {
+   "rect": [
+    -3,
+    -32,
+    3,
+    -12
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -3,
+    12,
+    3,
+    32
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  },
+  {
+   "rect": [
+    13,
+    -2,
+    34,
+    2
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -17,
+    -1,
+    -13,
+    2
+   ],
+   "y": 1.0,
+   "look": "plank"
+  },
+  {
+   "rect": [
+    -7,
+    -6,
+    7,
+    7
+   ],
+   "y": 1.0,
+   "look": "reeds"
+  },
+  {
+   "rect": [
+    -5,
+    -4,
+    5,
+    5
+   ],
+   "y": -1.0,
+   "look": "water"
+  },
+  {
+   "rect": [
+    4,
+    -6,
+    6,
+    -4
+   ],
+   "y": -1.0,
+   "look": "water"
+  },
+  {
+   "rect": [
+    5,
+    -11,
+    12,
+    -4
+   ],
+   "y": 2.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    7,
+    -10,
+    11,
+    -6
+   ],
+   "y": 3.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -12,
+    -4,
+    -8,
+    1
+   ],
+   "y": 1.0,
+   "look": "clay"
+  },
+  {
+   "rect": [
+    -7,
+    8,
+    -2,
+    11.5
+   ],
+   "y": 1.0,
+   "look": "clay"
+  },
+  {
+   "rect": [
+    8,
+    -2,
+    12,
+    3
+   ],
+   "y": 1.0,
+   "look": "clay"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    6,
+    -4,
+    8,
+    -3
+   ],
+   "from_y": 1.0,
+   "to_y": 2.5,
+   "dir": "n"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -12,
+    -11,
+    -7,
+    -6
+   ],
+   "base_y": 1.0,
+   "storeys": 2,
+   "roof": "adobe",
+   "door": [
+    -9.5,
+    -6,
+    "s"
+   ],
+   "look": "adobe"
+  },
+  {
+   "rect": [
+    8,
+    6,
+    12,
+    10
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "dome",
+   "door": [
+    8,
+    8,
+    "w"
+   ],
+   "look": "adobe"
+  },
+  {
+   "rect": [
+    -12,
+    7,
+    -8,
+    11
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "adobe",
+   "door": [
+    -8,
+    9,
+    "e"
+   ],
+   "look": "adobe"
+  }
+ ],
+ "walls": [],
+ "props": [
+  {
+   "kind": "palm",
+   "at": [
+    -6,
+    -5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "palm",
+   "at": [
+    6,
+    6
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "palm",
+   "at": [
+    -6.5,
+    6
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "palm",
+   "at": [
+    1,
+    -5.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "palm",
+   "at": [
+    -2,
+    6.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "agave",
+   "at": [
+    12,
+    -4
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "jar",
+   "at": [
+    -7.5,
+    -2
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "jar",
+   "at": [
+    -7.5,
+    -1.2
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    11,
+    -1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "sack",
+   "at": [
+    11.5,
+    2.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "jar",
+   "at": [
+    -3,
+    10.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "line",
+   "rect": [
+    -6.5,
+    8.5,
+    -2.5,
+    8.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "cactus",
+   "at": [
+    -14,
+    -9
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "bones",
+   "at": [
+    16,
+    8
+   ],
+   "y": 0.5
+  }
+ ],
+ "features": [
+  {
+   "kind": "tent",
+   "rect": [
+    -12,
+    -3.5,
+    -9.5,
+    -1
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tent",
+   "rect": [
+    -12,
+    -0.5,
+    -10,
+    1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "campfire",
+   "at": [
+    -8.8,
+    0
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tent",
+   "rect": [
+    -7,
+    8.5,
+    -4.5,
+    11
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "campfire",
+   "at": [
+    -3.8,
+    9.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "tent",
+   "rect": [
+    9,
+    -1.5,
+    11.5,
+    1
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "campfire",
+   "at": [
+    8.6,
+    2.2
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "spring",
+   "at": [
+    8.5,
+    -6
+   ],
+   "y": 2.5
+  },
+  {
+   "kind": "skiff",
+   "at": [
+    -15,
+    -2.5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "skiff",
+   "at": [
+    -15,
+    3.5
+   ],
+   "y": 0.5
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    0,
+    -16
+   ],
+   "to": "The Edge"
+  },
+  {
+   "at": [
+    17,
+    0
+   ],
+   "to": "The Mesas"
+  },
+  {
+   "at": [
+    0,
+    16
+   ],
+   "to": "Hot-spring road (outside)"
+  }
+ ]
+}

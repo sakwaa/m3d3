@@ -1,0 +1,378 @@
+{
+ "name": "desert_edge",
+ "title": "Desert 1: The Edge (road in from Kiln Street)",
+ "size": [
+  32,
+  30
+ ],
+ "spawn": [
+  0,
+  -12
+ ],
+ "notes": [
+  "South of the town, past Kiln Street's hot-springs gate. The safe road (hardpan, 0.5 m above the sand) runs south through the deadly sand: touching the sand turns you to dust (void-out, back to the last safe spot).",
+  "A warning sign at the edge, in the script (the Oz books' sign at the desert's edge).",
+  "West: a ruin terrace (y 1.5) with three fallen-in arches and broken columns; a dry well on a cracked-clay patch below.",
+  "East: a sandstone knot (y 2.0, top 3.0) to climb (1 m hops and climbs); a lookout over the sand sea; a hidden ledge on its far side.",
+  "South: the road breaks - two stepping stones across sand tongues (1.5 m and 2 m gaps): run off the edge and the auto-jump carries you over.",
+  "A wrecked sand-skiff on the sand to the east (the books' sand-boat): the way across the dune sea, later."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -32,
+    -30,
+    32,
+    30
+   ],
+   "y": 0.5,
+   "look": "deadsand",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -16,
+    -15,
+    16,
+    -9
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  },
+  {
+   "rect": [
+    6,
+    -9,
+    13,
+    -6
+   ],
+   "y": 1.0,
+   "look": "hardpan"
+  },
+  {
+   "rect": [
+    -3,
+    -15,
+    3,
+    4
+   ],
+   "y": 1.0,
+   "look": "hardpan"
+  },
+  {
+   "rect": [
+    -14,
+    -9,
+    -3,
+    -1
+   ],
+   "y": 1.0,
+   "look": "hardpan"
+  },
+  {
+   "rect": [
+    -13,
+    -8,
+    -6,
+    -3
+   ],
+   "y": 1.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -12,
+    2,
+    -5,
+    8
+   ],
+   "y": 1.0,
+   "look": "clay"
+  },
+  {
+   "rect": [
+    -5,
+    0,
+    -3,
+    3
+   ],
+   "y": 1.0,
+   "look": "hardpan"
+  },
+  {
+   "rect": [
+    6,
+    -6,
+    13,
+    2
+   ],
+   "y": 2.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    8,
+    -5,
+    12,
+    -1
+   ],
+   "y": 3.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    13,
+    -3,
+    14,
+    -1
+   ],
+   "y": 2.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -1,
+    5.5,
+    1,
+    7
+   ],
+   "y": 1.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -1,
+    9,
+    1,
+    10.5
+   ],
+   "y": 1.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -4,
+    10.5,
+    4,
+    30
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    -9,
+    -3,
+    -7,
+    -2
+   ],
+   "from_y": 1.0,
+   "to_y": 1.5,
+   "dir": "n"
+  }
+ ],
+ "houses": [],
+ "walls": [
+  {
+   "rect": [
+    -13,
+    -8.3,
+    -6,
+    -8
+   ],
+   "y0": 1.5,
+   "h": 0.6,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "well",
+   "at": [
+    -8.5,
+    5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "deadtree",
+   "at": [
+    -11,
+    3.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "agave",
+   "at": [
+    -4,
+    -5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "agave",
+   "at": [
+    4,
+    -12
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    5,
+    -7.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    -14.5,
+    -1
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "bones",
+   "at": [
+    5,
+    6
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "bones",
+   "at": [
+    -6,
+    11
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "cactus",
+   "at": [
+    14,
+    -8
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "jar",
+   "at": [
+    -6.5,
+    6.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "deadtree",
+   "at": [
+    10,
+    1
+   ],
+   "y": 2.0
+  }
+ ],
+ "features": [
+  {
+   "kind": "sign",
+   "at": [
+    2.4,
+    -10.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "arch",
+   "rect": [
+    -12.5,
+    -6,
+    -11,
+    -5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "arch",
+   "rect": [
+    -10,
+    -6,
+    -8.5,
+    -5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "arch",
+   "rect": [
+    -7.5,
+    -6,
+    -6,
+    -5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "column",
+   "at": [
+    -12.5,
+    -3.6
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "column",
+   "at": [
+    -6.6,
+    -7.4
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "skiff",
+   "at": [
+    9,
+    8
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "spire",
+   "at": [
+    14.5,
+    7
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "spire",
+   "at": [
+    -15,
+    11
+   ],
+   "y": 0.5
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    0,
+    -15
+   ],
+   "to": "Kiln Street"
+  },
+  {
+   "at": [
+    0,
+    15
+   ],
+   "to": "The Oasis"
+  }
+ ]
+}

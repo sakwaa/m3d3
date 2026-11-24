@@ -1,0 +1,358 @@
+{
+ "name": "desert_mesas",
+ "title": "Desert 3: The Mesas (ruins and the temple gate)",
+ "size": [
+  34,
+  32
+ ],
+ "spawn": [
+  -14,
+  0
+ ],
+ "notes": [
+  "Sandstone mesas stepping up out of the deadly sand: climbing country (Aspect hops 0.93 m, climbs to 1.82 m, jumps up to hang to 2.53 m).",
+  "Between the west mesas and the east one, a channel of shifting sand that flows south (deadly, carries you off); a natural rock arch bridges it.",
+  "Mesa A (NW, 2.0 / 3.5): broken columns on top. Mesa B (SW, 1.5 / 3.0): a fallen arch. Mesa C (E, 2.0 / 4.0 / 5.5): the temple plateau.",
+  "Mesa C's west face (over the shifting sand) is No climb: up from the rock arch by the carved stairs (2.0 to 4.0), then the temple plateau (5.5), No climb round its edges but for a ladder; the temple gate, half buried, faces west at the top: the way into the temple ruins (the dungeon).",
+  "Spires stand in the sand round about (set pieces); the far peaks are the edge."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -34,
+    -32,
+    34,
+    32
+   ],
+   "y": 0.5,
+   "look": "deadsand",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -34,
+    -3,
+    -9,
+    3
+   ],
+   "y": 1.0,
+   "look": "hardpan",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -10,
+    -12,
+    0,
+    -2
+   ],
+   "y": 2.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -8,
+    -11,
+    -2,
+    -6
+   ],
+   "y": 3.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -9,
+    4,
+    0,
+    13
+   ],
+   "y": 1.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -6,
+    6,
+    -1,
+    11
+   ],
+   "y": 3.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    0,
+    -16,
+    4,
+    16
+   ],
+   "y": 0.5,
+   "look": "shiftsand"
+  },
+  {
+   "rect": [
+    4,
+    -14,
+    16,
+    10
+   ],
+   "y": 2.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    7,
+    -12,
+    16,
+    4
+   ],
+   "y": 4.0,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    10,
+    -10,
+    16,
+    -2
+   ],
+   "y": 5.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    0,
+    -7,
+    4,
+    -5
+   ],
+   "y": 2.0,
+   "look": "rock"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    8,
+    4,
+    10,
+    6
+   ],
+   "from_y": 2.0,
+   "to_y": 4.0,
+   "dir": "n"
+  }
+ ],
+ "houses": [],
+ "walls": [],
+ "props": [
+  {
+   "kind": "boulder",
+   "at": [
+    -11,
+    -1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "cactus",
+   "at": [
+    -12,
+    2.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "agave",
+   "at": [
+    -4,
+    -3
+   ],
+   "y": 2.0
+  },
+  {
+   "kind": "deadtree",
+   "at": [
+    -7,
+    12
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "bones",
+   "at": [
+    2,
+    10
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "jar",
+   "at": [
+    12,
+    -9
+   ],
+   "y": 5.5
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    6,
+    8
+   ],
+   "y": 2.0
+  }
+ ],
+ "features": [
+  {
+   "kind": "rock_arch",
+   "rect": [
+    0,
+    -7,
+    4,
+    -5
+   ],
+   "y": 2.0
+  },
+  {
+   "kind": "column",
+   "at": [
+    -7,
+    -10
+   ],
+   "y": 3.5
+  },
+  {
+   "kind": "column",
+   "at": [
+    -3,
+    -10
+   ],
+   "y": 3.5
+  },
+  {
+   "kind": "column",
+   "at": [
+    -7,
+    -7
+   ],
+   "y": 3.5
+  },
+  {
+   "kind": "arch",
+   "rect": [
+    -5,
+    8,
+    -2.5,
+    9
+   ],
+   "y": 3.0
+  },
+  {
+   "kind": "ladder",
+   "at": [
+    11,
+    -1.6
+   ],
+   "y": 4.0
+  },
+  {
+   "kind": "temple_gate",
+   "rect": [
+    12,
+    -9,
+    15,
+    -5
+   ],
+   "y": 5.5
+  },
+  {
+   "kind": "no_climb",
+   "rect": [
+    3.8,
+    -14,
+    4.6,
+    10
+   ],
+   "y": 2.0
+  },
+  {
+   "kind": "spire",
+   "at": [
+    -15,
+    -12
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "spire",
+   "at": [
+    15,
+    13
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "spire",
+   "at": [
+    -15,
+    10
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "spire",
+   "at": [
+    6,
+    14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "no_climb",
+   "rect": [
+    9.6,
+    -10,
+    10.4,
+    -2
+   ],
+   "y": 4.0
+  },
+  {
+   "kind": "no_climb",
+   "rect": [
+    10,
+    -10.4,
+    16,
+    -9.6
+   ],
+   "y": 4.0
+  },
+  {
+   "kind": "no_climb",
+   "rect": [
+    12,
+    -2.4,
+    16,
+    -1.6
+   ],
+   "y": 4.0
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    -17,
+    0
+   ],
+   "to": "The Oasis"
+  },
+  {
+   "at": [
+    13.5,
+    -7
+   ],
+   "to": "Temple ruins (dungeon)"
+  }
+ ]
+}
