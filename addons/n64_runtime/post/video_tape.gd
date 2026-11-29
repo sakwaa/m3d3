@@ -23,6 +23,11 @@ extends Resource
 @export_range(0.0, 200.0, 0.5, "suffix:m") var focus_near := 8.0
 ## ...fully soft from here.
 @export_range(0.0, 500.0, 0.5, "suffix:m") var focus_far := 45.0
+## Tilt-shift: sharp in a band round focus_at (metres from the camera; the pixel-art camera
+## sits at the player, so 0 there), soft both nearer and farther - focus_near / focus_far
+## then measured from the band's centre. Off: only the distance goes soft.
+@export var tilt_shift := false
+@export_range(-200.0, 500.0, 0.5, "suffix:m") var focus_at := 0.0
 
 @export_group("Camera")
 ## Highlight glow (0 = none).

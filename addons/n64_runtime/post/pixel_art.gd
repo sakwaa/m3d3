@@ -19,6 +19,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var outline := 0.3
 ## How far behind (metres) a neighbour must be for an outline.
 @export_range(0.05, 5.0, 0.05, "suffix:m") var outline_depth := 0.6
+## Outline width in pixels: the silhouette line grown into the nearer surface (1: one pixel;
+## wider reads better when the picture is near the window's own resolution).
+@export_range(1, 4) var outline_width := 1
 ## Outline between different objects (trees, actors) even at small depth steps.
 @export var outline_objects := true
 ## Objects' inner lines - lit-edge highlights, creases, bevels - over the room's (1 the same,

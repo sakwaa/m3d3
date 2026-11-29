@@ -416,7 +416,7 @@ func _setup() -> void:
 	_tprep_pipe = _rd.compute_pipeline_create(_tprep_shader)
 	_pixel_shader = _rd.shader_create_from_spirv(PIXEL_SHADER.get_spirv())
 	_pixel_pipe = _rd.compute_pipeline_create(_pixel_shader)
-	_px_ubo = _rd.uniform_buffer_create(53 * 16)  # (PixelArt.ubo() + the perspective warp + the ortho source)
+	_px_ubo = _rd.uniform_buffer_create(54 * 16)  # (PixelArt.ubo() + the perspective warp + the ortho source)
 
 
 ## The looks to show, as [[ScreenLook, weight]] (weights already include each look's
@@ -816,9 +816,9 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 			ubo_data.append_array(PackedFloat32Array([wo.basis.x[r], wo.basis.y[r], wo.basis.z[r], wo.origin[r]]))
 		for r in 3:
 			ubo_data.append_array(PackedFloat32Array([cam_now.basis.x[r], cam_now.basis.y[r], cam_now.basis.z[r], cam_now.origin[r]]))
-	else:
-		ubo_data.resize(53 * 4)
-	_rd.buffer_update(_px_ubo, 0, 53 * 16, ubo_data.to_byte_array())
+	ubo_data.resize(53 * 4)
+	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), 0.0, 0.0, 0.0]))  # (v[53]: extras)
+	_rd.buffer_update(_px_ubo, 0, 54 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]
 	var us := []
@@ -991,7 +991,9 @@ func _tape(buffers: RenderSceneBuffersRD, view: int, color: RID, size: Vector2i,
 	var set := UniformSetCacheRD.get_cache(_tape_shader, 0, us)
 	var pr: Array = _proj_params(render_data)
 	var params := PackedFloat32Array([size.x, size.y, float(Engine.get_frames_drawn() % 65536), pr[2], pr[3],
-		1.0 if has_depth else 0.0] + tape.params(size.y) + [0.0, 0.0]).to_byte_array()
+		1.0 if has_depth else 0.0] + tape.params(size.y) + [0.0, 0.0,
+		1.0 if render_data.get_render_scene_data().get_cam_projection().is_orthogonal() else 0.0,
+		1.0 if tape.tilt_shift else 0.0, tape.focus_at, 0.0]).to_byte_array()
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _tape_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)

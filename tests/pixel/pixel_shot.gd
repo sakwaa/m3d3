@@ -34,6 +34,17 @@ func _ready() -> void:
 			for kv in OS.get_environment("PX_SET").split(";", false):
 				var two := kv.split("=")
 				vo1.pixel_art.set(two[0], str_to_var(two[1]))
+	# TAPE=res://game/looks/tape_studio.tres[;prop=value;…]: the video tape look over the pixel
+	# stage this run (lens defocus, bloom...), any of its settings overridden.
+	if OS.get_environment("TAPE") != "" and rs0:
+		var vo2 = rs0.call(&"video_out")
+		if vo2:
+			var parts := OS.get_environment("TAPE").split(";")
+			var tp: Resource = (load(parts[0]) as Resource).duplicate()
+			for kv in parts.slice(1):
+				var pr := kv.split("=")
+				tp.set(StringName(pr[0]), type_convert(float(pr[1]), typeof(tp.get(StringName(pr[0])))))
+			vo2.set(&"tape", tp)
 	# INJECT=path.gd: a probe script added to the tree this run (it reads what it likes)
 	if OS.get_environment("INJECT") != "":
 		get_tree().root.add_child.call_deferred((load(OS.get_environment("INJECT")) as GDScript).new())

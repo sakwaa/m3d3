@@ -38,7 +38,7 @@ layout(r32ui, set = 0, binding = 14) uniform restrict uimage2D pwarp;   // block
 layout(rgba32f, set = 0, binding = 15) uniform restrict image2D bfinal;  // blocks: this pass's finished colour, a = distance (1e9 backdrop)
 layout(rgba32f, set = 0, binding = 16) uniform restrict readonly image2D ofinal;  // the orthographic source pass's bfinal
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[53];  // 12 settings, up to 32 palette colours (OKLab), the warp, the ortho source
+	vec4 v[54];  // 12 settings, up to 32 palette colours (OKLab), the warp, the ortho source, extras
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -111,6 +111,9 @@ layout(push_constant, std430) uniform Params {
 // 1 outline, 2 lit, 3 dark; the fraction its strength) for the screen layer to draw along the
 // polygons' own edges at window resolution (n64_upscale_layer mode 4).
 #define SCREEN_LINES px.v[45].y
+// Outline width in pixels (PixelArt.outline_width): a silhouette's line grown inwards over
+// the nearer surface's own pixels (1: the one-pixel line).
+#define OUTLINE_WIDTH px.v[53].x
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -613,6 +616,26 @@ void shade_block(ivec2 xy) {
 	vec3 L = normalize(LIGHT);
 	// Edges: marked by stage 1 (region boundaries, one owner each), thinned here.
 	float etype = edge_thin(xy);
+	if (etype == 0.0 && OUTLINE_WIDTH > 1.5 && tagged) {
+		// (wider lines: a line pixel - outline, lit or dark corner - of this same face (surface,
+		// about this depth, same facing) within width - 1 pixels: the line thickened into the
+		// face that owns it, never across the corner)
+		int w = int(OUTLINE_WIDTH + 0.5) - 1;
+		vec3 Nw = HAS_DEPTH > 0.5 ? bnormal(xy) : vec3(0.0);
+		for (int r = 1; r <= w && etype == 0.0; r++) {
+			for (int k = 0; k < 4; k++) {
+				ivec2 q = xy + N4[k] * r;
+				vec4 nq = binfo_at(q);
+				if (nq.y == code && abs(dist(nq.z) - d) < OUTLINE_DEPTH && (HAS_DEPTH < 0.5 || dot(bnormal(q), Nw) > 0.95)) {
+					float tq = edge_thin(q);
+					if (tq > 0.0) {
+						etype = tq;
+						break;
+					}
+				}
+			}
+		}
+	}
 	bool rim = etype == 1.0 && OUTLINE > 0.0 && !foamed;
 	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
 	// shaded by which way that edge faces against the light on screen.

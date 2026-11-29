@@ -41,6 +41,10 @@ layout(push_constant, std430) uniform Params {
 	float tint_b;
 	float pad0;
 	float pad1;
+	float ortho;     // 1: orthographic projection (raw depth linear)
+	float tilt;      // 1: tilt-shift (sharp band round focus_at)
+	float focus_at;
+	float pad2;
 } p;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -88,9 +92,9 @@ void main() {
 		float dist = 1e9;
 		if (p.has_depth > 0.5) {
 			float raw = textureLod(depth, uv, 0.0).r;
-			dist = raw > 0.0 ? p.proj_w / (raw + p.proj_z) : 1e9;
+			dist = raw > 0.0 ? (p.ortho > 0.5 ? (p.proj_w - raw) / p.proj_z : p.proj_w / (raw + p.proj_z)) : 1e9;
 		}
-		f = p.defocus * smoothstep(p.focus_near, p.focus_far, dist);
+		f = p.defocus * smoothstep(p.focus_near, p.focus_far, p.tilt > 0.5 ? abs(dist - p.focus_at) : dist);
 	}
 	vec3 c = here;
 	if (f > 0.0) {
