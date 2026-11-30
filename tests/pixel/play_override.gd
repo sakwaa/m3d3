@@ -39,6 +39,9 @@ func _ready() -> void:
 				var pr := kv.split("=")
 				tp.set(StringName(pr[0]), type_convert(float(pr[1]), typeof(tp.get(StringName(pr[0])))))
 			vo2.set(&"tape", tp)
+	# MAX_FPS=n: Engine.max_fps this run (0: uncapped - vsync paces it at the display's rate)
+	if OS.get_environment("MAX_FPS") != "":
+		Engine.max_fps = int(OS.get_environment("MAX_FPS"))
 	if OS.get_environment("MSAA") != "":
 		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
 		get_viewport().set_meta(&"msaa_forced", true)
