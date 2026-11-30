@@ -111,8 +111,12 @@ void vertex() {
 		// view - the figure moves and breathes in whole pixels, as a sprite does, instead of
 		// its edges crossing pixels by fractions (edge pixels flickering on and off). The camera
 		// sits on the same grid. (Not the eye dots: smaller than a pixel, they'd collapse.)
+		// Rigid: each vertex rounded from the actor's anchor (its interpolated origin, this
+		// frame), the anchor rounded once - the figure keeps its shape and steps whole as one,
+		// not edge by edge as its place crosses pixels by fractions (a wobbling silhouette).
 		vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-		vp.xy = round(vp.xy / n64_pixel_metres) * n64_pixel_metres;
+		vec2 av = n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX).xy;
+		vp.xy = round((vp.xy - av) / n64_pixel_metres) * n64_pixel_metres + round(av / n64_pixel_metres) * n64_pixel_metres;
 		POSITION = PROJECTION_MATRIX * vp;
 	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		// (perspective pixel camera: drawn snapped for its depth - n64_pixel_snap)

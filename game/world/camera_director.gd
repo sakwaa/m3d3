@@ -600,7 +600,10 @@ func _pixel_camera(delta: float) -> void:
 		+ b.y * (roundf(p_true.dot(b.y) / px) * px - p_true.dot(b.y))
 	# (snap_actor off: the player drawn where it is - the camera holds it exactly at the centre
 	# of the screen while the world glides; on: it steps with the world's pixel grid)
-	var snap_actor := bool(ProjectSettings.get_setting("n64/pixel_art/snap_actor", false))
+	# (follow_whole_pixels - on by default - snaps the player rigidly in the actor shader, this
+	# frame: snap_actor's body offset, a frame stale through physics interpolation, stays off)
+	var follow_whole := bool(ProjectSettings.get_setting("n64/pixel_art/follow_whole_pixels", true))
+	var snap_actor := bool(ProjectSettings.get_setting("n64/pixel_art/snap_actor", false)) and not follow_whole
 	if not snap_actor:
 		p_snap = p_true
 	player.set(&"view_snap", p_snap - p_true)
@@ -626,6 +629,17 @@ func _pixel_camera(delta: float) -> void:
 	# The camera itself snapped along the view's right / up; the remainder slides the picture
 	# (the screen layer): the world glides, every pixel stays put.
 	var target := _px_cam
+	# (n64/pixel_art/follow_whole_pixels: the camera held a whole number of pixels from the
+	# player's drawn place - actors step rigidly on the grid from their anchor (n64_actor) - so
+	# the player stays put on screen while the world scrolls in whole pixels; else the world
+	# glides by fractions under it and the player, on the world's grid, saws a pixel back and
+	# forth against the screen)
+	if follow_whole:
+		var anchor := _ip(player)
+		var lag := _px_cam - anchor
+		var tx := roundf(anchor.dot(b.x) / px) * px + roundf(lag.dot(b.x) / px) * px
+		var ty := roundf(anchor.dot(b.y) / px) * px + roundf(lag.dot(b.y) / px) * px
+		target += b.x * (tx - target.dot(b.x)) + b.y * (ty - target.dot(b.y))
 	_px_target = target
 	var x := target.dot(b.x)
 	var y := target.dot(b.y)
