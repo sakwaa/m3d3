@@ -14,6 +14,11 @@ uniform float factor = 1.0;
 uniform bool show_edges = false;
 // Sub-pixel shift (render pixels): the pixel-snapped orthographic camera's remainder.
 uniform vec2 pixel_offset = vec2(0.0);
+// The held object (the player - CameraDirector, n64/pixel_art/player_layer): its code (-1 none)
+// and the offset (render px) its blocks are read at instead of pixel_offset - the world glides
+// under it by the camera's remainder while it holds its whole-pixel place on screen.
+uniform float held_code = -1.0;
+uniform vec2 held_offset = vec2(0.0);
 // The part of the picture shown (render px; modes 3 / 4): from `inset`, `shown_size` across
 // (0: all of it) - the perspective warp's overscan leaves a margin round it.
 uniform vec2 inset = vec2(0.0);
@@ -1048,6 +1053,36 @@ void fragment() {
 					}
 					col = enc(mix(mix(c4[0], c4[1], w.x), mix(c4[2], c4[3], w.x), w.y));
 					break;
+				}
+			}
+		}
+		if (held_code >= 0.0) {
+			// (the held object read at its own offset; where the slid world shows its pixels -
+			// the place it held in the picture, not where the world has glided to - the world's
+			// nearest block of something else fills in, at most a block's sliver)
+			vec2 offh = round(held_offset * factor) / max(factor, 1e-3);
+			vec2 bph = (win / max(factor, 1e-3) + offh + inset) / block;
+			ivec2 qh = clamp(ivec2(floor(bph)), ivec2(0), ivec2(bsz) - 1);
+			if (same(block_code(qh, bsz), held_code)) {
+				col = block_col(TEXTURE, qh, bsz);
+				vec4 dh = texelFetch(TEXTURE, clampi(ivec2(floor(win / max(factor, 1e-3) + offh + inset))), 0);
+				if (dh.a < -0.5) {
+					col = dh.rgb;  // (its detail decal, held with it)
+				}
+			} else if (same(block_code(q, bsz), held_code)) {
+				vec2 away = sign(held_offset - off);
+				const ivec2 NB4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+				float best = -1e9;
+				for (int k = 0; k < 4; k++) {
+					ivec2 qn = clamp(q + NB4[k], ivec2(0), ivec2(bsz) - 1);
+					if (!same(block_code(qn, bsz), held_code)) {
+						// (prefer the side the held object moved away from: the world there)
+						float score = -dot(vec2(NB4[k]), away);
+						if (score > best) {
+							best = score;
+							col = block_col(TEXTURE, qn, bsz);
+						}
+					}
 				}
 			}
 		}

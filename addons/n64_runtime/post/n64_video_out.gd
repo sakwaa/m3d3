@@ -198,6 +198,11 @@ enum Warp { NONE, SPIN_ZOOM, RIPPLE }
 ## Sub-pixel shift (render pixels) the screen layer applies to the picture: the pixel-snapped
 ## orthographic camera's remainder (CameraDirector), so the view still glides smoothly.
 var pixel_offset := Vector2.ZERO
+## The held object's code (-1 none) and its own offset (render pixels): the screen layer reads
+## its blocks there instead, so it holds a whole-pixel place while the world glides
+## (CameraDirector: the player, n64/pixel_art/player_layer).
+var held_code := -1.0
+var held_offset := Vector2.ZERO
 ## Debug: the pixel-art stage shows its block normals.
 var pixel_art_debug_normals := false
 ## Debug: the pixel-art stage shows each block's winning surface (red: tag, green: depth,

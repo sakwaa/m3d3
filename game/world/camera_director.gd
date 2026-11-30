@@ -106,6 +106,7 @@ var _px_focal := 0.0  # (the perspective pixel camera's distance to it)
 var _px_started := false  # (the first pixel-camera frame: the yaw set to the start angle)
 var _px_vel := Vector3.ZERO
 var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
+var _held_k := Vector2.INF  # (the player's whole-pixel place on screen from the camera, player_layer)
 var _px_mark_left := 0
 var _px_mark_t := 0.0
 var _px_marked: Node  # (the scene whose level materials have their pattern strength set)
@@ -295,6 +296,10 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"n64_see_through",
 		Vector4(0, 0, 0, 0) if override else Vector4(_ip(player).x, _ip(player).y + SEE_THROUGH_HEIGHT * _player_size(), _ip(player).z, SEE_THROUGH_RADIUS))
 	if override:
+		var vo0 := RenderScale.video_out()
+		if vo0:
+			vo0.set(&"held_code", -1.0)  # (a cutscene's camera: no player hold)
+		_held_k = Vector2.INF
 		return
 	if bool(ProjectSettings.get_setting(PIXEL_SETTING, false)):
 		_pixel_camera(delta)
@@ -602,8 +607,11 @@ func _pixel_camera(delta: float) -> void:
 	# of the screen while the world glides; on: it steps with the world's pixel grid)
 	# (follow_whole_pixels - on by default - snaps the player rigidly in the actor shader, this
 	# frame: snap_actor's body offset, a frame stale through physics interpolation, stays off)
-	var follow_whole := bool(ProjectSettings.get_setting("n64/pixel_art/follow_whole_pixels", true))
-	var snap_actor := bool(ProjectSettings.get_setting("n64/pixel_art/snap_actor", false)) and not follow_whole
+	# (n64/pixel_art/player_layer - on by default - instead: the camera glides as it follows and
+	# the screen layer holds the player's blocks at their own whole-pixel place, held_offset)
+	var player_layer := bool(ProjectSettings.get_setting("n64/pixel_art/player_layer", true))
+	var follow_whole := bool(ProjectSettings.get_setting("n64/pixel_art/follow_whole_pixels", true)) and not player_layer
+	var snap_actor := bool(ProjectSettings.get_setting("n64/pixel_art/snap_actor", false)) and not follow_whole and not player_layer
 	if not snap_actor:
 		p_snap = p_true
 	player.set(&"view_snap", p_snap - p_true)
@@ -717,6 +725,7 @@ func _pixel_camera(delta: float) -> void:
 	if vo:
 		var f := float(RenderScale.pixel_resolve())  # (the offset is in render pixels)
 		vo.set(&"pixel_offset", Vector2((x - xs) / px, -(y - ys) / px) * f)
+		_hold_player(vo, b, px, x, y, xs, ys, f, player_layer)
 	# See-through from the eye far back along the view, a wider capsule (rocks and walls
 	# between it and the player dither out round them).
 	var r := float(ProjectSettings.get_setting("n64/pixel_art/see_through", 2.5))
@@ -1216,3 +1225,27 @@ func _mark_patterns() -> void:
 func _player_size() -> float:
 	var k = player.get(&"size") if player else null
 	return float(k) if k != null else 1.0
+
+
+## n64/pixel_art/player_layer: the player held at a whole-pixel place on screen while the world
+## glides under it. The actor shader draws the player rigidly at its anchor's rounded place on the
+## render grid (round(a) - the snapped camera); the screen layer reads the player's blocks at
+## this offset instead of the world's slide, so it lands at k pixels from the camera's true place
+## - k the anchor's offset rounded, held within 0.7 of a pixel (no flicker at a half).
+func _hold_player(vo: Object, b: Basis, px: float, x: float, y: float, xs: float, ys: float, f: float, on: bool) -> void:
+	var p := player as Actor
+	if not on or p == null or p.object_id <= 0:
+		vo.set(&"held_code", -1.0)
+		_held_k = Vector2.INF
+		return
+	var a := _ip(p)
+	var ax := a.dot(b.x) / px
+	var ay := a.dot(b.y) / px
+	var d := Vector2(ax - x / px, ay - y / px)  # (the anchor from the camera's true place, pixels)
+	if _held_k == Vector2.INF or absf(d.x - _held_k.x) > 0.7:
+		_held_k.x = roundf(d.x)
+	if _held_k == Vector2.INF or absf(d.y - _held_k.y) > 0.7:
+		_held_k.y = roundf(d.y)
+	var art := Vector2(roundf(ax) - roundf(xs / px), roundf(ay) - roundf(ys / px))  # (where the render drew it, from the snapped camera)
+	vo.set(&"held_code", float(64 + p.object_id))
+	vo.set(&"held_offset", Vector2(art.x - _held_k.x, -(art.y - _held_k.y)) * f)

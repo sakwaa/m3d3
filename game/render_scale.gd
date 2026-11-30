@@ -603,6 +603,8 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"factor", float(e.get(&"edge_upscale")))
 		_up_mat.set_shader_parameter(&"show_edges", bool(e.get(&"upscale_show")))
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
+		_up_mat.set_shader_parameter(&"held_code", e.get(&"held_code"))
+		_up_mat.set_shader_parameter(&"held_offset", e.get(&"held_offset"))
 		_up_mat.set_shader_parameter(&"persp_snap", persp_snap)
 		var a_rid := osrc_rid if osrc_rid.is_valid() else (osrc.final_rid if osrc != null else RID())
 		var os_on := osrc != null and a_rid.is_valid() and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_screen", true))
