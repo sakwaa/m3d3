@@ -25,6 +25,20 @@ func _ready() -> void:
 			for kv in OS.get_environment("PX_SET").split(";", false):
 				var two := kv.split("=")
 				vo1.pixel_art.set(two[0], str_to_var(two[1]))
+	# LINES=n: the pixel-art lines this run (the window's height: no downsampling).
+	if OS.get_environment("LINES") != "":
+		ProjectSettings.set_setting("n64/render/target_lines", int(OS.get_environment("LINES")))
+	# TAPE=res://game/looks/tape_studio.tres[;prop=value;…]: the video tape look over the pixel
+	# stage this run (tilt-shift, bloom...), any of its settings overridden.
+	if OS.get_environment("TAPE") != "" and rs0:
+		var vo2 = rs0.call(&"video_out")
+		if vo2:
+			var parts := OS.get_environment("TAPE").split(";")
+			var tp: Resource = (load(parts[0]) as Resource).duplicate()
+			for kv in parts.slice(1):
+				var pr := kv.split("=")
+				tp.set(StringName(pr[0]), type_convert(float(pr[1]), typeof(tp.get(StringName(pr[0])))))
+			vo2.set(&"tape", tp)
 	if OS.get_environment("MSAA") != "":
 		get_viewport().msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(OS.get_environment("MSAA"), Viewport.MSAA_2X)
 		get_viewport().set_meta(&"msaa_forced", true)
