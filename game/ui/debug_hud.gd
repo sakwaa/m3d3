@@ -5,8 +5,7 @@ extends CanvasLayer
 ## F7 profiler, F8 actor state labels, F9 collision view (surfaces), F10 wireframe (over
 ## the game, lines only, off: where the triangles pile up), F11 fullscreen,
 ## F5 warp to the climb sandbox, Shift+F5 the combat lab (zones/debug: never exported),
-## P (or Pause) freeze the engine - the whole tree paused, picture left as it is (no pause
-## backdrop) - P again to go on.
+## P (or Pause) freeze the whole engine (tree, physics, time, rendering) - P again to go on.
 
 const FAST_TIME_SCALE := 60.0
 ## Profiler budgets (rough N64 / OoT-style targets); counts turn yellow past 80 %, red past 100 %.
@@ -112,19 +111,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					GameState.set_weather(ids[(ids.find(GameState.weather) + 1) % ids.size()])
 
 
-## Debug freeze: get_tree().paused with the pause backdrop off (a plain held frame). Leaves a
-## pause it didn't start (the map screen) alone.
+## Debug freeze: the whole engine held - tree paused, Engine.time_scale 0 (no physics ticks,
+## zero deltas for the nodes that run through pauses: ZoneManager's player, cutscenes...) and the
+## render loop off (the window keeps the last frame: shader TIME, particles all stop). Only key
+## input still goes round (P again). Leaves a pause it didn't start (the map screen) alone.
+var _time_scale_was := 1.0
+
+
 func _toggle_freeze() -> void:
 	var tree := get_tree()
 	if _frozen:
 		_frozen = false
+		RenderingServer.render_loop_enabled = true
+		Engine.time_scale = _time_scale_was
 		tree.paused = false
 		RenderScale.pause_backdrop = _backdrop_was
 	elif not tree.paused:
 		_frozen = true
 		_backdrop_was = RenderScale.pause_backdrop
 		RenderScale.pause_backdrop = false
+		_time_scale_was = Engine.time_scale
 		tree.paused = true
+		Engine.time_scale = 0.0
+		RenderingServer.render_loop_enabled = false
 	print("[DebugHud] engine ", "frozen" if _frozen else "running")
 
 
