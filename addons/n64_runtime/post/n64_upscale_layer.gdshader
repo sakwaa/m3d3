@@ -393,6 +393,38 @@ vec3 enc(vec3 c) {
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
+// Mode 5: CRT (n64/pixel_art/crt): each art line drawn as a beam - a soft horizontal stripe
+// whose height grows with its brightness (bright lines bloom into the dark gap, dark ones stay
+// thin) - read at the camera's exact sub-pixel slide, so a one-pixel change is a small shift
+// of light, never a whole block popping: no shimmer as the picture glides. Then a faint
+// aperture-grille mask (window pixels), a brightness lift for the light the gaps take, and an
+// optional curve and vignette.
+uniform vec4 crt_beam = vec4(0.30, 0.52, 0.55, 1.25);  // beam height dark / bright (lines, sigma), sideways sharpness 0..1, brightness
+uniform vec4 crt_mask = vec4(0.12, 0.0, 0.18, 0.0);    // grille strength, curve, vignette, -
+
+// One art line's colour at x (in blocks), linear: the two nearest blocks, blended over a
+// window set by the sharpness (1: hard block edges, 0: a linear ramp across the whole block).
+vec3 crt_line(sampler2D pic, int row, float x, vec2 bsz) {
+	float t = x - 0.5;
+	float i = floor(t);
+	float f = t - i;
+	float hw = mix(0.5, 0.04, clamp(crt_beam.z, 0.0, 1.0));
+	float w = smoothstep(0.5 - hw, 0.5 + hw, f);
+	ivec2 bmax = ivec2(bsz) - 1;
+	int b = int(block);
+	ivec2 qa = clamp(ivec2(int(i), row), ivec2(0), bmax);
+	ivec2 qb = clamp(ivec2(int(i) + 1, row), ivec2(0), bmax);
+	vec3 ca = dec(add_rain(add_shafts(texelFetch(pic, qa * b, 0).rgb, vec2(qa), bsz, true), vec2(qa), bsz));
+	vec3 cb = dec(add_rain(add_shafts(texelFetch(pic, qb * b, 0).rgb, vec2(qb), bsz, true), vec2(qb), bsz));
+	return mix(ca, cb, w);
+}
+
+float crt_beam_at(float dy, vec3 c) {
+	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	float sg = mix(crt_beam.x, crt_beam.y, sqrt(clamp(l, 0.0, 1.0)));
+	return exp(-0.5 * dy * dy / (sg * sg));
+}
+
 ivec2 clampi(ivec2 q) {
 	return clamp(q, ivec2(0), ivec2(src_size) - 1);
 }
@@ -1020,6 +1052,35 @@ void fragment() {
 			}
 		}
 		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz, true), vec2(q), bsz), 1.0);
+	} else if (mode == 5) {
+		vec2 bsz = max(floor(src_size / block), vec2(1.0));
+		vec2 uv = UV;
+		float inside = 1.0;
+		if (crt_mask.y > 0.0) {
+			vec2 cc = uv * 2.0 - 1.0;
+			cc *= 1.0 + crt_mask.y * vec2(cc.y * cc.y, cc.x * cc.x);
+			uv = cc * 0.5 + 0.5;
+			inside = (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) ? 0.0 : 1.0;
+			uv = clamp(uv, vec2(0.0), vec2(1.0));
+		}
+		vec2 bp = (uv * src_size + pixel_offset) / block;  // in blocks (the exact slide)
+		float ty = bp.y - 0.5;
+		float r0 = floor(ty);
+		float fy = ty - r0;
+		vec3 l0 = crt_line(TEXTURE, int(r0), bp.x, bsz);
+		vec3 l1 = crt_line(TEXTURE, int(r0) + 1, bp.x, bsz);
+		vec3 col = l0 * crt_beam_at(fy, l0) + l1 * crt_beam_at(1.0 - fy, l1);
+		col *= crt_beam.w;
+		if (crt_mask.x > 0.0) {
+			int m = int(mod(FRAGCOORD.x, 3.0));
+			vec3 g = m == 0 ? vec3(1.0, 0.0, 0.0) : (m == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+			col *= mix(vec3(1.0), g * 2.2 + 0.4, crt_mask.x);
+		}
+		if (crt_mask.z > 0.0) {
+			vec2 v = uv * (1.0 - uv);
+			col *= mix(1.0, clamp(pow(v.x * v.y * 16.0, 0.25), 0.0, 1.0), crt_mask.z);
+		}
+		COLOR = vec4(enc(col * inside), 1.0);
 	} else if (mode == 2) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 bp = (UV * src_size + pixel_offset) / block;  // in blocks

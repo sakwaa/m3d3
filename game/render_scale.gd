@@ -562,7 +562,18 @@ func _show_upscale() -> void:
 		# redrawn where the polygons run, at window resolution; the layer's mode 4)
 		var slide_set := String(ProjectSettings.get_setting("n64/pixel_art/slide", "window"))
 		var slide_mode := 3 if slide_set == "window" else (4 if slide_set == "coverage" else 2)
-		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on else (1 if bool(e.get(&"upscale_edge_live")) else 0))
+		# (n64/pixel_art/crt: the CRT beam upscale - mode 5 - in place of the block slide)
+		var crt := e.get(&"pixel_art") != null and bool(ProjectSettings.get_setting("n64/pixel_art/crt", false))
+		if crt:
+			slide_mode = 5
+			_up_mat.set_shader_parameter(&"crt_beam", Vector4(float(ProjectSettings.get_setting("n64/pixel_art/crt_beam_dark", 0.30)),
+				float(ProjectSettings.get_setting("n64/pixel_art/crt_beam_bright", 0.52)),
+				float(ProjectSettings.get_setting("n64/pixel_art/crt_sharpness", 0.55)),
+				float(ProjectSettings.get_setting("n64/pixel_art/crt_brightness", 1.25))))
+			_up_mat.set_shader_parameter(&"crt_mask", Vector4(float(ProjectSettings.get_setting("n64/pixel_art/crt_mask", 0.12)),
+				float(ProjectSettings.get_setting("n64/pixel_art/crt_curve", 0.0)),
+				float(ProjectSettings.get_setting("n64/pixel_art/crt_vignette", 0.18)), 0.0))
+		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on or crt else (1 if bool(e.get(&"upscale_edge_live")) else 0))
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"screen_lines", bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)))
 		_up_mat.set_shader_parameter(&"probe_lines", osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_lines", true)))
