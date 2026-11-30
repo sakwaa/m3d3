@@ -620,19 +620,36 @@ void shade_block(ivec2 xy) {
 		// (wider lines: a line pixel - outline, lit or dark corner - of this same face (surface,
 		// about this depth, same facing) within width - 1 pixels: the line thickened into the
 		// face that owns it, never across the corner)
+		// (cheapest test first: the raw edge mark, then the surface, then the thinning and the
+		// facing - most pixels see no mark nearby and stop at one load a neighbour)
 		int w = int(OUTLINE_WIDTH + 0.5) - 1;
-		vec3 Nw = HAS_DEPTH > 0.5 ? bnormal(xy) : vec3(0.0);
+		bool have_n = false;
+		vec3 Nw = vec3(0.0);
 		for (int r = 1; r <= w && etype == 0.0; r++) {
 			for (int k = 0; k < 4; k++) {
 				ivec2 q = xy + N4[k] * r;
+				if (edge_at(q) == 0.0) {
+					continue;
+				}
 				vec4 nq = binfo_at(q);
-				if (nq.y == code && abs(dist(nq.z) - d) < OUTLINE_DEPTH && (HAS_DEPTH < 0.5 || dot(bnormal(q), Nw) > 0.95)) {
-					float tq = edge_thin(q);
-					if (tq > 0.0) {
-						etype = tq;
-						break;
+				if (nq.y != code || abs(dist(nq.z) - d) >= OUTLINE_DEPTH) {
+					continue;
+				}
+				float tq = edge_thin(q);
+				if (tq == 0.0) {
+					continue;
+				}
+				if (HAS_DEPTH > 0.5) {
+					if (!have_n) {
+						Nw = bnormal(xy);
+						have_n = true;
+					}
+					if (dot(bnormal(q), Nw) <= 0.95) {
+						continue;
 					}
 				}
+				etype = tq;
+				break;
 			}
 		}
 	}
