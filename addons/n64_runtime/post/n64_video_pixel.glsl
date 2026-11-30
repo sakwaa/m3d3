@@ -114,6 +114,7 @@ layout(push_constant, std430) uniform Params {
 // Outline width in pixels (PixelArt.outline_width): a silhouette's line grown inwards over
 // the nearer surface's own pixels (1: the one-pixel line).
 #define OUTLINE_WIDTH px.v[53].x
+#define NO_OUTLINE_CODE px.v[53].y  // (an object drawn without its outline: -1 none)
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -526,8 +527,8 @@ void mark_edges(ivec2 xy) {
 				t = 3.0;
 			}
 		}
-		if (t == 3.0 && false) {
-			t = 3.0;
+		if (t == 1.0 && code == NO_OUTLINE_CODE) {
+			t = 0.0;  // (this object goes without its outline)
 		}
 	}
 	imageStore(bedge, xy, vec4(t, 0.0, 0.0, 0.0));

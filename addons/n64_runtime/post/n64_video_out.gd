@@ -817,7 +817,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		for r in 3:
 			ubo_data.append_array(PackedFloat32Array([cam_now.basis.x[r], cam_now.basis.y[r], cam_now.basis.z[r], cam_now.origin[r]]))
 	ubo_data.resize(53 * 4)
-	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), 0.0, 0.0, 0.0]))  # (v[53]: extras)
+	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), float(pixel_art.no_outline_code), 0.0, 0.0]))  # (v[53]: extras)
 	_rd.buffer_update(_px_ubo, 0, 54 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]

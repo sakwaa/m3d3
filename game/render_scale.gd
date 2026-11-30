@@ -394,6 +394,7 @@ func _process(delta: float) -> void:
 		freeze_frame(paused)
 	_ease_looks(delta)
 	_show_upscale()
+	_player_outline()
 	if not paused:
 		var vs := get_viewport().get_visible_rect().size
 		ScreenDistortion.update(delta, vs.x / maxf(vs.y, 1.0))
@@ -491,6 +492,22 @@ func screen_point(p: Vector2) -> Vector2:
 		return p
 	var vs := get_viewport().get_visible_rect().size
 	return _up_rect.position + p / vs * _up_rect.size
+
+
+## Pixel art: the player drawn without the dark outline (n64/pixel_art/outline_player, off by
+## default - thin running legs outlined both sides read as doubled lines); lit / dark corner
+## lines stay.
+func _player_outline() -> void:
+	var e := video_out()
+	var px = e.get(&"pixel_art") if e else null
+	if px == null:
+		return
+	var p := ZoneManager.player as Actor
+	var code := -1
+	if p and p.object_id > 0 and not bool(ProjectSettings.get_setting("n64/pixel_art/outline_player", false)):
+		code = 64 + p.object_id
+	if px.no_outline_code != code:
+		px.no_outline_code = code
 
 
 ## The pixel-art stage's coverage-majority resolve factor (render lines per pixel-art line;

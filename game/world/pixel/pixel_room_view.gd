@@ -713,7 +713,10 @@ func _add_face(actor: Node) -> void:
 			return
 		# (one object id for the body and the eyes: one surface to the pixel stage - else the
 		# eyes are another object and get their own outline, a dark blob)
-		var oid := 1 + absi(actor.get_instance_id()) % 62
+		# (the actor's own coverage ID when it has one - Actor.object_id: what the video output
+		# counts and the no-outline player code use)
+		var aid = actor.get(&"object_id")
+		var oid: int = aid if aid is int and aid > 0 else 1 + absi(actor.get_instance_id()) % 62
 		for g in actor.find_children("*", "GeometryInstance3D", true, false):
 			var gm = (g as GeometryInstance3D).material_override
 			if gm == null and g is MeshInstance3D and (g as MeshInstance3D).mesh and (g as MeshInstance3D).mesh.get_surface_count() > 0:

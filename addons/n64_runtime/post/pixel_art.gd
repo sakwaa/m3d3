@@ -22,6 +22,9 @@ extends Resource
 ## Outline width in pixels: the silhouette line grown into the nearer surface (1: one pixel;
 ## wider reads better when the picture is near the window's own resolution).
 @export_range(1, 4) var outline_width := 1
+## An object code drawn with no outline (64 + an actor's object_id; -1: none) - its lit and dark
+## corner lines stay. Set at run time (RenderScale: the player, n64/pixel_art/outline_player).
+var no_outline_code := -1
 ## Outline between different objects (trees, actors) even at small depth steps.
 @export var outline_objects := true
 ## Objects' inner lines - lit-edge highlights, creases, bevels - over the room's (1 the same,
