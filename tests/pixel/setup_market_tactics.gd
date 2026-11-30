@@ -1412,12 +1412,19 @@ func _write_scene(m: String) -> void:
 		var o: Vector3 = info[1]
 		c = Vector3(-c.x, c.y, -c.z)
 		o = -o
-		# (local -Z out of the zone: measured - the scene's Transform3D lists the basis by rows,
-		# so written this way the trigger lands out in the lane)
-		var bz := o
+		# Local -Z out of the zone (Passage): basis.z points back in, from the edge towards the
+		# map's middle. The scene's Transform3D lists the basis by rows. (It was written by
+		# columns with the out direction flipped to make up for it: right for the east / west
+		# passages, whose transposed basis is the opposite turn, but the north / south ones - a
+		# transpose of 0 or 180 degrees changes nothing - faced into their maps, the trigger in
+		# the road just inside the gate.)
+		var out := Vector3(c.x, 0.0, c.z)
+		out = Vector3(signf(out.x), 0, 0) if absf(out.x) > absf(out.z) else Vector3(0, 0, signf(out.z))
+		var bz := -out
 		var bx := Vector3.UP.cross(bz).normalized()
+		var by := Vector3.UP
 		nodes += "\n[node name=\"To%s\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f)\nscript = ExtResource(\"9_pass\")\ntarget_zone = \"%s/%s.tscn\"\ntarget_spawn = &\"from_%s\"\nspawn_id = &\"from_%s\"\nwidth = %s\nheight = 3.0\ndepth = %f\nfade_enabled = false\ntrigger_start = 0.45\n" % [
-			to.capitalize(), bx.x, bx.y, bx.z, 0.0, 1.0, 0.0, bz.x, bz.y, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, CORRIDOR]
+			to.capitalize(), bx.x, by.x, bz.x, bx.y, by.y, bz.y, bx.z, by.z, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, CORRIDOR]
 	text = text.rstrip("\n") + "\n" + nodes
 	var f := FileAccess.open("%s/%s.tscn" % [dir_of(m), m], FileAccess.WRITE)
 	f.store_string(text)
