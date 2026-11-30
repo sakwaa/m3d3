@@ -42,8 +42,13 @@ func _on_body_entered(body: Node3D) -> void:
 	var manager := get_node_or_null(^"/root/ZoneManager")
 	if manager == null or not body.is_in_group(&"player"):
 		return
-	if Time.get_ticks_msec() - manager.arrived_msec < ARRIVAL_GRACE_MSEC:
-		return
+	var since: int = Time.get_ticks_msec() - manager.arrived_msec
+	if since < ARRIVAL_GRACE_MSEC:
+		# (turned straight back: entered during the grace - still inside when it ends, it
+		# counts; body_entered won't come again while they stand in it)
+		await get_tree().create_timer((ARRIVAL_GRACE_MSEC - since) / 1000.0 + 0.02).timeout
+		if not is_instance_valid(body) or not overlaps_body(body) or manager.busy:
+			return
 	if back:
 		manager.travel(manager.previous_zone_path, manager.previous_spawn)
 	else:

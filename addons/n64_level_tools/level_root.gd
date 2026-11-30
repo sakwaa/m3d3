@@ -296,12 +296,99 @@ func _sync_pixel_room() -> void:
 		return
 	if data.pixel_mode:
 		if _pixel_room and is_instance_valid(_pixel_room):
-			_pixel_room.call(&"build")
+			if _pixel_room.has_method(&"build"):
+				_pixel_room.call(&"build")
+		elif not Engine.is_editor_hint() and OS.get_environment("NO_ROOM_CACHE") == "":
+			_pixel_room = _cached_pixel_room()
 		else:
 			_pixel_room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(self)
 	elif _pixel_room and is_instance_valid(_pixel_room):
 		_pixel_room.queue_free()
 		_pixel_room = null
+
+
+## Where built pixel rooms are kept between runs (game from the editor, previews; never the
+## editor itself or an export, which ships its own PixelRoomView).
+const PIXEL_ROOM_CACHE := "user://dev_cache/pixel_room"
+
+
+## The game from the editor: this level's pixel room as a PixelRoomView - what an export ships -
+## loaded from the cache when nothing it's built from has changed (the level data, the room
+## builder, the brushes' looks, the pixel size); else built (~4 s for a market map), turned into
+## one and stored for next time. NO_ROOM_CACHE=1 always builds.
+func _cached_pixel_room() -> Node3D:
+	var key := _pixel_room_key()
+	var tag := (data.resource_path.get_file().get_basename() if data.resource_path != "" else String(name)).validate_filename()
+	var path := "%s/%s_%s.scn" % [PIXEL_ROOM_CACHE, tag, key]
+	var view: Node3D = null
+	if ResourceLoader.exists(path):
+		var ps := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+		if ps:
+			view = ps.instantiate() as Node3D
+	if view == null:
+		var room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(self)
+		view = room.to_view()
+		remove_child(room)
+		room.free()
+		_store_pixel_room(view, path, tag)
+	add_child(view, false, INTERNAL_MODE_BACK)
+	_pixel_room = view
+	_hide_under_pixel_room()
+	return view
+
+
+## The cache key: everything the build reads that can change between runs.
+func _pixel_room_key() -> String:
+	var parts: Array = [data.resource_path, FileAccess.get_modified_time(data.resource_path) if data.resource_path != "" else data.get_instance_id()]
+	for dir in ["res://addons/n64_level_tools/pixel", "res://game/world/pixel"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd") or f.ends_with(".cs") or f.ends_with(".gdshader"):
+				parts.append(FileAccess.get_modified_time(dir.path_join(f)))
+	var looks := {}
+	for b in data.brushes:
+		if b and b.pixel and b.pixel.resource_path != "" and not b.pixel.resource_path.contains("::"):
+			looks[b.pixel.resource_path] = true
+	for p in looks:
+		parts.append(FileAccess.get_modified_time(p))
+	var z: Node = self
+	while z and z.get(&"pixel_view_height") == null:
+		z = z.get_parent()
+	parts.append(PixelArt.pixel_size(null, z))
+	return "%08x" % hash(str(parts))
+
+
+## Stores a built room for _cached_pixel_room (older builds of the same level removed).
+func _store_pixel_room(view: Node3D, path: String, tag: String) -> void:
+	DirAccess.make_dir_recursive_absolute(PIXEL_ROOM_CACHE)
+	for f in DirAccess.get_files_at(PIXEL_ROOM_CACHE):
+		if f.begins_with(tag + "_"):
+			DirAccess.remove_absolute(PIXEL_ROOM_CACHE.path_join(f))
+	_own_all(view, view)
+	var ps := PackedScene.new()
+	if ps.pack(view) == OK:
+		ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)
+
+
+static func _own_all(n: Node, owner_node: Node) -> void:
+	for c in n.get_children():
+		c.owner = owner_node
+		_own_all(c, owner_node)
+
+
+## The N64 meshes, grass and decals hidden under a pixel room (PixelRoom._hide_level_meshes,
+## for a PixelRoomView: the room draws the level itself).
+func _hide_under_pixel_room() -> void:
+	if _pixel_room == null or not is_instance_valid(_pixel_room):
+		return
+	if _pixel_room.has_method(&"_hide_level_meshes"):
+		_pixel_room.call(&"_hide_level_meshes", true)
+		return
+	for mi in _baked_meshes:
+		(mi as MeshInstance3D).visible = false
+	for n in _grass_nodes:
+		(n as Node3D).visible = false
+	if is_instance_valid(_decal_node):
+		_decal_node.visible = false
 
 
 ## Editor: the pixel room rebuilt a moment after edits settle (one rebuild per burst).
@@ -2280,7 +2367,7 @@ func _apply_bake() -> void:
 	if data and data.pixel_mode and _pixel_room and is_instance_valid(_pixel_room):
 		# (a pixel room draws the level itself: the fresh N64 meshes hidden again - a build
 		# stored by Build & Play showed through it, its merged textures as checkerboard)
-		_pixel_room.call(&"_hide_level_meshes", true)
+		_hide_under_pixel_room()
 
 
 func _update_visibility() -> void:
@@ -2296,4 +2383,4 @@ func _update_visibility() -> void:
 	if data and data.pixel_mode and _pixel_room and is_instance_valid(_pixel_room):
 		# (a pixel room draws the level itself: the N64 meshes and brush previews stay hidden -
 		# a build stored by Build & Play showed through it, its merged textures as checkerboard)
-		_pixel_room.call(&"_hide_level_meshes", true)
+		_hide_under_pixel_room()
