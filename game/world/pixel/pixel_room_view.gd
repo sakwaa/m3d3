@@ -611,6 +611,10 @@ func _apply_backdrop() -> void:
 	var bd: Color = cfg.get("backdrop", Color(0, 0, 0, 0))
 	if bd.a <= 0.0 or Engine.is_editor_hint() or not is_inside_tree():
 		return
+	# (the ground bending away to a horizon: the sky shows past it, not the flat backdrop)
+	var zone := get_tree().current_scene
+	if zone and zone.has_method(&"bend") and float(zone.call(&"bend")) > 0.0:
+		return
 	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
 		var e := (we as WorldEnvironment).environment
 		if e and e.background_mode != Environment.BG_COLOR:

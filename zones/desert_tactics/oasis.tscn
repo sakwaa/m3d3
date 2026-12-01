@@ -14,7 +14,7 @@ background_mode = 2
 [node name="MarketTacticsOasis" type="Node3D" unique_id=170547516]
 script = ExtResource("1_wa5sw")
 zone_id = &"desert_oasis"
-display_name = "Desert 2: The Oasis (camps and the waystation)"
+display_name = "The Oasis"
 pixel_view_height = 15.625
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
@@ -34,7 +34,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.000000, 2.000000, 13.00000
 script = ExtResource("5_qk6jr")
 
 [node name="ToEdge" type="Node3D" parent="."]
-transform = Transform3D(-1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, 0.000000, 0.000000, -1.000000, -0.000000, 2.000000, 16.000000)
+transform = Transform3D(-1.000000, 0.000000, -0.000000, 0.000000, 1.000000, -0.000000, 0.000000, 0.000000, -1.000000, -0.000000, 2.000000, 16.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/desert_tactics/edge.tscn"
 target_spawn = &"from_oasis"
@@ -46,7 +46,7 @@ fade_enabled = false
 trigger_start = 0.45
 
 [node name="ToMesas" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, 0.000000, -1.000000, 0.000000, 0.000000, -17.000000, 2.000000, -0.000000)
+transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -17.000000, 2.000000, -0.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/desert_tactics/mesas.tscn"
 target_spawn = &"from_oasis"

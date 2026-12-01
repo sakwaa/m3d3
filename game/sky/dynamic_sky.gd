@@ -120,6 +120,13 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _mat == null:
 		return
+	# (the orthographic pixel camera: the sky's direction from the screen place - n64_sky)
+	var view_cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var ortho := view_cam != null and view_cam.projection == Camera3D.PROJECTION_ORTHOGONAL
+	_mat.set_shader_parameter(&"screen_dir", ortho)
+	if ortho:
+		var fwd := -view_cam.global_basis.z
+		_mat.set_shader_parameter(&"screen_yaw", atan2(-fwd.x, -fwd.z))
 	var hour := preview_hour
 	var w: Dictionary
 	if Engine.is_editor_hint():

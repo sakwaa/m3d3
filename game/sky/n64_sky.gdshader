@@ -136,8 +136,20 @@ vec3 mm_tint(vec3 c) {
 	return pow(clamp(g, 0.0, 1.0), vec3(2.2));
 }
 
+// The orthographic pixel camera sees one sky direction only (a flat colour): `screen_dir` makes
+// one up from the screen place instead - the top of the screen high in the sky, its middle down
+// at the horizon, across the view +-40 degrees round the camera's heading (`screen_yaw`) - so the
+// sky past the bent horizon (Zone.horizon_bend) has its gradient, clouds, sun and stars.
+uniform bool screen_dir = false;
+uniform float screen_yaw = 0.0;
+
 void sky() {
 	vec3 d = EYEDIR;
+	if (screen_dir && !AT_CUBEMAP_PASS) {
+		float el = mix(0.75, -0.05, clamp(SCREEN_UV.y * 1.6, 0.0, 1.0));
+		float az = screen_yaw + (SCREEN_UV.x - 0.5) * 1.4;
+		d = normalize(vec3(-sin(az) * cos(el), sin(el), -cos(az) * cos(el)));
+	}
 	if (AT_CUBEMAP_PASS) {
 		COLOR = mix(horizon, zenith, clamp(d.y, 0.0, 1.0));
 	} else {

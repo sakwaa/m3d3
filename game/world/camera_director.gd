@@ -679,7 +679,7 @@ func _pixel_camera(delta: float) -> void:
 	# zone's horizon_bend, 0 flat). The snapped target: the bend moves in whole pixels with the
 	# camera, steady on screen between its steps.)
 	var bend_zone := get_tree().current_scene
-	var bend := float(bend_zone.get(&"horizon_bend")) if bend_zone and bend_zone.get(&"horizon_bend") != null else 0.0
+	var bend: float = bend_zone.call(&"bend") if bend_zone and bend_zone.has_method(&"bend") else 0.0
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0
 	if fov > 0.0:

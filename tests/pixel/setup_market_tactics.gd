@@ -1359,8 +1359,8 @@ func _outskirts() -> void:
 	var z0 := -sz.y * 0.5 - MARGIN
 	var z1 := sz.y * 0.5 + MARGIN
 	var far := 40.0
-	for r in [[x0 - far, z0 - far, x1 + far, z0], [x0 - far, z1, x1 + far, z1 + far], [x0 - far, z0, x0, z1], [x1, z0, x1 + far, z1]]:
-		box("outskirts", Vector3(r[0], -2.5, r[1]), Vector3(r[2], Y0, r[3]), grass)
+	for pr in _ring_cells():
+		_flat("outskirts", pr, Y0, grass)
 	var tr := _town()
 	tr.position -= LAYOUT[me]
 	for e in plan.get("exits", []):
@@ -1912,14 +1912,8 @@ func _desert_outskirts() -> void:
 	var x1 := sz.x * 0.5 + MARGIN
 	var z0 := -sz.y * 0.5 - MARGIN
 	var z1 := sz.y * 0.5 + MARGIN
-	var far := 40.0
-	for rr in [[x0 - far, z0 - far, x1 + far, z0], [x0 - far, z1, x1 + far, z1 + far], [x0 - far, z0, x0, z1], [x1, z0, x1 + far, z1]]:
-		var br := box("outskirts", Vector3(rr[0], -2.5, rr[1]), Vector3(rr[2], Y0 + 0.5, rr[3]), dune)
-		var fs := PackedInt32Array()
-		br.ensure_geometry()
-		fs.resize(br.face_counts.size())
-		fs.fill(Surface.VOID | Surface.Sound.SAND)
-		br.face_surfaces = fs
+	for pr in _ring_cells():
+		_flat("outskirts", pr, Y0 + 0.5, dune)
 	var g := RandomNumberGenerator.new()
 	g.seed = hash(me + "spires")
 	var placed := 0
@@ -2317,28 +2311,13 @@ func _bay_outskirts() -> void:
 	var x1 := sz.x * 0.5 + MARGIN
 	var z0 := -sz.y * 0.5 - MARGIN
 	var z1 := sz.y * 0.5 + MARGIN
-	var far := 40.0
-	var cell := 8.0
 	# (the coast: world x -68.5 - the sea west of it)
 	var coast: float = -68.5 - LAYOUT[me].x
-	var x := x0 - far
-	while x < x1 + far - 0.01:
-		var xe := minf(x + cell, x1 + far)
-		var z := z0 - far
-		while z < z1 + far - 0.01:
-			var ze := minf(z + cell, z1 + far)
-			var inside := x >= x0 - 0.01 and xe <= x1 + 0.01 and z >= z0 - 0.01 and ze <= z1 + 0.01
-			if not inside:
-				# (clip the cell to outside the terrain: the ring's four sides)
-				for part in _outside_parts(Rect2(x, z, xe - x, ze - z), Rect2(x0, z0, x1 - x0, z1 - z0)):
-					var pr: Rect2 = part
-					var wet := pr.get_center().x < coast
-					if wet:
-						box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, BAY_WATER_Y, pr.end.y), sea, LevelBrush.BakeMode.VISUAL_ONLY)
-					else:
-						box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, Y0 + 0.5, pr.end.y), grass)
-			z = ze
-		x = xe
+	for pr in _ring_cells():
+		if pr.get_center().x < coast:
+			_flat("outskirts", pr, BAY_WATER_Y, sea)
+		else:
+			_flat("outskirts", pr, Y0 + 0.5, grass)
 	var g := RandomNumberGenerator.new()
 	g.seed = hash(me + "columns")
 	var placed := 0
@@ -2561,25 +2540,12 @@ func _snow_outskirts() -> void:
 	var x1 := sz.x * 0.5 + MARGIN
 	var z0 := -sz.y * 0.5 - MARGIN
 	var z1 := sz.y * 0.5 + MARGIN
-	# (out to the bent horizon only - past it the ground has curved out of sight - in 4 m cells:
-	# the bend moves vertices, and a big slab's far corners would swing it through the scene)
-	var far := 20.0
-	var cell := 4.0
-	var x := x0 - far
-	while x < x1 + far - 0.01:
-		var xe := minf(x + cell, x1 + far)
-		var z := z0 - far
-		while z < z1 + far - 0.01:
-			var ze := minf(z + cell, z1 + far)
-			for part in _outside_parts(Rect2(x, z, xe - x, ze - z), Rect2(x0, z0, x1 - x0, z1 - z0)):
-				var pr: Rect2 = part
-				var at := _beyond_at(pr.get_center())
-				if String(at[1]) in ["shallows", "channel", "water"]:
-					box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, BAY_WATER_Y, pr.end.y), sea, LevelBrush.BakeMode.VISUAL_ONLY)
-				else:
-					box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, Y0 + float(at[0]), pr.end.y), sn)
-			z = ze
-		x = xe
+	for pr in _ring_cells():
+		var at := _beyond_at(pr.get_center())
+		if String(at[1]) in ["shallows", "channel", "water"]:
+			_flat("outskirts", pr, BAY_WATER_Y, sea)
+		else:
+			_flat("outskirts", pr, Y0 + float(at[0]), sn)
 	var g := RandomNumberGenerator.new()
 	g.seed = hash(me + "pines")
 	var placed := 0
@@ -2606,3 +2572,31 @@ func _beyond_at(p: Vector2) -> Array:
 			if gr.get("beyond", false) and _in(gr["rect"], p.x - o2.x, p.y - o2.y):
 				res = [float(gr["y"]), String(gr["look"])]
 	return res
+
+
+
+## The ground past the terrain (every map): 4 m cells (one quad each) in a ring out to 20 m -
+## the horizon bend (Zone.horizon_bend) moves vertices, and a big slab's far corners would swing
+## it through the scene; past 20 m the ground has curved out of sight. This map's frame.
+func _ring_cells() -> Array:
+	var sz := _size()
+	var hole := Rect2(-sz.x * 0.5 - MARGIN, -sz.y * 0.5 - MARGIN, sz.x + MARGIN * 2.0, sz.y + MARGIN * 2.0)
+	var far := 20.0
+	var cell := 4.0
+	var out := []
+	var x := hole.position.x - far
+	while x < hole.end.x + far - 0.01:
+		var xe := minf(x + cell, hole.end.x + far)
+		var z := hole.position.y - far
+		while z < hole.end.y + far - 0.01:
+			var ze := minf(z + cell, hole.end.y + far)
+			out.append_array(_outside_parts(Rect2(x, z, xe - x, ze - z), hole))
+			z = ze
+		x = xe
+	return out
+
+
+## A flat quad over plan rect `r` (level space x / z) at height `y`, drawn only.
+func _flat(tag: String, r: Rect2, y: float, s: PixelSurface) -> LevelBrush:
+	var c := Vector3(r.get_center().x, y, r.get_center().y)
+	return place(BrushShapes.Shape.GRID, Vector3(r.size.x, 0.0, r.size.y), c, s, 0.0, 1, tag, LevelBrush.BakeMode.VISUAL_ONLY)
