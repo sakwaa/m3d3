@@ -18,22 +18,29 @@ extends Node
 ## (the mill on the river), Kiln Street south (the inn, the potter's kiln) - each through a gate in
 ## the wall. Plan extras: ground rects marked "beyond" run on past the map's edge (the river, the
 ## hill, fields) - every map's, so the neighbours agree; "features" (set pieces: _features_all).
-const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas"]
+const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas", "causeway", "yard", "shrine"]
 ## The desert south of Kiln Street (references/zones/desert: desert_<map>.json; zones/desert_tactics):
 ## the Edge (the road in), the Oasis (camps, the waystation), the Mesas (ruins, the temple gate).
 ## Same world and layout as the town; their own ground, light and kit. SET=desert builds these,
 ## SET=all every map; by default the town's.
 const DESERT := ["edge", "oasis", "mesas"]
+## The Sunken Bay west of Riverside (references/zones/bay: bay_<map>.json; zones/bay_tactics): a
+## shallow sea over a flat plain, the metal god's shipwrights building in stone above it - the
+## Causeway (the way in), the Yard (the shipyard town), the Drowned Shrine (the ship graveyard).
+## SET=bay builds these.
+const BAY := ["causeway", "yard", "shrine"]
+const BAY_DIR := "res://zones/bay_tactics"
 ## The maps inside the town wall.
 const TOWN := ["plaza", "green", "lanes"]
 ## Exit names ("to" in a plan, lower case, its start) -> map.
 const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street",
-	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas"}
+	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas", "causeway": "the causeway", "yard": "the yard", "shrine": "the drowned shrine"}
 const DESERT_DIR := "res://zones/desert_tactics"
 const DIR := "res://zones/market_tactics"
 const PALETTE := "res://zones/tactics/tactics_palette.png"
 ## The desert's palette (built from its rooms by Pixel Tools' Build palette; none until then).
 const DESERT_PALETTE := "res://zones/desert_tactics/desert_palette.png"
+const BAY_PALETTE := "res://zones/bay_tactics/bay_palette.png"
 const VIEW := 15.625
 const STEP := 0.5
 const STOREY := 2.2
@@ -51,7 +58,8 @@ const LANE_W := 3.0
 ## wall across the lane's middle.
 const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0),
 	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25),
-	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89)}
+	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89),
+	"causeway": Vector2(-83, -8), "yard": Vector2(-119, 5), "shrine": Vector2(-122, 44)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
 ## ...and through the town wall (it hides most of it): less, for the triangle budget.
@@ -80,19 +88,27 @@ func _ready() -> void:
 	for m in MAPS:
 		if only != "" and only != m:
 			continue
-		if only == "" and set != "all" and (m in DESERT) != (set == "desert"):
+		if only == "" and set != "all" and _set_of(m) != (set if set in ["desert", "bay"] else "town"):
 			continue
 		_build(m)
 	get_tree().quit()
 
 
+static func _set_of(m: String) -> String:
+	return "desert" if m in DESERT else ("bay" if m in BAY else "town")
+
+
 ## Where a map's zone lives, and its plan.
 static func dir_of(m: String) -> String:
-	return DESERT_DIR if m in DESERT else DIR
+	return DESERT_DIR if m in DESERT else (BAY_DIR if m in BAY else DIR)
 
 
 static func plan_path(m: String) -> String:
-	return "res://references/zones/desert/desert_%s.json" % m if m in DESERT else "res://references/zones/market_tactics_%s.json" % m
+	if m in DESERT:
+		return "res://references/zones/desert/desert_%s.json" % m
+	if m in BAY:
+		return "res://references/zones/bay/bay_%s.json" % m
+	return "res://references/zones/market_tactics_%s.json" % m
 
 
 func _build(m: String) -> void:
@@ -141,8 +157,18 @@ func _build(m: String) -> void:
 		data.pixel_grass_density = 1.4
 		data.pixel_wear_image = "ground/sand_2"
 		data.pixel_backdrop = Color(0.07, 0.05, 0.05)
+	if me in BAY:
+		# (the bay: a soft high sun off the sea, shade pulled toward teal, more reflection on the
+		# open water, sand-and-silt wear; its own palette once built)
+		data.pixel_sun = Vector3(-0.55, 0.72, 0.42)
+		data.pixel_cap_tint = Color(0.62, 0.8, 0.84)
+		data.pixel_grade = Vector3(1.05, 1.0, 0.62)
+		data.pixel_reflection = 0.6
+		data.pixel_grass_density = 1.8
+		data.pixel_wear_image = "ground/sand_2"
+		data.pixel_backdrop = Color(0.05, 0.08, 0.09)
 	_lamp_lights()
-	var pal := DESERT_PALETTE if me in DESERT else PALETTE
+	var pal := DESERT_PALETTE if me in DESERT else (BAY_PALETTE if me in BAY else PALETTE)
 	if ResourceLoader.exists(pal) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(pal)
 	var dir := dir_of(m)
@@ -293,19 +319,34 @@ func _terrain() -> void:
 		sf[TileTerrain.Kind.CLAY] = Surface.Sound.DIRT
 		sf[TileTerrain.Kind.ROCK] = Surface.Sound.STONE
 		tt.surfaces = sf
+	var bay := me in BAY
+	if bay:
+		_bay_looks(looks)
+		water.color = Color(0.26, 0.62, 0.66)
+		var sf := PackedInt32Array()
+		sf.resize(TileTerrain.Kind.FLOW + 1)
+		# (the sea bed and the reed beds lie under the water: wading)
+		sf[SA] = Surface.Sound.WATER
+		sf[TileTerrain.Kind.CLAY] = Surface.Sound.WATER
+		sf[G] = Surface.Sound.GRASS
+		sf[ST] = Surface.Sound.STONE
+		sf[P] = Surface.Sound.STONE
+		sf[DI] = Surface.Sound.DIRT
+		tt.surfaces = sf
 	tt.looks = looks
 	# (water: a sand bed under the terrain's water level - plan y -1)
 	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA, "water": SA,
 		"deadsand": TileTerrain.Kind.DUNE, "shiftsand": TileTerrain.Kind.FLOW, "hardpan": DI, "clay": TileTerrain.Kind.CLAY,
-		"rock": TileTerrain.Kind.ROCK, "reeds": G}
+		"rock": TileTerrain.Kind.ROCK, "reeds": TileTerrain.Kind.CLAY if bay else G,
+		"shallows": SA, "channel": SA, "pool": SA, "pavers": ST}
 	var hw := sz.x * 0.5
 	var hd := sz.y * 0.5
 	for j in tt.size.y:
 		for i in tt.size.x:
 			var x := -hw - MARGIN + i + 0.5
 			var z := -hd - MARGIN + j + 0.5
-			var h := 0.5 if desert else 0.0
-			var k: int = TileTerrain.Kind.DUNE if desert else G
+			var h := 0.5 if desert else (-0.5 if bay else 0.0)
+			var k: int = TileTerrain.Kind.DUNE if desert else (SA if bay else G)
 			var src := plan
 			var lx := x
 			var lz := z
@@ -334,7 +375,7 @@ func _terrain() -> void:
 				var lane := _lane_at(x, z)
 				if lane.size() > 0:
 					h = lane[0]
-					k = DI if desert else P
+					k = DI if desert else (ST if bay else P)
 			if not src.is_empty():
 				for g in src["ground"]:
 					if _in(g["rect"], lx, lz):
@@ -399,6 +440,9 @@ func _walls_all() -> void:
 		var r: Array = w["rect"]
 		var y0 := float(w["y0"])
 		var h := float(w["h"])
+		if String(w.get("look", "stone")) in ["ruin", "kerb"]:
+			_bay_wall(w)
+			continue
 		if String(w.get("look", "stone")) == "fence":
 			var along_x := float(r[2]) - float(r[0]) > float(r[3]) - float(r[1])
 			var length := (float(r[2]) - float(r[0])) if along_x else (float(r[3]) - float(r[1]))
@@ -440,6 +484,9 @@ func _house(h: Dictionary) -> void:
 	var side := String(door[2])
 	if String(h.get("look", "")) == "adobe":
 		_adobe(lo, hi, side, door, storeys, roof == "dome")
+		return
+	if String(h.get("look", "")) in ["bay", "foundry"]:
+		_bay_house(lo, hi, side, door, storeys, String(h["look"]) == "foundry")
 		return
 	if roof == "flat":
 		_shed(lo, hi, side, door)
@@ -701,6 +748,10 @@ func _props_all() -> void:
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
 			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
 				_desert_prop(kind, c)
+			"lantern", "willow", "stepstone", "lily", "chest", "anchor", "chain", "plates", "anvil":
+				_bay_prop(kind, c)
+			"rack" when r.is_empty():
+				_bay_prop("fishrack", c)
 			"rack":
 				# (drying racks: end posts, three shelves, pots on them)
 				var a := pt(float(r[0]), float(r[1]), y)
@@ -792,8 +843,12 @@ func _features_all() -> void:
 				box("hedge", pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y + float(f.get("h", 1.2))), hedge)
 			"forest":
 				_forest(f["rect"], int(f.get("n", 10)), y)
+			"sign" when String(plan["name"]).begins_with("bay"):
+				prop(PropSpec.Kind.SIGN, c, {text = "The Sunken Bay. Shipwrights' causeway - keep to the stones at high water.", board_size = Vector2(1.2, 0.6)}, PI)
 			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch", "sand_flow":
 				_desert_feature(String(f["kind"]), f, c, y)
+			"pillar", "lintel", "pavilion", "fall", "shrine", "statue_head", "slipway", "hull", "wreck", "gantry", "chimney", "crane", "barge":
+				_bay_feature(String(f["kind"]), f, c, y)
 
 
 ## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
@@ -1063,7 +1118,7 @@ func _lamp_lights() -> void:
 	var lamps := PackedVector4Array()
 	var cols := PackedColorArray()
 	for p in plan.get("props", []):
-		if String(p["kind"]) != "lamp":
+		if not String(p["kind"]) in ["lamp", "lantern"]:
 			continue
 		var c := pt(float(p["at"][0]), float(p["at"][1]), float(p.get("y", 0.0))) + Vector3(0, 2.35, 0)
 		lamps.append(Vector4(-c.x, c.y, -c.z, 5.5))  # (turned with the level)
@@ -1097,7 +1152,7 @@ func _exits_floor() -> void:
 		var out: Vector3 = info[1]
 		var side := out.cross(Vector3.UP).normalized()
 		var nb := _neighbour_for(e)
-		if nb == "" or (me in TOWN) != (nb in TOWN) or me in DESERT:
+		if nb == "" or (me in TOWN) != (nb in TOWN) or me in DESERT or me in BAY or nb in BAY:
 			continue
 		var h := 1.1
 		for sd: float in [-1.0, 1.0]:
@@ -1242,6 +1297,9 @@ func _town_walls() -> void:
 func _outskirts() -> void:
 	if me in DESERT:
 		_desert_outskirts()
+		return
+	if me in BAY:
+		_bay_outskirts()
 		return
 	var grass := look("grass/grass_meadow", 0.0, 0.0, 0.0, Color(0.78, 0.92, 0.62))
 	var road := look("ground/brown_earth_2", 0.1, 0.0, 0.0, Color(1.05, 0.98, 0.9))
@@ -1390,7 +1448,7 @@ func _write_scene(m: String) -> void:
 		elif l.begins_with("[node name=\"Tactics\""):
 			l = l.replace("Tactics", "MarketTactics" + m.capitalize())
 		elif l.begins_with("zone_id"):
-			l = ("zone_id = &\"desert_%s\"" if m in DESERT else "zone_id = &\"market_tactics_%s\"") % m
+			l = ("zone_id = &\"desert_%s\"" if m in DESERT else ("zone_id = &\"bay_%s\"" if m in BAY else "zone_id = &\"market_tactics_%s\"")) % m
 		elif l.begins_with("display_name"):
 			l = "display_name = \"%s\"" % title
 		elif l.begins_with("pixel_view_height"):
@@ -1418,9 +1476,9 @@ func _write_scene(m: String) -> void:
 		# passages, whose transposed basis is the opposite turn, but the north / south ones - a
 		# transpose of 0 or 180 degrees changes nothing - faced into their maps, the trigger in
 		# the road just inside the gate.)
-		var out := Vector3(c.x, 0.0, c.z)
-		out = Vector3(signf(out.x), 0, 0) if absf(out.x) > absf(out.z) else Vector3(0, 0, signf(out.z))
-		var bz := -out
+		var ob := Vector3(c.x, 0.0, c.z)
+		ob = Vector3(signf(ob.x), 0, 0) if absf(ob.x) > absf(ob.z) else Vector3(0, 0, signf(ob.z))
+		var bz := -ob
 		var bx := Vector3.UP.cross(bz).normalized()
 		var by := Vector3.UP
 		nodes += "\n[node name=\"To%s\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f)\nscript = ExtResource(\"9_pass\")\ntarget_zone = \"%s/%s.tscn\"\ntarget_spawn = &\"from_%s\"\nspawn_id = &\"from_%s\"\nwidth = %s\nheight = 3.0\ndepth = %f\nfade_enabled = false\ntrigger_start = 0.45\n" % [
@@ -1810,3 +1868,439 @@ func _desert_outskirts() -> void:
 			continue
 		_desert_feature("spire", {}, Vector3(p.x, Y0 + 0.5, p.y), 0.5)
 		placed += 1
+
+
+# --- The Sunken Bay --------------------------------------------------------------------------
+
+## The water's surface (level space y): the terrain's water level.
+const BAY_WATER_Y := WATER_LEVEL * STEP - 0.22
+
+## The bay's tile looks: pale stone pavers (STONE, PATH), a silty sea bed (SAND - under the
+## shallows), reed beds under the water (CLAY: grass tufts poking through), the islands' grass.
+func _bay_looks(looks: Array[PixelSurface]) -> void:
+	looks.resize(TileTerrain.Kind.FLOW + 1)
+	var pave := look("rock/stone_blocks_granite", 0.35, 0.0, 0.0, Color(1.1, 1.12, 1.1))
+	pave.grime = 0.6
+	pave.wall_blend = 0.5
+	looks[ST] = pave
+	looks[P] = pave
+	looks[SA] = look("ground/sand_2", 0.0, 0.0, 0.0, Color(0.74, 0.84, 0.78))
+	looks[TileTerrain.Kind.CLAY] = look("grass/grass_meadow", 0.0, 0.0, 0.0, Color(0.86, 0.9, 0.56))
+
+
+func _iron() -> PixelSurface:
+	var s := look("metal/metal_5", 0.0, 0.0, 0.0, Color(0.95, 0.95, 1.0))
+	s.grime = 0.5
+	return s
+
+
+func _rust() -> PixelSurface:
+	return look("metal/rust_paint", 0.0, 0.0, 0.0, Color(0.62, 0.5, 0.48))
+
+
+func _verdigris() -> PixelSurface:
+	return look("rock/travertine", 0.0, 0.0, 0.0, Color(0.6, 1.35, 1.45))
+
+
+## Pale bay plaster (travertine is a dark warm brown by itself: lifted to ivory), `k` a little
+## different each house.
+func _plaster(k := 0, moss := 0.15) -> PixelSurface:
+	var tint: Color = [Color(1.9, 2.25, 2.2), Color(1.85, 2.2, 2.25), Color(1.95, 2.25, 2.15)][k % 3]
+	var s := look("rock/travertine", moss, 0.0, 0.0, tint)
+	s.grime = 0.5
+	return s
+
+
+## A bay house: pale plaster over a wet rubble footing, a verdigris band at each storey, a
+## stepped flat roof (a cornice, then one or two set-back steps); the door and windows on the
+## door's side (the town's facade). The foundry: soot-dark brick, an iron roof, a wide door.
+func _bay_house(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, foundry: bool) -> void:
+	var wall := look("brick/brick_3", 0.1, 0.05, 0.0, Color(0.52, 0.45, 0.44)) if foundry else _plaster(_house_n)
+	wall.grime = 0.8 if foundry else 0.5
+	var band := _iron() if foundry else _verdigris()
+	var footing := look("rock/stone_wall_rubble", 0.55, 0.0, 0.0, Color(0.82, 0.86, 0.86))
+	box("house", lo - Vector3(0.08, 0, 0.08), Vector3(hi.x + 0.08, lo.y + 0.35, hi.z + 0.08), footing)
+	box("house", lo, hi, wall)
+	for k in storeys:
+		var by := lo.y + STOREY * (k + 1) - 0.2
+		box("house", Vector3(lo.x - 0.05, by, lo.z - 0.05), Vector3(hi.x + 0.05, by + 0.18, hi.z + 0.05), band, LevelBrush.BakeMode.VISUAL_ONLY)
+	_facade(lo, hi, side, door, storeys, band)
+	if foundry:
+		# (an iron roof slab, a row of vents; the wide yard door's dark recess)
+		box("roof", Vector3(lo.x - 0.2, hi.y, lo.z - 0.2), Vector3(hi.x + 0.2, hi.y + 0.25, hi.z + 0.2), _iron())
+		for i in 3:
+			var t := (i + 0.5) / 3.0
+			var vc := Vector3(lerpf(lo.x, hi.x, t), hi.y + 0.25, (lo.z + hi.z) * 0.5)
+			box("roof", vc - Vector3(0.3, 0, 0.3), vc + Vector3(0.3, 0.45, 0.3), _rust(), LevelBrush.BakeMode.VISUAL_ONLY)
+		return
+	# (the stepped roof: a cornice proud of the walls, then steps set back - the refs' blocky crowns)
+	var cap := _plaster(_house_n + 1, 0.1)
+	box("roof", Vector3(lo.x - 0.15, hi.y, lo.z - 0.15), Vector3(hi.x + 0.15, hi.y + 0.22, hi.z + 0.15), cap)
+	var inset := 0.55
+	var y := hi.y + 0.22
+	for k in 2:
+		var a := Vector3(lo.x + inset * (k + 1), y, lo.z + inset * (k + 1))
+		var b := Vector3(hi.x - inset * (k + 1), y + (0.45 if k == 0 else 0.3), hi.z - inset * (k + 1))
+		if b.x - a.x < 0.8 or b.z - a.z < 0.8:
+			break
+		box("roof", a, b, cap if k == 1 else wall)
+		box("roof", Vector3(a.x - 0.04, b.y - 0.1, a.z - 0.04), Vector3(b.x + 0.04, b.y, b.z + 0.04), band, LevelBrush.BakeMode.VISUAL_ONLY)
+		y = b.y
+
+
+## A broken ruin wall standing in the shallows (each metre its own height), or a low kerb of
+## terracotta tiles.
+func _bay_wall(w: Dictionary) -> void:
+	var r: Array = w["rect"]
+	var y0 := float(w["y0"])
+	var h := float(w["h"])
+	if String(w["look"]) == "kerb":
+		var tile := look("brick/brick_3", 0.0, 0.0, 0.0, Color(1.12, 0.74, 0.62))
+		box("wall", pt(float(r[0]), float(r[1]), y0), pt(float(r[2]), float(r[3]), y0 + h - 0.08), tile)
+		box("wall", pt(float(r[0]), float(r[1]), y0 + h - 0.08) - Vector3(0.04, 0, 0.04), pt(float(r[2]), float(r[3]), y0 + h) + Vector3(0.04, 0, 0.04), _plaster(2, 0.0))
+		return
+	var stone := look("rock/stone_wall_stacked", 0.6, 0.12, 0.0, Color(0.92, 0.96, 0.94))
+	stone.grime = 0.7
+	var along_x := float(r[2]) - float(r[0]) >= float(r[3]) - float(r[1])
+	var a0 := float(r[0]) if along_x else float(r[1])
+	var a1 := float(r[2]) if along_x else float(r[3])
+	var a := a0
+	while a < a1 - 0.01:
+		var b := minf(a + 1.0, a1)
+		var hh := h * rng.randf_range(0.35, 1.0)
+		if along_x:
+			box("ruin", pt(a, float(r[1]), y0), pt(b, float(r[3]), y0 + hh), stone)
+		else:
+			box("ruin", pt(float(r[0]), a, y0), pt(float(r[2]), b, y0 + hh), stone)
+		a = b
+
+
+## The bay's small things: lantern posts, willows (violet trunks, weeping), stepping stones,
+## lilies on the water, chests, the yard's anchors, chain, plate stacks and anvils, fish racks.
+func _bay_prop(kind: String, c: Vector3) -> void:
+	var stone := look("rock/stone_blocks_granite", 0.3, 0.0, 0.0, Color(1.1, 1.12, 1.1))
+	match kind:
+		"lantern":
+			# (a stone post, an iron arm, the lantern hung off it; lit at night - _lamp_lights)
+			box("lantern", c + Vector3(-0.14, 0, -0.14), c + Vector3(0.14, 2.0, 0.14), stone)
+			box("lantern", c + Vector3(-0.18, 2.0, -0.18), c + Vector3(0.18, 2.1, 0.18), _verdigris(), LevelBrush.BakeMode.VISUAL_ONLY)
+			box("lantern", c + Vector3(-0.16, 2.1, -0.16), c + Vector3(0.16, 2.5, 0.16), look("", 0, 0, 0, Color(1.0, 0.84, 0.5)), LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.44, 0.24, 0.44), c + Vector3(0, 2.5, 0), _verdigris(), 0.0, 4, "lantern", LevelBrush.BakeMode.VISUAL_ONLY)
+		"willow":
+			var ts := PixelSurface.new()
+			ts.tree = true
+			ts.color = Color(0.74, 0.96, 0.72)
+			ts.bark = Color(1.15, 0.95, 1.75)  # (violet trunks)
+			var hgt := rng.randf_range(3.8, 4.8)
+			place(BrushShapes.Shape.CYLINDER, Vector3(hgt * 0.9, hgt, hgt * 0.9), c, ts, 0.0, 8, "pixel_tree")
+		"stepstone":
+			# (a slab on the sea bed, its top a hand over the water)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.9, BAY_WATER_Y - c.y + 0.12, 0.9), c, stone, rng.randf_range(-0.2, 0.2), 1, "stepstone")
+		"lily":
+			var pad := look("", 0, 0, 0, Color(0.5, 0.68, 0.3))
+			for i in 4:
+				var o := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.42, 0.02, 0.42), Vector3(c.x, BAY_WATER_Y + 0.01, c.z) + o, pad, 0.0, 6, "lily", LevelBrush.BakeMode.VISUAL_ONLY)
+			box("lily", Vector3(c.x - 0.06, BAY_WATER_Y + 0.02, c.z - 0.06), Vector3(c.x + 0.06, BAY_WATER_Y + 0.14, c.z + 0.06), look("", 0, 0, 0, Color(0.95, 0.85, 0.35)), LevelBrush.BakeMode.VISUAL_ONLY)
+		"chest":
+			var wood := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.8, 0.58, 0.4))
+			box("chest", c + Vector3(-0.45, 0, -0.3), c + Vector3(0.45, 0.5, 0.3), wood)
+			box("chest", c + Vector3(-0.47, 0.5, -0.32), c + Vector3(0.47, 0.66, 0.32), wood)
+			for sx in [-0.3, 0.26]:
+				box("chest", c + Vector3(sx, 0, -0.32), c + Vector3(sx + 0.05, 0.67, 0.32), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+		"anchor":
+			var iron := _rust()
+			box("anchor", c + Vector3(-0.07, 0.15, -0.07), c + Vector3(0.07, 1.4, 0.07), iron)
+			box("anchor", c + Vector3(-0.4, 1.2, -0.05), c + Vector3(0.4, 1.3, 0.05), iron, LevelBrush.BakeMode.VISUAL_ONLY)
+			for sd in [-1.0, 1.0]:
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.6, 0.12, 0.12), Transform3D(Basis(Vector3(0, 0, 1), sd * 0.6), c + Vector3(sd * 0.25, 0.28, 0)), iron, 1, "anchor")
+		"chain":
+			for i in 3:
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.8 - i * 0.18, 0.14, 0.8 - i * 0.18), c + Vector3(0, i * 0.14, 0), look("metal/metal_2", 0, 0, 0, Color(0.5, 0.48, 0.48)), rng.randf_range(0, TAU), 8, "chain")
+		"plates":
+			for i in rng.randi_range(3, 5):
+				place(BrushShapes.Shape.BLOCK, Vector3(1.5, 0.07, 0.9), c + Vector3(0, i * 0.07, 0), _iron() if i % 2 == 0 else _rust(), rng.randf_range(-0.12, 0.12), 1, "plates")
+		"anvil":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.55, 0.5, 0.55), c, look("wood/wood_2", 0, 0, 0, Color(0.6, 0.45, 0.34)), 0.0, 6, "anvil")
+			box("anvil", c + Vector3(-0.32, 0.5, -0.14), c + Vector3(0.22, 0.78, 0.14), _iron())
+			place_xf(BrushShapes.Shape.PYRAMID, Vector3(0.24, 0.3, 0.24), Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5), c + Vector3(0.36, 0.7, 0)), _iron(), 4, "anvil")
+		"fishrack":
+			var wood := look("wood/wood_weathered_grey", 0.0, 0.0, 0.0, Color(1.1, 1.05, 1.0))
+			for sx in [-0.8, 0.8]:
+				box("rack", c + Vector3(sx - 0.05, 0, -0.05), c + Vector3(sx + 0.05, 1.7, 0.05), wood)
+			box("rack", c + Vector3(-0.9, 1.6, -0.04), c + Vector3(0.9, 1.68, 0.04), wood, LevelBrush.BakeMode.VISUAL_ONLY)
+			var fish := look("", 0, 0, 0, Color(0.72, 0.76, 0.78))
+			for i in 6:
+				var x := -0.65 + i * 0.26
+				box("rack", c + Vector3(x - 0.04, 1.05 + rng.randf_range(0, 0.15), -0.02), c + Vector3(x + 0.04, 1.6, 0.02), fish, LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## Where the slipway under plan point (x, z) has its surface (plan y), else NAN.
+func _slip_y(x: float, z: float) -> float:
+	for f in plan.get("features", []):
+		if String(f["kind"]) != "slipway" or not _in(f["rect"], x, z):
+			continue
+		var r: Array = f["rect"]
+		var hi := float(f["from_y"])
+		var lo := float(f["y"])
+		var t := 0.0
+		match String(f.get("dir", "s")):
+			"s": t = (z - float(r[1])) / (float(r[3]) - float(r[1]))
+			"n": t = (float(r[3]) - z) / (float(r[3]) - float(r[1]))
+			"e": t = (x - float(r[0])) / (float(r[2]) - float(r[0]))
+			"w": t = (float(r[2]) - x) / (float(r[2]) - float(r[0]))
+		return lerpf(hi, lo, t)
+	return NAN
+
+
+## The bay's set pieces: drowned columns, a fallen lintel, the bell hall (the eight-sided
+## pavilion), the foundry's fall, the shrine, the fallen stone head; the yard - slipways, hulls
+## (bare ribs or plated), the gantry, the foundry chimney, the harbour crane; iron barges and
+## wrecks.
+func _bay_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
+	var stone := look("rock/stone_blocks_granite", 0.5, 0.08, 0.0, Color(1.06, 1.1, 1.08))
+	stone.grime = 0.6
+	var r: Array = f.get("rect", [])
+	var rc := Vector3.ZERO
+	var rs := Vector2.ZERO
+	if not r.is_empty():
+		rc = pt((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5, y)
+		rs = Vector2(absf(float(r[2]) - float(r[0])), absf(float(r[3]) - float(r[1])))
+	var dirs := {"n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1), "e": Vector3(1, 0, 0), "w": Vector3(-1, 0, 0)}
+	match kind:
+		"pillar":
+			# (broken off at different heights; no capitals - a box over the shaft baked it black)
+			var hgt := rng.randf_range(1.8, 3.4)
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.05, 0.45, 1.05), c, stone, 0.0, 8, "pillar")
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.78, hgt, 0.78), c + Vector3(0, 0.45, 0), stone, 0.0, 8, "pillar")
+		"lintel":
+			var long_x := rs.x >= rs.y
+			place(BrushShapes.Shape.BLOCK, Vector3(maxf(rs.x, rs.y), 0.6, minf(rs.x, rs.y)) if long_x else Vector3(minf(rs.x, rs.y), 0.6, maxf(rs.x, rs.y)), rc - Vector3(0, 0.3, 0), stone, rng.randf_range(-0.1, 0.1), 1, "lintel")
+		"pavilion":
+			# (the bell hall: eight columns round a raised floor, a ring beam, a verdigris roof, the
+			# launch bell hanging in the middle - muffled, wrapped in sacking)
+			var rr := float(f.get("r", 3.0))
+			var floor_s := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.14, 1.12, 1.06))
+			place(BrushShapes.Shape.CYLINDER, Vector3(rr * 2.0, 0.25, rr * 2.0), c, floor_s, PI / 8.0, 8, "pavilion")
+			var top := 2.7
+			for k in 8:
+				var a := TAU * k / 8.0
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.36, top, 0.36), c + Vector3(cos(a), 0, sin(a)) * (rr - 0.35) + Vector3(0, 0.25, 0), _plaster(), 0.0, 6, "pavilion")
+			place(BrushShapes.Shape.CYLINDER, Vector3(rr * 2.0 + 0.2, 0.3, rr * 2.0 + 0.2), c + Vector3(0, top + 0.25, 0), _plaster(), PI / 8.0, 8, "pavilion", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.PYRAMID, Vector3(rr * 2.0 + 0.9, 1.7, rr * 2.0 + 0.9), c + Vector3(0, top + 0.55, 0), _verdigris(), PI / 8.0, 8, "pavilion", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.9, 0.8, 0.9), c + Vector3(0, top - 0.9, 0), look("", 0, 0, 0, Color(0.62, 0.48, 0.26)), 0.0, 8, "pavilion", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.0, 0.5, 1.0), c + Vector3(0, top - 0.75, 0), look("fabric/parchment_1", 0, 0, 0, Color(0.7, 0.6, 0.48)), 0.0, 8, "pavilion", LevelBrush.BakeMode.VISUAL_ONLY)
+		"fall":
+			# (the foundry's cooling water out of an iron spout, down into the pool)
+			var dv: Vector3 = dirs.get(String(f.get("dir", "s")), Vector3(0, 0, 1))
+			var yaw := atan2(dv.x, dv.z)
+			box("spout", c + Vector3(-0.2, -0.3, -0.2), c + Vector3(0.2, -0.1, 0.2) + dv * 0.5, _rust(), LevelBrush.BakeMode.VISUAL_ONLY)
+			prop(PropSpec.Kind.WATERFALL, c + dv * 0.6 - Vector3(0, y + 0.3 + 0.2, 0), {height = y + 0.3, width = 0.9}, yaw)
+		"shrine":
+			# (a stepped plinth, a stone diamond turning slowly over it, a sealed iron hatch: the way
+			# down into the metal god's temple, closed for now)
+			var pale := _plaster()
+			box("shrine", c + Vector3(-1.5, 0, -1.5), c + Vector3(1.5, 0.3, 1.5), pale)
+			box("shrine", c + Vector3(-1.0, 0.3, -1.0), c + Vector3(1.0, 0.6, 1.0), pale)
+			box("shrine", c + Vector3(-0.6, 0.6, -0.6), c + Vector3(0.6, 0.66, 0.6), _rust(), LevelBrush.BakeMode.VISUAL_ONLY)
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.7, 0.7, 0.7), Transform3D(Basis(Vector3.UP, PI * 0.25) * Basis(Vector3(1, 0, 0), PI * 0.25) * Basis(Vector3(0, 0, 1), PI * 0.25), c + Vector3(0, 1.7, 0)), look("", 0, 0, 0, Color(0.32, 0.46, 0.72)), 1, "shrine")
+		"statue_head":
+			# (a great stone head fallen on its side, half sunk, moss on its crown)
+			var rr := float(f.get("r", 2.0))
+			var moss := look("rock/stone_blocks_granite", 0.8, 0.1, 0.05, Color(0.9, 1.0, 0.94))
+			moss.grime = 0.8
+			var b := Basis(Vector3(0, 0, 1), PI * 0.42) * Basis(Vector3.UP, 0.4)
+			place_xf(BrushShapes.Shape.CYLINDER, Vector3(rr * 1.8, rr * 2.0, rr * 1.7), Transform3D(b, c + Vector3(0, rr * 0.45, 0)), moss, 8, "statue", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(rr * 0.5, rr * 1.4, rr * 0.4), Transform3D(b, c + Vector3(-rr * 0.2, rr * 0.55, rr * 0.85)), moss, 1, "statue")
+			place_xf(BrushShapes.Shape.PYRAMID, Vector3(rr * 0.45, rr * 0.5, rr * 0.4), Transform3D(b * Basis(Vector3(1, 0, 0), PI * 0.5), c + Vector3(0.1, rr * 0.7, rr * 0.95)), moss, 4, "statue")
+		"slipway":
+			# (a stone ramp down into the water, two greased timber ways along it)
+			var dv: Vector3 = dirs.get(String(f.get("dir", "s")), Vector3(0, 0, 1))
+			var yaw := atan2(dv.x, dv.z)
+			var rise := float(f["from_y"]) - y
+			var along_z := absf(dv.z) > 0.5
+			var w := rs.x if along_z else rs.y
+			var d := rs.y if along_z else rs.x
+			place(BrushShapes.Shape.RAMP, Vector3(w, rise, d), rc, look("rock/stone_blocks_granite", 0.4, 0.05, 0.0, Color(0.96, 0.98, 0.96)), yaw, 1, "slipway")
+			var ways := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.4, 0.32))
+			for sd in [-0.6, 0.6]:
+				place(BrushShapes.Shape.RAMP, Vector3(0.2, rise + 0.08, d), rc + Vector3(sd, 0.02, 0).rotated(Vector3.UP, yaw) if along_z else rc + Vector3(0, 0.02, sd), ways, yaw, 1, "slipway", LevelBrush.BakeMode.VISUAL_ONLY)
+		"hull", "wreck":
+			_bay_hull(kind, f, rc, rs, y)
+		"gantry":
+			# (two A-frame legs either end of the rect, the beam across, a trolley with its hook)
+			var long_x := rs.x >= rs.y
+			var span := maxf(rs.x, rs.y)
+			var hgt := 5.2
+			var iron := _rust()
+			var ax := Vector3(1, 0, 0) if long_x else Vector3(0, 0, 1)
+			var side := Vector3(0, 0, 1) if long_x else Vector3(1, 0, 0)
+			var base := Vector3(rc.x, BAY_WATER_Y - 0.3, rc.z)
+			for e: float in [-0.5, 0.5]:
+				var leg := base + ax * span * e
+				for sd: float in [-1.0, 1.0]:
+					var foot := leg + side * sd * 1.1
+					var topp := leg + Vector3(0, hgt, 0)
+					var mid := (foot + topp) * 0.5
+					var bb := Basis.looking_at((topp - foot).normalized(), ax).rotated((topp - foot).normalized(), 0.0)
+					place_xf(BrushShapes.Shape.BLOCK, Vector3(0.22, 0.22, foot.distance_to(topp)), Transform3D(bb, mid), iron, 1, "gantry", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			box("gantry", base - ax * span * 0.5 - side * 0.18 + Vector3(0, hgt, 0), base + ax * span * 0.5 + side * 0.18 + Vector3(0, hgt + 0.35, 0), iron, LevelBrush.BakeMode.VISUAL_ONLY)
+			var tro := base + ax * span * 0.15 + Vector3(0, hgt - 0.3, 0)
+			box("gantry", tro - Vector3(0.3, 0, 0.3), tro + Vector3(0.3, 0.3, 0.3), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+			box("gantry", tro - Vector3(0.03, 2.2, 0.03), tro + Vector3(0.03, 0.0, 0.03), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.3, 0.1), tro - Vector3(0, 2.5, 0), _iron(), 0.0, 4, "gantry", LevelBrush.BakeMode.VISUAL_ONLY)
+		"chimney":
+			var brick := look("brick/brick_3", 0.0, 0.05, 0.0, Color(0.55, 0.48, 0.46))
+			brick.grime = 0.9
+			box("chimney", c + Vector3(-0.55, 0, -0.55), c + Vector3(0.55, 7.2, 0.55), brick)
+			box("chimney", c + Vector3(-0.68, 7.2, -0.68), c + Vector3(0.68, 7.45, 0.68), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+		"crane":
+			# (the harbour crane: an iron post, the cab, a jib reaching out over the water to the
+			# north - the jetty's side - the hook hanging)
+			var iron := _rust()
+			box("crane", c + Vector3(-0.3, 0, -0.3), c + Vector3(0.3, 4.6, 0.3), iron)
+			box("crane", c + Vector3(-0.7, 4.0, -0.6), c + Vector3(0.7, 5.0, 0.8), look("wood/wood_weathered_grey", 0, 0, 0, Color(0.9, 1.0, 1.05)))
+			var a := c + Vector3(0, 4.7, 0)
+			var tip := c + Vector3(0, 6.4, -4.2)
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.24, 0.24, a.distance_to(tip)), Transform3D(Basis.looking_at((tip - a).normalized()), (a + tip) * 0.5), iron, 1, "crane")
+			box("crane", tip - Vector3(0.03, 3.6, 0.03), tip + Vector3(0.03, 0, 0.03), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+			box("crane", tip - Vector3(0.18, 3.9, 0.18), tip - Vector3(-0.18, 3.6, -0.18), _iron(), LevelBrush.BakeMode.VISUAL_ONLY)
+		"barge":
+			# (a shallow-draft iron barge on the water: a flat hull, a raked bow, a low deckhouse)
+			var ns := String(f.get("dir", "ns")) == "ns"
+			var yaw := 0.0 if ns else PI * 0.5
+			var at := Vector3(c.x, BAY_WATER_Y - 0.2, c.z)
+			place(BrushShapes.Shape.BLOCK, Vector3(1.6, 0.6, 3.0), at, _iron(), yaw, 1, "barge", LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.RAMP, Vector3(1.6, 0.6, 0.7), at + Vector3(0, 0, -1.85).rotated(Vector3.UP, yaw), _iron(), yaw + PI, 1, "barge", LevelBrush.BakeMode.VISUAL_ONLY)
+			box("barge", at + Vector3(-0.85, 0.5, -1.55).rotated(Vector3.UP, yaw).min(at + Vector3(0.85, 0.6, 1.55).rotated(Vector3.UP, yaw)), at + Vector3(-0.85, 0.5, -1.55).rotated(Vector3.UP, yaw).max(at + Vector3(0.85, 0.66, 1.55).rotated(Vector3.UP, yaw)), _rust(), LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.7, 0.9), at + Vector3(0, 0.6, 0.9).rotated(Vector3.UP, yaw), look("wood/wood_weathered_grey", 0, 0, 0, Color(1.0, 1.05, 1.1)), yaw, 1, "barge", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A hull along the plan rect's long side: in the yard on its slipway (tilted to the slope, on
+## a cradle) - bare ribs on a keel (note "ribs") or plated and never launched; a wreck rusting in
+## the water - on its side, or (note "deck") sitting upright with its deck a platform at plan
+## y 0.5.
+func _bay_hull(kind: String, f: Dictionary, rc: Vector3, rs: Vector2, y: float) -> void:
+	var long_x := rs.x >= rs.y
+	var length := maxf(rs.x, rs.y)
+	var width := minf(rs.x, rs.y)
+	var note := String(f.get("note", ""))
+	var ax := Vector3(1, 0, 0) if long_x else Vector3(0, 0, 1)
+	var yaw := PI * 0.5 if long_x else 0.0
+	var iron := _iron()
+	var rust := _rust()
+	var hgt := 1.4
+	if kind == "wreck":
+		if note.contains("deck"):
+			# (upright, settled a little by the stern, the deck at plan 0.5 to climb onto)
+			var b := Basis(Vector3.UP, yaw) * Basis(Vector3(1, 0, 0), 0.05)
+			var top := pt(0, 0, 0.5).y
+			var bot := Y0 - 1.0
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(width, top - bot, length - 1.0), Transform3D(b, Vector3(rc.x, (top + bot) * 0.5, rc.z)), rust, 1, "wreck", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			place_xf(BrushShapes.Shape.PYRAMID, Vector3(width, length * 0.18, top - bot), Transform3D(b * Basis(Vector3(1, 0, 0), PI * 0.5), Vector3(rc.x, (top + bot) * 0.5, rc.z) + ax * (length * 0.5 - 0.4)), rust, 4, "wreck")
+			box("wreck", Vector3(rc.x, top, rc.z) - ax * length * 0.2 - Vector3(0.6, 0, 0.6), Vector3(rc.x, top + 1.3, rc.z) - ax * length * 0.2 + Vector3(0.6, 0, 0.6), iron)
+			box("wreck", Vector3(rc.x, top, rc.z) + ax * length * 0.15 - Vector3(0.06, 0, 0.06), Vector3(rc.x, top + 3.2, rc.z) + ax * length * 0.15 + Vector3(0.06, 0, 0.06), rust, LevelBrush.BakeMode.VISUAL_ONLY)
+			return
+		# (on its side, half under the water)
+		var b2 := Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), 1.25 * (1.0 if rng.randf() < 0.5 else -1.0))
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(width * 0.9, hgt, length - 0.8), Transform3D(b2, Vector3(rc.x, BAY_WATER_Y + 0.15, rc.z)), rust, 1, "wreck", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+		place_xf(BrushShapes.Shape.PYRAMID, Vector3(width * 0.9, length * 0.15, hgt), Transform3D(b2 * Basis(Vector3(1, 0, 0), PI * 0.5), Vector3(rc.x, BAY_WATER_Y + 0.15, rc.z) + ax * (length * 0.5 - 0.3)), rust, 4, "wreck")
+		return
+	# (in the yard: on the slipway's slope, a cradle under it)
+	var lo_end := Vector2(rc.x, rc.z) - Vector2(ax.x, ax.z) * length * 0.5
+	var hi_end := Vector2(rc.x, rc.z) + Vector2(ax.x, ax.z) * length * 0.5
+	var y0 := _slip_y(lo_end.x, lo_end.y)
+	var y1 := _slip_y(hi_end.x, hi_end.y)
+	if is_nan(y0) or is_nan(y1):
+		y0 = y
+		y1 = y
+	var a := pt(lo_end.x, lo_end.y, y0) + Vector3(0, 0.4, 0)
+	var b := pt(hi_end.x, hi_end.y, y1) + Vector3(0, 0.4, 0)
+	var fwd := (b - a).normalized()
+	var basis := Basis.looking_at(-fwd)  # (local +Z along the hull, bow at b)
+	var mid := (a + b) * 0.5
+	var cradle := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
+	for t in [0.2, 0.5, 0.8]:
+		var p := a.lerp(b, t)
+		box("cradle", p - Vector3(width * 0.5, 0.45, 0.15), p + Vector3(width * 0.5, 0.05, 0.15), cradle, LevelBrush.BakeMode.VISUAL_ONLY)
+	var up := basis.y
+	if note.contains("ribs"):
+		# (bare ribs on the keel, a few plates riveted on low down)
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(0.2, 0.25, length), Transform3D(basis, mid), rust, 1, "hull")
+		var n := int(length / 0.75)
+		for i in n:
+			var p := a.lerp(b, (i + 0.5) / n)
+			for sd in [-1.0, 1.0]:
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.12, hgt, 0.12), Transform3D(basis, p + basis.x * sd * width * 0.45 + up * hgt * 0.5), rust, 1, "hull", LevelBrush.BakeMode.VISUAL_ONLY)
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(width, 0.12, 0.12), Transform3D(basis, p), rust, 1, "hull", LevelBrush.BakeMode.VISUAL_ONLY)
+		for sd in [-1.0, 1.0]:
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.06, 0.5, length * 0.45), Transform3D(basis, a.lerp(b, 0.3) + basis.x * sd * width * 0.47 + up * 0.3), iron, 1, "hull", LevelBrush.BakeMode.VISUAL_ONLY)
+		return
+	# (plated: the hull's box, a raked bow, the deck's rail, the launch never come)
+	place_xf(BrushShapes.Shape.BLOCK, Vector3(width, hgt, length - 1.0), Transform3D(basis, mid - fwd * 0.5 + up * hgt * 0.5), iron, 1, "hull", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.PYRAMID, Vector3(width, 1.0, hgt), Transform3D(basis * Basis(Vector3(1, 0, 0), PI * 0.5), b - fwd * 1.0 + up * hgt * 0.5), iron, 4, "hull")
+	place_xf(BrushShapes.Shape.BLOCK, Vector3(width + 0.06, 0.12, length - 1.0), Transform3D(basis, mid - fwd * 0.5 + up * hgt), rust, 1, "hull", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## Past the bay map: the sea goes on (water slabs at the surface - the terrain's water) west of
+## the coast, the grass bank east of it (towards Riverside); drowned columns stand out in it.
+func _bay_outskirts() -> void:
+	var sea := PixelSurface.new()
+	sea.water = true
+	sea.color = Color(0.26, 0.62, 0.66)
+	var grass := look("grass/grass_meadow", 0.0, 0.0, 0.0, Color(0.78, 0.92, 0.62))
+	var sz := _size()
+	var x0 := -sz.x * 0.5 - MARGIN
+	var x1 := sz.x * 0.5 + MARGIN
+	var z0 := -sz.y * 0.5 - MARGIN
+	var z1 := sz.y * 0.5 + MARGIN
+	var far := 40.0
+	var cell := 8.0
+	# (the coast: world x -68.5 - the sea west of it)
+	var coast: float = -68.5 - LAYOUT[me].x
+	var x := x0 - far
+	while x < x1 + far - 0.01:
+		var xe := minf(x + cell, x1 + far)
+		var z := z0 - far
+		while z < z1 + far - 0.01:
+			var ze := minf(z + cell, z1 + far)
+			var inside := x >= x0 - 0.01 and xe <= x1 + 0.01 and z >= z0 - 0.01 and ze <= z1 + 0.01
+			if not inside:
+				# (clip the cell to outside the terrain: the ring's four sides)
+				for part in _outside_parts(Rect2(x, z, xe - x, ze - z), Rect2(x0, z0, x1 - x0, z1 - z0)):
+					var pr: Rect2 = part
+					var wet := pr.get_center().x < coast
+					if wet:
+						box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, BAY_WATER_Y, pr.end.y), sea, LevelBrush.BakeMode.VISUAL_ONLY)
+					else:
+						box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, Y0 + 0.5, pr.end.y), grass)
+			z = ze
+		x = xe
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(me + "columns")
+	var placed := 0
+	var tries := 0
+	while placed < 8 and tries < 80:
+		tries += 1
+		var p := Vector2(g.randf_range(x0 - 14.0, x1 + 14.0), g.randf_range(z0 - 14.0, z1 + 14.0))
+		if p.x > coast - 3.0 or _near_map_or_road(p) or Rect2(Vector2(x0, z0), Vector2(x1 - x0, z1 - z0)).grow(1.0).has_point(p):
+			continue
+		_bay_feature("pillar", {}, Vector3(p.x, BAY_WATER_Y - 0.8, p.y), -0.5)
+		placed += 1
+
+
+## The parts of `r` outside `hole` (up to four rects).
+func _outside_parts(r: Rect2, hole: Rect2) -> Array:
+	var i := r.intersection(hole)
+	if i.size.x <= 0.0 or i.size.y <= 0.0:
+		return [r]
+	var out := []
+	if i.position.y > r.position.y:
+		out.append(Rect2(r.position.x, r.position.y, r.size.x, i.position.y - r.position.y))
+	if i.end.y < r.end.y:
+		out.append(Rect2(r.position.x, i.end.y, r.size.x, r.end.y - i.end.y))
+	if i.position.x > r.position.x:
+		out.append(Rect2(r.position.x, i.position.y, i.position.x - r.position.x, i.size.y))
+	if i.end.x < r.end.x:
+		out.append(Rect2(i.end.x, i.position.y, r.end.x - i.end.x, i.size.y))
+	return out

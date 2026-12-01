@@ -12,7 +12,7 @@
  "notes": [
   "Tactics scale (2026-11-23, user): the market's outside districts beyond the town wall, same kit as the market maps (1 m tiles, 0.5 m steps, small houses). Layout from the town plan (maps/town1/00-overview, 03-hillside, 05-riverside), compressed - nothing from other games.",
   "West of the back lanes, out of the wall's west gate onto a terrace (1.5 m), stairs down to the river's east bank (0.5 m): the bridge across, the postbox at its foot, the postkeeper's house, the boat shed and the net mender, the former collector's house of empty jars, the washhouse and the letter steps down into the water, a jetty and a boat; over the river the bell tower and the way to the mines.",
-  "The river runs on north and south past the map (beyond). Exits: east to the Back Lanes, west the Mines (outside)."
+  "The river runs on north and south past the map (beyond). Exits: east to the Back Lanes, west the Causeway into the Sunken Bay (the mines road leaves north-west, outside)."
  ],
  "ground": [
   {
@@ -496,12 +496,12 @@
   {
    "kind": "forest",
    "rect": [
-    -28,
+    -20,
     6,
     -13,
     24
    ],
-   "n": 10,
+   "n": 6,
    "y": 0.5
   }
  ],
@@ -518,7 +518,7 @@
     -12,
     0
    ],
-   "to": "Mines (outside)"
+   "to": "The Causeway"
   }
  ]
 }
