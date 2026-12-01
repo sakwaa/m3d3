@@ -533,6 +533,17 @@
     -4.5
    ],
    "note": "an iron barge on its side, deck awash"
+  },
+  {
+   "kind": "hex_pillar",
+   "y": -0.5,
+   "at": [
+    5.0,
+    7.0
+   ],
+   "h": 24.0,
+   "w": 3.0,
+   "note": "a basalt column 24 m tall, its sides climbable"
   }
  ],
  "exits": [

@@ -286,6 +286,8 @@ for e in causeway["exits"]:
 # (north: up to the snow ruins - user 2026-11-30; a stone path out over the shallows to it)
 causeway["exits"].append({"at": [0.0, -17.0], "to": "The Meltwater Steps"})
 causeway["ground"].append({"rect": [-1.5, -34.0, 1.5, -12.0], "y": 0.0, "look": "pavers", "beyond": True})
+# (a really tall climbable hexagonal basalt column in the shallows near the spawn - user 2026-12-01)
+causeway["features"].append(f("hex_pillar", -0.5, at=[5.0, 7.0], h=24.0, w=3.0, note="a basalt column 24 m tall, its sides climbable"))
 
 for m in (causeway, terraces, shrine):
     json.dump(m, open(os.path.join(OUT, m["name"] + ".json"), "w"), indent=1)

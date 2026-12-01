@@ -894,7 +894,7 @@ func _features_all() -> void:
 				_desert_feature(String(f["kind"]), f, c, y)
 			"aqueduct", "arches", "sluice_ruin", "channel_head", "sluice", "capstan":
 				_snow_feature(String(f["kind"]), f, c, y)
-			"pillar", "lintel", "pavilion", "fall", "shrine", "statue_head", "slipway", "hull", "wreck", "gantry", "chimney", "crane", "barge":
+			"pillar", "hex_pillar", "lintel", "pavilion", "fall", "shrine", "statue_head", "slipway", "hull", "wreck", "gantry", "chimney", "crane", "barge":
 				_bay_feature(String(f["kind"]), f, c, y)
 
 
@@ -2130,6 +2130,21 @@ func _bay_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			var hgt := rng.randf_range(1.8, 3.4)
 			place(BrushShapes.Shape.CYLINDER, Vector3(1.05, 0.45, 1.05), c, stone, 0.0, 8, "pillar")
 			place(BrushShapes.Shape.CYLINDER, Vector3(0.78, hgt, 0.78), c + Vector3(0, 0.45, 0), stone, 0.0, 8, "pillar")
+		"hex_pillar":
+			# (a basalt column, hexagonal, `h` m tall and `w` across: its sides climbable
+			# (Surface.CLIMBABLE, LocoClimb up to a pull-up on top); two short columns at its foot)
+			var hgt := float(f.get("h", 24.0))
+			var w := float(f.get("w", 3.0))
+			var basalt := look("rock/stone_3", 0.35, 0.08, 0.0, Color(0.62, 0.66, 0.7))
+			basalt.grime = 0.5
+			var col := place(BrushShapes.Shape.CYLINDER, Vector3(w, hgt, w), c, basalt, 0.0, 6, "hex_pillar")
+			var surf := PackedInt32Array()
+			surf.resize(col.get_face_count())
+			surf.fill(Surface.Sound.STONE | Surface.CLIMBABLE)
+			col.face_surfaces = surf
+			for k in 2:
+				var a := PI / 6.0 + PI * 0.7 * k
+				place(BrushShapes.Shape.CYLINDER, Vector3(w * 0.6, 0.9 + 0.8 * k, w * 0.6), c + Vector3(cos(a), 0, sin(a)) * (w * 0.82), basalt, 0.0, 6, "hex_pillar")
 		"lintel":
 			var long_x := rs.x >= rs.y
 			place(BrushShapes.Shape.BLOCK, Vector3(maxf(rs.x, rs.y), 0.6, minf(rs.x, rs.y)) if long_x else Vector3(minf(rs.x, rs.y), 0.6, maxf(rs.x, rs.y)), rc - Vector3(0, 0.3, 0), stone, rng.randf_range(-0.1, 0.1), 1, "lintel")
