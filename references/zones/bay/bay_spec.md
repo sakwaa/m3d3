@@ -5,10 +5,12 @@ The refs (four screenshots the user shared) give the colours and ideas only: the
 market's tactics pixel rooms (same room settings, 1 m tiles, 0.5 m steps, kit), with the
 palette, materials and plants changed. Board: `bay_palette_board.png`.
 
-## Where
-Downstream of the town's river: out of a new south gate on Riverside's east bank, the river
-runs on into the bay (`bay_world_layout.png`). Map centres (plan x east, z south):
-Causeway (-51, 31), Terraces (-51, 67), Drowned Shrine (-90, 67).
+## Where (user 2026-11-30)
+WEST: out of Riverside's west gate (that road was "Mines"; the mines move north-west into the
+hills). The bay is now the water god's region (moved from the north). See
+`bay_world_layout.png` and `story_changes.md`. Map centres (plan x east, z south):
+Causeway (-83, -8), Terraces (-119, 5), Drowned Shrine (-122, 44). The Shrine's south and east
+face the south-west corner, between the bay and the desert: a linking area, to decide.
 
 ## Water
 - Shallows everywhere at plan y -0.5: 0.28 m deep, wadeable, splashes and ripples (floor
@@ -36,6 +38,10 @@ Causeway (-51, 31), Terraces (-51, 67), Drowned Shrine (-90, 67).
 - Reeds and lilies (tufts/sprites in water), fish racks, boats (have), jetty (have),
   Waterfall prop for the spout (have).
 
+## Decided (2026-11-30)
+- The bay is the water god's region; the bay folk are its people (the fishers' town).
+- The water god's temple (under the Drowned Shrine) is a Permivor: a dead tide machine.
+
 ## Open
-- Who the bay folk are and which god (if any) the bay belongs to: not in the story yet.
-- Whether the Shrine's dungeon is a Permivor (a drowned machine: tide-driven?).
+- What the north becomes now the water god has gone west.
+- The south-west corner between the bay and the desert.
