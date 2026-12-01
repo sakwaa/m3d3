@@ -18,7 +18,7 @@ extends Node
 ## (the mill on the river), Kiln Street south (the inn, the potter's kiln) - each through a gate in
 ## the wall. Plan extras: ground rects marked "beyond" run on past the map's edge (the river, the
 ## hill, fields) - every map's, so the neighbours agree; "features" (set pieces: _features_all).
-const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas", "causeway", "yard", "shrine"]
+const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas", "causeway", "yard", "shrine", "steps", "field", "headworks"]
 ## The desert south of Kiln Street (references/zones/desert: desert_<map>.json; zones/desert_tactics):
 ## the Edge (the road in), the Oasis (camps, the waystation), the Mesas (ruins, the temple gate).
 ## Same world and layout as the town; their own ground, light and kit. SET=desert builds these,
@@ -30,11 +30,19 @@ const DESERT := ["edge", "oasis", "mesas"]
 ## SET=bay builds these.
 const BAY := ["causeway", "yard", "shrine"]
 const BAY_DIR := "res://zones/bay_tactics"
+## The snow ruins north-west of town (references/zones/snow: snow_<map>.json; zones/snow_tactics):
+## terraced snowfields whose meltwater channels fed the bay - the Meltwater Steps (down to the
+## Causeway), the Snowfield (the terraces), the Headworks (the frozen dam). The ground bends
+## away to the horizon here (Zone.horizon_bend) under an aurora. SET=snow builds these.
+const SNOW := ["steps", "field", "headworks"]
+const SNOW_DIR := "res://zones/snow_tactics"
+const SNOW_BEND := 0.014
 ## The maps inside the town wall.
 const TOWN := ["plaza", "green", "lanes"]
 ## Exit names ("to" in a plan, lower case, its start) -> map.
 const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street",
-	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas", "causeway": "the causeway", "yard": "the yard", "shrine": "the drowned shrine"}
+	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas", "causeway": "the causeway", "yard": "the yard", "shrine": "the drowned shrine",
+	"steps": "the meltwater steps", "field": "the snowfield", "headworks": "the headworks"}
 const DESERT_DIR := "res://zones/desert_tactics"
 const DIR := "res://zones/market_tactics"
 const PALETTE := "res://zones/tactics/tactics_palette.png"
@@ -59,7 +67,8 @@ const LANE_W := 3.0
 const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0),
 	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25),
 	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89),
-	"causeway": Vector2(-83, -8), "yard": Vector2(-119, 5), "shrine": Vector2(-122, 44)}
+	"causeway": Vector2(-83, -8), "yard": Vector2(-119, 5), "shrine": Vector2(-122, 44),
+	"steps": Vector2(-83, -45), "field": Vector2(-83, -81), "headworks": Vector2(-45, -81)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
 ## ...and through the town wall (it hides most of it): less, for the triangle budget.
@@ -88,19 +97,19 @@ func _ready() -> void:
 	for m in MAPS:
 		if only != "" and only != m:
 			continue
-		if only == "" and set != "all" and _set_of(m) != (set if set in ["desert", "bay"] else "town"):
+		if only == "" and set != "all" and _set_of(m) != (set if set in ["desert", "bay", "snow"] else "town"):
 			continue
 		_build(m)
 	get_tree().quit()
 
 
 static func _set_of(m: String) -> String:
-	return "desert" if m in DESERT else ("bay" if m in BAY else "town")
+	return "desert" if m in DESERT else ("bay" if m in BAY else ("snow" if m in SNOW else "town"))
 
 
 ## Where a map's zone lives, and its plan.
 static func dir_of(m: String) -> String:
-	return DESERT_DIR if m in DESERT else (BAY_DIR if m in BAY else DIR)
+	return DESERT_DIR if m in DESERT else (BAY_DIR if m in BAY else (SNOW_DIR if m in SNOW else DIR))
 
 
 static func plan_path(m: String) -> String:
@@ -108,6 +117,8 @@ static func plan_path(m: String) -> String:
 		return "res://references/zones/desert/desert_%s.json" % m
 	if m in BAY:
 		return "res://references/zones/bay/bay_%s.json" % m
+	if m in SNOW:
+		return "res://references/zones/snow/snow_%s.json" % m
 	return "res://references/zones/market_tactics_%s.json" % m
 
 
@@ -167,9 +178,19 @@ func _build(m: String) -> void:
 		data.pixel_grass_density = 1.8
 		data.pixel_wear_image = "ground/sand_2"
 		data.pixel_backdrop = Color(0.05, 0.08, 0.09)
+	if me in SNOW:
+		# (the snow: a low cold sun, shade deep blue, a cool grade; no backdrop colour - the
+		# aurora sky shows past the bent horizon)
+		data.pixel_sun = Vector3(-0.66, 0.55, 0.5)
+		data.pixel_cap_tint = Color(0.6, 0.72, 0.95)
+		data.pixel_grade = Vector3(1.0, 0.96, 0.7)
+		data.pixel_reflection = 0.5
+		data.pixel_grass_density = 0.6
+		data.pixel_wear_image = "rock/marble_1"
+		data.pixel_backdrop = Color(0, 0, 0, 0)
 	_lamp_lights()
-	var pal := DESERT_PALETTE if me in DESERT else (BAY_PALETTE if me in BAY else PALETTE)
-	if ResourceLoader.exists(pal) and OS.get_environment("NO_PALETTE") == "":
+	var pal := DESERT_PALETTE if me in DESERT else (BAY_PALETTE if me in BAY else ("" if me in SNOW else PALETTE))
+	if pal != "" and ResourceLoader.exists(pal) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(pal)
 	var dir := dir_of(m)
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -333,12 +354,28 @@ func _terrain() -> void:
 		sf[P] = Surface.Sound.STONE
 		sf[DI] = Surface.Sound.DIRT
 		tt.surfaces = sf
+	var snow := me in SNOW
+	if snow:
+		_snow_looks(looks)
+		water.color = Color(0.5, 0.86, 1.0)  # (meltwater: cold and bright)
+		var sf2 := PackedInt32Array()
+		sf2.resize(TileTerrain.Kind.FLOW + 1)
+		sf2[G] = Surface.Sound.SNOW
+		sf2[TileTerrain.Kind.ROCK] = Surface.Sound.STONE
+		sf2[ST] = Surface.Sound.STONE
+		sf2[P] = Surface.Sound.STONE
+		sf2[TileTerrain.Kind.CLAY] = Surface.Sound.STONE  # (the frozen reservoir)
+		sf2[TileTerrain.Kind.WATER] = Surface.Sound.WATER
+		sf2[SA] = Surface.Sound.WATER
+		sf2[DI] = Surface.Sound.DIRT
+		tt.surfaces = sf2
 	tt.looks = looks
 	# (water: a sand bed under the terrain's water level - plan y -1)
 	var kinds := {"cobble": P, "flagstone": ST, "grass": G, "dirt": DI, "stone": ST, "plank": ST, "sand": SA, "water": SA,
 		"deadsand": TileTerrain.Kind.DUNE, "shiftsand": TileTerrain.Kind.FLOW, "hardpan": DI, "clay": TileTerrain.Kind.CLAY,
 		"rock": TileTerrain.Kind.ROCK, "reeds": TileTerrain.Kind.CLAY if bay else G,
-		"shallows": SA, "channel": SA, "pool": SA, "pavers": ST}
+		"shallows": SA, "channel": SA, "pool": SA, "pavers": ST,
+		"snow": G, "rockgrey": TileTerrain.Kind.ROCK, "melt": TileTerrain.Kind.WATER, "ice": TileTerrain.Kind.CLAY}
 	var hw := sz.x * 0.5
 	var hd := sz.y * 0.5
 	for j in tt.size.y:
@@ -375,7 +412,7 @@ func _terrain() -> void:
 				var lane := _lane_at(x, z)
 				if lane.size() > 0:
 					h = lane[0]
-					k = DI if desert else (ST if bay else P)
+					k = DI if desert else (ST if bay or snow else P)
 			if not src.is_empty():
 				for g in src["ground"]:
 					if _in(g["rect"], lx, lz):
@@ -484,6 +521,9 @@ func _house(h: Dictionary) -> void:
 	var side := String(door[2])
 	if String(h.get("look", "")) == "adobe":
 		_adobe(lo, hi, side, door, storeys, roof == "dome")
+		return
+	if String(h.get("look", "")) == "ruin":
+		_ruin_house(lo, Vector3(hi.x, lo.y + 2.4, hi.z), side, door)
 		return
 	if String(h.get("look", "")) in ["bay", "foundry"]:
 		_bay_house(lo, hi, side, door, storeys, String(h["look"]) == "foundry")
@@ -747,7 +787,12 @@ func _props_all() -> void:
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
 			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
-				_desert_prop(kind, c)
+				if kind == "boulder" and String(plan["name"]).begins_with("snow"):
+					_snow_prop(kind, c)
+				else:
+					_desert_prop(kind, c)
+			"pine", "crystal", "stone":
+				_snow_prop(kind, c)
 			"lantern", "willow", "stepstone", "lily", "chest", "anchor", "chain", "plates", "anvil":
 				_bay_prop(kind, c)
 			"rack" when r.is_empty():
@@ -847,6 +892,8 @@ func _features_all() -> void:
 				prop(PropSpec.Kind.SIGN, c, {text = "The Sunken Bay. Shipwrights' causeway - keep to the stones at high water.", board_size = Vector2(1.2, 0.6)}, PI)
 			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch", "sand_flow":
 				_desert_feature(String(f["kind"]), f, c, y)
+			"aqueduct", "arches", "sluice_ruin", "channel_head", "sluice", "capstan":
+				_snow_feature(String(f["kind"]), f, c, y)
 			"pillar", "lintel", "pavilion", "fall", "shrine", "statue_head", "slipway", "hull", "wreck", "gantry", "chimney", "crane", "barge":
 				_bay_feature(String(f["kind"]), f, c, y)
 
@@ -1152,7 +1199,7 @@ func _exits_floor() -> void:
 		var out: Vector3 = info[1]
 		var side := out.cross(Vector3.UP).normalized()
 		var nb := _neighbour_for(e)
-		if nb == "" or (me in TOWN) != (nb in TOWN) or me in DESERT or me in BAY or nb in BAY:
+		if nb == "" or (me in TOWN) != (nb in TOWN) or me in DESERT or me in BAY or nb in BAY or me in SNOW or nb in SNOW:
 			continue
 		var h := 1.1
 		for sd: float in [-1.0, 1.0]:
@@ -1301,6 +1348,9 @@ func _outskirts() -> void:
 	if me in BAY:
 		_bay_outskirts()
 		return
+	if me in SNOW:
+		_snow_outskirts()
+		return
 	var grass := look("grass/grass_meadow", 0.0, 0.0, 0.0, Color(0.78, 0.92, 0.62))
 	var road := look("ground/brown_earth_2", 0.1, 0.0, 0.0, Color(1.05, 0.98, 0.9))
 	var sz := _size()
@@ -1440,7 +1490,13 @@ func _write_scene(m: String) -> void:
 	var sp: Array = plan["spawn"]
 	var spawn := pt(float(sp[0]), float(sp[1]), ground_y(float(sp[0]), float(sp[1])))
 	spawn = Vector3(-spawn.x, spawn.y, -spawn.z)  # (turned with the level)
+	# (the title card: the map's own name - "Snow Ruins 2: The Snowfield (the terraces)" -> "The
+	# Snowfield"; the plan's long title overflowed the card)
 	var title := String(plan["title"]).replace(" (tactics)", "")
+	if title.contains(": "):
+		title = title.get_slice(": ", 1)
+	if title.contains(" ("):
+		title = title.get_slice(" (", 0)
 	var out := PackedStringArray()
 	for l in src.split("\n"):
 		if l.contains("tactics_level.res"):
@@ -1448,11 +1504,13 @@ func _write_scene(m: String) -> void:
 		elif l.begins_with("[node name=\"Tactics\""):
 			l = l.replace("Tactics", "MarketTactics" + m.capitalize())
 		elif l.begins_with("zone_id"):
-			l = ("zone_id = &\"desert_%s\"" if m in DESERT else ("zone_id = &\"bay_%s\"" if m in BAY else "zone_id = &\"market_tactics_%s\"")) % m
+			l = ("zone_id = &\"desert_%s\"" if m in DESERT else ("zone_id = &\"bay_%s\"" if m in BAY else ("zone_id = &\"snow_%s\"" if m in SNOW else "zone_id = &\"market_tactics_%s\""))) % m
 		elif l.begins_with("display_name"):
 			l = "display_name = \"%s\"" % title
 		elif l.begins_with("pixel_view_height"):
 			l = "pixel_view_height = %s" % VIEW
+			if m in SNOW:
+				l += "\nhorizon_bend = %s" % SNOW_BEND
 		out.append(l)
 	var text := "\n".join(out)
 	var re := RegEx.new()
@@ -1483,6 +1541,11 @@ func _write_scene(m: String) -> void:
 		var by := Vector3.UP
 		nodes += "\n[node name=\"To%s\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f)\nscript = ExtResource(\"9_pass\")\ntarget_zone = \"%s/%s.tscn\"\ntarget_spawn = &\"from_%s\"\nspawn_id = &\"from_%s\"\nwidth = %s\nheight = 3.0\ndepth = %f\nfade_enabled = false\ntrigger_start = 0.45\n" % [
 			to.capitalize(), bx.x, by.x, bz.x, bx.y, by.y, bz.y, bx.z, by.z, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, CORRIDOR]
+	if m in SNOW:
+		# (the aurora behind the bent horizon)
+		text = text.replace("[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"",
+			"[ext_resource type=\"Script\" path=\"res://game/sky/aurora_backdrop.gd\" id=\"9_aur\"]\n[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"")
+		nodes += "\n[node name=\"Aurora\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"9_aur\")\n"
 	text = text.rstrip("\n") + "\n" + nodes
 	var f := FileAccess.open("%s/%s.tscn" % [dir_of(m), m], FileAccess.WRITE)
 	f.store_string(text)
@@ -2304,3 +2367,242 @@ func _outside_parts(r: Rect2, hole: Rect2) -> Array:
 	if i.end.x < r.end.x:
 		out.append(Rect2(i.end.x, i.position.y, r.end.x - i.end.x, i.size.y))
 	return out
+
+
+# --- The snow ruins --------------------------------------------------------------------------
+
+## The snow's tile looks: snow (GRASS - marble lifted to blue-white), bare grey rock (ROCK), the
+## old works' stone (STONE, PATH), the frozen reservoir (CLAY: ice), the sea bed by the shore.
+func _snow_looks(looks: Array[PixelSurface]) -> void:
+	looks.resize(TileTerrain.Kind.FLOW + 1)
+	var sn := look("rock/marble_1", 0.0, 0.0, 0.0, Color(1.75, 1.85, 2.15))
+	sn.contrast = 0.5
+	looks[G] = sn
+	var rock := look("rock/stone_3", 0.0, 0.06, 0.0, Color(1.2, 1.3, 1.6))
+	rock.grime = 0.4
+	rock.wall_blend = 0.4
+	looks[TileTerrain.Kind.ROCK] = rock
+	var pave := look("rock/stone_blocks_granite", 0.1, 0.0, 0.0, Color(1.05, 1.1, 1.2))
+	pave.grime = 0.6
+	looks[ST] = pave
+	looks[P] = pave
+	looks[TileTerrain.Kind.CLAY] = look("rock/marble_3", 0.0, 0.0, 0.0, Color(1.6, 2.0, 2.6))
+	looks[SA] = look("ground/sand_3", 0.0, 0.0, 0.0, Color(0.8, 0.9, 0.95))
+
+
+func _snow_white() -> PixelSurface:
+	return look("rock/marble_1", 0.0, 0.0, 0.0, Color(1.8, 1.9, 2.2))
+
+
+func _ice() -> PixelSurface:
+	return look("", 0.0, 0.0, 0.0, Color(0.66, 0.86, 1.0))
+
+
+func _old_stone() -> PixelSurface:
+	var s := look("rock/stone_wall_stacked", 0.15, 0.1, 0.0, Color(0.95, 1.0, 1.1))
+	s.grime = 0.7
+	return s
+
+
+## A roofless ruin: walls broken off at different heights, snow on their tops, a gap for the
+## door on `side`.
+func _ruin_house(lo: Vector3, hi: Vector3, side: String, door: Array) -> void:
+	var stone := _old_stone()
+	var t := 0.35
+	var dpos := float(door[0]) if side in ["n", "s"] else float(door[1])
+	# (pt() is plan + Y0 only: door in plan coordinates = level x / z here)
+	for wall in [["n", lo.x, hi.x, lo.z, true], ["s", lo.x, hi.x, hi.z - t, true], ["w", lo.z, hi.z, lo.x, false], ["e", lo.z, hi.z, hi.x - t, false]]:
+		var a := float(wall[1])
+		while a < float(wall[2]) - 0.01:
+			var b := minf(a + 1.0, float(wall[2]))
+			var mid := (a + b) * 0.5
+			if wall[0] == side and absf(mid - dpos) < 0.7:
+				a = b
+				continue
+			var hh := (hi.y - lo.y) * rng.randf_range(0.35, 1.0)
+			var p0 := Vector3(a, lo.y, float(wall[3])) if wall[4] else Vector3(float(wall[3]), lo.y, a)
+			var p1 := Vector3(b, lo.y + hh, float(wall[3]) + t) if wall[4] else Vector3(float(wall[3]) + t, lo.y + hh, b)
+			box("ruin", p0, p1, stone)
+			box("ruin", Vector3(p0.x - 0.03, p1.y, p0.z - 0.03), Vector3(p1.x + 0.03, p1.y + 0.1, p1.z + 0.03), _snow_white(), LevelBrush.BakeMode.VISUAL_ONLY)
+			a = b
+
+
+## Snow-laden pines, ice crystal clusters (pale prisms, leaning out of a common root), standing
+## stones with a snow cap, grey boulders.
+func _snow_prop(kind: String, c: Vector3) -> void:
+	match kind:
+		"pine":
+			var ts := PixelSurface.new()
+			ts.tree = true
+			ts.tree_style = 4  # (Pine)
+			ts.color = Color(0.62, 0.8, 0.78)
+			ts.bark = Color(1.2, 1.1, 1.2)
+			var hgt := rng.randf_range(4.0, 5.6)
+			place(BrushShapes.Shape.CYLINDER, Vector3(hgt * 0.5, hgt, hgt * 0.5), c, ts, 0.0, 8, "pixel_tree")
+		"crystal":
+			var n := rng.randi_range(4, 7)
+			for i in n:
+				var a := TAU * i / n + rng.randf_range(-0.3, 0.3)
+				var lean := rng.randf_range(0.1, 0.5) if i > 0 else 0.0
+				var dir := Vector3(cos(a), 0, sin(a))
+				var hgt := rng.randf_range(0.9, 2.2) * (1.4 if i == 0 else 1.0)
+				var w := rng.randf_range(0.28, 0.45)
+				var b := Basis(dir.cross(Vector3.UP).normalized(), -lean) if lean > 0.0 else Basis.IDENTITY
+				b = b * Basis(Vector3.UP, rng.randf_range(0, TAU))
+				var root := c + dir * (0.25 if i > 0 else 0.0)
+				var tint := _ice()
+				tint.color = Color(0.62, 0.84, 1.0) * rng.randf_range(0.9, 1.12)
+				place_xf(BrushShapes.Shape.CYLINDER, Vector3(w, hgt * 0.75, w), Transform3D(b, root + b.y * hgt * 0.375), tint, 4, "crystal", LevelBrush.BakeMode.VISUAL_AND_COLLISION if i == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
+				place_xf(BrushShapes.Shape.PYRAMID, Vector3(w, hgt * 0.3, w), Transform3D(b, root + b.y * (hgt * 0.75 + hgt * 0.15) - b.y * 0.0), tint, 4, "crystal")
+		"stone":
+			var hgt := rng.randf_range(1.6, 2.6)
+			var yaw := rng.randf_range(0, TAU)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.7, hgt, 0.45), c, _old_stone(), yaw, 1, "stone")
+			place(BrushShapes.Shape.BLOCK, Vector3(0.74, 0.12, 0.49), c + Vector3(0, hgt, 0), _snow_white(), yaw, 1, "stone", LevelBrush.BakeMode.VISUAL_ONLY)
+		"boulder":
+			var rock := look("rock/stone_3", 0.0, 0.05, 0.08, Color(1.2, 1.3, 1.6))
+			var sz := rng.randf_range(0.9, 1.5)
+			place(BrushShapes.Shape.CYLINDER, Vector3(sz * 1.3, sz * 0.8, sz), c, rock, rng.randf_range(0, TAU), 6, "boulder")
+			place(BrushShapes.Shape.PYRAMID, Vector3(sz * 1.1, sz * 0.35, sz * 0.85), c + Vector3(0, sz * 0.8, 0), _snow_white(), rng.randf_range(0, TAU), 6, "boulder", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## The old waterworks: the aqueduct out over the shallows (a channel on arches, the water on
+## top, pouring off its end into the bay), broken arch rows, the roofless sluice house's rusted
+## gate wheel, the channel head (a stone basin the water wells up in), the dam's sluice
+## housings (gates rusted shut) and a seized capstan.
+func _snow_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
+	var stone := _old_stone()
+	var r: Array = f.get("rect", [])
+	var rc := Vector3.ZERO
+	var rs := Vector2.ZERO
+	if not r.is_empty():
+		rc = pt((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5, y)
+		rs = Vector2(absf(float(r[2]) - float(r[0])), absf(float(r[3]) - float(r[1])))
+	var dirs := {"n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1), "e": Vector3(1, 0, 0), "w": Vector3(-1, 0, 0)}
+	var melt := PixelSurface.new()
+	melt.water = true
+	melt.color = Color(0.5, 0.86, 1.0)
+	match kind:
+		"aqueduct":
+			# (the channel's floor at the rect's y, walls either side, the water in it; arches down
+			# to the sea bed under it; the fall off its far end)
+			var dv: Vector3 = dirs.get(String(f.get("dir", "w")), Vector3(-1, 0, 0))
+			var along_x := absf(dv.x) > 0.5
+			var length := rs.x if along_x else rs.y
+			var width := rs.y if along_x else rs.x
+			var top := rc.y
+			var side := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+			var ax := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+			var half_l := ax * length * 0.5
+			var half_w := side * width * 0.5
+			box("aqueduct", rc - half_l - half_w - Vector3(0, 0.35, 0), rc + half_l + half_w, stone)
+			for sd: float in [-1.0, 1.0]:
+				var w0 := rc + side * sd * (width * 0.5 - 0.18)
+				box("aqueduct", w0 - half_l - side * 0.18, w0 + half_l + side * 0.18 + Vector3(0, 0.55, 0), stone)
+			var inner := (half_w - side * 0.36).abs() + ax * 0.0
+			var wa := rc - half_l - inner
+			var wb := rc + half_l + inner + Vector3(0, 0.38, 0)
+			box("aqueduct_water", wa.min(wb), wa.max(wb), melt, LevelBrush.BakeMode.VISUAL_ONLY)
+			var n := int(length / 2.0)
+			for i in n + 1:
+				var p := rc - half_l + ax * (length * float(i) / maxf(n, 1))
+				box("aqueduct", p - ax * 0.3 - half_w + Vector3(0, -top + Y0 - 1.2, 0), p + ax * 0.3 + half_w + Vector3(0, -0.35, 0), stone)
+			var end := rc + dv * length * 0.5
+			prop(PropSpec.Kind.WATERFALL, Vector3(end.x, BAY_WATER_Y - 0.1, end.z) + dv * 0.3, {height = top - BAY_WATER_Y + 0.45, width = width - 0.6}, atan2(dv.x, dv.z))
+		"arches":
+			var long_x := rs.x >= rs.y
+			var span := maxf(rs.x, rs.y)
+			var ax := Vector3(1, 0, 0) if long_x else Vector3(0, 0, 1)
+			var th := Vector3(0, 0, minf(rs.x, rs.y) * 0.5) if long_x else Vector3(minf(rs.x, rs.y) * 0.5, 0, 0)
+			var n := maxi(int(span / 2.4), 1)
+			var hgt := 2.8
+			for i in n + 1:
+				var p := rc - ax * span * 0.5 + ax * span * float(i) / n
+				var ph := hgt * (1.0 if rng.randf() < 0.6 else rng.randf_range(0.3, 0.7))
+				box("arches", p - ax * 0.35 - th, p + ax * 0.35 + th + Vector3(0, ph, 0), stone)
+				box("arches", p - ax * 0.38 - th + Vector3(0, ph, 0) - Vector3(0.02, 0, 0.02), p + ax * 0.38 + th + Vector3(0, ph + 0.1, 0) + Vector3(0.02, 0, 0.02), _snow_white(), LevelBrush.BakeMode.VISUAL_ONLY)
+				if i < n and ph >= hgt * 0.99 and rng.randf() < 0.65:
+					var q := p + ax * span / n
+					box("arches", p - th + Vector3(0, hgt - 0.5, 0), q - ax * 0.0 + th + Vector3(0, hgt, 0), stone)
+					box("arches", p - th + Vector3(0, hgt, 0) - Vector3(0.02, 0, 0.02), q + th + Vector3(0, hgt + 0.1, 0) + Vector3(0.02, 0, 0.02), _snow_white(), LevelBrush.BakeMode.VISUAL_ONLY)
+		"sluice_ruin":
+			# (the gate wheel inside, rusted: a ring and spokes on a post)
+			box("sluice", c + Vector3(-0.1, 0, -0.1), c + Vector3(0.1, 1.2, 0.1), _iron())
+			place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.1, 0.08, 1.1), Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), c + Vector3(0, 1.3, 0)), _rust(), 10, "sluice")
+		"channel_head":
+			# (a round stone basin the meltwater wells up in, spilling into the channels)
+			place(BrushShapes.Shape.CYLINDER, Vector3(3.0, 0.7, 3.0), c, stone, 0.0, 10, "channel_head")
+			place(BrushShapes.Shape.CYLINDER, Vector3(2.4, 0.04, 2.4), c + Vector3(0, 0.6, 0), melt, 0.0, 10, "channel_head", LevelBrush.BakeMode.VISUAL_ONLY)
+			for k in 4:
+				var a := TAU * k / 4.0 + PI * 0.25
+				box("channel_head", c + Vector3(cos(a) * 1.4 - 0.25, 0, sin(a) * 1.4 - 0.25), c + Vector3(cos(a) * 1.4 + 0.25, 1.5 + rng.randf_range(0, 0.8), sin(a) * 1.4 + 0.25), stone)
+		"sluice":
+			# (a stone housing on the dam's crest, the iron gate below it rusted shut)
+			box("sluice", c + Vector3(-1.1, 0, -0.9), c + Vector3(1.1, 1.8, 0.6), stone)
+			box("sluice", c + Vector3(-1.2, 1.8, -1.0), c + Vector3(1.2, 1.95, 0.7), _snow_white(), LevelBrush.BakeMode.VISUAL_ONLY)
+			box("sluice", c + Vector3(-0.8, -2.0, 0.6), c + Vector3(0.8, 0.1, 0.75), _rust())
+			place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.9, 0.07, 0.9), Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), c + Vector3(0, 1.1, 0.65)), _iron(), 10, "sluice")
+		"capstan":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.8, 0.9, 0.8), c, _iron(), 0.0, 8, "capstan")
+			for k in 4:
+				var a := TAU * k / 4.0
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(1.4, 0.1, 0.1), Transform3D(Basis(Vector3.UP, a), c + Vector3(0, 0.75, 0) + Vector3(cos(a), 0, -sin(a)) * 0.7), look("wood/wood_2", 0, 0, 0, Color(0.55, 0.45, 0.4)), 1, "capstan")
+
+
+## Past the snow map: the ground runs on as the plans' "beyond" say (snow at its height, the
+## sea by the shore), in 8 m cells; pines and crystals out in it.
+func _snow_outskirts() -> void:
+	var sea := PixelSurface.new()
+	sea.water = true
+	sea.color = Color(0.26, 0.62, 0.66)
+	var sn := _snow_white()
+	var sz := _size()
+	var x0 := -sz.x * 0.5 - MARGIN
+	var x1 := sz.x * 0.5 + MARGIN
+	var z0 := -sz.y * 0.5 - MARGIN
+	var z1 := sz.y * 0.5 + MARGIN
+	# (out to the bent horizon only - past it the ground has curved out of sight - in 4 m cells:
+	# the bend moves vertices, and a big slab's far corners would swing it through the scene)
+	var far := 20.0
+	var cell := 4.0
+	var x := x0 - far
+	while x < x1 + far - 0.01:
+		var xe := minf(x + cell, x1 + far)
+		var z := z0 - far
+		while z < z1 + far - 0.01:
+			var ze := minf(z + cell, z1 + far)
+			for part in _outside_parts(Rect2(x, z, xe - x, ze - z), Rect2(x0, z0, x1 - x0, z1 - z0)):
+				var pr: Rect2 = part
+				var at := _beyond_at(pr.get_center())
+				if String(at[1]) in ["shallows", "channel", "water"]:
+					box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, BAY_WATER_Y, pr.end.y), sea, LevelBrush.BakeMode.VISUAL_ONLY)
+				else:
+					box("outskirts", Vector3(pr.position.x, -2.5, pr.position.y), Vector3(pr.end.x, Y0 + float(at[0]), pr.end.y), sn)
+			z = ze
+		x = xe
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(me + "pines")
+	var placed := 0
+	var tries := 0
+	while placed < 10 and tries < 100:
+		tries += 1
+		var p := Vector2(g.randf_range(x0 - 14.0, x1 + 14.0), g.randf_range(z0 - 14.0, z1 + 14.0))
+		if _near_map_or_road(p) or Rect2(Vector2(x0, z0), Vector2(x1 - x0, z1 - z0)).grow(1.0).has_point(p):
+			continue
+		var at := _beyond_at(p)
+		if String(at[1]) in ["shallows", "channel", "water"]:
+			continue
+		_snow_prop("pine" if placed % 3 != 2 else "crystal", Vector3(p.x, Y0 + float(at[0]) + 0.0, p.y))
+		placed += 1
+
+
+## [height, look] of the ground past the maps at a point (this map's frame): any map's
+## "beyond" ground holding it (later maps over earlier), else snow at plan y 3.
+func _beyond_at(p: Vector2) -> Array:
+	var res := [3.0, "snow"]
+	for m2 in MAPS:
+		var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+		for gr in plans[m2]["ground"]:
+			if gr.get("beyond", false) and _in(gr["rect"], p.x - o2.x, p.y - o2.y):
+				res = [float(gr["y"]), String(gr["look"])]
+	return res

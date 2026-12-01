@@ -340,9 +340,10 @@ func _cached_pixel_room() -> Node3D:
 ## The cache key: everything the build reads that can change between runs.
 func _pixel_room_key() -> String:
 	var parts: Array = [data.resource_path, FileAccess.get_modified_time(data.resource_path) if data.resource_path != "" else data.get_instance_id()]
-	for dir in ["res://addons/n64_level_tools/pixel", "res://game/world/pixel"]:
+	# (the runtime shaders too: the room stores generated copies of pixel_surface and its includes)
+	for dir in ["res://addons/n64_level_tools/pixel", "res://game/world/pixel", "res://addons/n64_runtime/shaders"]:
 		for f in DirAccess.get_files_at(dir):
-			if f.ends_with(".gd") or f.ends_with(".cs") or f.ends_with(".gdshader"):
+			if f.ends_with(".gd") or f.ends_with(".cs") or f.ends_with(".gdshader") or f.ends_with(".gdshaderinc"):
 				parts.append(FileAccess.get_modified_time(dir.path_join(f)))
 	var looks := {}
 	for b in data.brushes:

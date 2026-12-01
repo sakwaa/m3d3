@@ -14,7 +14,7 @@ background_mode = 2
 [node name="MarketTacticsCauseway" type="Node3D" unique_id=170547516]
 script = ExtResource("1_wa5sw")
 zone_id = &"bay_causeway"
-display_name = "Sunken Bay 1: The Causeway (the way in)"
+display_name = "The Causeway"
 pixel_view_height = 15.625
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
@@ -51,6 +51,18 @@ script = ExtResource("9_pass")
 target_zone = "res://zones/bay_tactics/yard.tscn"
 target_spawn = &"from_causeway"
 spawn_id = &"from_yard"
+width = 3.0
+height = 3.0
+depth = 4.000000
+fade_enabled = false
+trigger_start = 0.45
+
+[node name="ToSteps" type="Node3D" parent="."]
+transform = Transform3D(-1.000000, 0.000000, -0.000000, 0.000000, 1.000000, -0.000000, 0.000000, 0.000000, -1.000000, -0.000000, 1.000000, 17.000000)
+script = ExtResource("9_pass")
+target_zone = "res://zones/snow_tactics/steps.tscn"
+target_spawn = &"from_causeway"
+spawn_id = &"from_steps"
 width = 3.0
 height = 3.0
 depth = 4.000000

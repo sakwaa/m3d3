@@ -115,7 +115,11 @@ void vertex() {
 		// frame), the anchor rounded once - the figure keeps its shape and steps whole as one,
 		// not edge by edge as its place crosses pixels by fractions (a wobbling silhouette).
 		vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-		vec2 av = n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX).xy;
+		vec3 av3 = n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX);
+		// (the horizon bend: the whole figure moved by the bend at its anchor - rigid)
+		vec3 bshift = n64_bend(vec4(av3, 1.0), VIEW_MATRIX, PROJECTION_MATRIX).xyz - av3;
+		vp.xyz += bshift;
+		vec2 av = av3.xy + bshift.xy;
 		vp.xy = round((vp.xy - av) / n64_pixel_metres) * n64_pixel_metres + round(av / n64_pixel_metres) * n64_pixel_metres;
 		POSITION = PROJECTION_MATRIX * vp;
 	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {

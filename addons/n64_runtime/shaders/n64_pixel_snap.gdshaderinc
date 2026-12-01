@@ -88,6 +88,24 @@ vec4 n64_layer_pos(vec4 view_pos, vec3 anchor, mat4 view) {
 	return view_pos;
 }
 
+// The horizon bend (Zone.horizon_bend, n64_pixel_layers_ref.w, 1/m): a view-space position
+// drawn lower along the world's up by k x (its level distance from the focus)^2 - the ground
+// curving away towards the horizon - mostly into the distance, less across (a long curve, not
+// a ball). Off (0), or a perspective camera (a cutscene's): unchanged. `view`: VIEW_MATRIX,
+// `proj`: PROJECTION_MATRIX.
+vec4 n64_bend(vec4 view_pos, mat4 view, mat4 proj) {
+	float k = n64_pixel_layers_ref.w;
+	if (k <= 0.0 || proj[3][3] < 0.5) {
+		return view_pos;
+	}
+	vec3 up = mat3(view) * vec3(0.0, 1.0, 0.0);
+	vec3 d = view_pos.xyz - (view * vec4(n64_pixel_layers_ref.xyz, 1.0)).xyz;
+	vec3 lv = d - up * dot(d, up);
+	lv.x *= 0.45;
+	view_pos.xyz -= up * min(k * dot(lv, lv), 12.0);  // (capped: far slabs don't swing through)
+	return view_pos;
+}
+
 // A view-space position of a part whose origin is at `origin_view` (view space): with
 // part_snap, shifted by the origin's depth's snap (the whole part alike); else per vertex.
 vec4 n64_part_snap(vec4 view_pos, vec3 origin_view) {

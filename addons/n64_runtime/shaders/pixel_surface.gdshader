@@ -223,13 +223,13 @@ void vertex() {
 			float yi = floor(CUSTOM1.w / 4096.0);
 			anchor = vec3(CUSTOM1.z, (yi - 1000.0) * 0.1, (CUSTOM1.w - yi * 4096.0 - 2000.0) * 0.05);
 		}
-		POSITION = PROJECTION_MATRIX * n64_layer_pos(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), anchor, VIEW_MATRIX);
+		POSITION = PROJECTION_MATRIX * n64_layer_pos(n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), anchor, VIEW_MATRIX);
 	} else {
 		int sg = int((vertex_frame ? CUSTOM1.z : snap_group) + 0.5);
 		if (sg > 0) {
 			part_origin = snap_centres[sg - 1].xyz;
 		}
-		POSITION = PROJECTION_MATRIX * n64_part_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), (VIEW_MATRIX * vec4(part_origin, 1.0)).xyz);  // (world)
+		POSITION = PROJECTION_MATRIX * n64_part_snap(n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), (VIEW_MATRIX * vec4(part_origin, 1.0)).xyz);  // (world)
 	}
 	v_frame = CUSTOM0;
 	v_range = CUSTOM1.xy;

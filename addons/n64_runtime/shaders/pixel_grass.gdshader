@@ -80,7 +80,7 @@ void vertex() {
 	float px = max(n64_pixel_metres, 0.01);
 	// billboard: the root in view space, snapped to the pixel grid; the quad in the camera's
 	// plane, one sprite texel per game pixel
-	vec3 rv = (VIEW_MATRIX * vec4(root, 1.0)).xyz;
+	vec3 rv = n64_bend(VIEW_MATRIX * vec4(root, 1.0), VIEW_MATRIX, PROJECTION_MATRIX).xyz;
 	if (n64_pixel_snap.z > 0.0) {
 		px *= max(-rv.z, 0.01) / n64_pixel_snap.z;  // (perspective: a pixel at its depth)
 	}

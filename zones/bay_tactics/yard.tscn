@@ -14,7 +14,7 @@ background_mode = 2
 [node name="MarketTacticsYard" type="Node3D" unique_id=170547516]
 script = ExtResource("1_wa5sw")
 zone_id = &"bay_yard"
-display_name = "Sunken Bay 2: The Yard (the shipwrights' town)"
+display_name = "The Yard"
 pixel_view_height = 15.625
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]

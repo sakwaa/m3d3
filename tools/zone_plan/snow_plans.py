@@ -60,10 +60,21 @@ def st(r, a, b, dr):
     return {"rect": r, "from_y": a, "to_y": b, "dir": dr}
 
 
+def smooth(x, z, cell, seed):
+    """Value noise, -1..1, smooth over `cell` metres."""
+    gx, gz = x / cell, z / cell
+    i, j = math.floor(gx), math.floor(gz)
+    fx, fz = gx - i, gz - j
+    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a = jitter(i, j, seed) * (1 - fx) + jitter(i + 1, j, seed) * fx
+    b = jitter(i, j + 1, seed) * (1 - fx) + jitter(i + 1, j + 1, seed) * fx
+    return a * (1 - fz) + b * fz
+
+
 def surface(x, z, seed, rockiness):
-    """Snow or bare grey rock (the refs' patchwork)."""
-    n = jitter(int(x // 3), int(z // 3), seed) + 0.6 * jitter(int(x), int(z), seed + 7)
-    return "rockgrey" if n > 1.0 - rockiness else "snow"
+    """Snow or bare grey rock (the refs' patchwork): broad patches, ragged a little at the edge."""
+    n = smooth(x, z, 5.0, seed) * 0.8 + smooth(x, z, 2.0, seed + 7) * 0.2
+    return "rockgrey" if n > 0.75 - rockiness * 1.2 else "snow"
 
 
 # ---- 1. The Meltwater Steps (south: down to the Causeway) ------------------------------------
@@ -191,6 +202,8 @@ def head_tile(x, z):
         return (6.0, "pavers")  # the dam's crest walk
     e = z + 0.8 * jitter(int(x + 50), int(z + 50), 3)
     y = 4.0 if e > 6 else 5.0
+    if x < -9.0:
+        y = 3.0  # (the west edge at the Snowfield's base: the way in)
     # the outflow channel (frozen while the sluices are shut): down from the dam, then west to the Snowfield
     if (abs(x + 4.0) < 1.0 and -4 < z < 5.0) or (abs(z - 4.0) < 1.0 and x < -3.0):
         return (y - 0.5, "melt")
@@ -207,7 +220,7 @@ headworks = {
         "Exits: west to the Snowfield, north-east the river's source (outside, the water god's town - later).",
     ],
     "ground": [g([-34, -34, 34, 34], 4.0, "snow", True)] + rows((34, 32), head_tile),
-    "steps": [st([-15, -3, -13, -1], 5.0, 6.0, "n"), st([13, -3, 15, -1], 5.0, 6.0, "n"), st([-2, 5, 0, 7], 4.0, 5.0, "n")],
+    "steps": [st([-9, -1, -7, 1], 3.0, 5.0, "e"), st([-8, 7, -6, 9], 3.0, 4.0, "e"), st([-6, -3, -4, -1], 5.0, 6.0, "n"), st([13, -3, 15, -1], 5.0, 6.0, "n"), st([-2, 5, 0, 7], 4.0, 5.0, "n")],
     "houses": [{"rect": [-2, -7, 2, -4], "base_y": 6.0, "storeys": 1, "roof": "none", "door": [0, -4, "s"], "look": "ruin"}],
     "walls": [{"rect": [-13, -4, 13, -3.5], "y0": 6.0, "h": 0.9, "look": "ruin"}],
     "props": [

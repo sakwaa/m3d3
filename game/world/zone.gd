@@ -75,6 +75,10 @@ signal room_changed(room: Room)
 ## - a close tactics map, a wide overworld. Pixel rooms draw their textures a texel per game
 ## pixel at it.
 @export_range(0.0, 60.0, 0.25, "suffix:m") var pixel_view_height := 0.0
+## The ground bending away to the horizon (1/m: a point d metres from the camera's focus drawn
+## k x d^2 lower - the 16-bit world maps' curved floor). Drawn only (shaders, n64_bend): the
+## collision and the light stay flat. 0: flat (every zone but the snow ruins).
+@export_range(0.0, 0.05, 0.001) var horizon_bend := 0.0
 @export_group("Intro")
 ## The first time the player arrives (Majora's Mask style): a camera pan over the area and
 ## its name as a title card. Plays once (its cutscene's "seen" flag).

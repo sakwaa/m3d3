@@ -673,9 +673,14 @@ func _pixel_camera(delta: float) -> void:
 		var lfov := float(ProjectSettings.get_setting("n64/pixel_art/layer_fov", 15.0))
 		var lrange := float(ProjectSettings.get_setting("n64/pixel_art/layer_range", 30.0))
 		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4(height * 0.5 / tan(deg_to_rad(lfov) * 0.5), lrange / layers, px, 1.0))
-		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(target.x, target.y, target.z, 0.0))
 	else:
 		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4.ZERO)
+	# (n64_pixel_layers_ref: the focus - the layers' centre, and the horizon bend's (w: the
+	# zone's horizon_bend, 0 flat). The snapped target: the bend moves in whole pixels with the
+	# camera, steady on screen between its steps.)
+	var bend_zone := get_tree().current_scene
+	var bend := float(bend_zone.get(&"horizon_bend")) if bend_zone and bend_zone.get(&"horizon_bend") != null else 0.0
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0
 	if fov > 0.0:
 		focal = height * 0.5 / tan(deg_to_rad(fov) * 0.5)
