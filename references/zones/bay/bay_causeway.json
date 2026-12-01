@@ -1,0 +1,543 @@
+{
+ "name": "bay_causeway",
+ "title": "Sunken Bay 1: The Causeway (the way in)",
+ "size": [
+  34,
+  32
+ ],
+ "spawn": [
+  6,
+  -13
+ ],
+ "notes": [
+  "Water: shallows everywhere at plan y -0.5 (a 0.28 m wade, walkable, splashes); the river's channel y -1.0 (0.78 m) runs on from Riverside down the west and out to sea. Nothing deeper - no swimming yet.",
+  "North: the last grass bank (y 0.5) and the road down from Riverside's south gate. A stone causeway (y 0.5, terracotta tile kerbs, lantern posts) runs out across the shallows to the toll platform.",
+  "Toll platform (y 0.5 / 1.0): a small bay house (pale stone, teal bands, stepped flat roof), a boat moored, fish racks. A plank bridge west over the channel to the colonnade islet.",
+  "West: a row of drowned columns standing in the shallows, a broken lintel; a willow islet. East: sunken ruin walls just breaking the surface, stepping stones to a reed bed.",
+  "Exits: north to Riverside (new south gate on its east bank), south on along the causeway to the Terraces."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -34,
+    -32,
+    34,
+    32
+   ],
+   "y": -0.5,
+   "look": "shallows",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -6,
+    -32,
+    -2,
+    32
+   ],
+   "y": -1.0,
+   "look": "channel",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -17,
+    -32,
+    34,
+    -11
+   ],
+   "y": 0.5,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -6,
+    -32,
+    -2,
+    -11
+   ],
+   "y": -1.0,
+   "look": "channel",
+   "beyond": true
+  },
+  {
+   "rect": [
+    4,
+    -32,
+    8,
+    -11
+   ],
+   "y": 0.5,
+   "look": "dirt",
+   "beyond": true
+  },
+  {
+   "rect": [
+    5,
+    -11,
+    8,
+    -2
+   ],
+   "y": 0.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    0,
+    -2,
+    13,
+    8
+   ],
+   "y": 0.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    7,
+    0,
+    12,
+    4
+   ],
+   "y": 1.0,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    5,
+    8,
+    8,
+    32
+   ],
+   "y": 0.5,
+   "look": "pavers",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -14,
+    -6,
+    -8,
+    2
+   ],
+   "y": 0.0,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    -15,
+    4,
+    -9,
+    10
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    10,
+    10,
+    15,
+    15
+   ],
+   "y": -0.5,
+   "look": "reeds"
+  },
+  {
+   "rect": [
+    -12,
+    11,
+    -7,
+    14
+   ],
+   "y": -0.5,
+   "look": "reeds"
+  },
+  {
+   "rect": [
+    12,
+    -7,
+    15,
+    -5
+   ],
+   "y": 0.0,
+   "look": "pavers"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    7,
+    4,
+    9,
+    5
+   ],
+   "from_y": 0.5,
+   "to_y": 1.0,
+   "dir": "n"
+  },
+  {
+   "rect": [
+    -9,
+    2,
+    -8,
+    4
+   ],
+   "from_y": 0.0,
+   "to_y": 0.5,
+   "dir": "s"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    8,
+    0,
+    12,
+    4
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "terrace",
+   "door": [
+    10,
+    4,
+    "s"
+   ],
+   "look": "bay"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    10,
+    -9,
+    16,
+    -8
+   ],
+   "y0": -0.5,
+   "h": 0.6,
+   "look": "ruin"
+  },
+  {
+   "rect": [
+    15,
+    -9,
+    16,
+    -4
+   ],
+   "y0": -0.5,
+   "h": 1.2,
+   "look": "ruin"
+  },
+  {
+   "rect": [
+    10,
+    -9,
+    11,
+    -6
+   ],
+   "y0": -0.5,
+   "h": 0.8,
+   "look": "ruin"
+  }
+ ],
+ "props": [
+  {
+   "kind": "lantern",
+   "at": [
+    4.5,
+    -9
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    8.5,
+    -9
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    4.5,
+    -5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    8.5,
+    -5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    4.5,
+    10
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    8.5,
+    10
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    4.5,
+    14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    8.5,
+    14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    -12,
+    7
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    -15,
+    -14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    14,
+    -14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "rack",
+   "at": [
+    2,
+    6
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    1,
+    0
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "crate",
+   "at": [
+    1,
+    1
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "pot",
+   "at": [
+    12.5,
+    -1.5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    3,
+    8.5
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    10,
+    9
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    14,
+    -3
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    15,
+    -1
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "chest",
+   "at": [
+    13.5,
+    -6
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "lily",
+   "at": [
+    -1,
+    12
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    0,
+    14
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    16,
+    6
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    -13,
+    -9
+   ],
+   "y": -0.5
+  }
+ ],
+ "features": [
+  {
+   "kind": "bridge",
+   "y": 0.5,
+   "rect": [
+    -8,
+    -1,
+    0,
+    1
+   ],
+   "dir": "ew"
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -14,
+    -9
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -11,
+    -9
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -14,
+    13
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -16,
+    -6
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -16,
+    -2
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    -16,
+    2
+   ]
+  },
+  {
+   "kind": "lintel",
+   "y": 0.0,
+   "rect": [
+    -16.5,
+    -6.5,
+    -15.5,
+    -1.5
+   ]
+  },
+  {
+   "kind": "boat",
+   "y": -0.5,
+   "at": [
+    14.5,
+    2
+   ],
+   "dir": "ns"
+  },
+  {
+   "kind": "sign",
+   "y": 0.5,
+   "at": [
+    3.6,
+    -10.5
+   ]
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    6,
+    -16
+   ],
+   "to": "Riverside"
+  },
+  {
+   "at": [
+    6.5,
+    16
+   ],
+   "to": "The Terraces"
+  }
+ ]
+}

@@ -1,0 +1,456 @@
+{
+ "name": "bay_shrine",
+ "title": "Sunken Bay 3: The Drowned Shrine (the open water)",
+ "size": [
+  34,
+  32
+ ],
+ "spawn": [
+  15,
+  1.5
+ ],
+ "notes": [
+  "Open, misty water (ref 4): the shallows go on to the horizon under low mist (GroundMist); patches of channel-deep water (y -1.0) read darker. A drowned colonnade leads out from the Terraces' causeway.",
+  "Scattered stone platforms at different heights (y 0.0 to 2.0) - some on the way, some up a hop (0.93 m) or a hang (2.5 m) as rewards (a chest, a view). Tunic-style: the island seen first, the way to it found.",
+  "The island: grass and willows round a raised shrine (y 1.5, diamond plinth, twin lantern pillars) - the way into the bay's dungeon later (closed for now). A great fallen stone head lies half sunk beside it.",
+  "No exit on: the sea runs out past the map. Exit east back to the Terraces."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -34,
+    -32,
+    34,
+    32
+   ],
+   "y": -0.5,
+   "look": "shallows",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -34,
+    -18,
+    -20,
+    -8
+   ],
+   "y": -1.0,
+   "look": "channel",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -4,
+    10,
+    8,
+    18
+   ],
+   "y": -1.0,
+   "look": "channel"
+  },
+  {
+   "rect": [
+    8,
+    0,
+    34,
+    3
+   ],
+   "y": 0.0,
+   "look": "pavers",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -12,
+    -9,
+    0,
+    5
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -9,
+    -7,
+    -3,
+    -1
+   ],
+   "y": 1.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -8,
+    -6,
+    -4,
+    -2
+   ],
+   "y": 1.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    -13,
+    5,
+    -5,
+    9
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    2,
+    -12,
+    6,
+    -8
+   ],
+   "y": 1.0,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    10,
+    -13,
+    13,
+    -10
+   ],
+   "y": 2.0,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    -15,
+    -14,
+    -11,
+    -11
+   ],
+   "y": 0.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    4,
+    6,
+    7,
+    9
+   ],
+   "y": 0.0,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    -20,
+    8,
+    -16,
+    12
+   ],
+   "y": 1.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    12,
+    8,
+    15,
+    11
+   ],
+   "y": 0.5,
+   "look": "pavers"
+  },
+  {
+   "rect": [
+    1,
+    -4,
+    4,
+    -1
+   ],
+   "y": -0.5,
+   "look": "reeds"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    -6,
+    -1,
+    -4,
+    0
+   ],
+   "from_y": 0.5,
+   "to_y": 1.5,
+   "dir": "n"
+  },
+  {
+   "rect": [
+    1,
+    1,
+    2,
+    2
+   ],
+   "from_y": 0.0,
+   "to_y": 0.5,
+   "dir": "w"
+  }
+ ],
+ "houses": [],
+ "walls": [],
+ "props": [
+  {
+   "kind": "willow",
+   "at": [
+    -11,
+    -7
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    -1,
+    3
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    -10,
+    7.5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "willow",
+   "at": [
+    -1,
+    -8
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    -7.5,
+    -1.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "lantern",
+   "at": [
+    -4.5,
+    -1.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    7,
+    2
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    5,
+    2.5
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    3,
+    1.5
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    3,
+    -6
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    8,
+    -9
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    6,
+    5
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    -12,
+    -12
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "stepstone",
+   "at": [
+    9,
+    9
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "chest",
+   "at": [
+    11.5,
+    -11.5
+   ],
+   "y": 2.0
+  },
+  {
+   "kind": "chest",
+   "at": [
+    -18,
+    10
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    8,
+    -3
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    -14,
+    0
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    0,
+    9
+   ],
+   "y": -0.5
+  },
+  {
+   "kind": "lily",
+   "at": [
+    16,
+    14
+   ],
+   "y": -0.5
+  }
+ ],
+ "features": [
+  {
+   "kind": "shrine",
+   "y": 1.5,
+   "at": [
+    -6,
+    -4
+   ]
+  },
+  {
+   "kind": "statue_head",
+   "y": -0.5,
+   "at": [
+    -1.5,
+    -4
+   ],
+   "r": 2.0
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    10,
+    -2
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    14,
+    -2
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    18,
+    -2
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    10,
+    5
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    14,
+    5
+   ]
+  },
+  {
+   "kind": "pillar",
+   "y": -0.5,
+   "at": [
+    18,
+    5
+   ]
+  },
+  {
+   "kind": "ladder",
+   "y": 0.5,
+   "at": [
+    10.5,
+    -10
+   ],
+   "dir": "s"
+  },
+  {
+   "kind": "mist",
+   "y": -0.5,
+   "rect": [
+    -34,
+    -32,
+    34,
+    32
+   ]
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    17,
+    1.5
+   ],
+   "to": "The Terraces"
+  }
+ ]
+}

@@ -41,7 +41,10 @@ LOOK = {"cobble": (190, 182, 166), "flagstone": (204, 196, 176), "grass": (150, 
         # desert: deadsand = the deadly sand (touch = dust: a void-out), shiftsand = deadly and flowing,
         # hardpan / clay safe ground, rock sandstone tops
         "deadsand": (232, 196, 120), "shiftsand": (238, 178, 96), "hardpan": (196, 168, 128), "clay": (170, 120, 92),
-        "rock": (176, 112, 92), "reeds": (120, 150, 90)}
+        "rock": (176, 112, 92), "reeds": (120, 150, 90),
+        # sunken bay: shallows = wadeable sea (plan y -0.5), channel = the deeper river run (y -1.0),
+        # pavers = pale stone platforms, pool = fresh water under a fall
+        "shallows": (96, 190, 200), "channel": (60, 140, 165), "pavers": (196, 194, 184), "pool": (110, 200, 215)}
 
 
 def shade(c, y):
@@ -79,9 +82,9 @@ for s in L.get("steps", []):
     cx, cz = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
     d.text(P(cx - 0.35, cz - 0.3), {"n": "^", "s": "v", "e": ">", "w": "<"}[s["dir"]], fill=(40, 30, 20), font=FB)
 for w in L.get("walls", []):
-    col = (120, 84, 50) if w.get("look") == "fence" else (110, 104, 96)
+    col = {"fence": (120, 84, 50), "ruin": (150, 160, 150), "kerb": (170, 100, 80)}.get(w.get("look"), (110, 104, 96))
     d.rectangle(R(w["rect"]), fill=col)
-ROOF = {"gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
+ROOF = {"terrace": (226, 218, 194), "gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
 for h in L.get("houses", []):
     r = h["rect"]
     d.rectangle(R(r), fill=ROOF.get(h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
@@ -102,11 +105,13 @@ FEAT = {"amphitheatre": (170, 160, 150), "fountain": (120, 170, 220), "bridge": 
         "gateway": (60, 130, 70), "hedge": (70, 110, 60),
         "tent": (214, 196, 160), "campfire": (230, 110, 40), "arch": (190, 165, 140), "column": (190, 165, 140),
         "spire": (160, 96, 80), "skiff": (150, 110, 70), "spring": (110, 170, 200), "sign": (120, 80, 50),
-        "temple_gate": (200, 170, 120), "no_climb": (255, 140, 30), "ladder": (150, 110, 70), "rock_arch": (176, 112, 92)}
+        "temple_gate": (200, 170, 120), "no_climb": (255, 140, 30), "ladder": (150, 110, 70), "rock_arch": (176, 112, 92),
+        "pillar": (176, 186, 178), "lintel": (176, 186, 178), "pavilion": (220, 212, 188), "fall": (140, 210, 230),
+        "shrine": (80, 110, 160), "statue_head": (110, 150, 120), "mist": None}
 for f in L.get("features", []):
     k = f["kind"]
     col = FEAT.get(k, (200, 0, 200))
-    if k == "forest":
+    if k in ("forest", "mist"):
         continue
     if k == "amphitheatre":
         cx, cz = f["at"]
@@ -132,7 +137,7 @@ for f in L.get("features", []):
         d.text(P(r[0] + 0.1, r[1] + 0.05), k, fill=(20, 20, 20), font=FS)
         continue
     cx, cz = f["at"]
-    rr = {"fountain": 1.3, "belltower": 1.5, "kiln": f.get("r", 1.3), "waterwheel": f.get("r", 1.4), "boat": 0.6, "gateway": 0.4}.get(k, 0.6)
+    rr = {"pavilion": f.get("r", 3.0), "statue_head": f.get("r", 2.0), "shrine": 1.0, "pillar": 0.45, "fountain": 1.3, "belltower": 1.5, "kiln": f.get("r", 1.3), "waterwheel": f.get("r", 1.4), "boat": 0.6, "gateway": 0.4}.get(k, 0.6)
     if k == "belltower":
         d.rectangle(R([cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5]), fill=col, outline=(40, 30, 20), width=3)
     elif k == "waterwheel":
@@ -153,7 +158,9 @@ PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall":
         "sack": ((210, 190, 140), "s"), "bed": ((110, 150, 70), "o"), "pot": ((200, 120, 80), "p"),
         "postbox": ((200, 40, 30), "P"), "line": ((230, 230, 230), "~"), "rack": ((170, 130, 90), "R"),
         "palm": ((90, 130, 60), "Y"), "deadtree": ((100, 75, 60), "x"), "cactus": ((110, 140, 80), "c"), "agave": ((130, 150, 100), "a"),
-        "boulder": ((150, 110, 95), "o"), "bones": ((235, 228, 210), "%"), "jar": ((190, 110, 80), "j")}
+        "boulder": ((150, 110, 95), "o"), "bones": ((235, 228, 210), "%"), "jar": ((190, 110, 80), "j"),
+        "lantern": ((240, 200, 120), "l"), "willow": ((80, 125, 80), "w"), "stepstone": ((200, 198, 188), "="),
+        "lily": ((150, 190, 90), "*"), "chest": ((170, 120, 50), "$")}
 for p in L.get("props", []):
     col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
     if p["kind"] == "line":
@@ -165,8 +172,8 @@ for p in L.get("props", []):
         cx, cz = (p["rect"][0] + p["rect"][2]) / 2, (p["rect"][1] + p["rect"][3]) / 2
     else:
         cx, cz = p["at"]
-        rr = 0.42 if p["kind"] in ("tree", "well", "bed", "boulder") else 0.32
-        if p["kind"] in ("tree", "palm"):
+        rr = 0.42 if p["kind"] in ("tree", "well", "bed", "boulder", "stepstone") else 0.32
+        if p["kind"] in ("tree", "palm", "willow"):
             rr = 0.9
         d.ellipse([P(cx - rr, cz - rr), P(cx + rr, cz + rr)], fill=col, outline=(40, 30, 20), width=2)
     d.text(P(cx - 0.18, cz - 0.3), ch, fill=(20, 20, 20), font=F)
