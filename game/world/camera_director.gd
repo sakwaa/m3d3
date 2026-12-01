@@ -106,6 +106,8 @@ var _px_focal := 0.0  # (the perspective pixel camera's distance to it)
 ## Where the bent ground's horizon sits on screen (UV y, 0 the top; -1: no bend) - the sky draws
 ## its horizon there (n64_sky screen_dir, AuroraBackdrop).
 static var horizon_uv := -1.0
+var _cull_margin := 0.0  # (the bend's culling margin applied to the scene's geometry)
+var _cull_scene: Node
 var _px_started := false  # (the first pixel-camera frame: the yaw set to the start angle)
 var _px_vel := Vector3.ZERO
 var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
@@ -212,6 +214,37 @@ func _ready() -> void:
 	process_priority = 100  # after the player moved
 	view.global_transform = orbit.global_transform
 	_from = view.global_transform
+
+
+## The horizon bend draws a vertex k d^2 lower than it is, but culling sees the unbent bounds:
+## tall pieces up past the screen's top would draw on screen yet get culled. So every piece of
+## geometry gets a culling margin of the drop twice the horizon's distance out (tan^2 p / k;
+## the horizon itself at tan p / 2k), new ones too as they enter the tree.
+func _bend_cull(zone: Node, margin: float) -> void:
+	margin = minf(margin, 120.0)
+	if zone == _cull_scene and absf(margin - _cull_margin) <= _cull_margin * 0.25:
+		return  # (re-walking the scene only when the margin moved a quarter: pitch eases)
+	_cull_scene = zone
+	_cull_margin = margin
+	if zone:
+		for g in zone.find_children("*", "GeometryInstance3D", true, false):
+			_cull(g, margin)
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(n: Node) -> void:
+	if _cull_margin > 0.0 and n is GeometryInstance3D:
+		_cull.call_deferred(n, _cull_margin)  # (after its own _ready set any margin of its own)
+
+
+## A margin of at least m, the node's own (meta cull_own: before the bend's) kept if larger.
+func _cull(g, m: float) -> void:
+	if not is_instance_valid(g):
+		return
+	if not g.has_meta(&"cull_own"):
+		g.set_meta(&"cull_own", g.extra_cull_margin)
+	g.extra_cull_margin = maxf(float(g.get_meta(&"cull_own")), m)
 
 
 ## The player is aiming (AimState): the aim camera has the view.
@@ -693,6 +726,7 @@ func _pixel_camera(delta: float) -> void:
 		var at := float(ProjectSettings.get_setting("n64/pixel_art/horizon_at", 0.7))
 		bend = sp * tp / (4.0 * maxf(at * height * 0.5, 0.5))
 	horizon_uv = 0.5 - (sp * tp / (4.0 * bend)) / height if bend > 0.0 else -1.0
+	_bend_cull(bend_zone, tp * tp / bend if bend > 0.0 else 0.0)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0
 	if fov > 0.0:
