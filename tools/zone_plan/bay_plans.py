@@ -283,6 +283,9 @@ shrine["notes"] = [
   "Exit north back to the Yard. South and east: the south-west corner (between the bay and the desert), to come."]
 for e in causeway["exits"]:
     if e["to"] == "The Terraces": e["to"] = "The Yard"
+# (north: up to the snow ruins - user 2026-11-30; a stone path out over the shallows to it)
+causeway["exits"].append({"at": [0.0, -17.0], "to": "The Meltwater Steps"})
+causeway["ground"].append({"rect": [-1.5, -34.0, 1.5, -12.0], "y": 0.0, "look": "pavers", "beyond": True})
 
 for m in (causeway, terraces, shrine):
     json.dump(m, open(os.path.join(OUT, m["name"] + ".json"), "w"), indent=1)

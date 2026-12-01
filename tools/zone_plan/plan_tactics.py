@@ -44,18 +44,23 @@ LOOK = {"cobble": (190, 182, 166), "flagstone": (204, 196, 176), "grass": (150, 
         "rock": (176, 112, 92), "reeds": (120, 150, 90),
         # sunken bay: shallows = wadeable sea (plan y -0.5), channel = the deeper river run (y -1.0),
         # pavers = pale stone platforms, pool = fresh water under a fall
-        "shallows": (96, 190, 200), "channel": (60, 140, 165), "pavers": (196, 194, 184), "pool": (110, 200, 215)}
+        "shallows": (96, 190, 200), "channel": (60, 140, 165), "pavers": (196, 194, 184), "pool": (110, 200, 215),
+        # snow ruins: snow, bare grey rock, the meltwater channels (cold, bright), the frozen reservoir
+        "snow": (210, 214, 222), "rockgrey": (128, 130, 138), "melt": (120, 210, 240), "ice": (170, 205, 225)}
+
+
+BASE_Y = min(g["y"] for g in L["ground"])
 
 
 def shade(c, y):
-    k = 1.0 + 0.09 * y
+    k = 1.0 + 0.09 * y if BASE_Y > -1.5 and BASE_Y < 1.0 else 0.72 + 0.1 * (y - BASE_Y)
     return tuple(max(0, min(255, int(v * k))) for v in c)
 
 
 d.rectangle([0, 0, W, H], fill=(120, 150, 90))
 for g in L["ground"]:
     d.rectangle(R(g["rect"]), fill=shade(LOOK.get(g["look"], (200, 200, 200)), g["y"]))
-    if g["y"] != 0:
+    if g["y"] != 0 and g["rect"][3] - g["rect"][1] > 1:
         d.rectangle(R(g["rect"]), outline=(70, 60, 50), width=3)
 d.rectangle([W, 0, W + LEG, H], fill=(236, 233, 224))  # (ground running on past the map stops at the legend)
 # 1 m grid
@@ -84,7 +89,7 @@ for s in L.get("steps", []):
 for w in L.get("walls", []):
     col = {"fence": (120, 84, 50), "ruin": (150, 160, 150), "kerb": (170, 100, 80)}.get(w.get("look"), (110, 104, 96))
     d.rectangle(R(w["rect"]), fill=col)
-ROOF = {"terrace": (226, 218, 194), "foundry": (100, 92, 88), "gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
+ROOF = {"none": (120, 116, 110), "terrace": (226, 218, 194), "foundry": (100, 92, 88), "gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
 for h in L.get("houses", []):
     r = h["rect"]
     d.rectangle(R(r), fill=ROOF.get(h.get("look") if h.get("look") in ROOF else h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
@@ -108,6 +113,8 @@ FEAT = {"amphitheatre": (170, 160, 150), "fountain": (120, 170, 220), "bridge": 
         "temple_gate": (200, 170, 120), "no_climb": (255, 140, 30), "ladder": (150, 110, 70), "rock_arch": (176, 112, 92),
         "pillar": (176, 186, 178), "lintel": (176, 186, 178), "pavilion": (220, 212, 188), "fall": (140, 210, 230),
         "shrine": (80, 110, 160), "statue_head": (110, 150, 120), "mist": None,
+        "aqueduct": (180, 176, 168), "arches": (170, 166, 158), "sluice_ruin": (120, 116, 110), "channel_head": (150, 190, 210),
+        "sluice": (90, 80, 76), "capstan": (130, 90, 60),
         "slipway": (150, 140, 125), "hull": (120, 70, 50), "wreck": (140, 80, 55), "gantry": (90, 90, 96),
         "chimney": (80, 70, 66), "crane": (200, 140, 40), "barge": (95, 95, 100)}
 for f in L.get("features", []):
@@ -163,7 +170,8 @@ PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall":
         "boulder": ((150, 110, 95), "o"), "bones": ((235, 228, 210), "%"), "jar": ((190, 110, 80), "j"),
         "lantern": ((240, 200, 120), "l"), "willow": ((80, 125, 80), "w"), "stepstone": ((200, 198, 188), "="),
         "lily": ((150, 190, 90), "*"), "chest": ((170, 120, 50), "$"),
-        "anchor": ((70, 70, 76), "A"), "chain": ((110, 100, 96), "8"), "plates": ((130, 120, 116), "#"), "anvil": ((50, 50, 56), "n")}
+        "anchor": ((70, 70, 76), "A"), "chain": ((110, 100, 96), "8"), "plates": ((130, 120, 116), "#"), "anvil": ((50, 50, 56), "n"),
+        "pine": ((60, 100, 80), "^"), "crystal": ((150, 200, 240), "<>"), "stone": ((140, 140, 146), "|")}
 for p in L.get("props", []):
     col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
     if p["kind"] == "line":
@@ -176,7 +184,7 @@ for p in L.get("props", []):
     else:
         cx, cz = p["at"]
         rr = 0.42 if p["kind"] in ("tree", "well", "bed", "boulder", "stepstone") else 0.32
-        if p["kind"] in ("tree", "palm", "willow"):
+        if p["kind"] in ("tree", "palm", "willow", "pine", "crystal"):
             rr = 0.9
         d.ellipse([P(cx - rr, cz - rr), P(cx + rr, cz + rr)], fill=col, outline=(40, 30, 20), width=2)
     d.text(P(cx - 0.18, cz - 0.3), ch, fill=(20, 20, 20), font=F)
