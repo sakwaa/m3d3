@@ -1,5 +1,5 @@
 extends Node
-## Captures the game view in real play (INJECT for play_override): waits out the arrival pan
+## Captures the game view in real play (HOUR=n: that time of day) (INJECT for play_override): waits out the arrival pan
 ## (until the camera is the orthographic pixel camera), then puts the player at each SPOTS
 ## "x,z;x,z" (world) and saves OUT/<NAME>_<n>.png. Unlike pixel_shot, the game's own camera and
 ## post do everything - effects that depend on the live camera (the horizon bend) show as played.
@@ -17,6 +17,9 @@ func _ready() -> void:
 		var cam := get_viewport().get_camera_3d()
 		if i > 60 and cam and cam.projection == Camera3D.PROJECTION_ORTHOGONAL and ZoneManager.player:
 			break
+	# HOUR=12: that time of day (else the game's own)
+	if OS.get_environment("HOUR") != "":
+		GameState.set_time(float(OS.get_environment("HOUR")))
 	for i in 45:
 		await get_tree().process_frame
 	var p: Node3D = ZoneManager.player
