@@ -103,6 +103,9 @@ var _px_want_yaw := 0.0  # (the snap yaw the view is turning to)
 var _px_target := Vector3.ZERO  # (the eased point the view centres on, this frame)
 var _px_metres := 0.05  # (a pixel at focal depth, metres)
 var _px_focal := 0.0  # (the perspective pixel camera's distance to it)
+## Where the bent ground's horizon sits on screen (UV y, 0 the top; -1: no bend) - the sky draws
+## its horizon there (n64_sky screen_dir, AuroraBackdrop).
+static var horizon_uv := -1.0
 var _px_started := false  # (the first pixel-camera frame: the yaw set to the start angle)
 var _px_vel := Vector3.ZERO
 var _px_cam := Vector3.INF  # (the eased point the pixel camera centres on)
@@ -678,8 +681,18 @@ func _pixel_camera(delta: float) -> void:
 	# (n64_pixel_layers_ref: the focus - the layers' centre, and the horizon bend's (w: the
 	# zone's horizon_bend, 0 flat). The snapped target: the bend moves in whole pixels with the
 	# camera, steady on screen between its steps.)
+	# The bend (Zone.horizon_bend; -1: from where the horizon should sit). Seen down the camera's
+	# pitch p, ground d metres ahead drawn k d^2 lower sits d sin p - k d^2 cos p up the screen:
+	# highest - the horizon - at sin p tan p / 4k. So k for a horizon at horizon_at of the way
+	# from the middle to the top; the sky (n64_sky / AuroraBackdrop) reads horizon_uv.
 	var bend_zone := get_tree().current_scene
 	var bend: float = bend_zone.call(&"bend") if bend_zone and bend_zone.has_method(&"bend") else 0.0
+	var sp := clampf(b.z.y, 0.05, 0.99)  # (sin of the pitch: the camera's back vector's rise)
+	var tp := sp / sqrt(1.0 - sp * sp)
+	if bend < 0.0:
+		var at := float(ProjectSettings.get_setting("n64/pixel_art/horizon_at", 0.7))
+		bend = sp * tp / (4.0 * maxf(at * height * 0.5, 0.5))
+	horizon_uv = 0.5 - (sp * tp / (4.0 * bend)) / height if bend > 0.0 else -1.0
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0
 	if fov > 0.0:

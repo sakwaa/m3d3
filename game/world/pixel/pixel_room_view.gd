@@ -612,8 +612,11 @@ func _apply_backdrop() -> void:
 	if bd.a <= 0.0 or Engine.is_editor_hint() or not is_inside_tree():
 		return
 	# (the ground bending away to a horizon: the sky shows past it, not the flat backdrop)
-	var zone := get_tree().current_scene
-	if zone and zone.has_method(&"bend") and float(zone.call(&"bend")) > 0.0:
+	# (its own zone, up the tree - current_scene isn't it yet while an arrival loads)
+	var zone: Node = get_parent()
+	while zone and not zone.has_method(&"bend"):
+		zone = zone.get_parent()
+	if zone and float(zone.call(&"bend")) != 0.0:
 		return
 	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
 		var e := (we as WorldEnvironment).environment

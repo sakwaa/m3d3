@@ -36,7 +36,7 @@ const BAY_DIR := "res://zones/bay_tactics"
 ## away to the horizon here (Zone.horizon_bend) under an aurora. SET=snow builds these.
 const SNOW := ["steps", "field", "headworks"]
 const SNOW_DIR := "res://zones/snow_tactics"
-const SNOW_BEND := 0.014
+const SNOW_BEND := -1.0
 ## The maps inside the town wall.
 const TOWN := ["plaza", "green", "lanes"]
 ## Exit names ("to" in a plan, lower case, its start) -> map.

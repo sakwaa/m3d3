@@ -124,6 +124,7 @@ func _process(delta: float) -> void:
 	var view_cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var ortho := view_cam != null and view_cam.projection == Camera3D.PROJECTION_ORTHOGONAL
 	_mat.set_shader_parameter(&"screen_dir", ortho)
+	_mat.set_shader_parameter(&"screen_horizon", CameraDirector.horizon_uv)
 	if ortho:
 		var fwd := -view_cam.global_basis.z
 		_mat.set_shader_parameter(&"screen_yaw", atan2(-fwd.x, -fwd.z))

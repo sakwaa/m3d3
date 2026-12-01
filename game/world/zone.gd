@@ -77,14 +77,15 @@ signal room_changed(room: Room)
 @export_range(0.0, 60.0, 0.25, "suffix:m") var pixel_view_height := 0.0
 ## The ground bending away to the horizon (1/m: a point d metres from the camera's focus drawn
 ## k x d^2 lower - the 16-bit world maps' curved floor). Drawn only (shaders, n64_bend): the
-## collision and the light stay flat. -1: the project's n64/pixel_art/horizon_bend (0.014 if
-## unset - every pixel room bends); 0: flat.
-@export_range(-1.0, 0.05, 0.001) var horizon_bend := -1.0
+## collision and the light stay flat. -1: worked out by the camera so the horizon sits the
+## project's n64/pixel_art/horizon_at of the way from the screen's middle to its top (0.7 if
+## unset), the sky above it; 0: flat.
+@export_range(-1.0, 0.1, 0.001) var horizon_bend := -1.0
 
 
-## The bend in effect here (horizon_bend, or the project's for -1).
+## The bend set here (-1: the camera works it out from the horizon's place; 0: flat).
 func bend() -> float:
-	return float(ProjectSettings.get_setting("n64/pixel_art/horizon_bend", 0.014)) if horizon_bend < 0.0 else horizon_bend
+	return horizon_bend
 @export_group("Intro")
 ## The first time the player arrives (Majora's Mask style): a camera pan over the area and
 ## its name as a title card. Plays once (its cutscene's "seen" flag).

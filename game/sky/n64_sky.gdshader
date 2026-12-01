@@ -142,11 +142,14 @@ vec3 mm_tint(vec3 c) {
 // sky past the bent horizon (Zone.horizon_bend) has its gradient, clouds, sun and stars.
 uniform bool screen_dir = false;
 uniform float screen_yaw = 0.0;
+uniform float screen_horizon = 0.3;  // (UV y of the horizon: CameraDirector.horizon_uv)
 
 void sky() {
 	vec3 d = EYEDIR;
 	if (screen_dir && !AT_CUBEMAP_PASS) {
-		float el = mix(0.75, -0.05, clamp(SCREEN_UV.y * 1.6, 0.0, 1.0));
+		// (the horizon at screen_horizon, the zenith-ish at the top of the screen)
+		float h = max(screen_horizon, 0.04);
+		float el = clamp((h - SCREEN_UV.y) / h, -0.4, 1.0) * 1.1;
 		float az = screen_yaw + (SCREEN_UV.x - 0.5) * 1.4;
 		d = normalize(vec3(-sin(az) * cos(el), sin(el), -cos(az) * cos(el)));
 	}

@@ -102,7 +102,9 @@ vec4 n64_bend(vec4 view_pos, mat4 view, mat4 proj) {
 	vec3 d = view_pos.xyz - (view * vec4(n64_pixel_layers_ref.xyz, 1.0)).xyz;
 	vec3 lv = d - up * dot(d, up);
 	lv.x *= 0.45;
-	view_pos.xyz -= up * min(k * dot(lv, lv), 12.0);  // (capped: far slabs don't swing through)
+	// (no cap: past the horizon the ground keeps falling away, behind the nearer ground - a cap
+	// let the far ground climb back up the screen into the sky)
+	view_pos.xyz -= up * (k * dot(lv, lv));
 	return view_pos;
 }
 
