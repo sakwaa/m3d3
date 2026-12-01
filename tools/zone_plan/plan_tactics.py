@@ -84,10 +84,10 @@ for s in L.get("steps", []):
 for w in L.get("walls", []):
     col = {"fence": (120, 84, 50), "ruin": (150, 160, 150), "kerb": (170, 100, 80)}.get(w.get("look"), (110, 104, 96))
     d.rectangle(R(w["rect"]), fill=col)
-ROOF = {"terrace": (226, 218, 194), "gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
+ROOF = {"terrace": (226, 218, 194), "foundry": (100, 92, 88), "gable_ns": (178, 64, 44), "gable_ew": (178, 64, 44), "flat": (150, 120, 96), "adobe": (190, 150, 110), "dome": (205, 170, 120)}
 for h in L.get("houses", []):
     r = h["rect"]
-    d.rectangle(R(r), fill=ROOF.get(h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
+    d.rectangle(R(r), fill=ROOF.get(h.get("look") if h.get("look") in ROOF else h["roof"], (178, 64, 44)), outline=(60, 30, 24), width=3)
     if h["roof"] == "gable_ns":
         cx = (r[0] + r[2]) / 2
         d.line([P(cx, r[1]), P(cx, r[3])], fill=(110, 40, 30), width=3)
@@ -107,7 +107,9 @@ FEAT = {"amphitheatre": (170, 160, 150), "fountain": (120, 170, 220), "bridge": 
         "spire": (160, 96, 80), "skiff": (150, 110, 70), "spring": (110, 170, 200), "sign": (120, 80, 50),
         "temple_gate": (200, 170, 120), "no_climb": (255, 140, 30), "ladder": (150, 110, 70), "rock_arch": (176, 112, 92),
         "pillar": (176, 186, 178), "lintel": (176, 186, 178), "pavilion": (220, 212, 188), "fall": (140, 210, 230),
-        "shrine": (80, 110, 160), "statue_head": (110, 150, 120), "mist": None}
+        "shrine": (80, 110, 160), "statue_head": (110, 150, 120), "mist": None,
+        "slipway": (150, 140, 125), "hull": (120, 70, 50), "wreck": (140, 80, 55), "gantry": (90, 90, 96),
+        "chimney": (80, 70, 66), "crane": (200, 140, 40), "barge": (95, 95, 100)}
 for f in L.get("features", []):
     k = f["kind"]
     col = FEAT.get(k, (200, 0, 200))
@@ -142,7 +144,7 @@ for f in L.get("features", []):
         d.rectangle(R([cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5]), fill=col, outline=(40, 30, 20), width=3)
     elif k == "waterwheel":
         d.rectangle(R([cx - rr, cz - 0.35, cx + rr, cz + 0.35]), fill=col, outline=(40, 30, 20), width=2)
-    elif k == "boat":
+    elif k in ("boat", "barge"):
         d.ellipse(R([cx - 0.5, cz - 1.5, cx + 0.5, cz + 1.5]) if f.get("dir", "ns") == "ns" else R([cx - 1.5, cz - 0.5, cx + 1.5, cz + 0.5]), fill=col, outline=(40, 30, 20), width=2)
     elif k == "gateway":
         ns = f["dir"] in "ns"
@@ -160,7 +162,8 @@ PROP = {"crate": ((160, 110, 60), "C"), "barrel": ((120, 80, 50), "B"), "stall":
         "palm": ((90, 130, 60), "Y"), "deadtree": ((100, 75, 60), "x"), "cactus": ((110, 140, 80), "c"), "agave": ((130, 150, 100), "a"),
         "boulder": ((150, 110, 95), "o"), "bones": ((235, 228, 210), "%"), "jar": ((190, 110, 80), "j"),
         "lantern": ((240, 200, 120), "l"), "willow": ((80, 125, 80), "w"), "stepstone": ((200, 198, 188), "="),
-        "lily": ((150, 190, 90), "*"), "chest": ((170, 120, 50), "$")}
+        "lily": ((150, 190, 90), "*"), "chest": ((170, 120, 50), "$"),
+        "anchor": ((70, 70, 76), "A"), "chain": ((110, 100, 96), "8"), "plates": ((130, 120, 116), "#"), "anvil": ((50, 50, 56), "n")}
 for p in L.get("props", []):
     col, ch = PROP.get(p["kind"], ((200, 0, 200), "?"))
     if p["kind"] == "line":

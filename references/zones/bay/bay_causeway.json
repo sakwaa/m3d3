@@ -12,8 +12,8 @@
  "notes": [
   "Water: shallows everywhere at plan y -0.5 (a 0.28 m wade, walkable, splashes); a tide channel y -1.0 (0.78 m) runs east-west through the bay. Nothing deeper - no swimming yet.",
   "East: the last grass bank (y 0.5) and the road out of Riverside's west gate. A stone causeway (y 0.5, terracotta tile kerbs, lantern posts) runs west across the shallows to the toll platform.",
-  "Toll platform (y 0.5 / 1.0): a small bay house (pale stone, teal bands, stepped flat roof), a boat moored, fish racks. A plank bridge north over the channel to the colonnade islet.",
-  "North: a row of drowned columns standing in the shallows, a broken lintel; a willow islet. South: sunken ruin walls just breaking the surface, stepping stones, a chest, a reed bed.",
+  "Toll platform (y 0.5 / 1.0): a small bay house (pale stone, teal bands, stepped flat roof), an iron barge moored, fish racks. A plank bridge north over the channel to the colonnade islet.",
+  "North: a row of drowned columns standing in the shallows, a broken lintel; a willow islet. South: sunken ruin walls just breaking the surface, stepping stones, a chest, a reed bed. An iron barge lies wrecked on its side in the channel.",
   "Exits: east to Riverside (its west gate - the mines road moves north-west), west on along the causeway to the Terraces."
  ],
  "ground": [
@@ -496,7 +496,7 @@
    ]
   },
   {
-   "kind": "boat",
+   "kind": "barge",
    "y": -0.5,
    "at": [
     -2.0,
@@ -511,6 +511,17 @@
     10.5,
     3.6
    ]
+  },
+  {
+   "kind": "wreck",
+   "y": -1.0,
+   "rect": [
+    -14.0,
+    -7.5,
+    -8.0,
+    -4.5
+   ],
+   "note": "an iron barge on its side, deck awash"
   }
  ],
  "exits": [
@@ -526,7 +537,7 @@
     -16.0,
     6.5
    ],
-   "to": "The Terraces"
+   "to": "The Yard"
   }
  ]
 }

@@ -3,13 +3,15 @@
 Decided in the game repo; the story doc (mstory, Story/story.md + patches) still has the old
 version. Hand this to the story pass:
 
-- **Water god moves WEST.** The winter god of water lives in the Sunken Bay, west of the town
-  (out of Riverside's west gate), not at the river's source in the north. Its town is the bay
-  folk's stone town above the shallow sea (fishers; trades fish, salt, clean water?). Its
-  temple is a Permivor: a dead tide machine under the Drowned Shrine.
-- **The mines / bell founders (metal) move NORTH-WEST**, into the hills; Riverside's west road
-  now leads to the bay.
-- **Open:** the north (Mill Row's road upstream, the river's source, the Oblivion Fens): which
-  god, if any. **The south-west corner** between the bay and the Deadly Desert: a new linking
-  area.
-- The Oblivion Fens / Hammer-Head Hills patches (2026-11-08 ring of regions) need redoing.
+- **West = metal, as before, but the region is the Sunken Bay**: a flat plain under shallow sea,
+  stone settlements above it. Its town is a shipyard and port of shipwrights who build
+  shallow-draft iron boats (barges, punts, skiffs) - industry, welding, foundries. This replaces
+  the Hammer-Head Hills as the west region and the bell founders' hamlet as the west town (the
+  bell founders can be the yard's foundry: they cast the launch bell and the town's bell).
+- **Grief** shows as a stopped yard: cold forges, hulls left on the ways, the launch bell
+  muffled, a graveyard of wrecks nobody will break up.
+- **The mines** that feed the yard lie north-west in the hills.
+- **The metal god's temple** is a Permivor under the Drowned Shrine: a dead tide-driven dry dock.
+- **North stays water**: the winter god, snow and ice, the river's source (unchanged).
+- **Open:** the south-west corner between the bay and the Deadly Desert - a new linking area.
+- The 2026-11-08 ring-of-regions patch's Hammer-Head Hills entry needs redoing.

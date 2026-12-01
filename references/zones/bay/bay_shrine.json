@@ -1,6 +1,6 @@
 {
  "name": "bay_shrine",
- "title": "Sunken Bay 3: The Drowned Shrine (the open water)",
+ "title": "Sunken Bay 3: The Drowned Shrine (the ship graveyard)",
  "size": [
   32,
   34
@@ -10,10 +10,11 @@
   -15.0
  ],
  "notes": [
-  "Open, misty water (ref 4): the shallows go on to the horizon under low mist (GroundMist); patches of channel-deep water (y -1.0) read darker. A drowned colonnade leads out from the Terraces' causeway.",
-  "Scattered stone platforms at different heights (y 0.0 to 2.0) - some on the way, some up a hop (0.93 m) or a hang (2.5 m) as rewards (a chest, a view). Tunic-style: the island seen first, the way to it found.",
-  "The island: grass and willows round a raised shrine (y 1.5, diamond plinth, twin lantern pillars) - the way down into the water god's temple, a Permivor (a drowned tide machine), closed for now. A great fallen stone head lies half sunk beside it.",
-  "Exit north back to the Terraces. South and east: the south-west corner (between the bay and the desert), to come."
+  "Open, misty water (ref 4): the shallows go on to the horizon under low mist (GroundMist); patches of channel-deep water (y -1.0) read darker. A drowned colonnade leads out from the Yard.",
+  "The ship graveyard: rusting iron hulls the bay folk can't bear to break up, half sunk; the big one's deck is a platform to climb.",
+  "Scattered stone platforms at different heights (y 0.0 to 2.0) - some on the way, some up a hop (0.93 m) or a hang (2.5 m) as rewards (chests). The island seen first, the way to it found.",
+  "The island: grass and willows round a raised shrine (y 1.5, plinth, twin lantern pillars) - the way down into the metal god's temple, a Permivor (a dead tide-driven dry dock), closed for now. A great fallen stone head lies half sunk beside it.",
+  "Exit north back to the Yard. South and east: the south-west corner (between the bay and the desert), to come."
  ],
  "ground": [
   {
@@ -141,10 +142,10 @@
   },
   {
    "rect": [
-    8.0,
-    16.0,
-    12.0,
-    20.0
+    5.0,
+    13.0,
+    9.0,
+    16.0
    ],
    "y": 1.5,
    "look": "pavers"
@@ -320,8 +321,8 @@
   {
    "kind": "chest",
    "at": [
-    10.0,
-    18.0
+    7.0,
+    14.5
    ],
    "y": 1.5
   },
@@ -442,6 +443,39 @@
     32.0,
     34.0
    ]
+  },
+  {
+   "kind": "wreck",
+   "y": -0.5,
+   "rect": [
+    -17.0,
+    -1.0,
+    -14.0,
+    6.0
+   ],
+   "note": "a barge's hull, ribs showing"
+  },
+  {
+   "kind": "wreck",
+   "y": -1.0,
+   "rect": [
+    11.0,
+    -6.0,
+    14.0,
+    2.0
+   ],
+   "note": "a big hull half sunk, its deck a platform (y 0.5)"
+  },
+  {
+   "kind": "wreck",
+   "y": -0.5,
+   "rect": [
+    11.0,
+    8.0,
+    15.0,
+    11.0
+   ],
+   "note": "a punt, bow up"
   }
  ],
  "exits": [
@@ -450,7 +484,7 @@
     1.5,
     -17.0
    ],
-   "to": "The Terraces"
+   "to": "The Yard"
   }
  ]
 }
