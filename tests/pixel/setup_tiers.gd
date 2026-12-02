@@ -174,6 +174,25 @@ func box(tag: String, a: Vector3, b: Vector3, s: PixelSurface, mode := LevelBrus
 	return br
 
 
+## A box split into boxes at most `cell` m across (x, z): the horizon bend moves vertices only, so
+## a big face needs them to curve with the ground round it (the outskirts' 4 m cells' reason).
+## Only smooth looks (no rough, no chip): PixelRoom already splits rough and chipped brushes
+## finely (_roughen, ~3000 triangles a brush) - cut up, each piece took that budget again.
+func cells(tag: String, a: Vector3, b: Vector3, s: PixelSurface, mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION, cell := 2.0) -> void:
+	if s.rough > 0.0 or s.chip > 0.0:
+		box(tag, a, b, s, mode)
+		return
+	var lo := a.min(b)
+	var hi := a.max(b)
+	var nx := maxi(int(ceil((hi.x - lo.x) / cell - 0.001)), 1)
+	var nz := maxi(int(ceil((hi.z - lo.z) / cell - 0.001)), 1)
+	for i in nx:
+		for j in nz:
+			var c0 := Vector3(lerpf(lo.x, hi.x, float(i) / nx), lo.y, lerpf(lo.z, hi.z, float(j) / nz))
+			var c1 := Vector3(lerpf(lo.x, hi.x, float(i + 1) / nx), hi.y, lerpf(lo.z, hi.z, float(j + 1) / nz))
+			box(tag, c0, c1, s, mode)
+
+
 ## A shaped brush with its foot-middle at `p` (plan coordinates), turned by `yaw`.
 func place(shape: BrushShapes.Shape, size: Vector3, p: Vector3, s: PixelSurface, yaw := 0.0, segments := 1, tag := "kit") -> LevelBrush:
 	p.y += Y0
@@ -368,25 +387,25 @@ func _underworks() -> void:
 	for ch in ug["chambers"]:
 		var s: PixelSurface = styles.get(ch.get("style", "rock"), cave)
 		for f in ch["floors"]:
-			box("under_floor", Vector3(f[0], bottom, f[1]), Vector3(f[2], f[4], f[3]), s)
+			cells("under_floor", Vector3(f[0], bottom, f[1]), Vector3(f[2], f[4], f[3]), s)
 			floors.append([[float(f[0]), float(f[1]), float(f[2]), float(f[3])], float(f[4])])
 		for pl in ch.get("pools", []):
 			var r: Array = pl["rect"]
-			box("under_floor", Vector3(r[0], bottom, r[1]), Vector3(r[2], pl["bottom"], r[3]), cave)
-			box("under_pool", Vector3(r[0], float(pl["surface"]) - 0.25, r[1]), Vector3(r[2], pl["surface"], r[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
+			cells("under_floor", Vector3(r[0], bottom, r[1]), Vector3(r[2], pl["bottom"], r[3]), cave)
+			cells("under_pool", Vector3(r[0], float(pl["surface"]) - 0.25, r[1]), Vector3(r[2], pl["surface"], r[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
 			floors.append([[float(r[0]), float(r[1]), float(r[2]), float(r[3])], float(pl["surface"]) + 0.3])
 	# the far sides: full height; the camera's: a lip a little over each floor along it
-	box("under_wall", Vector3(w - t, bottom, n - t), Vector3(e + t, top, n), wall)
-	box("under_wall", Vector3(w - t, bottom, n), Vector3(w, top, so + t), wall)
+	cells("under_wall", Vector3(w - t, bottom, n - t), Vector3(e + t, top, n), wall)
+	cells("under_wall", Vector3(w - t, bottom, n), Vector3(w, top, so + t), wall)
 	for fl in floors:
 		var r: Array = fl[0]
 		var y: float = fl[1]
 		if is_equal_approx(r[3], so):
-			box("under_wall", Vector3(r[0], bottom, so), Vector3(r[2] + (t if is_equal_approx(r[2], e) else 0.0), y + 0.6, so + t), wall)
-			box("under_wall", Vector3(r[0] - 0.05, y + 0.6, so - 0.05), Vector3(r[2] + (t if is_equal_approx(r[2], e) else 0.0) + 0.05, y + 0.72, so + t + 0.05), cap)
+			cells("under_wall", Vector3(r[0], bottom, so), Vector3(r[2] + (t if is_equal_approx(r[2], e) else 0.0), y + 0.6, so + t), wall)
+			cells("under_wall", Vector3(r[0] - 0.05, y + 0.6, so - 0.05), Vector3(r[2] + (t if is_equal_approx(r[2], e) else 0.0) + 0.05, y + 0.72, so + t + 0.05), cap)
 		if is_equal_approx(r[2], e):
-			box("under_wall", Vector3(e, bottom, r[1]), Vector3(e + t, y + 0.6, r[3]), wall)
-			box("under_wall", Vector3(e - 0.05, y + 0.6, r[1] - 0.05), Vector3(e + t + 0.05, y + 0.72, r[3] + 0.05), cap)
+			cells("under_wall", Vector3(e, bottom, r[1]), Vector3(e + t, y + 0.6, r[3]), wall)
+			cells("under_wall", Vector3(e - 0.05, y + 0.6, r[1] - 0.05), Vector3(e + t + 0.05, y + 0.72, r[3] + 0.05), cap)
 	# links: stairs (rising n / w), climbable vine walls
 	var stone := look("rock/cobblestone_square", 0.25, 0.0, 0.0, Color(0.86, 0.86, 0.9))
 	var ivy := look("grass/ground_cover_2", 0.0, 0.0, 0.02, Color(0.42, 0.95, 0.38))
@@ -415,8 +434,8 @@ func _underworks() -> void:
 			continue
 		var hole: Array = c["rect"]
 		var deck: float = c["y0"]
-		box("under_chimney", Vector3(hole[0], top, hole[1]), Vector3(hole[2], deck, hole[1] + ct), wall)
-		box("under_chimney", Vector3(hole[0], top, hole[1] + ct), Vector3(hole[0] + ct, deck, hole[3]), wall)
+		cells("under_chimney", Vector3(hole[0], top, hole[1]), Vector3(hole[2], deck, hole[1] + ct), wall)
+		cells("under_chimney", Vector3(hole[0], top, hole[1] + ct), Vector3(hole[0] + ct, deck, hole[3]), wall)
 	_under_features(ug)
 
 
@@ -541,7 +560,7 @@ func _under_features(ug: Dictionary) -> void:
 				var zf := float(r[3])
 				var yb := _under_y((x0 + x1) * 0.5, zf + 0.5)
 				var ytop := float(f["top"])
-				box("under_temple", Vector3(x0, yb, r[1]), Vector3(x1, ytop, zf), temple)
+				cells("under_temple", Vector3(x0, yb, r[1]), Vector3(x1, ytop, zf), temple)
 				box("under_temple", Vector3(x0 - 0.3, yb, zf - 0.2), Vector3(x1 + 0.3, yb + 0.35, zf + 0.6), cap)
 				box("under_temple", Vector3(x0 - 0.2, ytop, float(r[1]) - 0.1), Vector3(x1 + 0.2, ytop + 0.4, zf + 0.25), cap)
 				for px in [x0 + 0.5, x1 - 0.5, (x0 + x1) * 0.5 - 1.6, (x0 + x1) * 0.5 + 1.6]:
@@ -556,10 +575,10 @@ func _under_features(ug: Dictionary) -> void:
 				var yo := _under_y(float(r[0]) + 0.5, float(r[1]) + 0.5) + 0.01
 				var b := 0.35
 				var mode := LevelBrush.BakeMode.VISUAL_ONLY
-				box("under_mosaic", Vector3(r[0], yo, r[1]), Vector3(r[2], yo + 0.02, float(r[1]) + b), teal, mode)
-				box("under_mosaic", Vector3(r[0], yo, float(r[3]) - b), Vector3(r[2], yo + 0.02, r[3]), teal, mode)
-				box("under_mosaic", Vector3(r[0], yo, float(r[1]) + b), Vector3(float(r[0]) + b, yo + 0.02, float(r[3]) - b), teal, mode)
-				box("under_mosaic", Vector3(float(r[2]) - b, yo, float(r[1]) + b), Vector3(r[2], yo + 0.02, float(r[3]) - b), teal, mode)
+				cells("under_mosaic", Vector3(r[0], yo, r[1]), Vector3(r[2], yo + 0.02, float(r[1]) + b), teal, mode)
+				cells("under_mosaic", Vector3(r[0], yo, float(r[3]) - b), Vector3(r[2], yo + 0.02, r[3]), teal, mode)
+				cells("under_mosaic", Vector3(r[0], yo, float(r[1]) + b), Vector3(float(r[0]) + b, yo + 0.02, float(r[3]) - b), teal, mode)
+				cells("under_mosaic", Vector3(float(r[2]) - b, yo, float(r[1]) + b), Vector3(r[2], yo + 0.02, float(r[3]) - b), teal, mode)
 				var mc := Vector3((float(r[0]) + float(r[2])) * 0.5, yo, (float(r[1]) + float(r[3])) * 0.5)
 				var ms := minf(float(r[2]) - float(r[0]), float(r[3]) - float(r[1])) * 0.62
 				place(BrushShapes.Shape.BLOCK, Vector3(ms, 0.025, ms), mc, gold, PI * 0.25, 1, "under_mosaic").bake_mode = mode
