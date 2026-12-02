@@ -7,7 +7,12 @@ Writes references/zones/snow/snow_{steps,field,headworks}.json (plan_tactics.py 
 ground as row runs of 1 m tiles, since the terraces are curved).
   python3 tools/zone_plan/snow_plans.py
 """
-import json, math, os
+import json, math, os, sys
+
+# (the maps are designed in LDtk now - references/zones/world.ldtk, tools/ldtk/README.md; this
+# script made the first drafts and would overwrite the LDtk-imported plans: FORCE=1 to run it)
+if not os.environ.get("FORCE") and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../references/zones/world.ldtk")):
+    sys.exit("plans come from references/zones/world.ldtk now (tools/ldtk); FORCE=1 to overwrite them anyway")
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../references/zones/snow")
 os.makedirs(OUT, exist_ok=True)

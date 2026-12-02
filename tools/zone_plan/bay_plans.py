@@ -1,4 +1,9 @@
-import json, os
+import json, os, sys
+
+# (the maps are designed in LDtk now - references/zones/world.ldtk, tools/ldtk/README.md; this
+# script made the first drafts and would overwrite the LDtk-imported plans: FORCE=1 to run it)
+if not os.environ.get("FORCE") and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../references/zones/world.ldtk")):
+    sys.exit("plans come from references/zones/world.ldtk now (tools/ldtk); FORCE=1 to overwrite them anyway")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../references/zones/bay")
 def g(r, y, look, beyond=False):
     d = {"rect": r, "y": y, "look": look}

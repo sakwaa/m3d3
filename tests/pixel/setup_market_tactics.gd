@@ -101,6 +101,13 @@ var _out_y := 0.0
 
 
 func _ready() -> void:
+	# (CATALOG=<plan json>: that plan alone, as map "catalog", into LEVEL_OUT - tools/ldtk's icon
+	# sheet: every prop, feature, house and wall laid out on open ground)
+	var cat := OS.get_environment("CATALOG")
+	if cat != "":
+		_build("catalog", JSON.parse_string(FileAccess.get_file_as_string(cat)))
+		get_tree().quit()
+		return
 	var only := OS.get_environment("MAP")
 	var set := OS.get_environment("SET")
 	for m in MAPS:
@@ -110,6 +117,12 @@ func _ready() -> void:
 			continue
 		_build(m)
 	get_tree().quit()
+
+
+## A map's place in the world (LAYOUT); off on its own far away for one that isn't there (the
+## icon catalog).
+static func _lay(m: String) -> Vector2:
+	return LAYOUT.get(m, Vector2(4000, 4000))
 
 
 static func _set_of(m: String) -> String:
@@ -133,9 +146,11 @@ static func plan_path(m: String) -> String:
 	return "res://references/zones/market_tactics_%s.json" % m
 
 
-func _build(m: String) -> void:
+func _build(m: String, given := {}) -> void:
 	for k in MAPS:
 		plans[k] = JSON.parse_string(FileAccess.get_file_as_string(plan_path(k)))
+	if not given.is_empty():
+		plans[m] = given
 	plan = plans[m]
 	me = m
 	data = LevelData.new()
@@ -428,11 +443,11 @@ func _terrain() -> void:
 				# (outside: the next map's ground where it lies, a loading lane, the town's cobbles up
 				# to its wall, else any map's ground marked "beyond" (the river, the hill), else grass)
 				src = {}
-				if _town().grow(-0.2).has_point(Vector2(x, z) + LAYOUT[me]):
+				if _town().grow(-0.2).has_point(Vector2(x, z) + _lay(me)):
 					k = P
 				else:
 					for m2 in MAPS:
-						var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+						var o2: Vector2 = _lay(m2) - _lay(me)
 						for g in plans[m2]["ground"]:
 							if g.get("beyond", false) and _in(g["rect"], x - o2.x, z - o2.y):
 								h = float(g["y"])
@@ -440,7 +455,7 @@ func _terrain() -> void:
 				for m2 in MAPS:
 					if m2 == me:
 						continue
-					var o: Vector2 = LAYOUT[m2] - LAYOUT[me]
+					var o: Vector2 = _lay(m2) - _lay(me)
 					var s2: Vector2 = Vector2(plans[m2]["size"][0], plans[m2]["size"][1]) * 0.5
 					if absf(x - o.x) < s2.x and absf(z - o.y) < s2.y:
 						src = plans[m2]
@@ -1265,7 +1280,7 @@ func _neighbour_for(e: Dictionary) -> String:
 	var info := _exit_frame(e)
 	var c: Vector3 = info[0]
 	var out: Vector3 = info[1]
-	var p: Vector2 = Vector2(c.x + out.x * GAP, c.z + out.z * GAP) + LAYOUT[me] - LAYOUT[to]
+	var p: Vector2 = Vector2(c.x + out.x * GAP, c.z + out.z * GAP) + _lay(me) - _lay(to)
 	var s2 := Vector2(plans[to]["size"][0], plans[to]["size"][1]) * 0.5
 	return to if absf(p.x) <= s2.x + 0.6 and absf(p.y) <= s2.y + 0.6 else ""
 
@@ -1288,7 +1303,7 @@ func _wall_lanes() -> Array:
 			var info := _exit_frame(e)
 			var c: Vector3 = info[0]
 			var o: Vector3 = info[1]
-			var lc: Vector2 = Vector2(c.x, c.z) + LAYOUT[m]
+			var lc: Vector2 = Vector2(c.x, c.z) + _lay(m)
 			var reach := GAP if nb != "" else 60.0
 			if o.z != 0:
 				lanes.append([true, lc.x, lc.y, lc.y + o.z * reach, c.y])
@@ -1306,7 +1321,7 @@ func _town() -> Rect2:
 	var first := true
 	for m in TOWN:
 		var sz := Vector2(plans[m]["size"][0], plans[m]["size"][1])
-		var mr := Rect2(LAYOUT[m] - sz * 0.5, sz)
+		var mr := Rect2(_lay(m) - sz * 0.5, sz)
 		r = mr if first else r.merge(mr)
 		first = false
 	return r.grow(1.5)
@@ -1320,13 +1335,13 @@ func _town_walls() -> void:
 	var coping := look("rock/stone_blocks_granite", 0.2, 0.0, 0.0, Color(1.12, 1.1, 1.04))
 	var t := 0.9
 	var tr := _town()
-	tr.position -= LAYOUT[me]
+	tr.position -= _lay(me)
 	var sz := _size()
 	var reach := Vector2(sz.x * 0.5 + MARGIN, sz.y * 0.5 + MARGIN)
 	# gates: where a lane crosses the wall (any map's - _wall_lanes), in this map's frame:
 	# [the edge's outward it crosses, along the edge, from, to]
 	var gates := []
-	var lm: Vector2 = LAYOUT[me]
+	var lm: Vector2 = _lay(me)
 	for l in _wall_lanes():
 		if l[0]:
 			var a := float(l[2]) - lm.y
@@ -1412,7 +1427,7 @@ func _outskirts() -> void:
 	for pr in _ring_cells():
 		_flat("outskirts", pr, Y0, grass)
 	var tr := _town()
-	tr.position -= LAYOUT[me]
+	tr.position -= _lay(me)
 	for e in plan.get("exits", []):
 		if _neighbour_for(e) != "":
 			continue
@@ -1445,7 +1460,7 @@ func _outskirts() -> void:
 ## of this one.
 func _near_map_or_road(p: Vector2) -> bool:
 	for m2 in MAPS:
-		var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+		var o2: Vector2 = _lay(m2) - _lay(me)
 		var s2 := Vector2(plans[m2]["size"][0], plans[m2]["size"][1]) * 0.5
 		if Rect2(o2 - s2, s2 * 2.0).grow(2.5).has_point(p):
 			return true
@@ -1471,7 +1486,7 @@ func _previews() -> void:
 		if nb != "" and not nb in next:
 			next.append(nb)
 	for m2 in next:
-		var o: Vector2 = LAYOUT[m2] - LAYOUT[me]
+		var o: Vector2 = _lay(m2) - _lay(me)
 		var first := data.brushes.size()
 		var keep_n := _house_n
 		_house_n = 0  # (their houses dressed as in their own map)
@@ -1932,7 +1947,10 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			var h := 4.0
 			prop(PropSpec.Kind.NO_CLIMB, rc + Vector3(0, h * 0.5, 0), {size = Vector3(rs.x, h, rs.y)}, 0.0)
 		"ladder":
-			prop(PropSpec.Kind.LADDER, c, {height = 1.6}, PI)
+			# (`dir`: the side it's climbed from - the low side; the wall it leans on the other way -
+			# `height` up the face; LDtk's importer sets both from the painted heights)
+			var yaws := {"s": 0.0, "n": PI, "e": PI * 0.5, "w": -PI * 0.5}
+			prop(PropSpec.Kind.LADDER, c, {height = float(f.get("height", 1.6))}, yaws.get(String(f.get("dir", "n")), PI))
 		"sand_flow":
 			# (shifting sand along the rect, flowing `dir` - the yaw turns -Z to it; plan to level the
 			# same way as everything else, the turn comes after)
@@ -2379,7 +2397,7 @@ func _bay_outskirts() -> void:
 	var z0 := -sz.y * 0.5 - MARGIN
 	var z1 := sz.y * 0.5 + MARGIN
 	# (the coast: world x -68.5 - the sea west of it)
-	var coast: float = -68.5 - LAYOUT[me].x
+	var coast: float = -68.5 - _lay(me).x
 	for pr in _ring_cells():
 		if pr.get_center().x < coast:
 			_flat("outskirts", pr, BAY_WATER_Y, sea)
@@ -2634,7 +2652,7 @@ func _snow_outskirts() -> void:
 func _beyond_at(p: Vector2) -> Array:
 	var res := [3.0, "snow"]
 	for m2 in MAPS:
-		var o2: Vector2 = LAYOUT[m2] - LAYOUT[me]
+		var o2: Vector2 = _lay(m2) - _lay(me)
 		for gr in plans[m2]["ground"]:
 			if gr.get("beyond", false) and _in(gr["rect"], p.x - o2.x, p.y - o2.y):
 				res = [float(gr["y"]), String(gr["look"])]
