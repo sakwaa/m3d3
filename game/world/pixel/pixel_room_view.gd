@@ -116,6 +116,10 @@ static func shader_variant(defines: PackedStringArray) -> Shader:
 	return _variants[key]
 
 
+## The underground's lamps a surface takes (pixel_surface.gdshader's lamps[]).
+const MAX_LAMPS := 24
+
+
 ## The room's maps and sun on a material (after each bake).
 func _set_light(mat: ShaderMaterial) -> void:
 	# (the underground's lamps - only its own surfaces take them: under_layer in the shader;
@@ -124,7 +128,7 @@ func _set_light(mat: ShaderMaterial) -> void:
 	var cols: PackedColorArray = cfg.get("lamp_colors", PackedColorArray())
 	var lp := PackedVector4Array()
 	var lc := PackedVector4Array()
-	for i in 6:
+	for i in MAX_LAMPS:
 		var v := lamps[i] if i < lamps.size() else Vector4.ZERO
 		var c := cols[i] if i < cols.size() else Color(0, 0, 0, 0)
 		lp.append(Vector4(v.x + global_position.x, v.y + global_position.y, v.z + global_position.z, v.w))
@@ -327,6 +331,7 @@ func _update_cut(delta: float) -> void:
 	for m in _materials:
 		m.set_shader_parameter(&"layer_cut", lc)
 	RenderScale.under_amount = _cut
+	_under_backdrop(_cut > 0.5)
 	_update_actor_light(player)
 	# (other actors over the cut: hidden from halfway)
 	var hide := _cut >= 0.5
@@ -623,6 +628,24 @@ func _apply_backdrop() -> void:
 		if e and e.background_mode != Environment.BG_COLOR:
 			e.background_mode = Environment.BG_COLOR
 			e.background_color = Color(bd.r, bd.g, bd.b)
+
+
+var _bd_under := false
+
+
+## Underground in a bent zone (whose sky shows past the horizon): the flat backdrop instead while
+## the player is down there - no sky beside the cut-away caves - the sky back on the way up
+## (Zone.backdrop).
+func _under_backdrop(under: bool) -> void:
+	if under == _bd_under or Engine.is_editor_hint():
+		return
+	_bd_under = under
+	var bd: Color = cfg.get("backdrop", Color(0, 0, 0, 0))
+	var zone: Node = get_parent()
+	while zone and not zone.has_method(&"backdrop"):
+		zone = zone.get_parent()
+	if zone:
+		zone.call(&"backdrop", &"underground", Color(bd.r, bd.g, bd.b) if under and bd.a > 0.0 else null)
 
 
 static var _globals := {}

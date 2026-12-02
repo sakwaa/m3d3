@@ -233,6 +233,21 @@
     -15,
     9
    ]
+  },
+  {
+   "id": "L3",
+   "kind": "ladder_shaft",
+   "from": "T1",
+   "to": "U7",
+   "note": "the well: a hole down through the meadow, a 19 m ladder to the root cave",
+   "rect": [
+    -11,
+    8,
+    -9,
+    10
+   ],
+   "y0": 2,
+   "y1": -17
   }
  ],
  "walls": {
@@ -487,12 +502,12 @@
   "floor_y": -10,
   "rect": [
    -11,
-   -11,
+   -13,
    5,
    1
   ],
   "wall_top": -4,
-  "note": "a cave under the island: full walls on the far (north, west) sides, low lips on the camera's - seen into from above like a cut-away room. Reached down the courtyard shaft (L2, hole tiles through the island). Below switch_y the island over cut_y dissolves away; back up, it dissolves back.",
+  "note": "the undercroft: the hub under the island, reached down the courtyard shaft (L2). The underworks spread out from it under the whole island on three depths stepping down towards the camera (seen past each other like a cut-away terrace): see chambers. Below switch_y the island over cut_y dissolves away; back up, it dissolves back.",
   "cut_y": -3.75,
   "switch_y": 3.0,
   "pillars": [
@@ -568,7 +583,7 @@
      -7.0,
      -6
     ],
-    "radius": 8.5,
+    "radius": 10.62,
     "color": [
      0.72,
      0.82,
@@ -583,7 +598,7 @@
      -1.5,
      -6.0
     ],
-    "radius": 7.0,
+    "radius": 8.75,
     "color": [
      0.78,
      0.86,
@@ -598,7 +613,7 @@
      -8.7,
      -9.0
     ],
-    "radius": 5.5,
+    "radius": 6.88,
     "color": [
      1.0,
      0.6,
@@ -613,7 +628,7 @@
      -8.7,
      -9.0
     ],
-    "radius": 5.5,
+    "radius": 6.88,
     "color": [
      1.0,
      0.6,
@@ -621,7 +636,1008 @@
     ],
     "strength": 1.5,
     "note": "brazier"
+   },
+   {
+    "at": [
+     -14.5,
+     -7.5,
+     -10.5
+    ],
+    "radius": 8.75,
+    "color": [
+     0.45,
+     1.0,
+     0.9
+    ],
+    "strength": 1.6,
+    "note": "crystals"
+   },
+   {
+    "at": [
+     -12,
+     -8.0,
+     -4
+    ],
+    "radius": 6.25,
+    "color": [
+     0.45,
+     1.0,
+     0.9
+    ],
+    "strength": 1.2,
+    "note": "crystals"
+   },
+   {
+    "at": [
+     7,
+     -9.0,
+     -2
+    ],
+    "radius": 8.12,
+    "color": [
+     1.0,
+     0.58,
+     0.26
+    ],
+    "strength": 1.6,
+    "note": "the workshop's hearth"
+   },
+   {
+    "at": [
+     11,
+     -7.5,
+     -11
+    ],
+    "radius": 7.5,
+    "color": [
+     1.0,
+     0.7,
+     0.4
+    ],
+    "strength": 1.1,
+    "note": "a lantern under the lean-to"
+   },
+   {
+    "at": [
+     -12.5,
+     -9.0,
+     4
+    ],
+    "radius": 10.62,
+    "color": [
+     0.85,
+     1.0,
+     0.7
+    ],
+    "strength": 1.5,
+    "note": "daylight through the grotto's crack"
+   },
+   {
+    "at": [
+     10.5,
+     -10.0,
+     4
+    ],
+    "radius": 10.0,
+    "color": [
+     0.7,
+     0.85,
+     1.0
+    ],
+    "strength": 1.3,
+    "note": "daylight down the falls"
+   },
+   {
+    "at": [
+     -1,
+     -15.5,
+     8.6
+    ],
+    "radius": 6.25,
+    "color": [
+     0.4,
+     0.95,
+     1.0
+    ],
+    "strength": 1.8,
+    "note": "the sealed door's glow"
+   },
+   {
+    "at": [
+     -5.4,
+     -16.3,
+     8.4
+    ],
+    "radius": 6.25,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.4,
+    "note": "torch"
+   },
+   {
+    "at": [
+     3.4,
+     -16.3,
+     8.4
+    ],
+    "radius": 6.25,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.4,
+    "note": "torch"
+   },
+   {
+    "at": [
+     4.6,
+     -16.3,
+     12.6
+    ],
+    "radius": 6.25,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.3,
+    "note": "torch"
+   },
+   {
+    "at": [
+     -7.5,
+     -15.3,
+     13.2
+    ],
+    "radius": 6.25,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.3,
+    "note": "torch"
+   },
+   {
+    "at": [
+     -10,
+     -12.0,
+     9
+    ],
+    "radius": 8.75,
+    "color": [
+     0.75,
+     0.85,
+     1.0
+    ],
+    "strength": 1.1,
+    "note": "daylight down the well"
+   },
+   {
+    "at": [
+     -15.6,
+     -15.8,
+     10.2
+    ],
+    "radius": 6.5,
+    "color": [
+     0.4,
+     1.0,
+     0.75
+    ],
+    "strength": 1.4,
+    "note": "glowing mushrooms"
+   },
+   {
+    "at": [
+     -10.2,
+     -15.8,
+     13.2
+    ],
+    "radius": 6.0,
+    "color": [
+     0.4,
+     1.0,
+     0.75
+    ],
+    "strength": 1.2,
+    "note": "glowing mushrooms"
+   },
+   {
+    "at": [
+     -11.8,
+     -15.2,
+     10.6
+    ],
+    "radius": 7.0,
+    "color": [
+     1.0,
+     0.72,
+     0.4
+    ],
+    "strength": 1.4,
+    "note": "the well's lantern"
+   },
+   {
+    "at": [
+     2.6,
+     -12.8,
+     2.2
+    ],
+    "radius": 8.0,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.6,
+    "note": "brazier"
+   },
+   {
+    "at": [
+     -3.0,
+     -16.8,
+     12.8
+    ],
+    "radius": 7.0,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.4,
+    "note": "brazier"
+   },
+   {
+    "at": [
+     9.4,
+     -16.8,
+     12.6
+    ],
+    "radius": 7.0,
+    "color": [
+     1.0,
+     0.6,
+     0.28
+    ],
+    "strength": 1.4,
+    "note": "brazier"
+   },
+   {
+    "at": [
+     15.2,
+     -8.2,
+     -6.5
+    ],
+    "radius": 7.0,
+    "color": [
+     1.0,
+     0.72,
+     0.4
+    ],
+    "strength": 1.3,
+    "note": "a lantern by the workshop's barrels"
+   },
+   {
+    "at": [
+     -6.4,
+     -12.0,
+     2.8
+    ],
+    "radius": 5.5,
+    "color": [
+     0.4,
+     1.0,
+     0.75
+    ],
+    "strength": 1.1,
+    "note": "glowing mushrooms"
    }
-  ]
+  ],
+  "bottom": -21,
+  "edges": {
+   "north": -13,
+   "west": -17,
+   "south": 14,
+   "east": 16
+  },
+  "chambers": [
+   {
+    "id": "U1",
+    "name": "undercroft",
+    "style": "cobble",
+    "floors": [
+     [
+      -11,
+      -13,
+      5,
+      1,
+      -10
+     ]
+    ]
+   },
+   {
+    "id": "U2",
+    "name": "crystal grotto",
+    "style": "rock",
+    "note": "u2: a raised dead-end grotto, one step up from the undercroft; glowing crystals rising from a still pool",
+    "floors": [
+     [
+      -17,
+      -13,
+      -11,
+      -12,
+      -9
+     ],
+     [
+      -17,
+      -12,
+      -16,
+      -2,
+      -9
+     ],
+     [
+      -13,
+      -12,
+      -11,
+      -2,
+      -9
+     ],
+     [
+      -16,
+      -9,
+      -13,
+      -2,
+      -9
+     ]
+    ],
+    "pools": [
+     {
+      "rect": [
+       -16,
+       -12,
+       -13,
+       -9
+      ],
+      "bottom": -9.7,
+      "surface": -9.15
+     }
+    ]
+   },
+   {
+    "id": "U3",
+    "name": "workshop",
+    "style": "cobble",
+    "note": "u9: the old diggers' workshop off the undercroft (open between them): a timber lean-to on the north wall, benches, a round table, barrels, crates, rugs, a hearth",
+    "floors": [
+     [
+      5,
+      -13,
+      16,
+      1,
+      -10
+     ]
+    ]
+   },
+   {
+    "id": "U4",
+    "name": "moss grotto",
+    "style": "moss",
+    "note": "u3 / u6: lush moss under a crack of daylight; a pond with a mossy island and a little tree; one step up from the falls",
+    "floors": [
+     [
+      -17,
+      -2,
+      -11,
+      2,
+      -13
+     ],
+     [
+      -11,
+      1,
+      -5,
+      2,
+      -13
+     ],
+     [
+      -17,
+      2,
+      -15,
+      8,
+      -13
+     ],
+     [
+      -10,
+      2,
+      -5,
+      8,
+      -13
+     ],
+     [
+      -15,
+      6,
+      -10,
+      8,
+      -13
+     ],
+     [
+      -13.5,
+      3,
+      -11.5,
+      5,
+      -13
+     ]
+    ],
+    "pools": [
+     {
+      "rect": [
+       -15,
+       2,
+       -10,
+       6
+      ],
+      "bottom": -13.8,
+      "surface": -13.15
+     }
+    ]
+   },
+   {
+    "id": "U5",
+    "name": "falls cavern",
+    "style": "rock",
+    "note": "u1 / u2: the pond's water falls ten metres from the roof into a pool; stairs carved down from the undercroft; a vine wall down from the workshop",
+    "floors": [
+     [
+      -5,
+      1,
+      7,
+      8,
+      -14
+     ],
+     [
+      7,
+      1,
+      16,
+      2,
+      -14
+     ],
+     [
+      7,
+      7,
+      16,
+      8,
+      -14
+     ],
+     [
+      14,
+      2,
+      16,
+      7,
+      -14
+     ]
+    ],
+    "pools": [
+     {
+      "rect": [
+       7,
+       2,
+       14,
+       7
+      ],
+      "bottom": -14.8,
+      "surface": -14.2
+     }
+    ]
+   },
+   {
+    "id": "U6",
+    "name": "temple court",
+    "style": "temple",
+    "note": "u4 / u5 / u8: the deepest court - a mosaic floor, two guardian statues, torches, a temple front cut into the falls' cliff with a sealed glowing door (the way on, later); broad stairs up to the falls; a flooded corner",
+    "floors": [
+     [
+      -8,
+      8,
+      11,
+      14,
+      -18
+     ],
+     [
+      11,
+      8,
+      16,
+      9,
+      -18
+     ]
+    ],
+    "pools": [
+     {
+      "rect": [
+       11,
+       9,
+       16,
+       14
+      ],
+      "bottom": -19,
+      "surface": -18.35
+     }
+    ]
+   },
+   {
+    "id": "U7",
+    "name": "root cave",
+    "style": "dirt",
+    "note": "u7: roots hanging down the far walls, a step up from the court; the well's ladder (L3) climbs out to the meadow",
+    "floors": [
+     [
+      -17,
+      8,
+      -8,
+      14,
+      -17
+     ]
+    ]
+   }
+  ],
+  "links": [
+   {
+    "kind": "stairs",
+    "note": "undercroft up to the crystal grotto",
+    "rect": [
+     -11,
+     -8,
+     -9,
+     -5
+    ],
+    "y0": -10,
+    "rise": 1,
+    "dir": "w"
+   },
+   {
+    "kind": "stairs",
+    "note": "falls up to the undercroft (cut into the cliff)",
+    "rect": [
+     -1,
+     1,
+     2,
+     5
+    ],
+    "y0": -14,
+    "rise": 4,
+    "dir": "n"
+   },
+   {
+    "kind": "stairs",
+    "note": "falls up to the moss grotto",
+    "rect": [
+     -5,
+     3,
+     -3,
+     6
+    ],
+    "y0": -14,
+    "rise": 1,
+    "dir": "w"
+   },
+   {
+    "kind": "stairs",
+    "note": "court up to the falls (broad)",
+    "rect": [
+     5,
+     8,
+     8,
+     12
+    ],
+    "y0": -18,
+    "rise": 4,
+    "dir": "n"
+   },
+   {
+    "kind": "stairs",
+    "note": "court up to the root cave",
+    "rect": [
+     -8,
+     10,
+     -6,
+     13
+    ],
+    "y0": -18,
+    "rise": 1,
+    "dir": "w"
+   },
+   {
+    "kind": "vines",
+    "note": "workshop's cliff down to the falls (climbable)",
+    "rect": [
+     5.2,
+     1,
+     7.4,
+     1.12
+    ],
+    "y0": -14,
+    "y1": -10
+   },
+   {
+    "kind": "vines",
+    "note": "moss grotto's cliff down to the root cave (climbable)",
+    "rect": [
+     -16.6,
+     8,
+     -13.4,
+     8.12
+    ],
+    "y0": -17,
+    "y1": -13
+   }
+  ],
+  "features": [
+   {
+    "kind": "waterfall",
+    "at": [
+     10.5,
+     1.25
+    ],
+    "top": -4,
+    "width": 2.0,
+    "note": "the pond's water through the roof"
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     -14.5,
+     -10.5
+    ],
+    "n": 5
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     -12,
+     -4
+    ],
+    "n": 3
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     -16.2,
+     -6
+    ],
+    "n": 2
+   },
+   {
+    "kind": "lean_to",
+    "rect": [
+     8,
+     -13,
+     14,
+     -10.5
+    ]
+   },
+   {
+    "kind": "bench",
+    "rect": [
+     8.5,
+     -12.4,
+     11,
+     -11.6
+    ]
+   },
+   {
+    "kind": "bench",
+    "rect": [
+     11.6,
+     -12.4,
+     13.6,
+     -11.6
+    ]
+   },
+   {
+    "kind": "round_table",
+    "at": [
+     11,
+     -6.5
+    ]
+   },
+   {
+    "kind": "rug",
+    "rect": [
+     9,
+     -8,
+     13,
+     -5
+    ],
+    "color": [
+     0.55,
+     0.32,
+     0.22
+    ]
+   },
+   {
+    "kind": "rug",
+    "rect": [
+     6,
+     -3,
+     9,
+     -1
+    ],
+    "color": [
+     0.4,
+     0.3,
+     0.24
+    ]
+   },
+   {
+    "kind": "hearth",
+    "at": [
+     7,
+     -2
+    ]
+   },
+   {
+    "kind": "barrels",
+    "at": [
+     15,
+     -12
+    ]
+   },
+   {
+    "kind": "barrels",
+    "at": [
+     15,
+     -9
+    ]
+   },
+   {
+    "kind": "crates",
+    "at": [
+     6,
+     -12
+    ]
+   },
+   {
+    "kind": "crates",
+    "at": [
+     15,
+     -4
+    ]
+   },
+   {
+    "kind": "anvil",
+    "at": [
+     13.5,
+     -2.5
+    ]
+   },
+   {
+    "kind": "moss_tree",
+    "at": [
+     -12.5,
+     4
+    ],
+    "h": 2.6
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     -16,
+     0
+    ]
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     -7,
+     7
+    ]
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     -16.2,
+     7
+    ]
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     -6,
+     2.6
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     2,
+     6
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     -3.5,
+     7.2
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     15,
+     5
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     -14,
+     12.5
+    ]
+   },
+   {
+    "kind": "boulder",
+    "at": [
+     4,
+     3
+    ]
+   },
+   {
+    "kind": "boulder",
+    "at": [
+     -9.5,
+     12
+    ]
+   },
+   {
+    "kind": "temple_front",
+    "rect": [
+     -5,
+     6.6,
+     3,
+     8
+    ],
+    "door": [
+     -1,
+     8
+    ],
+    "top": -12
+   },
+   {
+    "kind": "mosaic",
+    "rect": [
+     -6,
+     9.5,
+     4,
+     13.5
+    ]
+   },
+   {
+    "kind": "guardian",
+    "at": [
+     -6.2,
+     9.6
+    ]
+   },
+   {
+    "kind": "guardian",
+    "at": [
+     3.8,
+     9.6
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     -5.4,
+     8.4
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     3.4,
+     8.4
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     4.6,
+     12.6
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     -7.5,
+     13.2
+    ]
+   },
+   {
+    "kind": "roots",
+    "rect": [
+     -17,
+     8.6,
+     -16.6,
+     14
+    ]
+   },
+   {
+    "kind": "roots",
+    "rect": [
+     -16.6,
+     8.1,
+     -12,
+     8.5
+    ]
+   },
+   {
+    "kind": "chest",
+    "at": [
+     -15.5,
+     12.5
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     -15.6,
+     10.2
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     -10.2,
+     13.2
+    ]
+   },
+   {
+    "kind": "lantern_post",
+    "at": [
+     -11.8,
+     10.6
+    ]
+   },
+   {
+    "kind": "brazier",
+    "at": [
+     2.6,
+     2.2
+    ]
+   },
+   {
+    "kind": "brazier",
+    "at": [
+     -3.0,
+     12.8
+    ]
+   },
+   {
+    "kind": "brazier",
+    "at": [
+     9.4,
+     12.6
+    ]
+   },
+   {
+    "kind": "lantern_post",
+    "at": [
+     15.2,
+     -6.5
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     -6.4,
+     2.8
+    ]
+   }
+  ],
+  "boxes_note": "underground boxes: each floor's rect from under its floor to wall_top, and each ladder shaft's column up to switch_y"
  }
 }

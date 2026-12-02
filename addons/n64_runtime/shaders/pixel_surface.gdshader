@@ -94,8 +94,8 @@ uniform bool under_layer = false;
 // rungs: 2 - 3 pixels thick, their outlines jumped a pixel between snapshots - the shimmer):
 // the pixel stage's no-edges code (56). PixelRoom: brushes tagged "...ladder...".
 uniform bool edgeless = false;
-uniform vec4 lamps[6];
-uniform vec4 lamp_cols[6];
+uniform vec4 lamps[24];  // (MAX_LAMPS in pixel_room_view.gd)
+uniform vec4 lamp_cols[24];
 // (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
 // stood still or vanished; the wet darkening stays)
 uniform bool screen_splash = false;
@@ -908,7 +908,7 @@ void fragment() {
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
 	if (under_layer) {
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < 24; i++) {
 			if (lamps[i].w <= 0.0) {
 				continue;
 			}

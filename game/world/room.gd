@@ -30,6 +30,9 @@ const ACTORS_NODE := "Actors"
 @export_range(0.0, 16000.0, 10.0, "suffix:Hz") var muffle_hz := 0.0
 ## Ground mist in this room (0..1; -1 = the zone's / weather's).
 @export_range(-1.0, 1.0, 0.05) var ground_mist := -1.0
+## Inside (a house, a cave): the view's background this flat colour while the player is in this
+## room, not the zone's sky (alpha 0: the sky).
+@export var backdrop := Color(0, 0, 0, 0)
 
 var state := State.GEOMETRY
 

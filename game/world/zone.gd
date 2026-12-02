@@ -160,6 +160,57 @@ func _process(delta: float) -> void:
 	_update_clouds(delta)
 	_update_grass_sim(delta)
 	_update_ripples(delta)
+	_update_room_backdrop()
+
+
+# --- Backdrop overrides ----------------------------------------------------------------------
+
+## Inside - underground (PixelRoomView), a Room with a backdrop - the view's background turns
+## to a flat colour instead of the sky (dawn over a cave looked wrong); out again, the sky back.
+## Sources by name; the last one set wins while several hold.
+var _backdrops := {}
+var _bd_modes := {}  # (environment: its background mode before an override)
+var _room_bd: Variant = null
+
+
+func backdrop(source: StringName, color: Variant) -> void:
+	if color == null:
+		if not _backdrops.has(source):
+			return
+		_backdrops.erase(source)
+	else:
+		if _backdrops.get(source) == color:
+			return
+		_backdrops.erase(source)
+		_backdrops[source] = color
+	_apply_backdrops()
+
+
+func _update_room_backdrop() -> void:
+	var want: Variant = current_room.backdrop if current_room and current_room.backdrop.a > 0.0 else null
+	if want != _room_bd:
+		_room_bd = want
+		backdrop(&"room", want)
+
+
+func _apply_backdrops() -> void:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return
+	var on := not _backdrops.is_empty()
+	var c: Color = _backdrops.values().back() if on else Color.BLACK
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var e := (we as WorldEnvironment).environment
+		if e == null:
+			continue
+		if on:
+			if not _bd_modes.has(e):
+				_bd_modes[e] = [e.background_mode, e.background_color]
+			e.background_mode = Environment.BG_COLOR
+			e.background_color = Color(c.r, c.g, c.b)
+		elif _bd_modes.has(e):
+			e.background_mode = _bd_modes[e][0]
+			e.background_color = _bd_modes[e][1]
+			_bd_modes.erase(e)
 
 
 # --- Ground mist -----------------------------------------------------------------------------
