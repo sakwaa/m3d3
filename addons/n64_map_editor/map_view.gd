@@ -179,6 +179,11 @@ func _build_ui() -> void:
 		trow.add_child(tb)
 	side.add_child(_label("View"))
 	side.add_child(trow)
+	var nb := CheckBox.new()
+	nb.text = "Show neighbouring maps"
+	nb.button_pressed = true
+	nb.toggled.connect(_toggle_neighbours)
+	side.add_child(nb)
 	var brow := HBoxContainer.new()
 	for spec in [["Save", _save], ["Build", _build], ["Play", _play]]:
 		var b := Button.new()
@@ -209,6 +214,7 @@ func _label(t: String) -> Label:
 func _layer_selected(i: int) -> void:
 	layer = i
 	_redraw()
+	_draw_neighbours()
 
 
 func _brush_set(v: float) -> void:
@@ -319,6 +325,7 @@ func _open(i: int) -> void:
 	_zoom = maxf(doc.size.x, doc.size.y) * 1.15
 	_place_camera()
 	_redraw()
+	_draw_neighbours()
 	_status.text = "%s - %d x %d m" % [doc.plan.get("title", m.id), doc.size.x, doc.size.y]
 
 
@@ -364,8 +371,11 @@ func _redraw() -> void:
 	_draw_cursor()
 
 
-func _draw_layer(st: SurfaceTool, li: int, active: bool) -> void:
-	var L: Dictionary = doc.layers[li]
+func _draw_layer(st: SurfaceTool, li: int, active: bool, md: RefCounted = null, off := Vector3.ZERO, grey := false) -> void:
+	if md == null:
+		md = doc
+	var sz: Vector2i = md.size
+	var L: Dictionary = md.layers[li]
 	var hs: PackedFloat32Array = L["heights"]
 	var ls: PackedStringArray = L["looks"]
 	var holes: PackedByteArray = L["holes"]
@@ -375,32 +385,78 @@ func _draw_layer(st: SurfaceTool, li: int, active: bool) -> void:
 			lo = minf(lo, hs[k])
 	var floor_y := lo - 1.0
 	var dim := 1.0 if active else 0.55
-	for j in doc.size.y:
-		for i in doc.size.x:
-			var k: int = j * doc.size.x + i
+	for j in sz.y:
+		for i in sz.x:
+			var k: int = j * sz.x + i
 			if holes[k] == 1:
 				continue
 			var h := hs[k]
 			var c := _colour(ls[k], h) * dim
+			if grey:
+				# (a neighbour: washed out towards a dull grey, still telling heights and water apart)
+				var g := c.get_luminance()
+				c = c.lerp(Color(g, g, g), 0.75).darkened(0.35)
 			if (i + j) % 2 == 1:
 				c = c.darkened(0.06)
 			c.a = 1.0
-			var x0: float = -doc.size.x * 0.5 + i
-			var z0: float = -doc.size.y * 0.5 + j
+			var x0: float = -sz.x * 0.5 + i + off.x
+			var z0: float = -sz.y * 0.5 + j + off.z
 			_quad(st, Vector3(x0, h, z0), Vector3(x0 + 1, h, z0), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), c)
 			# the sides down to each lower neighbour (or the layer's floor at its edge / over a hole)
-			for d in [[Vector2i(1, 0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, 0, z0)], [Vector2i(-1, 0), Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1)],
+			for dd in [[Vector2i(1, 0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, 0, z0)], [Vector2i(-1, 0), Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1)],
 					[Vector2i(0, 1), Vector3(x0, 0, z0 + 1), Vector3(x0 + 1, 0, z0 + 1)], [Vector2i(0, -1), Vector3(x0 + 1, 0, z0), Vector3(x0, 0, z0)]]:
-				var nc: Vector2i = Vector2i(i, j) + d[0]
+				var nc: Vector2i = Vector2i(i, j) + dd[0]
 				var nh := floor_y
-				if doc.has(nc) and holes[doc.index(nc)] == 0:
-					nh = hs[doc.index(nc)]
+				if md.has(nc) and holes[md.index(nc)] == 0:
+					nh = hs[md.index(nc)]
 				if nh >= h - 0.001:
 					continue
-				var a: Vector3 = d[1]
-				var b: Vector3 = d[2]
+				var a: Vector3 = dd[1]
+				var b: Vector3 = dd[2]
 				var sc := c.darkened(0.3)
 				_quad(st, Vector3(a.x, nh, a.z), Vector3(b.x, nh, b.z), Vector3(b.x, h, b.z), Vector3(a.x, h, a.z), sc)
+
+
+## The maps round this one (within NEIGHBOUR_REACH of its edge, where they lie in the world),
+## greyed out: read-only context for what joins up - roads, rivers, heights at the edges.
+const NEIGHBOUR_REACH := 40.0
+var _neighbours_on := true
+var _neigh: MeshInstance3D
+
+
+func _draw_neighbours() -> void:
+	if _neigh == null:
+		_neigh = MeshInstance3D.new()
+		_vp.add_child(_neigh)
+	if doc == null or not _neighbours_on or layer != 0:
+		_neigh.mesh = null
+		return
+	var me: Dictionary = _maps[_map_pick.selected]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	for m in _maps:
+		if m.id == me.id:
+			continue
+		var o: Vector2 = m.centre - me.centre
+		var other: RefCounted = MapDoc.open(m.id, m.path)
+		var gap := Vector2(absf(o.x) - (doc.size.x + other.size.x) * 0.5, absf(o.y) - (doc.size.y + other.size.y) * 0.5)
+		if gap.x > NEIGHBOUR_REACH or gap.y > NEIGHBOUR_REACH:
+			continue
+		_draw_layer(st, 0, false, other, Vector3(o.x, 0, o.y), true)
+		any = true
+	if not any:
+		_neigh.mesh = null
+		return
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, _mat)
+	_neigh.mesh = mesh
+
+
+func _toggle_neighbours(on: bool) -> void:
+	_neighbours_on = on
+	_draw_neighbours()
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
@@ -555,7 +611,7 @@ func _view_input(ev: InputEvent) -> void:
 				_zoom = maxf(_zoom * 0.9, 6.0)
 				_place_camera()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_zoom = minf(_zoom * 1.1, 160.0)
+				_zoom = minf(_zoom * 1.1, 260.0)
 				_place_camera()
 			MOUSE_BUTTON_MIDDLE:
 				_panning = mb.pressed

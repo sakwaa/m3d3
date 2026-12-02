@@ -16,6 +16,9 @@ func _ready() -> void:
 	if OS.get_environment("LAYER") != "":
 		v.layer = int(OS.get_environment("LAYER"))
 		v._redraw()
+	if OS.get_environment("ZOOM") != "":
+		v._zoom = float(OS.get_environment("ZOOM"))
+		v._place_camera()
 	for i in 30:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT"))
