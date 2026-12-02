@@ -6,6 +6,7 @@ shader_type spatial;
 // Mesh (BirdFlock.make_mesh): COLOR.r = face shade (top lit, underside darker), COLOR.g = part
 // (0 body, 0.33 belly, 0.66 wings / tail / head, 1 beak), COLOR.a = 1 on wing vertices.
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
@@ -38,6 +39,7 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex(world);
 	vec3 part = COLOR.g < 0.16 ? body_color.rgb : COLOR.g < 0.5 ? belly_color.rgb : COLOR.g < 0.83 ? wing_color.rgb : beak_color.rgb;
 	col = part * COLOR.r * mix(0.85, 1.1, c.w);
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

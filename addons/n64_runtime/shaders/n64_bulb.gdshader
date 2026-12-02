@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // String light bulbs (StringLights): a round billboard per bulb (VERTEX = its centre, UV =
 // the corner, -1..1). By day pale glass in the scene's light; lit (glow 1) a hot core
 // fading to the bulb's colour at its rim.
@@ -19,6 +20,7 @@ void vertex() {
 	vec4 c = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	VERTEX = c.xyz + vec3(UV * radius, 0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
+	POSITION = n64_bend_position(VERTEX, mat4(1.0), VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

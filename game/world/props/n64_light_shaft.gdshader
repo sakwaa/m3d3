@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // A shaft of daylight (LightShaft): one of a few quads crossed round the beam's axis, added
 // on. Bright down the middle and nothing at its edges (UV.x across), faded in where it comes
 // in and out towards its foot (UV.y along), and gone where the quad is seen edge-on (so the
@@ -38,6 +39,7 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex(w);
 	float lum = dot(n64_ambient_light.rgb, vec3(0.2126, 0.7152, 0.0722));
 	daylight = smoothstep(0.08, 0.5, lum);
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

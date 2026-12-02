@@ -7,6 +7,7 @@ shader_type spatial;
 // (keep_coverage_alpha). Mesh: vertices on the centreline, CUSTOM0 = tangent xyz + side
 // (-1 / 1). rescue off: drawn at its true width only (the breaking-up comparison).
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
@@ -45,6 +46,7 @@ void vertex() {
 	n64_fogv = n64_fog_vertex(world);
 	n64_fog_tintv = n64_fog_tint_vertex(world);
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+	POSITION = n64_bend_position(VERTEX, mat4(1.0), VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

@@ -5,6 +5,7 @@ shader_type spatial;
 // top of the scene, brighter at the rim (seen edge-on), where it meets other geometry, and in
 // a flash when struck (`hit`, 1 -> 0).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_combiner.gdshaderinc"
 
@@ -23,6 +24,10 @@ uniform float rim = 1.5;
 // Metres over which it glows where it meets geometry.
 uniform float contact = 0.3;
 uniform float hit = 0.0;
+
+void vertex() {
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
+}
 
 void fragment() {
 	vec2 uv = UV * repeats;

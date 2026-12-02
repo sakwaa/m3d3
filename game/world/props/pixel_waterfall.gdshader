@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // A waterfall in a pixel-art room (Waterfall.pixel_style): a flat lip running over the edge
 // and a straight curtain down the face, drawn in game-pixel texels - columns two texels wide
 // of deep blue water with lighter streaks stepping down at 24 fps, the lip and the edge's
@@ -22,6 +23,10 @@ global uniform float n64_pixel_metres;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

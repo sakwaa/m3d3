@@ -4,6 +4,7 @@ shader_type spatial;
 // live ViewportTexture. +Y points at the light; uv = local xz. The caster writes stencil 1
 // and is skipped, so it never shadows itself.
 render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, blend_mix, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 stencil_mode read, compare_not_equal, 1;
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
@@ -28,6 +29,7 @@ varying flat mat4 world_to_box;
 
 void vertex() {
 	world_to_box = inverse(MODEL_MATRIX);
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

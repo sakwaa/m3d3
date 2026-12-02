@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // VineCanvas display: the vines the compute shader grew into `canvas`, shown where the
 // growth front has passed (`reach` <= grow, texels from the source) - grow and shrink cost
 // one number - with their shadow on the surface under them (the vines' outline a few texels
@@ -32,7 +33,7 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex(world);
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	N64_SNAP_VIEW;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_VIEW, bent: the horizon bend)
 }
 
 void fragment() {

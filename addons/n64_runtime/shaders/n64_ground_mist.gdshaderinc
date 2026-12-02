@@ -1,3 +1,4 @@
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Ground mist (GroundMist): a slab of mist on the ground, `mist_height` deep, drawn as ONE
 // shell (the slab's lid, ground + mist_height; plus a floor shell used only while the camera
 // is inside the slab) that marches its own view ray through the slab in a few steps. The mist
@@ -93,7 +94,7 @@ void vertex() {
 		POSITION = vec4(clamp(grid.xz / (patch * 0.4), vec2(-1.0), vec2(1.0)), 0.5, 1.0);
 	} else {
 		// (a shader that writes POSITION anywhere must write it everywhere)
-		POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+		POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (the horizon bend)
 	}
 	n64_fogv = n64_fog_vertex(w);
 	n64_fog_tintv = n64_fog_tint_vertex(w);

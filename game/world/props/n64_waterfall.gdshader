@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // A waterfall strand (Waterfall): a sheet of water falling down a cliff, streaks scrolling
 // down at their own speeds, see-through and frothy at its edges, whiter where it lands;
 // `foam` = the churned patch at its foot instead (rings of froth spreading out). N64 fog.
@@ -24,6 +25,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n64_fogv = n64_fog_vertex(w);
 	n64_fog_tintv = n64_fog_tint_vertex(w);
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

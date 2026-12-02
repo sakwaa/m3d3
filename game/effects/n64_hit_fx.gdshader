@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // OotHitFx's look (the games' combiners):
 //  mode 0 hit mark: colour mix(ENV, PRIM, texel), alpha PRIM.a x texel, noise-dithered
 //    (G_AD_NOISE); `tex` holds 8 frames side by side, `frame` picks one.
@@ -15,6 +16,10 @@ uniform vec4 env : source_color = vec4(1.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void vertex() {
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

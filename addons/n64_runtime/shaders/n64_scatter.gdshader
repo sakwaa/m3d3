@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Scattered cut-outs on levels (flowers, grass tufts): MultiMesh instances of a quad,
 // N64 style: texture with 1-bit alpha, 3-point filtering, lit by the day / night and
 // weather tints (like the unshaded baked levels), fogged like the level. Billboard
@@ -39,7 +40,7 @@ void vertex() {
 	tint = COLOR.rgb;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	N64_SNAP_VIEW;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_VIEW, bent: the horizon bend)
 }
 
 // Whether the texel at `uv` is on the cut-out's edge.

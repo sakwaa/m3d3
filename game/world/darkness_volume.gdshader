@@ -4,6 +4,7 @@ shader_type spatial;
 // (the pixels are already fogged), so in fog the corridor fades into the fog, not a void.
 // Drawn as back faces without depth test so it also works with the camera inside.
 render_mode unshaded, blend_mix, cull_front, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
@@ -37,6 +38,10 @@ bool outside_arch(vec3 p) {
 		return dot(e, e) > 1.0;
 	}
 	return length(vec2(-abs(q.x) - opening_arch.z, q.y)) > opening_arch.w + 0.02;
+}
+
+void vertex() {
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

@@ -6,6 +6,7 @@ shader_type spatial;
 // centre - not up the crate beside it, the wall behind, or an actor walking through. (The
 // RDP's decal mode, but by surface identity instead of depth.)
 render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, blend_mix, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
@@ -22,6 +23,7 @@ void vertex() {
 	world_to_box = inverse(MODEL_MATRIX);
 	// The surface the decal was put on: under its centre, at the bottom of the box.
 	centre_clip = PROJECTION_MATRIX * VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, -0.45, 0.0, 1.0);
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 bool tagged(float a) {

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Where an actor stands in a grass carpet (GrassWake): a small round divot in the carpet
 // round its legs. A shallow bowl, its rim at the carpet's top, lined with the carpet's
 // texture, light as the carpet at the rim and darker going in to its middle (both sides
@@ -29,6 +30,7 @@ void vertex() {
 	radius_v = length(VERTEX.xz);  // (1 at the rim)
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	POSITION = n64_bend_position(VERTEX, mat4(1.0), VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

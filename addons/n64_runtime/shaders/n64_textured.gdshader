@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, vertex_lighting;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // General N64-look material for props, characters and doors: albedo texture x colour
 // (x vertex colour), alpha cut-out, 3-point filtering via the project-wide toggle.
 #include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
@@ -165,9 +166,9 @@ void vertex() {
 	n64_fogv = n64_fog_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_fog_tintv = n64_fog_tint_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_shine_v = n64_shine_vertex((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX);
-	N64_SNAP_MODEL;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_MODEL, bent: the horizon bend)
 	if (n64_snap_anchor.w > 0.5 && n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
-		POSITION = PROJECTION_MATRIX * n64_actor_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX));
+		POSITION = PROJECTION_MATRIX * n64_actor_snap(n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz, VIEW_MATRIX));
 	}
 }
 

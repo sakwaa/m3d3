@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // The grass carpet (GrassBuilder): a lumpy carpet over the ground (Majora's Mask style), N64
 // look like the baked level (unshaded, vertex colours, 3-point filtering, fog, weather tint;
 // lit by the ground's baked light keys under it: n64_grass_light.gdshaderinc). It stays still (the tufts sway in the wind), but gusts show on it: a
@@ -50,7 +51,7 @@ void vertex() {
 	world_v = world;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	N64_SNAP_VIEW;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_VIEW, bent: the horizon bend)
 }
 
 // The field at `xz`: b = pressed (0..1), rg = push (metres).

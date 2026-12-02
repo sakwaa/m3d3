@@ -1,3 +1,4 @@
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // N64 effect sprites (EffectEmitter): one MultiMesh of quads per emitter, simulated in
 // script. Per instance: transform (world position, size; flat sprites also their facing),
 // COLOR (colour x alpha over life), INSTANCE_CUSTOM.x = flipbook frame, .y = spin (radians,
@@ -39,9 +40,12 @@ void vertex() {
 	effect_light = n64_ambient_light.rgb + n64_rain_grid(world);
 	n64_fogv = n64_fog_vertex(world);
 	n64_fog_tintv = n64_fog_tint_vertex(world);
+	vec4 bent = n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX);  // (the horizon bend)
 	if (prim_depth >= 0.0) {
-		POSITION = n64_prim_depth(PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)), MODEL_MATRIX[3].xyz,
+		POSITION = n64_prim_depth(PROJECTION_MATRIX * bent, MODEL_MATRIX[3].xyz,
 			prim_depth * length(MODEL_MATRIX[0].xyz), VIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE);
+	} else {
+		POSITION = PROJECTION_MATRIX * bent;
 	}
 }
 

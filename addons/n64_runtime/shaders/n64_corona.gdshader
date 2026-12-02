@@ -4,6 +4,7 @@ shader_type spatial;
 // (n64_fog_lights.y, which rain raises) and stronger in the dark. Mesh: a quad per light,
 // UV2.x = which light, UV = corner.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, world_vertex_coords, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
@@ -30,6 +31,7 @@ void vertex() {
 	vec2 q = UV * 2.0 - 1.0;
 	vec3 p = c + INV_VIEW_MATRIX[0].xyz * q.x * s + INV_VIEW_MATRIX[1].xyz * q.y * s;
 	VERTEX = shown ? p : cam - vec3(0.0, 1000.0, 0.0);
+	POSITION = n64_bend_position(VERTEX, VIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

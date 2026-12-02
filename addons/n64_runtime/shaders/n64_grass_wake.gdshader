@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // The grass parted where an actor wades through a grass carpet (GrassWake), like a zipper:
 // stamps laid along its path (MultiMesh instances, staying where they were put, local z
 // along the way it was heading), each a row of blades rooted along the left and along the
@@ -54,6 +55,7 @@ void vertex() {
 	shade_v = COLOR.r;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	POSITION = n64_bend_position(VERTEX, mat4(1.0), VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 float hash(vec2 p) {

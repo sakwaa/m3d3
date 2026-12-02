@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Water pouring (a noria's buckets tipping into its trough): a falling sheet, streaks
 // scrolling down, frothy and see-through at its edges, faded in by `amount`.
 
@@ -19,6 +20,7 @@ void vertex() {
 	vec3 side = normalize(cross(up, to_cam));
 	vec3 world = MODEL_MATRIX[3].xyz + side * VERTEX.x * length(MODEL_MATRIX[0].xyz) + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

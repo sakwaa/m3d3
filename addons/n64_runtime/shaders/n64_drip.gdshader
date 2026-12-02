@@ -6,6 +6,7 @@ shader_type spatial;
 // Mesh (RainDrip.add_to): UV = metres (along the edge, down / across), COLOR.r = seed,
 // COLOR.g = 0 curtain / 1 splashes, COLOR.a = density (share of the channels running).
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_weather.gdshaderinc"
@@ -30,6 +31,7 @@ void vertex() {
 	if (n64_rain.x <= 0.001) {
 		VERTEX = vec3(0.0);
 	}
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 float n64_hash1(float n) {

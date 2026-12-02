@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Generated trees (TreeBuilder), N64 style like the baked level: unshaded, the lighting
 // baked into the vertex colours (leaf cards shaded as one soft crown, not card by card),
 // 3-point filtering, 1-bit alpha on the leaves, lit by the day / night and weather tints
@@ -42,7 +43,7 @@ void vertex() {
 	tint = COLOR.rgb;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	N64_SNAP_VIEW;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_VIEW, bent: the horizon bend)
 }
 
 void fragment() {

@@ -5,6 +5,7 @@ shader_type spatial;
 // anti-aliased. Texture x colour (alpha from both), lit by the time of day's light, N64 fog.
 // `cloud` (CLD_SURF): softer - no shine, alpha fades towards grazing angles.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 #define N64_NO_FLAT
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 
@@ -24,7 +25,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n64_fogv = n64_fog_vertex(w);
 	n64_fog_tintv = n64_fog_tint_vertex(w);
-	N64_SNAP_MODEL;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_MODEL, bent: the horizon bend)
 }
 
 void fragment() {

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled, fog_disabled;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // Magic effects the way OoT and MM drew nearly all of theirs - Din's Fire, Farore's Wind,
 // Nayru's Love, every arrow, the spin attack, the ocarina songs' effects, warps, Ganondorf's
 // magic (references/combiners/REPORT.md, "Din's Fire, arrows, ocarina songs, warps"):
@@ -45,6 +46,7 @@ varying float n64_va;
 
 void vertex() {
 	n64_va = COLOR.a;
+	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 vec4 intensity_texel(sampler2D t, vec2 uv) {

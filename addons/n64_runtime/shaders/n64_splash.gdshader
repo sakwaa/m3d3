@@ -6,6 +6,7 @@ shader_type spatial;
 // Mesh (Rain.make_splash_mesh): a quad per splash, CUSTOM0 = (seed x, seed z, phase, pick),
 // UV = corner.
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, world_vertex_coords;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 
 #include "res://addons/n64_runtime/shaders/n64_sampling.gdshaderinc"
 #include "res://addons/n64_runtime/shaders/n64_weather.gdshaderinc"
@@ -46,6 +47,7 @@ void vertex() {
 	// Lit per splash (its centre; always open to the sky, it's where rain lands).
 	lit = n64_rain_lit(base + vec3(0.0, 0.05, 0.0), cam, fract(CUSTOM0.x * 7.1 + cycle * 0.37), 0.0);
 	VERTEX = shown > 0.0 ? p : cam - vec3(0.0, 1000.0, 0.0);
+	POSITION = n64_bend_position(VERTEX, VIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)
 }
 
 void fragment() {

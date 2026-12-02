@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, skip_vertex_transform;
+#include "res://addons/n64_runtime/shaders/n64_bend.gdshaderinc"  // (the horizon bend)
 // The moss under creeping vines (WorldVines `moss`): wide bands along the vines lying on the
 // surface, blended into it - vertex alpha fades them out at their edges and ends, the
 // texture's darker texels thinner still, so overlapping bands build into soft patches.
@@ -26,7 +27,7 @@ void vertex() {
 	fade = COLOR.a * k;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	N64_SNAP_VIEW;
+	POSITION = n64_snap(PROJECTION_MATRIX * n64_bend(vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), VIEWPORT_SIZE);  // (N64_SNAP_VIEW, bent: the horizon bend)
 }
 
 void fragment() {
