@@ -725,9 +725,9 @@ func _pixel_camera(delta: float) -> void:
 	if bend < 0.0:
 		var at := float(ProjectSettings.get_setting("n64/pixel_art/horizon_at", 0.7))
 		bend = sp * tp / (4.0 * maxf(at * height * 0.5, 0.5))
-	# (n64/pixel_art/bend_scale: every bend scaled - a quarter, user 2026-12-02 (halved twice): the horizon past
+	# (n64/pixel_art/bend_scale: every bend scaled - off (0), user 2026-12-02 after trying 0.5 and 0.25: the horizon past
 	# the screen's top at the default pitch, coming into view looking further out)
-	bend *= float(ProjectSettings.get_setting("n64/pixel_art/bend_scale", 0.25))
+	bend *= float(ProjectSettings.get_setting("n64/pixel_art/bend_scale", 0.0))
 	# (the far ground drawn below the focus: dy lower, dy cos p further down the screen)
 	var dy: float = snapped.y - float(bend_zone.call(&"bend_ground")) if bend_zone and bend_zone.has_method(&"bend_ground") else 0.0
 	horizon_uv = 0.5 - (sp * tp / (4.0 * bend) - dy * sqrt(1.0 - sp * sp)) / height if bend > 0.0 else -1.0
