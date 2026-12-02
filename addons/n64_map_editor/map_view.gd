@@ -175,7 +175,7 @@ func _build_ui() -> void:
 	_look_list.item_selected.connect(_look_selected)
 	side.add_child(_look_list)
 	var trow := HBoxContainer.new()
-	for spec in [["⟲ Turn", _turn.bind(90.0)], ["Turn ⟳", _turn.bind(-90.0)], ["Fit", _fit]]:
+	for spec in [["⟲", _turn.bind(90.0)], ["⟳", _turn.bind(-90.0)], ["−", _zoom_by.bind(1.25)], ["+", _zoom_by.bind(0.8)], ["Reset view", _fit]]:
 		var tb := Button.new()
 		tb.text = spec[0]
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -203,7 +203,7 @@ func _build_ui() -> void:
 	_info.add_theme_font_size_override("font_size", 11)
 	_info.modulate = Color(1, 1, 1, 0.6)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.text = "Left paint · right pick · middle drag pan · wheel zoom · Q/E turn · [ ] brush · 1-7 tools · Ctrl+Z / Ctrl+S"
+	_info.text = "Left paint · right pick · middle drag / two fingers pan · wheel / pinch / + − zoom · 0 reset view · Q/E turn · [ ] brush · 1-7 tools · Ctrl+Z / Ctrl+S"
 	side.add_child(_info)
 
 
@@ -317,6 +317,12 @@ func _place_camera() -> void:
 	var back := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p))
 	_cam.size = _zoom
 	_cam.look_at_from_position(_target + back * 120.0, _target, Vector3.UP)
+
+
+## Zoom in (< 1) or out (> 1).
+func _zoom_by(f: float) -> void:
+	_zoom = clampf(_zoom * f, 6.0, 260.0)
+	_place_camera()
 
 
 func _turn(deg: float) -> void:
@@ -630,6 +636,17 @@ func _pick(mouse: Vector2) -> Vector2i:
 func _view_input(ev: InputEvent) -> void:
 	if doc == null:
 		return
+	# (Mac trackpad: pinch zooms, two-finger drag pans)
+	if ev is InputEventMagnifyGesture:
+		_zoom_by(1.0 / maxf((ev as InputEventMagnifyGesture).factor, 0.01))
+		return
+	if ev is InputEventPanGesture:
+		var right := _cam.global_transform.basis.x
+		var fwd := Vector3(-_cam.global_transform.basis.z.x, 0, -_cam.global_transform.basis.z.z).normalized()
+		var pd := (ev as InputEventPanGesture).delta * _zoom * 0.02
+		_target += right * pd.x - fwd * pd.y / sin(deg_to_rad(PITCH))
+		_place_camera()
+		return
 	if ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
 		if _panning:
@@ -647,11 +664,9 @@ func _view_input(ev: InputEvent) -> void:
 		_vpc.grab_focus()
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				_zoom = maxf(_zoom * 0.9, 6.0)
-				_place_camera()
+				_zoom_by(0.9)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_zoom = minf(_zoom * 1.1, 260.0)
-				_place_camera()
+				_zoom_by(1.1)
 			MOUSE_BUTTON_MIDDLE:
 				_panning = mb.pressed
 			MOUSE_BUTTON_RIGHT:
@@ -688,6 +703,12 @@ func _view_input(ev: InputEvent) -> void:
 				_turn(90.0)
 			KEY_E:
 				_turn(-90.0)
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_zoom_by(0.8)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_zoom_by(1.25)
+			KEY_0, KEY_HOME:
+				_fit()
 			KEY_BRACKETLEFT:
 				_brush.value = maxi(brush - 1, 1)
 			KEY_BRACKETRIGHT:
