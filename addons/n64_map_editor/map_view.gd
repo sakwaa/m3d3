@@ -715,4 +715,10 @@ func _play() -> void:
 	if not ResourceLoader.exists(zone):
 		_status.text = "no zone yet: Build first"
 		return
-	EditorInterface.play_custom_scene(zone)
+	# (as the previews run: the game window on the patched engine, the wanderer, through
+	# play_override - the zone scene alone has the old stand-in player)
+	var root := ProjectSettings.globalize_path("res://")
+	var cmd := "cd '%s' && MAX_FPS=0 ZONE=%s STYLE=wanderer TIMEOUT=7200 tools/godot_run.sh --path . --resolution 1280x960 tests/pixel/play_override.tscn > '%s' 2>&1" % [
+		root, zone, ProjectSettings.globalize_path("user://map_play.log")]
+	OS.create_process("/bin/zsh", ["-c", cmd])
+	_status.text = "playing %s (a game window opens)" % m.id
