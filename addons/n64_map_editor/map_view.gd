@@ -120,7 +120,7 @@ func _build_ui() -> void:
 	var lrow := HBoxContainer.new()
 	_layer_pick = OptionButton.new()
 	_layer_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_layer_pick.item_selected.connect(func(i): layer = i; _redraw())
+	_layer_pick.item_selected.connect(_layer_selected)
 	var add := Button.new()
 	add.text = "+"
 	add.tooltip_text = "Add an underground layer"
@@ -139,7 +139,7 @@ func _build_ui() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == tool
-		b.pressed.connect(func(): tool = i)
+		b.pressed.connect(_set_tool.bind(i))
 		grid.add_child(b)
 		_tool_buttons.append(b)
 	side.add_child(grid)
@@ -154,7 +154,7 @@ func _build_ui() -> void:
 	_brush.min_value = 1
 	_brush.max_value = 9
 	_brush.value = 1
-	_brush.value_changed.connect(func(v): brush = int(v))
+	_brush.value_changed.connect(_brush_set)
 	hrow.add_child(_label("Height"))
 	hrow.add_child(_height)
 	hrow.add_child(_label("Brush"))
@@ -168,10 +168,10 @@ func _build_ui() -> void:
 	var sw := _swatches()
 	for i in _looks.size():
 		_look_list.add_item(_looks[i].name, sw[i] if i < sw.size() else null)
-	_look_list.item_selected.connect(func(i): look_name = _looks[i].name; _set_tool(Tool.PAINT))
+	_look_list.item_selected.connect(_look_selected)
 	side.add_child(_look_list)
 	var trow := HBoxContainer.new()
-	for spec in [["⟲ Turn", func(): _turn(90.0)], ["Turn ⟳", func(): _turn(-90.0)], ["Fit", _fit]]:
+	for spec in [["⟲ Turn", _turn.bind(90.0)], ["Turn ⟳", _turn.bind(-90.0)], ["Fit", _fit]]:
 		var tb := Button.new()
 		tb.text = spec[0]
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -204,6 +204,27 @@ func _label(t: String) -> Label:
 	return l
 
 
+# (named methods, not lambdas: the editor reloads this script in place while the screen is open,
+# and connections to lambdas went stale - the tool stuck)
+func _layer_selected(i: int) -> void:
+	layer = i
+	_redraw()
+
+
+func _brush_set(v: float) -> void:
+	brush = int(v)
+
+
+func _look_selected(i: int) -> void:
+	look_name = _looks[i].name
+	_set_tool(Tool.PAINT)
+
+
+func _mouse_left() -> void:
+	_hover = Vector2i(-1, -1)
+	_draw_cursor()
+
+
 func _set_tool(t: int) -> void:
 	tool = t
 	for i in _tool_buttons.size():
@@ -219,7 +240,7 @@ func _build_world() -> void:
 	_vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_vpc.focus_mode = Control.FOCUS_ALL
 	_vpc.gui_input.connect(_view_input)
-	_vpc.mouse_exited.connect(func(): _hover = Vector2i(-1, -1); _draw_cursor())
+	_vpc.mouse_exited.connect(_mouse_left)
 	add_child(_vpc)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
