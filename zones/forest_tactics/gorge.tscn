@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/world/zone.gd" id="1_wa5sw"]
+[ext_resource type="Script" path="res://game/world/day_night_sun.gd" id="2_knovd"]
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
+[ext_resource type="Resource" path="res://zones/forest_tactics/gorge_level.res" id="4_jijjx"]
+[ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
+[ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
+[ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
+
+[sub_resource type="Environment" id="Environment_4r6dr"]
+background_mode = 2
+
+[node name="MarketTacticsGorge" type="Node3D" unique_id=170547516]
+script = ExtResource("1_wa5sw")
+zone_id = &"forest_gorge"
+display_name = "The Gorge"
+pixel_view_height = 15.625
+horizon_ground = 3.65
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
+environment = SubResource("Environment_4r6dr")
+script = ExtResource("8_sky01")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=786013489]
+transform = Transform3D(0.8660254, -0.38302222, 0.32139382, 0, 0.64278764, 0.76604444, -0.5, -0.66341394, 0.5566704, 0, 0, 0)
+script = ExtResource("2_knovd")
+
+[node name="Level" type="Node3D" parent="." unique_id=1973063893]
+script = ExtResource("3_p5ggp")
+data = ExtResource("4_jijjx")
+
+[node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.000000, 2.000000, -2.000000)
+script = ExtResource("5_qk6jr")
+
+[node name="ToHillside" type="Node3D" parent="."]
+transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 17.000000, 2.000000, -2.000000)
+script = ExtResource("9_pass")
+target_zone = "res://zones/market_tactics/hillside.tscn"
+target_spawn = &"from_gorge"
+spawn_id = &"from_hillside"
+width = 3.0
+height = 3.0
+depth = 4.000000
+fade_enabled = false
+trigger_start = 0.45
+
+[node name="ToHamlet" type="Node3D" parent="."]
+transform = Transform3D(-1.000000, 0.000000, -0.000000, 0.000000, 1.000000, -0.000000, 0.000000, 0.000000, -1.000000, -6.000000, 3.000000, 16.000000)
+script = ExtResource("9_pass")
+target_zone = "res://zones/forest_tactics/hamlet.tscn"
+target_spawn = &"from_gorge"
+spawn_id = &"from_hamlet"
+width = 3.0
+height = 3.0
+depth = 4.000000
+fade_enabled = false
+trigger_start = 0.45
