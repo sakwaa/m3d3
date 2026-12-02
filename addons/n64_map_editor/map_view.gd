@@ -148,7 +148,8 @@ func _build_ui() -> void:
 	_height.step = 0.5
 	_height.min_value = -2.0
 	_height.max_value = 14.0
-	_height.value_changed.connect(func(v): flat_height = v)
+	_height.update_on_text_changed = true  # (no Enter needed)
+	_height.value_changed.connect(_height_set)
 	_brush = SpinBox.new()
 	_brush.min_value = 1
 	_brush.max_value = 9
@@ -580,17 +581,30 @@ func _view_input(ev: InputEvent) -> void:
 		accept_event()
 
 
+## The Height box edited: paint at that height (Flatten) - unless a pick set it (Stamp then).
+func _height_set(v: float) -> void:
+	flat_height = v
+	if not _picking and tool not in [Tool.FLATTEN, Tool.STAMP]:
+		_set_tool(Tool.FLATTEN)
+
+
+var _picking := false
+
+
 func _pick_tile(c: Vector2i) -> void:
 	if not doc.has(c):
 		return
 	var lk: String = doc.look(layer, c)
+	_picking = true
 	_height.value = doc.height(layer, c)
+	_picking = false
 	for i in _looks.size():
 		if _looks[i].name == lk:
 			_look_list.select(i)
 			look_name = lk
 	flat_height = doc.height(layer, c)
-	_status.text = "picked %s at %s - 7 Stamp copies it" % [lk, flat_height]
+	_set_tool(Tool.STAMP)
+	_status.text = "picked %s at %s - Stamp paints copies" % [lk, flat_height]
 
 
 func _apply(centre: Vector2i) -> void:
