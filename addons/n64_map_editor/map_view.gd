@@ -6,8 +6,8 @@ extends HSplitContainer
 ## redrawn as you paint; Save writes the map's plan, Build rebuilds it in the game (no light
 ## bake: the zone bakes its light when it loads), Play runs it.
 ##
-## Mouse: left paints, right picks the tile's look and height, middle drags the view, wheel zooms.
-## Keys: Q / E turn the camera, 1-6 tools, [ ] brush size, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S save.
+## Mouse: left paints, right picks the tile's look and height (Stamp paints both), middle drags the view, wheel zooms.
+## Keys: Q / E turn the camera, 1-7 tools, [ ] brush size, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S save.
 
 const MapDoc := preload("res://addons/n64_map_editor/map_doc.gd")
 const CATALOG := "res://references/zones/ldtk/catalog.json"
@@ -17,8 +17,8 @@ const STOREY := 2.2
 const ZONE_DIRS := {"town": "res://zones/market_tactics", "desert": "res://zones/desert_tactics", "bay": "res://zones/bay_tactics",
 	"snow": "res://zones/snow_tactics", "forest": "res://zones/forest_tactics"}
 
-enum Tool { RAISE, LOWER, FLATTEN, PAINT, HOLE, PICK }
-const TOOL_NAMES := ["Raise", "Lower", "Flatten", "Paint", "Hole", "Pick"]
+enum Tool { RAISE, LOWER, FLATTEN, PAINT, HOLE, PICK, STAMP }
+const TOOL_NAMES := ["Raise", "Lower", "Flatten", "Paint", "Hole", "Pick", "Stamp"]
 
 var doc: RefCounted  # MapDoc
 var layer := 0
@@ -193,7 +193,7 @@ func _build_ui() -> void:
 	_info.add_theme_font_size_override("font_size", 11)
 	_info.modulate = Color(1, 1, 1, 0.6)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.text = "Left paint · right pick · middle drag pan · wheel zoom · Q/E turn · [ ] brush · 1-6 tools · Ctrl+Z / Ctrl+S"
+	_info.text = "Left paint · right pick · middle drag pan · wheel zoom · Q/E turn · [ ] brush · 1-7 tools · Ctrl+Z / Ctrl+S"
 	side.add_child(_info)
 
 
@@ -575,7 +575,7 @@ func _view_input(ev: InputEvent) -> void:
 				_brush.value = maxi(brush - 1, 1)
 			KEY_BRACKETRIGHT:
 				_brush.value = mini(brush + 1, 9)
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
 				_set_tool(k.keycode - KEY_1)
 		accept_event()
 
@@ -589,6 +589,8 @@ func _pick_tile(c: Vector2i) -> void:
 		if _looks[i].name == lk:
 			_look_list.select(i)
 			look_name = lk
+	flat_height = doc.height(layer, c)
+	_status.text = "picked %s at %s - 7 Stamp copies it" % [lk, flat_height]
 
 
 func _apply(centre: Vector2i) -> void:
@@ -619,6 +621,10 @@ func _apply(centre: Vector2i) -> void:
 					lk = look_name
 				Tool.HOLE:
 					lk = ""
+				Tool.STAMP:
+					# (the picked tile copied: its look and its height)
+					h = flat_height
+					lk = look_name
 			doc.set_tile(layer, c, h, lk)
 			changed = true
 	if changed:
