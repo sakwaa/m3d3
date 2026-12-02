@@ -1,0 +1,592 @@
+{
+ "looks": [
+  {
+   "name": "grass",
+   "tile": 0,
+   "colour": [
+    94,
+    143,
+    29
+   ]
+  },
+  {
+   "name": "dirt",
+   "tile": 1,
+   "colour": [
+    140,
+    108,
+    70
+   ]
+  },
+  {
+   "name": "cobble",
+   "tile": 2,
+   "colour": [
+    111,
+    99,
+    83
+   ]
+  },
+  {
+   "name": "flagstone",
+   "tile": 3,
+   "colour": [
+    217,
+    192,
+    145
+   ]
+  },
+  {
+   "name": "stone",
+   "tile": 4,
+   "colour": [
+    188,
+    169,
+    143
+   ]
+  },
+  {
+   "name": "plank",
+   "tile": 5,
+   "colour": [
+    105,
+    46,
+    22
+   ]
+  },
+  {
+   "name": "sand",
+   "tile": 6,
+   "colour": [
+    145,
+    131,
+    90
+   ]
+  },
+  {
+   "name": "water",
+   "tile": 7,
+   "colour": [
+    65,
+    116,
+    194
+   ]
+  },
+  {
+   "name": "rock",
+   "tile": 8,
+   "colour": [
+    86,
+    82,
+    69
+   ]
+  },
+  {
+   "name": "deadsand",
+   "tile": 9,
+   "colour": [
+    195,
+    136,
+    104
+   ]
+  },
+  {
+   "name": "shiftsand",
+   "tile": 10,
+   "colour": [
+    188,
+    112,
+    78
+   ]
+  },
+  {
+   "name": "hardpan",
+   "tile": 11,
+   "colour": [
+    136,
+    85,
+    43
+   ]
+  },
+  {
+   "name": "clay",
+   "tile": 12,
+   "colour": [
+    192,
+    106,
+    60
+   ]
+  },
+  {
+   "name": "reeds",
+   "tile": 13,
+   "colour": [
+    93,
+    102,
+    52
+   ]
+  },
+  {
+   "name": "shallows",
+   "tile": 14,
+   "colour": [
+    74,
+    90,
+    60
+   ]
+  },
+  {
+   "name": "channel",
+   "tile": 15,
+   "colour": [
+    52,
+    129,
+    156
+   ]
+  },
+  {
+   "name": "pool",
+   "tile": 16,
+   "colour": [
+    78,
+    156,
+    181
+   ]
+  },
+  {
+   "name": "pavers",
+   "tile": 17,
+   "colour": [
+    142,
+    129,
+    115
+   ]
+  },
+  {
+   "name": "snow",
+   "tile": 18,
+   "colour": [
+    205,
+    208,
+    205
+   ]
+  },
+  {
+   "name": "rockgrey",
+   "tile": 19,
+   "colour": [
+    95,
+    93,
+    89
+   ]
+  },
+  {
+   "name": "melt",
+   "tile": 20,
+   "colour": [
+    121,
+    211,
+    243
+   ]
+  },
+  {
+   "name": "ice",
+   "tile": 21,
+   "colour": [
+    117,
+    137,
+    146
+   ]
+  },
+  {
+   "name": "stream",
+   "tile": 22,
+   "colour": [
+    63,
+    142,
+    134
+   ]
+  }
+ ],
+ "tile": 40,
+ "cols": 8,
+ "water": [
+  "channel",
+  "melt",
+  "pool",
+  "shallows",
+  "stream",
+  "water"
+ ],
+ "props": [
+  "crate",
+  "barrel",
+  "sack",
+  "stall",
+  "lamp",
+  "bench",
+  "line",
+  "pot",
+  "tree",
+  "well",
+  "cart",
+  "bed",
+  "rack",
+  "postbox",
+  "boulder",
+  "fern",
+  "log",
+  "stump",
+  "stepstone",
+  "lily",
+  "lantern",
+  "willow",
+  "chest",
+  "anchor",
+  "chain",
+  "plates",
+  "anvil",
+  "pine",
+  "crystal",
+  "stone",
+  "palm",
+  "agave",
+  "jar",
+  "cactus",
+  "bones",
+  "deadtree"
+ ],
+ "features": [
+  "bridge",
+  "arch_bridge",
+  "jetty",
+  "boat",
+  "belltower",
+  "gateway",
+  "forest",
+  "amphitheatre",
+  "fountain",
+  "waterwheel",
+  "kiln",
+  "hedge",
+  "weir",
+  "rock_gate",
+  "pillar",
+  "hex_pillar",
+  "lintel",
+  "barge",
+  "sign",
+  "wreck",
+  "pavilion",
+  "fall",
+  "slipway",
+  "hull",
+  "gantry",
+  "chimney",
+  "crane",
+  "shrine",
+  "statue_head",
+  "ladder",
+  "mist",
+  "aqueduct",
+  "arches",
+  "sluice_ruin",
+  "sluice",
+  "capstan",
+  "no_climb",
+  "channel_head",
+  "tent",
+  "campfire",
+  "spring",
+  "skiff",
+  "arch",
+  "column",
+  "spire",
+  "rock_arch",
+  "temple_gate",
+  "sand_flow"
+ ],
+ "icons": [
+  "prop:crate",
+  "prop:barrel",
+  "prop:sack",
+  "prop:stall",
+  "prop:lamp",
+  "prop:bench",
+  "prop:line",
+  "prop:pot",
+  "prop:tree",
+  "prop:well",
+  "prop:cart",
+  "prop:bed",
+  "prop:rack",
+  "prop:postbox",
+  "prop:boulder",
+  "prop:fern",
+  "prop:log",
+  "prop:stump",
+  "prop:stepstone",
+  "prop:lily",
+  "prop:lantern",
+  "prop:willow",
+  "prop:chest",
+  "prop:anchor",
+  "prop:chain",
+  "prop:plates",
+  "prop:anvil",
+  "prop:pine",
+  "prop:crystal",
+  "prop:stone",
+  "prop:palm",
+  "prop:agave",
+  "prop:jar",
+  "prop:cactus",
+  "prop:bones",
+  "prop:deadtree",
+  "feature:bridge",
+  "feature:arch_bridge",
+  "feature:jetty",
+  "feature:boat",
+  "feature:belltower",
+  "feature:gateway",
+  "feature:forest",
+  "feature:amphitheatre",
+  "feature:fountain",
+  "feature:waterwheel",
+  "feature:kiln",
+  "feature:hedge",
+  "feature:weir",
+  "feature:rock_gate",
+  "feature:pillar",
+  "feature:hex_pillar",
+  "feature:lintel",
+  "feature:barge",
+  "feature:sign",
+  "feature:wreck",
+  "feature:pavilion",
+  "feature:fall",
+  "feature:slipway",
+  "feature:hull",
+  "feature:gantry",
+  "feature:chimney",
+  "feature:crane",
+  "feature:shrine",
+  "feature:statue_head",
+  "feature:ladder",
+  "feature:mist",
+  "feature:aqueduct",
+  "feature:arches",
+  "feature:sluice_ruin",
+  "feature:sluice",
+  "feature:capstan",
+  "feature:no_climb",
+  "feature:channel_head",
+  "feature:tent",
+  "feature:campfire",
+  "feature:spring",
+  "feature:skiff",
+  "feature:arch",
+  "feature:column",
+  "feature:spire",
+  "feature:rock_arch",
+  "feature:temple_gate",
+  "feature:sand_flow",
+  "house:plaster",
+  "house:stone",
+  "house:lime",
+  "house:plank",
+  "house:ruin",
+  "house:adobe",
+  "house:bay",
+  "house:foundry",
+  "wall:stone",
+  "wall:fence",
+  "wall:kerb",
+  "wall:ruin",
+  "mark:exit",
+  "mark:spawn",
+  "mark:steps",
+  "mark:beyond",
+  "dir:auto",
+  "dir:n",
+  "dir:e",
+  "dir:s",
+  "dir:w",
+  "dir:ew",
+  "dir:ns"
+ ],
+ "icon": 64,
+ "maps": [
+  {
+   "id": "green",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_green.json",
+   "centre": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "plaza",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_plaza.json",
+   "centre": [
+    27,
+    -1
+   ]
+  },
+  {
+   "id": "lanes",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_lanes.json",
+   "centre": [
+    -25,
+    0
+   ]
+  },
+  {
+   "id": "riverside",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_riverside.json",
+   "centre": [
+    -51,
+    -2
+   ]
+  },
+  {
+   "id": "hillside",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_hillside.json",
+   "centre": [
+    57,
+    -3
+   ]
+  },
+  {
+   "id": "mill",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_mill.json",
+   "centre": [
+    14,
+    -25
+   ]
+  },
+  {
+   "id": "kiln",
+   "set": "town",
+   "path": "res://references/zones/market_tactics_kiln.json",
+   "centre": [
+    0,
+    25
+   ]
+  },
+  {
+   "id": "edge",
+   "set": "desert",
+   "path": "res://references/zones/desert/desert_edge.json",
+   "centre": [
+    0,
+    54
+   ]
+  },
+  {
+   "id": "oasis",
+   "set": "desert",
+   "path": "res://references/zones/desert/desert_oasis.json",
+   "centre": [
+    0,
+    89
+   ]
+  },
+  {
+   "id": "mesas",
+   "set": "desert",
+   "path": "res://references/zones/desert/desert_mesas.json",
+   "centre": [
+    38,
+    89
+   ]
+  },
+  {
+   "id": "causeway",
+   "set": "bay",
+   "path": "res://references/zones/bay/bay_causeway.json",
+   "centre": [
+    -83,
+    -8
+   ]
+  },
+  {
+   "id": "yard",
+   "set": "bay",
+   "path": "res://references/zones/bay/bay_yard.json",
+   "centre": [
+    -119,
+    5
+   ]
+  },
+  {
+   "id": "shrine",
+   "set": "bay",
+   "path": "res://references/zones/bay/bay_shrine.json",
+   "centre": [
+    -122,
+    44
+   ]
+  },
+  {
+   "id": "steps",
+   "set": "snow",
+   "path": "res://references/zones/snow/snow_steps.json",
+   "centre": [
+    -83,
+    -45
+   ]
+  },
+  {
+   "id": "field",
+   "set": "snow",
+   "path": "res://references/zones/snow/snow_field.json",
+   "centre": [
+    -83,
+    -81
+   ]
+  },
+  {
+   "id": "headworks",
+   "set": "snow",
+   "path": "res://references/zones/snow/snow_headworks.json",
+   "centre": [
+    -45,
+    -81
+   ]
+  },
+  {
+   "id": "gorge",
+   "set": "forest",
+   "path": "res://references/zones/forest/forest_gorge.json",
+   "centre": [
+    92,
+    -2
+   ]
+  },
+  {
+   "id": "hamlet",
+   "set": "forest",
+   "path": "res://references/zones/forest/forest_hamlet.json",
+   "centre": [
+    92,
+    -38
+   ]
+  },
+  {
+   "id": "gate",
+   "set": "forest",
+   "path": "res://references/zones/forest/forest_gate.json",
+   "centre": [
+    130,
+    -38
+   ]
+  }
+ ]
+}

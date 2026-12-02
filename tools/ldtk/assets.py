@@ -140,6 +140,11 @@ def build():
     heights_png().save(os.path.join(C.ASSETS, "heights.png"))
     icons, names = icons_png()
     icons.save(os.path.join(C.ASSETS, "icons.png"))
+    # (for the Godot map editor: the looks in order, their swatch's place and average colour)
+    looks = [{"name": l[0], "tile": i, "colour": list(swatch(l).resize((1, 1), Image.BOX).getpixel((0, 0)))} for i, l in enumerate(C.LOOKS)]
+    json.dump({"looks": looks, "tile": T, "cols": COLS, "water": sorted(C.WATER_LOOKS), "props": C.PROP_KINDS,
+               "features": C.FEATURE_NAMES, "icons": names, "icon": ICON,
+               "maps": [{"id": m, "set": v[0], "path": "res://references/zones/" + v[1], "centre": list(v[2])} for m, v in C.MAPS.items()]}, open(os.path.join(C.ASSETS, "catalog.json"), "w"), indent=1)
     return names
 
 
