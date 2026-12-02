@@ -169,6 +169,15 @@ func _build_ui() -> void:
 		_look_list.add_item(_looks[i].name, sw[i] if i < sw.size() else null)
 	_look_list.item_selected.connect(func(i): look_name = _looks[i].name; _set_tool(Tool.PAINT))
 	side.add_child(_look_list)
+	var trow := HBoxContainer.new()
+	for spec in [["⟲ Turn", func(): _turn(90.0)], ["Turn ⟳", func(): _turn(-90.0)], ["Fit", _fit]]:
+		var tb := Button.new()
+		tb.text = spec[0]
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.pressed.connect(spec[1])
+		trow.add_child(tb)
+	side.add_child(_label("View"))
+	side.add_child(trow)
 	var brow := HBoxContainer.new()
 	for spec in [["Save", _save], ["Build", _build], ["Play", _play]]:
 		var b := Button.new()
@@ -257,6 +266,20 @@ func _place_camera() -> void:
 	var back := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p))
 	_cam.size = _zoom
 	_cam.look_at_from_position(_target + back * 120.0, _target, Vector3.UP)
+
+
+func _turn(deg: float) -> void:
+	_yaw = fposmod(_yaw + deg, 360.0)
+	_place_camera()
+
+
+## The whole map in view again.
+func _fit() -> void:
+	if doc == null:
+		return
+	_target = Vector3(0, 1, 0)
+	_zoom = maxf(doc.size.x, doc.size.y) * 1.15
+	_place_camera()
 
 
 func _open(i: int) -> void:
@@ -545,11 +568,9 @@ func _view_input(ev: InputEvent) -> void:
 			return
 		match k.keycode:
 			KEY_Q:
-				_yaw += 90.0
-				_place_camera()
+				_turn(90.0)
 			KEY_E:
-				_yaw -= 90.0
-				_place_camera()
+				_turn(-90.0)
 			KEY_BRACKETLEFT:
 				_brush.value = maxi(brush - 1, 1)
 			KEY_BRACKETRIGHT:
