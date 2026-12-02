@@ -56,6 +56,7 @@ var _info: Label
 # 3D
 var _vp: SubViewport
 var _vpc: SubViewportContainer
+var _compass: Control
 var _cam: Camera3D
 var _terrain: MeshInstance3D
 var _objects: MeshInstance3D
@@ -251,7 +252,21 @@ func _build_world() -> void:
 	_vpc.focus_mode = Control.FOCUS_ALL
 	_vpc.gui_input.connect(_view_input)
 	_vpc.mouse_exited.connect(_mouse_left)
-	add_child(_vpc)
+	# (the view and, over its top right corner, the compass)
+	var holder := Control.new()
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(holder)
+	_vpc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(_vpc)
+	_compass = preload("res://addons/n64_map_editor/compass.gd").new()
+	_compass.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_compass.offset_left = -116
+	_compass.offset_top = 10
+	_compass.offset_right = -12
+	_compass.offset_bottom = 114
+	_compass.reset_view.connect(_default_view)
+	holder.add_child(_compass)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = Viewport.MSAA_2X
@@ -309,6 +324,13 @@ void fragment() {
 	_cursor.material_override = cm
 	_vp.add_child(_cursor)
 	_place_camera()
+	_compass.camera = _cam
+
+
+## The game's own view: from the south-east (the plan's south to the camera), the whole map.
+func _default_view() -> void:
+	_yaw = 45.0
+	_fit()
 
 
 func _place_camera() -> void:
