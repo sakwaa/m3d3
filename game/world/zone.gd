@@ -87,8 +87,10 @@ signal room_changed(room: Room)
 
 
 ## The bend set here (-1: the camera works it out from the horizon's place; 0: flat).
+## Off everywhere while n64/pixel_art/bend_scale is 0 (user 2026-12-02: the bend off for now) -
+## the flat backdrop back past the ground, no culling margins.
 func bend() -> float:
-	return horizon_bend
+	return horizon_bend if float(ProjectSettings.get_setting("n64/pixel_art/bend_scale", 0.0)) > 0.0 else 0.0
 
 
 ## The far ground's world height (horizon_ground).
