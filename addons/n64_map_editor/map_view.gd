@@ -60,7 +60,11 @@ var _cam: Camera3D
 var _terrain: MeshInstance3D
 var _objects: MeshInstance3D
 var _cursor: MeshInstance3D
-var _mat: StandardMaterial3D
+var _mat: StandardMaterial3D  # (objects: vertex colour)
+var _tex_mat: StandardMaterial3D  # (ground: the looks' swatches, shaded by vertex colour)
+var _grey_mat: ShaderMaterial  # (neighbours: the same swatches, washed out to grey)
+var _atlas_size := Vector2.ONE
+var _look_tile := {}
 
 
 func _ready() -> void:
@@ -273,6 +277,25 @@ func _build_world() -> void:
 	_mat.vertex_color_use_as_albedo = true
 	_mat.roughness = 1.0
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tex_mat = _mat.duplicate()
+	var img := Image.load_from_file(ProjectSettings.globalize_path(GROUND_PNG))
+	if img:
+		_tex_mat.albedo_texture = ImageTexture.create_from_image(img)
+		_tex_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		_atlas_size = Vector2(img.get_width(), img.get_height())
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D atlas : filter_nearest;
+void fragment() {
+	vec3 c = texture(atlas, UV).rgb * COLOR.rgb;
+	float g = dot(c, vec3(0.3, 0.59, 0.11));
+	ALBEDO = mix(vec3(g), c, 0.18) * 0.8;
+	ROUGHNESS = 1.0;
+}"""
+	_grey_mat = ShaderMaterial.new()
+	_grey_mat.shader = sh
+	_grey_mat.set_shader_parameter(&"atlas", _tex_mat.albedo_texture)
 	_terrain = MeshInstance3D.new()
 	_vp.add_child(_terrain)
 	_objects = MeshInstance3D.new()
@@ -341,6 +364,19 @@ func _add_layer() -> void:
 
 # --- Drawing -----------------------------------------------------------------------------------
 
+## A look's swatch in the ground atlas (references/zones/ldtk/ground.png: 40 px tiles, 8 across),
+## half a texel in from its edges.
+func _swatch_uv(lk: String) -> Rect2:
+	var t := -1
+	for l in _looks:
+		if l.name == lk:
+			t = int(l.get("tile", 0))
+	if t < 0:
+		t = 0
+	var px := Vector2((t % 8) * 40 + 0.5, (t / 8) * 40 + 0.5)
+	return Rect2(px / _atlas_size, Vector2(39.0, 39.0) / _atlas_size)
+
+
 func _colour(lk: String, h: float) -> Color:
 	var c: Color = _look_colour.get(lk, Color(0.5, 0.5, 0.5))
 	if lk in _water:
@@ -365,7 +401,7 @@ func _redraw() -> void:
 	st.generate_normals()
 	var mesh := st.commit()
 	if mesh.get_surface_count() > 0:
-		mesh.surface_set_material(0, _mat)
+		mesh.surface_set_material(0, _tex_mat)
 	_terrain.mesh = mesh
 	_draw_objects()
 	_draw_cursor()
@@ -391,17 +427,18 @@ func _draw_layer(st: SurfaceTool, li: int, active: bool, md: RefCounted = null, 
 			if holes[k] == 1:
 				continue
 			var h := hs[k]
-			var c := _colour(ls[k], h) * dim
+			# (the look's swatch; the colour shades it - lighter up high, dimmed off the active layer,
+			# a neighbour's greyed - and a faint checker shows the tiles)
+			var uv := _swatch_uv(ls[k])
+			var c := Color(1, 1, 1).lightened(clampf(h * 0.02, 0.0, 0.2)) * dim
 			if grey:
-				# (a neighbour: washed out towards a dull grey, still telling heights and water apart)
-				var g := c.get_luminance()
-				c = c.lerp(Color(g, g, g), 0.75).darkened(0.35)
+				c = Color(1, 1, 1)
 			if (i + j) % 2 == 1:
-				c = c.darkened(0.06)
+				c = c.darkened(0.07)
 			c.a = 1.0
 			var x0: float = -sz.x * 0.5 + i + off.x
 			var z0: float = -sz.y * 0.5 + j + off.z
-			_quad(st, Vector3(x0, h, z0), Vector3(x0 + 1, h, z0), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), c)
+			_quad(st, Vector3(x0, h, z0), Vector3(x0 + 1, h, z0), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), c, uv)
 			# the sides down to each lower neighbour (or the layer's floor at its edge / over a hole)
 			for dd in [[Vector2i(1, 0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, 0, z0)], [Vector2i(-1, 0), Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1)],
 					[Vector2i(0, 1), Vector3(x0, 0, z0 + 1), Vector3(x0 + 1, 0, z0 + 1)], [Vector2i(0, -1), Vector3(x0 + 1, 0, z0), Vector3(x0, 0, z0)]]:
@@ -414,7 +451,8 @@ func _draw_layer(st: SurfaceTool, li: int, active: bool, md: RefCounted = null, 
 				var a: Vector3 = dd[1]
 				var b: Vector3 = dd[2]
 				var sc := c.darkened(0.3)
-				_quad(st, Vector3(a.x, nh, a.z), Vector3(b.x, nh, b.z), Vector3(b.x, h, b.z), Vector3(a.x, h, a.z), sc)
+				var su := Rect2(uv.position, Vector2(uv.size.x, uv.size.y * minf(h - nh, 1.0)))
+				_quad(st, Vector3(a.x, nh, a.z), Vector3(b.x, nh, b.z), Vector3(b.x, h, b.z), Vector3(a.x, h, a.z), sc, su)
 
 
 ## The maps round this one (within NEIGHBOUR_REACH of its edge, where they lie in the world),
@@ -450,7 +488,7 @@ func _draw_neighbours() -> void:
 		return
 	st.generate_normals()
 	var mesh := st.commit()
-	mesh.surface_set_material(0, _mat)
+	mesh.surface_set_material(0, _grey_mat)
 	_neigh.mesh = mesh
 
 
@@ -459,14 +497,15 @@ func _toggle_neighbours(on: bool) -> void:
 	_draw_neighbours()
 
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uv := Rect2()) -> void:
 	st.set_color(col)
-	st.add_vertex(a)
-	st.add_vertex(c)
-	st.add_vertex(b)
-	st.add_vertex(a)
-	st.add_vertex(d)
-	st.add_vertex(c)
+	var ua := uv.position
+	var ub := uv.position + Vector2(uv.size.x, 0)
+	var uc := uv.end
+	var ud := uv.position + Vector2(0, uv.size.y)
+	for pv in [[a, ua], [c, uc], [b, ub], [a, ua], [d, ud], [c, uc]]:
+		st.set_uv(pv[1])
+		st.add_vertex(pv[0])
 
 
 func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, col: Color) -> void:
