@@ -716,7 +716,7 @@ func _pixel_camera(delta: float) -> void:
 	# camera, steady on screen between its steps.)
 	# The bend (Zone.horizon_bend; -1: from where the horizon should sit). Seen down the camera's
 	# pitch p, ground d metres ahead drawn k d^2 lower sits d sin p - k d^2 cos p up the screen:
-	# highest - the horizon - at sin p tan p / 4k. So k for a horizon at horizon_at of the way
+	# highest - the horizon - at sin p tan p / 4k (for ground at the focus's height). So k for a horizon at horizon_at of the way
 	# from the middle to the top; the sky (n64_sky / AuroraBackdrop) reads horizon_uv.
 	var bend_zone := get_tree().current_scene
 	var bend: float = bend_zone.call(&"bend") if bend_zone and bend_zone.has_method(&"bend") else 0.0
@@ -725,7 +725,9 @@ func _pixel_camera(delta: float) -> void:
 	if bend < 0.0:
 		var at := float(ProjectSettings.get_setting("n64/pixel_art/horizon_at", 0.7))
 		bend = sp * tp / (4.0 * maxf(at * height * 0.5, 0.5))
-	horizon_uv = 0.5 - (sp * tp / (4.0 * bend)) / height if bend > 0.0 else -1.0
+	# (the far ground drawn below the focus: dy lower, dy cos p further down the screen)
+	var dy: float = snapped.y - float(bend_zone.call(&"bend_ground")) if bend_zone and bend_zone.has_method(&"bend_ground") else 0.0
+	horizon_uv = 0.5 - (sp * tp / (4.0 * bend) - dy * sqrt(1.0 - sp * sp)) / height if bend > 0.0 else -1.0
 	_bend_cull(bend_zone, tp * tp / bend if bend > 0.0 else 0.0)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0

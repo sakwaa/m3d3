@@ -16,6 +16,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"desert_oasis"
 display_name = "The Oasis"
 pixel_view_height = 15.625
+horizon_ground = 1.5
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")

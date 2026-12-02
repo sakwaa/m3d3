@@ -81,11 +81,19 @@ signal room_changed(room: Room)
 ## project's n64/pixel_art/horizon_at of the way from the screen's middle to its top (0.7 if
 ## unset), the sky above it; 0: flat.
 @export_range(-1.0, 0.1, 0.001) var horizon_bend := -1.0
+## The far ground's height (zone space, m): where the bent ground runs off to the horizon
+## (the outskirts' level). Seen from higher - climbing - the horizon sits lower on screen.
+@export var horizon_ground := 1.0
 
 
 ## The bend set here (-1: the camera works it out from the horizon's place; 0: flat).
 func bend() -> float:
 	return horizon_bend
+
+
+## The far ground's world height (horizon_ground).
+func bend_ground() -> float:
+	return global_position.y + horizon_ground
 @export_group("Intro")
 ## The first time the player arrives (Majora's Mask style): a camera pan over the area and
 ## its name as a title card. Plays once (its cutscene's "seen" flag).

@@ -89,6 +89,8 @@ var tt: TileTerrain
 var origin := Vector3.ZERO
 var rng := RandomNumberGenerator.new()
 var _house_n := 0
+var _out_area := 0.0  # (the outskirts' area and area-weighted height sum: Zone.horizon_ground)
+var _out_y := 0.0
 
 
 func _ready() -> void:
@@ -130,6 +132,8 @@ func _build(m: String) -> void:
 	data = LevelData.new()
 	rng.seed = hash(m)
 	_house_n = 0
+	_out_area = 0.0
+	_out_y = 0.0
 	_terrain()
 	_steps_all()
 	_walls_all()
@@ -1509,6 +1513,8 @@ func _write_scene(m: String) -> void:
 			l = "display_name = \"%s\"" % title
 		elif l.begins_with("pixel_view_height"):
 			l = "pixel_view_height = %s" % VIEW
+			if _out_area > 0.0:
+				l += "\nhorizon_ground = %s" % snappedf(_out_y / _out_area, 0.01)
 			if m in SNOW:
 				l += "\nhorizon_bend = %s" % SNOW_BEND
 		out.append(l)
@@ -2614,4 +2620,7 @@ func _ring_cells() -> Array:
 ## A flat quad over plan rect `r` (level space x / z) at height `y`, drawn only.
 func _flat(tag: String, r: Rect2, y: float, s: PixelSurface) -> LevelBrush:
 	var c := Vector3(r.get_center().x, y, r.get_center().y)
+	if tag == "outskirts":
+		_out_area += r.get_area()
+		_out_y += r.get_area() * y
 	return place(BrushShapes.Shape.GRID, Vector3(r.size.x, 0.0, r.size.y), c, s, 0.0, 1, tag, LevelBrush.BakeMode.VISUAL_ONLY)

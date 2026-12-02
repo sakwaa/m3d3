@@ -17,6 +17,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"snow_field"
 display_name = "The Snowfield"
 pixel_view_height = 15.625
+horizon_ground = 3.94
 horizon_bend = -1.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
