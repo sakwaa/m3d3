@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	nb.toggled.connect(_toggle_neighbours)
 	side.add_child(nb)
 	var brow := HBoxContainer.new()
-	for spec in [["Save", _save], ["Build", _build], ["Play", _play]]:
+	for spec in [["Save", _save], ["Build", _build], ["Play", _play], ["Open scene", _open_scene]]:
 		var b := Button.new()
 		b.text = spec[0]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -845,11 +845,50 @@ func _process(_delta: float) -> void:
 			EditorInterface.get_resource_filesystem().scan()
 
 
+## The built zone scene of a map (catalog entry).
+static func zone_scene(m: Dictionary) -> String:
+	return "%s/%s.tscn" % [ZONE_DIRS.get(m.set, ZONE_DIRS["town"]), m.id]
+
+
+## The map whose built zone is `scene` ("" when none).
+func map_of_scene(scene: String) -> String:
+	for m in _maps:
+		if zone_scene(m) == scene:
+			return m.id
+	return ""
+
+
+## Opens a map by id (from the 3D editor's "Edit map" button).
+func open_map(id: String) -> void:
+	if doc and doc.id == id:
+		return
+	for i in _maps.size():
+		if _maps[i].id == id:
+			_map_pick.select(i)
+			_open(i)
+			return
+
+
+## The built zone in the 3D editor (Build first; the plan stays the source - a Build overwrites
+## hand edits made in the scene).
+func _open_scene() -> void:
+	if doc == null:
+		return
+	var zone := zone_scene(_maps[_map_pick.selected])
+	if not ResourceLoader.exists(zone):
+		_status.text = "no zone yet: Build first"
+		return
+	if doc.dirty:
+		_save()
+	EditorInterface.open_scene_from_path(zone)
+	EditorInterface.set_main_screen_editor("3D")
+
+
 func _play() -> void:
 	if doc == null:
 		return
 	var m: Dictionary = _maps[_map_pick.selected]
-	var zone := "%s/%s.tscn" % [ZONE_DIRS.get(m.set, ZONE_DIRS["town"]), m.id]
+	var zone := zone_scene(m)
 	if not ResourceLoader.exists(zone):
 		_status.text = "no zone yet: Build first"
 		return
