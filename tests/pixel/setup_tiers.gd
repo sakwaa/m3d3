@@ -13,7 +13,7 @@ extends Node
 ##   the level, saved there)
 ## Built in the plan's coordinates (x east, z south, y the plan's heights) on 1 m tiles, 0.5 m
 ## steps; then the whole level turned 180 degrees so the plan's south faces the default camera
-## (n64/pixel_art/start_yaw 225 looks south-east).
+## (n64/pixel_art/start_yaw 180: the front-on camera looks north at it).
 
 const PLAN := "res://references/zones/tiers_test.json"
 const LEVEL := "res://zones/tiers/tiers_level.res"

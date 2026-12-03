@@ -41,7 +41,7 @@ var _build_ok := ""
 var _looks: Array = []  # [{name, colour: Color}]
 var _look_colour := {}
 var _water := []
-var _yaw := 45.0
+var _yaw := 0.0
 var _zoom := 30.0
 var _target := Vector3.ZERO
 var _undo: Array = []
@@ -388,9 +388,9 @@ void fragment() {
 	_compass.camera = _cam
 
 
-## The game's own view: from the south-east (the plan's south to the camera), the whole map.
+## The game's own view: front-on from the south (the plan's south to the camera), the whole map.
 func _default_view() -> void:
-	_yaw = 45.0
+	_yaw = 0.0
 	_fit()
 
 
