@@ -26,88 +26,6 @@ uniform vec2 inset = vec2(0.0);
 // alpha holds each pixel's distance (m; 0 none: the backdrop). x, y the camera's true place
 // across the view, z its focal depth (0: off), w a pixel there (m).
 uniform vec4 persp_snap = vec4(0.0);
-// Perspective pixel camera with an orthographic source (mode 3): each window pixel's ray
-// through the perspective camera, tried at the distances of its block and the 4 beside it
-// (nearest first) - the first whose point the orthographic picture holds (its distance there
-// agrees) wins, and shows the orthographic pixel art there, sharp-filtered: textures, tones,
-// outlines and silhouettes glide with the stable snapped picture at window-pixel precision.
-// No hit (unseen by the orthographic camera): the perspective pass's own pixel.
-uniform bool osrc_on = false;
-uniform sampler2D osrc : filter_nearest;  // finished blocks, linear; a = distance (1e9 backdrop)
-uniform mat4 osrc_cam;   // perspective view -> world
-uniform mat4 osrc_w2o;   // world -> orthographic view
-uniform vec2 osrc_proj = vec2(1.0);
-uniform vec2 osrc_half = vec2(1.0);
-uniform float osrc_tol = 0.25;
-// Probe mode (CameraDirector probe): the source a perspective probe at the eye snapped to a
-// world grid. Every window pixel's surface point - its ray at the render's own depth there
-// (info_tex, raw reversed-Z: distance = main_pz.y / (raw + main_pz.x)) - projected into the
-// probe (world -> probe view, tan half-angles); its block taken whole (nearest) where the probe
-// saw that same surface (distance within osrc_tol) - pixel art pinned to the world, gliding at
-// window resolution. Elsewhere (what the probe can't see): this frame's own picture.
-uniform bool osrc_persp = false;
-uniform vec2 osrc_probe_half = vec2(1.0);
-uniform mat4 osrc_probe_w2v;
-uniform vec2 main_pz = vec2(0.0);
-// The other probe (moving into a new cell) and how far the screen has dissolved over to it: a
-// window pixel takes it where its 4 x 4 dither threshold is under osrc_fade.
-uniform sampler2D osrc_b : filter_nearest;
-uniform vec2 osrc_b_half = vec2(1.0);
-uniform mat4 osrc_b_w2v;
-uniform float osrc_fade = 0.0;
-// Blocks of the shown probe whose hash is under this show this frame's own picture instead
-// (a turn: all of it; the turn's end probe then dissolves in).
-uniform float osrc_live = 0.0;
-
-// Probe `which` (0 shown, 1 the other)'s colour (linear) for a world point at distance check:
-// w 1 where that probe saw this surface there.
-vec4 probe_col(int which, vec3 wp) {
-	mat4 w2v = which == 0 ? osrc_probe_w2v : osrc_b_w2v;
-	vec2 half_ = which == 0 ? osrc_probe_half : osrc_b_half;
-	vec3 pv = (w2v * vec4(wp, 1.0)).xyz;
-	float d = -pv.z;
-	ivec2 sz = which == 0 ? textureSize(osrc, 0) : textureSize(osrc_b, 0);
-	vec2 t = (vec2(pv.x, -pv.y) / max(d, 1e-3) / half_ * 0.5 + 0.5) * vec2(sz);
-	ivec2 c = ivec2(floor(t));
-	if (d <= 0.0 || any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, sz))) {
-		return vec4(0.0);
-	}
-	vec4 tx = which == 0 ? texelFetch(osrc, c, 0) : texelFetch(osrc_b, c, 0);
-	return vec4(tx.rgb, tx.a < 1e8 && abs(tx.a - d) < osrc_tol ? 1.0 : 0.0);
-}
-
-float bayer4(ivec2 p) {
-	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-	return (float(m[(p.x & 3) + (p.y & 3) * 4]) + 0.5) / 16.0;
-}
-
-// The probe's texel (xy) and distance (z) for a world point.
-vec3 probe_at(vec3 wp) {
-	vec3 pv = (osrc_probe_w2v * vec4(wp, 1.0)).xyz;
-	float d = -pv.z;
-	vec2 n = vec2(pv.x, -pv.y) / max(d, 1e-3) / osrc_probe_half;
-	return vec3((n * 0.5 + 0.5) * vec2(textureSize(osrc, 0)), d);
-}
-
-// Where on the orthographic picture (texels) the perspective ray at `ndc` meets distance `z`;
-// w: that point's distance in the orthographic view.
-vec3 osrc_at(vec2 ndc, float z) {
-	vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
-	vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
-	vec3 ov = (osrc_w2o * vec4(wp, 1.0)).xyz;
-	vec2 t = (vec2(ov.x / osrc_half.x, -ov.y / osrc_half.y) * 0.5 + 0.5) * vec2(textureSize(osrc, 0));
-	return vec3(t, -ov.z);
-}
-
-bool osrc_holds(vec2 t, float d) {
-	ivec2 os = textureSize(osrc, 0);
-	ivec2 c = ivec2(floor(t));
-	if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, os))) {
-		return false;
-	}
-	float a = texelFetch(osrc, c, 0).a;
-	return a < 1e8 && abs(a - d) < osrc_tol;
-}
 uniform vec2 shown_size = vec2(0.0);
 // Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
 // pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
@@ -119,36 +37,9 @@ uniform float block = 1.0;
 // polygons' own edges (from the render-size coverage), one art pixel wide - straight lines
 // at window resolution instead of pixel-art steps.
 uniform bool screen_lines = false;
-// (probe mode, n64/pixel_art/probe_lines: the probes draw the lines into their own picture -
-// world-fixed like its surfaces; here only where no probe gave the pixel)
-uniform bool probe_lines = false;
-// (the grass tufts are in the probes: their pixels looked up like the ground's)
-uniform bool probe_tufts = false;
-// (the probes are snapshots of the live picture - n64/pixel_art/probe_self: actors and props
-// are in them too, and only the room - codes under 64 - is looked up)
-uniform bool probe_room_only = false;
-// Actors' blob shadows (PixelRoomView casters: x y z, w radius; 0 none) now, and as each probe
-// picture was taken; caster_away the blob's push along the sun. The ground under a blob, now
-// or then, is taken from this frame's picture - in a probe, the blob stood where the actor was.
-uniform vec4 casters_now[4];
-uniform vec4 casters_a[4];
-uniform vec4 casters_b[4];
-uniform vec2 caster_away = vec2(0.0);
-// Rain splashes on the ground drawn here (snapshot probes: the ground's own, held in a
-// snapshot, stood still): pixel_surface's, at the world texel under each window pixel -
-// splash_col the drop's colour (linear), splash_on whether.
-uniform bool splash_on = false;
 // (underground: how far the room over the cut has dissolved - the backdrop goes dark with it)
 uniform float under_amount = 0.0;
 uniform int debug_code = -1;  // (debug: pixels of this coverage code drawn magenta)
-uniform vec3 splash_col = vec3(0.8);
-uniform float splash_lift = 1.8;  // (RenderScale.splash_lift: high up)
-uniform vec4 splash_height = vec4(0.0, 1.4, 1.5, 4.0);  // floor y, lift there, rise from, to (m)
-global uniform float n64_time;
-// (probe mode: water - worked out per world texel, pixel_water texel_pick - shown texel by
-// texel at window pixels: each window pixel takes a render pixel of the water texel its own
-// point lies in. Its texel size, metres)
-uniform float water_texel = 0.0416667;
 // (the outlines decided here, from the coverage and depth: unbroken, at least an art pixel wide -
 // the stage's per-block marks broke into dots on thin parts. Strengths: PixelArt.outline, and
 // object_outline for objects - actors, props)
@@ -166,7 +57,7 @@ float shaft_hash(vec2 p) {
 // Rain (pixel-art rooms, mode 3): x amount (0 off), y slant (pixels across per pixel down),
 // z time (s). Thin streaks a pixel wide falling at 24 fps steps, a splash where each lands.
 uniform vec4 rain = vec4(0.0);
-// The streaks drawn over the picture (add_rain / world_rain). Off: the 3D rain (Rain, vertical
+// The streaks drawn over the picture (add_rain). Off: the 3D rain (Rain, vertical
 // drops in the scene) is the only rain - both showed at once, a white slanted layer over it.
 // rain.x still drives the ground splashes.
 uniform bool rain_streaks = false;
@@ -203,156 +94,7 @@ vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
 	return c;
 }
 
-// World rain (perspective pixel camera, the layer's world lookup set - osrc_cam, main_pz):
-// drops in vertical sheets across the view, RAIN_SHEET metres apart along it and fixed in the
-// world, so they move with parallax, hide behind what stands in front of them and end at the
-// ground. Each sheet: lanes RAIN_LANE apart, some carrying a drop (more as it rains harder)
-// that falls at RAIN_SPEED, slanted by the wind, one art pixel wide at its own depth
-// (rain_px: a pixel's metres at the focal depth, the focal depth), in 24 fps steps.
-uniform vec2 rain_px = vec2(0.0);
-const float RAIN_SHEET = 2.0;
-const float RAIN_LANE = 0.3;
-const float RAIN_SPEED = 7.5;
-const float RAIN_SPAN = 14.0;  // (metres a drop's cycle covers: from RAIN_TOP down)
-const float RAIN_TOP = 11.0;
-// (the rain's depth: from RAIN_FRONT metres nearer than the focal depth to RAIN_BACK behind it -
-// fixed in the view, not in front of each surface: over the void too, the front rain the
-// same as over the level; a surface nearer ends it)
-const float RAIN_FRONT = 10.0;
-const float RAIN_BACK = 8.0;
-// (depth cue, stronger than the narrow lens gives: a drop RAIN_FALLOFF metres nearer than the
-// focal depth is RAIN_NEAR times its size, as far behind it RAIN_FAR - length, brightness -
-// and each drop 0.7 - 1.2x its own)
-const float RAIN_FALLOFF = 9.0;
-const float RAIN_NEAR = 1.0;
-const float RAIN_FAR = 0.25;
-
-vec3 world_rain(vec3 c, vec2 rpos, float raw) {
-	if (rain.x <= 0.01 || rain_px.y <= 0.0 || !rain_streaks) {
-		return c;
-	}
-	float zs = min(raw > 0.0 ? main_pz.y / (raw + main_pz.x) : 1e6, rain_px.y + RAIN_BACK);
-	vec2 ndc = rpos / src_size * 2.0 - 1.0;
-	vec3 o = osrc_cam[3].xyz;
-	vec3 d = mat3(osrc_cam) * vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0);  // (per metre of view depth)
-	vec3 fwd = -osrc_cam[2].xyz;
-	vec3 fh = normalize(vec3(fwd.x, 0.0, fwd.z));
-	vec3 rh = vec3(-fh.z, 0.0, fh.x);
-	float a = dot(o, fh);
-	float k = dot(d, fh);
-	if (k <= 1e-3) {
-		return c;
-	}
-	float t = floor(rain.z * 24.0) / 24.0;
-	// sheets from the nearest in range back to the surface (the first drop met is drawn)
-	float z0 = max(rain_px.y - RAIN_FRONT, 0.5);
-	int i0 = int(ceil((a + z0 * k) / RAIN_SHEET));
-	int i1 = int(floor((a + zs * k) / RAIN_SHEET - 1e-3));
-	for (int i = i0; i <= i1 && i < i0 + 24; i++) {
-		float z = (float(i) * RAIN_SHEET - a) / k;
-		vec3 p = o + d * z;
-		float pw = rain_px.x * z / rain_px.y;  // (an art pixel here, metres)
-		// (on the sheet's art-pixel grid at this depth - across, up - so a drop is a one-pixel
-		// staircase like the rest of the art; slanted by the wind a whole pixel at a time)
-		float sx = floor(dot(p, rh) / pw);
-		float sy = floor(p.y / pw);
-		float ux = sx + floor(rain.y * sy);  // (pixels: the drop's column, slant undone)
-		float lane = floor(ux * pw / RAIN_LANE);
-		float h = shaft_hash(vec2(lane, float(i) * 1.731));
-		if (h > min(rain.x * 1.6, 0.95)) {
-			continue;
-		}
-		float cu = floor((lane + 0.2 + 0.6 * shaft_hash(vec2(lane, float(i) + 0.37))) * RAIN_LANE / pw);
-		// (one ramp front to back: RAIN_NEAR at RAIN_FALLOFF nearer than the focal depth down to
-		// RAIN_FAR as far behind it)
-		float back_ = clamp((z - rain_px.y + RAIN_FALLOFF) / (2.0 * RAIN_FALLOFF), 0.0, 1.0);
-		float sz = mix(RAIN_NEAR, RAIN_FAR, back_);
-		// (and each drop its own: some lighter, some heavier - the sheets' even spacing hidden)
-		sz *= mix(0.7, 1.2, shaft_hash(vec2(lane + 0.5, float(i) * 0.613)));
-		if (ux != cu && !(sz > 1.35 && ux == cu + 1.0)) {
-			continue;
-		}
-		float head = floor((RAIN_TOP - mod(t * RAIN_SPEED + h * RAIN_SPAN * 5.0, RAIN_SPAN)) / pw);
-		float len = max(floor((0.3 + 0.25 * h) * sz / pw), 2.0);
-		float dy = sy - head;
-		if (dy >= 0.0 && dy < len) {
-			return mix(c, vec3(0.86, 0.92, 1.0), (0.5 * (1.0 - dy / len) + 0.2) * clamp(sz, 0.55, 1.2));
-		}
-	}
-	return c;
-}
-
-// The sun shafts' band strength (0..1, in steps) at screen point `q`.
-float shaft_band(vec2 q, vec2 bsz) {
-	vec2 dir = vec2(cos(shafts.y), sin(shafts.y));
-	vec2 perp = vec2(-dir.y, dir.x);
-	float across = dot(q, perp) / bsz.y;
-	float t = shafts.z;
-	float b = 0.0;
-	b += smoothstep(0.55, 0.95, sin(across * 9.0 + t * 0.05) * 0.5 + 0.5) * 0.55;
-	b += smoothstep(0.6, 0.98, sin(across * 23.0 - t * 0.08 + 1.3) * 0.5 + 0.5) * 0.35;
-	b += smoothstep(0.7, 1.0, sin(across * 4.0 + t * 0.03 + 2.1) * 0.5 + 0.5) * 0.45;
-	vec2 corner = vec2(dir.x > 0.0 ? 0.0 : bsz.x, dir.y > 0.0 ? 0.0 : bsz.y);
-	float down = dot(q - corner, dir) / length(bsz);
-	b *= clamp(1.15 - down * 0.8, 0.25, 1.0);
-	return floor(b * 4.0 + 0.5) / 4.0;
-}
-
-// World dust (as world_rain): motes in the rain's world-fixed sheets, a sparse grid of cells
-// on each with a mote at its own place in some, drifting slowly down and swaying; hidden behind
-// what stands in front, one art pixel at their depth - two when near - and brighter near,
-// dimmer far (the rain's depth ramp). Shown only in the sun shafts' bright bands (`band`).
-const float DUST_CELL = 0.7;  // (metres: a mote per cell at most)
-const float DUST_FALL = 0.06;  // (m/s down)
-
-vec3 world_dust(vec3 c, vec2 rpos, float raw, float band) {
-	if (shafts.w <= 0.0 || band < 0.5 || rain_px.y <= 0.0) {
-		return c;
-	}
-	float zs = min(raw > 0.0 ? main_pz.y / (raw + main_pz.x) : 1e6, rain_px.y + RAIN_BACK);
-	vec2 ndc = rpos / src_size * 2.0 - 1.0;
-	vec3 o = osrc_cam[3].xyz;
-	vec3 d = mat3(osrc_cam) * vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0);
-	vec3 fwd = -osrc_cam[2].xyz;
-	vec3 fh = normalize(vec3(fwd.x, 0.0, fwd.z));
-	vec3 rh = vec3(-fh.z, 0.0, fh.x);
-	float a = dot(o, fh);
-	float k = dot(d, fh);
-	if (k <= 1e-3) {
-		return c;
-	}
-	float t = floor(shafts.z * 12.0) / 12.0;  // (12 fps: drifting, not gliding)
-	float z0 = max(rain_px.y - RAIN_FRONT, 0.5);
-	int i0 = int(ceil((a + z0 * k) / RAIN_SHEET));
-	int i1 = int(floor((a + zs * k) / RAIN_SHEET - 1e-3));
-	for (int i = i0; i <= i1 && i < i0 + 24; i++) {
-		float z = (float(i) * RAIN_SHEET - a) / k;
-		vec3 p = o + d * z;
-		float pw = rain_px.x * z / rain_px.y;
-		float back_ = clamp((z - rain_px.y + RAIN_FALLOFF) / (2.0 * RAIN_FALLOFF), 0.0, 1.0);
-		float sz = mix(RAIN_NEAR, RAIN_FAR, back_);
-		float u = dot(p, rh);
-		// (the mote's cell: drifting down with it, so it carries its mote along)
-		float yv = p.y + t * DUST_FALL;
-		vec2 cell = floor(vec2(u, yv) / DUST_CELL);
-		vec2 key = cell + vec2(float(i) * 7.31, float(i) * 3.17);
-		if (shaft_hash(key) > shafts.w * 0.35) {
-			continue;  // (most cells empty)
-		}
-		vec2 m = (cell + vec2(0.15 + 0.7 * shaft_hash(key + 1.7), 0.15 + 0.7 * shaft_hash(key + 4.3))) * DUST_CELL;
-		m.x += sin(t * 0.7 + shaft_hash(key + 9.1) * 6.28) * 0.04;  // (a slow sway)
-		int npx = sz > 0.85 ? 2 : 1;
-		vec2 mp = floor(m / pw);
-		vec2 sp = floor(vec2(u, yv) / pw);
-		vec2 dd = sp - mp;
-		if (dd.x >= 0.0 && dd.y >= 0.0 && dd.x < float(npx) && dd.y < float(npx)) {
-			return mix(c, vec3(1.0, 0.98, 0.88), 0.35 + 0.35 * sz);
-		}
-	}
-	return c;
-}
-
-vec3 add_shafts(vec3 c, vec2 q, vec2 bsz, bool screen_dust) {
+vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	if (shafts.x <= 0.0) {
 		return c;
 	}
@@ -376,7 +118,7 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz, bool screen_dust) {
 	c = c + (vec3(1.0) - c) * warm * b * shafts.x * 0.38;
 	// dust: sparse single pixels drifting down, only in the brighter bands
 	vec2 g = floor(q + dir * t * 3.0);
-	if (screen_dust && shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
+	if (shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
 		c = mix(c, vec3(1.0, 0.98, 0.88), 0.6);
 	}
 	return c;
@@ -419,8 +161,8 @@ vec3 crt_line(sampler2D pic, int row, float x, vec2 bsz) {
 	int b = int(block);
 	ivec2 qa = clamp(ivec2(int(i), row), ivec2(0), bmax);
 	ivec2 qb = clamp(ivec2(int(i) + 1, row), ivec2(0), bmax);
-	vec3 ca = dec(add_rain(add_shafts(texelFetch(pic, qa * b, 0).rgb, vec2(qa), bsz, true), vec2(qa), bsz));
-	vec3 cb = dec(add_rain(add_shafts(texelFetch(pic, qb * b, 0).rgb, vec2(qb), bsz, true), vec2(qb), bsz));
+	vec3 ca = dec(add_rain(add_shafts(texelFetch(pic, qa * b, 0).rgb, vec2(qa), bsz), vec2(qa), bsz));
+	vec3 cb = dec(add_rain(add_shafts(texelFetch(pic, qb * b, 0).rgb, vec2(qb), bsz), vec2(qb), bsz));
 	return mix(ca, cb, w);
 }
 
@@ -448,125 +190,6 @@ float share(ivec2 q, float code) {
 	vec4 i = texelFetch(info_tex, clampi(q), 0);
 	return same(i.y, code) ? i.x : 0.0;
 }
-
-// Probe mode: the probes' colour (sRGB-encoded; w 1 found) for the surface at reversed-Z depth
-// `raw` along the window ray through render px `pos`. Dissolving into a new cell, a hash per
-// block of the new probe picks which is tried first (each block switches over once, in a
-// scattered order, its window pixels together); where it didn't see the surface, the other.
-vec4 probe_lookup(vec2 pos, float raw) {
-	if (raw <= 0.0 || main_pz.y == 0.0) {
-		return vec4(0.0);
-	}
-	float z = main_pz.y / (raw + main_pz.x);
-	vec2 ndc = pos / src_size * 2.0 - 1.0;
-	vec3 vp = vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z;
-	vec3 wp = (osrc_cam * vec4(vp, 1.0)).xyz;
-	int first = 0;
-	if (osrc_fade > 0.0) {
-		vec3 pvb = (osrc_b_w2v * vec4(wp, 1.0)).xyz;
-		vec2 tb = (vec2(pvb.x, -pvb.y) / max(-pvb.z, 1e-3) / osrc_b_half * 0.5 + 0.5) * vec2(textureSize(osrc_b, 0));
-		float h = fract(sin(dot(floor(tb), vec2(12.9898, 78.233))) * 43758.5453);
-		first = h < osrc_fade ? 1 : 0;
-	}
-	if (osrc_live > 0.0) {
-		if (osrc_live >= 1.0) {
-			return vec4(0.0);
-		}
-		vec3 pv = (osrc_probe_w2v * vec4(wp, 1.0)).xyz;
-		vec2 t0 = (vec2(pv.x, -pv.y) / max(-pv.z, 1e-3) / osrc_probe_half * 0.5 + 0.5) * vec2(textureSize(osrc, 0));
-		if (fract(sin(dot(floor(t0), vec2(12.9898, 78.233))) * 43758.5453) < osrc_live) {
-			return vec4(0.0);
-		}
-	}
-	vec4 pc = probe_col(first, wp);
-	if (pc.w < 0.5 && osrc_fade > 0.0) {
-		pc = probe_col(1 - first, wp);
-	}
-	return vec4(enc(pc.rgb), pc.w);
-}
-
-// The probes' colour for the surface covering render pixel `sp` (window ray through `pos`): its
-// own depth first; missed (at a silhouette the render pixel's centre depth can be a hair off
-// what the probe saw - or the probe's own edge fell the other way), the depths of the render
-// pixels round it of the same surface (`code`).
-vec4 probe_surface(vec2 pos, ivec2 sp, float code) {
-	vec4 r = probe_lookup(pos, texelFetch(info_tex, sp, 0).z);
-	if (r.w > 0.5) {
-		return r;
-	}
-	const ivec2 NB[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1));
-	for (int k = 0; k < 8; k++) {
-		vec4 i = texelFetch(info_tex, clampi(sp + NB[k]), 0);
-		if (i.z > 0.0 && same(i.y, code)) {
-			r = probe_lookup(pos, i.z);
-			if (r.w > 0.5) {
-				return r;
-			}
-		}
-	}
-	return vec4(0.0);
-}
-
-// Probe silhouettes: which surface this window pixel shows, decided by the probe - world-fixed
-// - not by its render pixel (a render pixel's worth of stepping against the probe's picture at
-// every depth but the player's). Its render pixel's own surface first; failing that the
-// surfaces of the render pixels round it, nearest first: the first the probe saw along this
-// window pixel's ray. Not for what the probes don't draw - actors, water, grass tufts: their
-// pixels stay their own (else what's behind an actor showed through it), and they're no
-// candidates. Backdrop pixels too: a surface edge against the sky. Found: w 1, `code` / `raw`
-// the surface's.
-bool probe_kind(float c) {
-	return (c != 56.0 || probe_tufts) && c != 57.0 && c != 58.0 && (!probe_room_only || c < 64.0 || c == 126.0);  // (126: static objects - Ladder.STATIC_OBJECT_ID)
-}
-
-vec4 probe_pick(vec2 pos, ivec2 sp, inout float code, inout float raw) {
-	vec4 own = texelFetch(info_tex, sp, 0);
-	if (own.z > 0.0 && !probe_kind(own.y)) {
-		// (a tuft, water: not in the probes - looked up, the ground just behind passed the depth
-		// test and painted over it, pixel by pixel as the depths shifted: the grass shimmered)
-		return vec4(0.0);
-	}
-	if (own.z > 0.0) {
-		vec4 r = probe_lookup(pos, own.z);
-		if (r.w > 0.5) {
-			return r;
-		}
-		if (!probe_kind(own.y) || own.y >= 64.0) {
-			// (an object - an actor, or a prop the probe drew: only its own surface's depths)
-			return own.y >= 64.0 ? probe_surface(pos, sp, own.y) : vec4(0.0);
-		}
-	}
-	const ivec2 NB[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1));
-	vec4 cand[8];
-	int n = 0;
-	for (int k = 0; k < 8; k++) {
-		vec4 i = texelFetch(info_tex, clampi(sp + NB[k]), 0);
-		if (i.z > 0.0 && probe_kind(i.y) && abs(i.z - own.z) > 1e-7) {
-			cand[n] = i;
-			n++;
-		}
-	}
-	// (nearest first: reversed Z, larger is nearer)
-	for (int a = 0; a < n; a++) {
-		int best = a;
-		for (int b = a + 1; b < n; b++) {
-			if (cand[b].z > cand[best].z) {
-				best = b;
-			}
-		}
-		vec4 t = cand[a];
-		cand[a] = cand[best];
-		cand[best] = t;
-		vec4 r = probe_lookup(pos, cand[a].z);
-		if (r.w > 0.5) {
-			code = cand[a].y;
-			raw = cand[a].z;
-			return r;
-		}
-	}
-	return vec4(0.0);
-}
-
 
 // Mode 4 (pixel art + coverage AA): a block's surface - the code holding most of its render
 // pixels' coverage.
@@ -634,119 +257,6 @@ vec4 surface_col(sampler2D pic, float code, ivec2 q, vec2 bp, vec2 bsz) {
 	return r;
 }
 
-// A render pixel's world point (its centre, its depth) - probe mode's cameras.
-vec3 world_at(vec2 rpos, float raw) {
-	float z = main_pz.y / (raw + main_pz.x);
-	vec2 ndc = rpos / src_size * 2.0 - 1.0;
-	return (osrc_cam * vec4(vec3(ndc.x / osrc_proj.x, -ndc.y / osrc_proj.y, -1.0) * z, 1.0)).xyz;
-}
-
-bool blob_in(vec4 c, vec3 wp) {
-	if (c.w <= 0.0 || abs(wp.y - c.y) > 0.6) {
-		return false;
-	}
-	vec2 o = wp.xz - (c.xz + caster_away * c.w * 0.35);
-	return length(o / vec2(c.w * 1.15, c.w)) < 1.0;  // (the blob reaches 0.95: a little more)
-}
-
-// Whether the surface at render point `rpos` (raw depth) lies under an actor's blob now or in
-// either probe picture.
-bool under_blob(vec2 rpos, float raw) {
-	if (raw <= 0.0) {
-		return false;
-	}
-	vec3 wp = world_at(rpos, raw);
-	for (int i = 0; i < 4; i++) {
-		if (blob_in(casters_now[i], wp) || blob_in(casters_a[i], wp) || blob_in(casters_b[i], wp)) {
-			return true;
-		}
-	}
-	return false;
-}
-
-float splash_hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-// Whether a drop is landing on the ground texel at world point wp now (pixel_surface's rain).
-bool splash_at(vec3 wp) {
-	float texel = water_texel;
-	vec2 gt = floor(wp.xz / texel);
-	vec2 cs = vec2(floor(0.42 / texel));
-	vec2 cell = floor(gt / cs);
-	float per = 0.7 + splash_hash(cell + 3.1) * 0.6;
-	float u = n64_time / per + splash_hash(cell);
-	float k = floor(u);
-	float lt = fract(u) * per;
-	if (lt >= 0.28 || splash_hash(cell + k * 1.37) >= rain.x * 1.1) {
-		return false;
-	}
-	vec2 at = cell * cs + 1.0 + floor(vec2(splash_hash(cell + k), splash_hash(cell + k + 9.0)) * (cs - 2.0));
-	vec2 dd = gt - at;
-	return lt < 0.08 ? dd == vec2(0.0) : (lt < 0.18 ? ((abs(dd.x) == 1.0 && dd.y == 0.0) || dd == vec2(0.0, 1.0) || dd == vec2(0.0, -1.0)) : (abs(dd.x) == 2.0 && dd.y == 0.0) || (abs(dd.x) == 1.0 && abs(dd.y) == 1.0));
-}
-
-// The room surface at render pixel sp faces up (its neighbours' depths, same surface).
-bool faces_up(ivec2 sp, float code) {
-	vec4 i0 = texelFetch(info_tex, sp, 0);
-	ivec2 d = ivec2(1);
-	vec4 ix = texelFetch(info_tex, clampi(sp + ivec2(1, 0)), 0);
-	vec4 iy = texelFetch(info_tex, clampi(sp + ivec2(0, 1)), 0);
-	if (ix.y != code || ix.z <= 0.0) {
-		d.x = -1;
-		ix = texelFetch(info_tex, clampi(sp - ivec2(1, 0)), 0);
-	}
-	if (iy.y != code || iy.z <= 0.0) {
-		d.y = -1;
-		iy = texelFetch(info_tex, clampi(sp - ivec2(0, 1)), 0);
-	}
-	if (ix.y != code || iy.y != code || ix.z <= 0.0 || iy.z <= 0.0) {
-		return false;
-	}
-	vec2 c = vec2(sp) + 0.5;
-	vec3 p0 = world_at(c, i0.z);
-	vec3 n = normalize(cross(world_at(c + vec2(float(d.x), 0.0), ix.z) - p0, world_at(c + vec2(0.0, float(d.y)), iy.z) - p0));
-	return abs(n.y) > 0.7;
-}
-
-// The water texel under window point `pos` (render px; its render pixel sp is water): the
-// window ray met with the water's plane (its render pixel's height), and of the blocks round
-// it the one whose centre lies in that texel - its colour (w 1 found).
-vec4 water_pick(sampler2D pic, vec2 pos, ivec2 sp, vec2 bsz) {
-	vec4 own = texelFetch(info_tex, sp, 0);
-	float wy = world_at(vec2(sp) + 0.5, own.z).y;
-	vec3 o = osrc_cam[3].xyz;
-	vec3 far_ = world_at(pos, own.z);
-	vec3 dir = far_ - o;
-	if (abs(dir.y) < 1e-5) {
-		return vec4(0.0);
-	}
-	vec3 wp = o + dir * ((wy - o.y) / dir.y);
-	vec2 tx = floor(wp.xz / water_texel);
-	ivec2 q = ivec2(floor(pos / block));
-	float best = 1e9;
-	vec4 r = vec4(0.0);
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			ivec2 b = clamp(q + ivec2(x, y), ivec2(0), ivec2(bsz) - 1);
-			vec2 c = (vec2(b) + 0.5) * block;
-			vec4 i = texelFetch(info_tex, clampi(ivec2(floor(c))), 0);
-			if (i.y != 57.0) {
-				continue;
-			}
-			vec3 bp = world_at(c, i.z);
-			if (all(equal(floor(bp.xz / water_texel), tx))) {
-				float dd = length(c - pos);
-				if (dd < best) {
-					best = dd;
-					r = vec4(block_col(pic, b, bsz), 1.0);
-				}
-			}
-		}
-	}
-	return r;
-}
-
 void fragment() {
 	if (mode == 4) {
 		// Pixel art with coverage anti-aliasing: the blocks' colours, but silhouettes where the
@@ -764,40 +274,6 @@ void fragment() {
 		vec4 here = texelFetch(info_tex, sp, 0);
 		float code = here.y;
 		vec3 col = code == 125.0 ? texelFetch(TEXTURE, sp, 0).rgb : surface_col(TEXTURE, code, q, bp, bsz).rgb;  // (125: a detail decal, its render pixel)
-		bool probed = osrc_on && osrc_persp && main_pz.y != 0.0;
-		bool probe_hit = false;
-		if (probed) {
-			// (probe mode here too: this window pixel's surface - probe_pick: the probe's
-			// silhouettes - looked up in the probe; the coverage edges and screen lines go on
-			// over it)
-			float pcode = code;
-			float praw = here.z;
-			vec4 pc = under_blob(pos, here.z) ? vec4(0.0) : probe_pick(pos, sp, pcode, praw);
-			if (pc.w > 0.5) {
-				col = pc.rgb;
-				probe_hit = true;
-				code = pcode;
-				here.y = pcode;
-				here.z = praw;
-				here.x = 1.0;
-			}
-		}
-		probed = probed && here.z > 0.0;
-		bool own_lines = screen_lines && !(probe_lines && probe_hit);
-		if (probed && !probe_hit && here.y == 57.0) {
-			vec4 wc = water_pick(TEXTURE, pos, sp, bsz);
-			if (wc.w > 0.5) {
-				col = wc.rgb;
-			}
-		}
-		if (splash_on && rain.x > 0.01 && here.z > 0.0 && here.y < 56.0) {
-			vec3 wp = world_at(pos, here.z);
-			if (splash_at(wp) && faces_up(sp, here.y)) {
-				// (the surface lifted, not a flat light colour: dim in shadow and at night)
-				float lift = mix(splash_height.y, splash_lift, smoothstep(splash_height.z, splash_height.w, wp.y - splash_height.x));
-				col = enc(min(dec(col) * lift + splash_col * 0.03, splash_col));
-			}
-		}
 		if (here.x < 0.999 && here.y >= 0.0) {
 			float s00 = share(sp + ivec2(-1, -1), code), s10 = share(sp + ivec2(0, -1), code), s20 = share(sp + ivec2(1, -1), code);
 			float s01 = share(sp + ivec2(-1, 0), code), s21 = share(sp + ivec2(1, 0), code);
@@ -827,12 +303,7 @@ void fragment() {
 				vec4 other = texelFetch(info_tex, clampi(q2), 0);
 				if (q2 != sp && other.z < here.z * 0.985) {
 					vec2 obp = (vec2(q2) + 0.5) / block;
-					// (the surface behind the edge from the probe too, else its block on this
-					// frame's picture - it changed every frame along every silhouette)
-					vec4 bg = probed ? probe_surface(pos, clampi(q2), other.y) : vec4(0.0);
-					if (bg.w < 0.5) {
-						bg = surface_col(TEXTURE, other.y, ivec2(floor(obp)), obp, bsz);
-					}
+					vec4 bg = surface_col(TEXTURE, other.y, ivec2(floor(obp)), obp, bsz);
 					if (bg.w > 0.5) {
 						col = enc(mix(dec(bg.rgb), dec(col), k));
 					}
@@ -843,7 +314,7 @@ void fragment() {
 			}
 		}
 		bool outlined = false;
-		if (own_lines && here.y >= 0.0 && here.y != 56.0 && here.y != 58.0 && here.y != 57.0) {
+		if (screen_lines && here.y >= 0.0 && here.y != 56.0 && here.y != 58.0 && here.y != 57.0) {
 			// Outline: something well behind this surface (another surface farther away, the sky)
 			// - or, for an object, any other surface not in front of it - within an art pixel of
 			// this window pixel; the edge placed by coverage, as for the other lines. (Not grass
@@ -904,7 +375,7 @@ void fragment() {
 			}
 			outlined = true;  // (the foam is the water's line)
 		}
-		if (own_lines && here.y >= 0.0 && !outlined) {
+		if (screen_lines && here.y >= 0.0 && !outlined) {
 			// (the line this surface's blocks round here carry: lit / dark corner, foam - the
 			// outline is drawn above)
 			float lc = 0.0;
@@ -955,12 +426,7 @@ void fragment() {
 		if (under_amount > 0.0 && here.z <= 0.0) {
 			col = mix(col, vec3(0.012, 0.011, 0.014), under_amount);  // (underground: no sky)
 		}
-		bool rain_world = osrc_on && osrc_persp && main_pz.y != 0.0 && rain_px.y > 0.0;
-		vec3 cs = add_shafts(col, qf, bsz, !rain_world);
-		if (rain_world && shafts.x > 0.0) {
-			cs = world_dust(cs, pos, here.z, shaft_band(qf, bsz));  // (the motes in the world)
-		}
-		COLOR = vec4(rain_world ? world_rain(cs, pos, here.z) : add_rain(cs, qf, bsz), 1.0);
+		COLOR = vec4(add_rain(add_shafts(col, qf, bsz), qf, bsz), 1.0);
 		if (debug_code >= 0 && int(texelFetch(info_tex, sp, 0).y) == debug_code) {
 			COLOR = vec4(1.0, 0.0, 1.0, 1.0);
 		}
@@ -1001,61 +467,6 @@ void fragment() {
 				}
 			}
 		}
-		if (osrc_on && osrc_persp) {
-			// (this window pixel's surface point looked up in the probes - probe_surface; else
-			// this frame's own picture)
-			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
-			ivec2 spr = clampi(ivec2(floor(posr)));
-			float pcode = 0.0;
-			float praw = 0.0;
-			vec4 pc = under_blob(posr, texelFetch(info_tex, spr, 0).z) ? vec4(0.0) : probe_pick(posr, spr, pcode, praw);
-			if (pc.w > 0.5) {
-				col = pc.rgb;
-			}
-		} else if (osrc_on) {
-			vec2 posr = win / max(factor, 1e-3) + off + inset;  // (render px)
-			vec2 ndc = posr / src_size * 2.0 - 1.0;
-			// candidates: this block's distance and its 4 neighbours', nearest first
-			float zs[5];
-			const ivec2 NB[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-			for (int k = 0; k < 5; k++) {
-				ivec2 qn = clamp(q + NB[k], ivec2(0), ivec2(bsz) - 1);
-				float z = texelFetch(TEXTURE, qn * int(block), 0).a;
-				zs[k] = z > 0.01 ? z : 1e9;
-			}
-			for (int i = 1; i < 5; i++) {
-				float v = zs[i];
-				int j = i - 1;
-				while (j >= 0 && zs[j] > v) {
-					zs[j + 1] = zs[j];
-					j--;
-				}
-				zs[j + 1] = v;
-			}
-			for (int k = 0; k < 5; k++) {
-				if (zs[k] >= 1e8 || (k > 0 && abs(zs[k] - zs[k - 1]) < 1e-3)) {
-					continue;
-				}
-				vec3 o = osrc_at(ndc, zs[k]);
-				if (osrc_holds(o.xy, o.z)) {
-					// (sharp filter: the 4 texels round it, blended only across about a window
-					// pixel at texel borders; one of another surface keeps the centre's colour)
-					vec2 tt = o.xy - 0.5;
-					vec2 i0 = floor(tt);
-					vec2 box = max(fwidth(o.xy), vec2(1e-3));
-					vec2 w = clamp((tt - i0 - 0.5) / box + 0.5, 0.0, 1.0);
-					vec3 cc = texelFetch(osrc, ivec2(floor(o.xy)), 0).rgb;
-					vec3 c4[4];
-					for (int m = 0; m < 4; m++) {
-						ivec2 tc = ivec2(i0) + ivec2(m & 1, m >> 1);
-						vec4 tx = texelFetch(osrc, clamp(tc, ivec2(0), textureSize(osrc, 0) - 1), 0);
-						c4[m] = abs(tx.a - o.z) < osrc_tol + 0.1 ? tx.rgb : cc;
-					}
-					col = enc(mix(mix(c4[0], c4[1], w.x), mix(c4[2], c4[3], w.x), w.y));
-					break;
-				}
-			}
-		}
 		if (held_code >= 0.0) {
 			// (the held object read at its own offset; where the slid world shows its pixels -
 			// the place it held in the picture, not where the world has glided to - the world's
@@ -1086,7 +497,7 @@ void fragment() {
 				}
 			}
 		}
-		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz, true), vec2(q), bsz), 1.0);
+		COLOR = vec4(add_rain(add_shafts(col, vec2(q), bsz), vec2(q), bsz), 1.0);
 	} else if (mode == 5) {
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 uv = UV;

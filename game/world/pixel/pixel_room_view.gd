@@ -23,10 +23,6 @@ const ROOM_LAYER := 1 << 15
 const REFLECT_LAYER := 1 << 16
 ## Reflections re-rendered this many times a second (as the water's 24 fps wobble and the characters).
 const REFLECT_FPS := 24.0
-## Perspective reflections: the mirrored camera held in a cell this big (metres, its own right /
-## up; 4x along it) and rendered this much wider each way (covering the view as it moves).
-const REFLECT_CELL := 1.0
-const REFLECT_MARGIN := 0.15
 ## Height / light map texels per metre.
 const CELL := 1.0 / 12.0
 ## Following the time of day: rebake when the sun has turned this far (degrees).
@@ -64,7 +60,6 @@ var _bake_sun := Vector3.ZERO
 var _paint_tex: ImageTexture
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
-var _grass: Array[ShaderMaterial] = []
 @export_storage var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
 var _refl_vp: SubViewport
 var _refl_next := 0.0  # (_clock time of the next reflection render)
@@ -189,11 +184,6 @@ func _update_reflection() -> void:
 	var px = _pixel_art()
 	var res := float(px.resolve) if px else 2.0
 	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
-	# (perspective: the view's lens REFLECT_MARGIN wider each way, the same pixel size - the
-	# mirrored camera holds still in its cell while the view moves round it)
-	var persp := cam.projection == Camera3D.PROJECTION_PERSPECTIVE
-	if persp:
-		vs *= 1.0 + 2.0 * REFLECT_MARGIN
 	var want := Vector2i(maxi(int(vs.x), 16), maxi(int(vs.y), 16))
 	if _refl_vp.size != want:
 		_refl_vp.size = want
@@ -216,16 +206,8 @@ func _update_reflection() -> void:
 		var ox := o.dot(rb.x)
 		var oy := o.dot(rb.y)
 		o += rb.x * (roundf(ox / gpx) * gpx - ox) + rb.y * (roundf(oy / gpx) * gpx - oy)
-	elif persp:
-		# (perspective: held in a REFLECT_CELL metre cell of its own axes, fixed in the world -
-		# following the view it rendered the room on a pixel grid that slid under the water's
-		# world-fixed texels: each texel's reflection pixel changed as the view moved, flicker)
-		var c := REFLECT_CELL
-		o = rb.x * (roundf(o.dot(rb.x) / c) * c) + rb.y * (roundf(o.dot(rb.y) / c) * c) + rb.z * (roundf(o.dot(rb.z) / (c * 4.0)) * c * 4.0)
 	_refl_cam.global_transform = Transform3D(rb, o)
 	_refl_cam.projection = cam.projection
-	if persp:
-		_refl_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(cam.fov) * 0.5) * (1.0 + 2.0 * REFLECT_MARGIN)))
 	_refl_cam.size = cam.size
 	_refl_cam.near = cam.near
 	_refl_cam.far = cam.far
@@ -288,7 +270,7 @@ func _process(delta: float) -> void:
 ## (layer_cut on the room's materials, UNDER_FADE seconds), the underground under it showing;
 ## back over it, it dissolves back. A little either side of the switch height before it turns
 ## (no flicker on the rung there). Other actors and ladders over the cut hide at the halfway point; the
-## rain fades with it; the snapshots show the live picture while it changes (RenderScale).
+## rain fades with it.
 const UNDER_FADE := 0.5
 const UNDER_HYSTERESIS := 0.3
 var _cut := 0.0
@@ -298,7 +280,6 @@ var _cut_hidden: Array[Node3D] = []
 
 func _update_cut(delta: float) -> void:
 	var ug: Vector2 = cfg.get("underground", Vector2.ZERO)
-	RenderScale.layer_changing = false
 	if ug == Vector2.ZERO:
 		RenderingServer.global_shader_parameter_set(&"n64_actor_under", 0.0)
 		return
@@ -324,9 +305,7 @@ func _update_cut(delta: float) -> void:
 				_cut_want = 1.0
 			elif not near:
 				_cut_want = 0.0
-	var before := _cut
 	_cut = move_toward(_cut, _cut_want, delta / UNDER_FADE)
-	RenderScale.layer_changing = _cut != before or (_cut > 0.0 and _cut < 1.0)
 	var lc := Vector2(ug.x + oy, _cut)
 	for m in _materials:
 		m.set_shader_parameter(&"layer_cut", lc)
@@ -486,28 +465,14 @@ func _update_shafts() -> void:
 	rs.set(&"screen_rain", Vector4(rain * (1.0 - _cut), -0.18 - wind * 0.2, t, 0.0))  # (none underground)
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
-		(w[0] as ShaderMaterial).set_shader_parameter(&"texel_pick", RenderScale.osrc_persp)
-	# (snapshot probes: the ground's rain splashes drawn by the screen layer - RenderScale)
-	var screen_splash := RenderScale.osrc_room_only
 	var zm := get_tree().root.get_node_or_null(^"ZoneManager")
 	var pl: Node3D = zm.get(&"player") if zm else null
 	if pl:
 		RenderScale.splash_floor = pl.global_position.y
 	var sh := Vector4(RenderScale.splash_floor, RenderScale.splash_ground_lift, RenderScale.splash_rise.x, RenderScale.splash_rise.y)
 	for m in _materials:
-		m.set_shader_parameter(&"screen_splash", screen_splash)
 		m.set_shader_parameter(&"splash_lift", RenderScale.splash_lift)
 		m.set_shader_parameter(&"splash_height", sh)
-	var sky: Color = cfg.get("sky_tint", Color(0.78, 0.86, 1.0))
-	var sun_c: Color = cfg.get("sun_tint", Color(1.0, 0.94, 0.8))
-	var amb := 0.36
-	var lin := Vector3(0.86, 0.9, 0.97) * (Vector3(sky.r, sky.g, sky.b) * amb * 1.8 + Vector3(sun_c.r, sun_c.g, sun_c.b) * (1.0 - amb) * 0.8)
-	var tt := PixelArt.time_tint
-	RenderScale.splash_col = lin * Vector3(tt.r, tt.g, tt.b)
-	RenderScale.splash_on = screen_splash
-	var still := RenderScale.osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true))
-	for g in _grass:
-		g.set_shader_parameter(&"still", still)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
 
 
@@ -540,10 +505,6 @@ func _update_casters() -> void:
 			var p: Vector3 = (list[i] as Node3D).global_position
 			v = Vector4(p.x, p.y, p.z, 0.35)
 		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
-		RenderScale.casters[i] = v
-	# (the blobs' push along the sun, as pixel_surface: for the screen layer)
-	var sd := (_sun if _sun != Vector3.ZERO else (cfg.get("sun", Vector3(-0.5, 0.95, 0.42)) as Vector3)).normalized()
-	RenderScale.caster_away = -Vector2(sd.x, sd.z) / maxf(sd.y, 0.3)
 
 
 ## The sun to bake for. Following the time of day: LevelData.pixel_sun's direction swung
@@ -680,13 +641,10 @@ func _ready() -> void:
 func _restore() -> void:
 	_materials.clear()
 	_water.clear()
-	_grass.clear()
 	for n in find_children("*", "GeometryInstance3D", true, false):
 		var m = (n as GeometryInstance3D).material_override
 		if m is ShaderMaterial:
 			_materials.append(m)
-			if (n as VisualInstance3D).layers & GRASS_LAYER:
-				_grass.append(m)
 			if n.has_meta(&"water_y"):
 				_water.append([m, float(n.get_meta(&"water_y"))])
 	_apply_light()

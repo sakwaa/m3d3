@@ -36,60 +36,16 @@ var _override_left := 0.0
 ## The perspective pixel camera's per-depth glide (CameraDirector): x, y its true place across
 ## the view (m), z its focal depth (0: one glide for all - orthographic), w a pixel there (m).
 static var persp_snap := Vector4.ZERO
-## The perspective pixel camera's orthographic source (CameraDirector, each frame): its pass
-## (final_rid: finished blocks, a = distance), the perspective camera (view -> world) and its
-## projection (|P00|, |P11|), world -> source view, the source's half width / height (m).
-static var osrc: N64VideoOut
-static var osrc_cam := Transform3D()
-static var osrc_proj := Vector2.ONE
-static var osrc_w2o := Transform3D()
-static var osrc_half := Vector2.ONE
-## The source is a perspective probe (CameraDirector probe mode): looked up by each window
-## pixel's own depth, projected in perspective.
-static var osrc_persp := false
-## Probe mode's other probe and how far the screen has dissolved over to it (0 none).
-static var osrc_b: N64VideoOut
-static var osrc_fade := 0.0
-## How much of the screen shows this frame's own picture instead of the probes (0..1, per probe
-## block): a turn - the probes' outlines are drawn from their own viewpoints.
-static var osrc_live := 0.0
-## Snapshot probes (CameraDirector, n64/pixel_art/probe_self): the probes' pictures are these
-## textures (the video output's snapshot slots), not the sources' final_rid.
-static var osrc_rid := RID()
-static var osrc_b_rid := RID()
-static var osrc_room_only := false
-## Actors' blob shadows (PixelRoomView: x y z, w radius) now and as the probe pictures (shown,
-## other) were taken, and the blobs' push along the sun - the screen layer keeps the probes off
-## the ground under them.
-static var casters: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
-static var casters_a: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
-static var casters_b: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
-static var caster_away := Vector2.ZERO
-## Rain splashes drawn by the screen layer (snapshot probes; PixelRoomView): whether, and the
-## drop's colour (linear).
-static var splash_on := false
-## Underground (PixelRoomView._update_cut): how far the room over the cut has dissolved (0..1),
-## and whether it's changing this frame (the snapshots show the live picture then).
+## Underground (PixelRoomView._update_cut): how far the room over the cut has dissolved (0..1).
 static var under_amount := 0.0
-static var layer_changing := false
-## The pixel camera's art pixel at its focal depth (m) and that depth (CameraDirector): world
-## rain's drops one art pixel wide at their own depth.
-static var px_focal := Vector2.ZERO
-static var splash_col := Vector3(0.8, 0.8, 0.8)
-## A rain splash: the wet surface under it times this (pixel rooms: pixel_surface + the screen
-## layer) - splash_ground_lift at the player's level, rising to splash_lift from
-## splash_rise.x to splash_rise.y metres above it (rooftops: brighter, the ground subtler).
+## A rain splash: the wet surface under it times this (pixel rooms: pixel_surface) -
+## splash_ground_lift at the player's level, rising to splash_lift from splash_rise.x to
+## splash_rise.y metres above it (rooftops: brighter, the ground subtler).
 static var splash_lift := 1.8
 static var splash_ground_lift := 1.4
 static var splash_rise := Vector2(1.5, 4.0)
 ## The player's feet height (PixelRoomView, each frame): where splash heights count from.
 static var splash_floor := 0.0
-## The probes' cameras (shown, other) as set this frame, and their tan half-angles.
-static var osrc_probe_xf := Transform3D()
-static var osrc_b_xf := Transform3D()
-static var osrc_probe_tan := Vector2.ONE
-var _osrc_b_tex: Texture2DRD
-var _osrc_tex: Texture2DRD
 var screen_shafts := Vector4.ZERO
 ## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
 var screen_rain := Vector4.ZERO
@@ -593,8 +549,6 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"mode", slide_mode if px_on or crt else (1 if bool(e.get(&"upscale_edge_live")) else 0))
 		_up_mat.set_shader_parameter(&"block", float(pixel_resolve()))
 		_up_mat.set_shader_parameter(&"screen_lines", bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)))
-		_up_mat.set_shader_parameter(&"probe_lines", osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_lines", true)))
-		_up_mat.set_shader_parameter(&"probe_tufts", osrc_persp and bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true)))
 		var pxa = e.get(&"pixel_art")
 		if pxa:
 			_up_mat.set_shader_parameter(&"line_outline", float(pxa.outline))
@@ -606,49 +560,9 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"held_code", e.get(&"held_code"))
 		_up_mat.set_shader_parameter(&"held_offset", e.get(&"held_offset"))
 		_up_mat.set_shader_parameter(&"persp_snap", persp_snap)
-		var a_rid := osrc_rid if osrc_rid.is_valid() else (osrc.final_rid if osrc != null else RID())
-		var os_on := osrc != null and a_rid.is_valid() and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_screen", true))
-		_up_mat.set_shader_parameter(&"probe_room_only", osrc_room_only)
-		_up_mat.set_shader_parameter(&"casters_now", casters)
-		_up_mat.set_shader_parameter(&"casters_a", casters_a)
-		_up_mat.set_shader_parameter(&"casters_b", casters_b)
-		_up_mat.set_shader_parameter(&"caster_away", caster_away)
-		_up_mat.set_shader_parameter(&"splash_on", splash_on)
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
-		_up_mat.set_shader_parameter(&"splash_col", splash_col)
-		_up_mat.set_shader_parameter(&"splash_lift", splash_lift)
-		_up_mat.set_shader_parameter(&"splash_height", Vector4(splash_floor, splash_ground_lift, splash_rise.x, splash_rise.y))
-		if os_on:
-			if _osrc_tex == null:
-				_osrc_tex = Texture2DRD.new()
-			if _osrc_tex.texture_rd_rid != a_rid:
-				_osrc_tex.texture_rd_rid = a_rid
-			_up_mat.set_shader_parameter(&"osrc", _osrc_tex)
-			_up_mat.set_shader_parameter(&"osrc_cam", Projection(osrc_cam))
-			_up_mat.set_shader_parameter(&"osrc_w2o", Projection(osrc_w2o))
-			_up_mat.set_shader_parameter(&"osrc_proj", osrc_proj)
-			_up_mat.set_shader_parameter(&"osrc_half", osrc_half)
-			_up_mat.set_shader_parameter(&"osrc_tol", float(ProjectSettings.get_setting("n64/pixel_art/ortho_tolerance", 0.25)))
-			_up_mat.set_shader_parameter(&"osrc_persp", osrc_persp)
-			_up_mat.set_shader_parameter(&"osrc_probe_half", osrc_probe_tan)
-			_up_mat.set_shader_parameter(&"osrc_probe_w2v", Projection(osrc_probe_xf.affine_inverse()))
-			_up_mat.set_shader_parameter(&"main_pz", (e as N64VideoOut).last_proj)
-			var b_rid := osrc_b_rid if osrc_b_rid.is_valid() else (osrc_b.final_rid if osrc_b != null else RID())
-			var b_on := osrc_persp and b_rid.is_valid() and osrc_fade > 0.0
-			if b_on:
-				if _osrc_b_tex == null:
-					_osrc_b_tex = Texture2DRD.new()
-				if _osrc_b_tex.texture_rd_rid != b_rid:
-					_osrc_b_tex.texture_rd_rid = b_rid
-				_up_mat.set_shader_parameter(&"osrc_b", _osrc_b_tex)
-				_up_mat.set_shader_parameter(&"osrc_b_half", osrc_probe_tan)
-				_up_mat.set_shader_parameter(&"osrc_b_w2v", Projection(osrc_b_xf.affine_inverse()))
-			_up_mat.set_shader_parameter(&"osrc_fade", osrc_fade if b_on else 0.0)
-			_up_mat.set_shader_parameter(&"osrc_live", osrc_live if osrc_persp else 0.0)
-		_up_mat.set_shader_parameter(&"osrc_on", os_on)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)
-		_up_mat.set_shader_parameter(&"rain_px", px_focal)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

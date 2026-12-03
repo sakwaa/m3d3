@@ -82,9 +82,6 @@ signal room_changed(room: Room)
 @export var pixel_turns := true
 ## The pixel camera's pitch here (degrees down; 0: the project's n64/pixel_art/pitch).
 @export_range(0.0, 89.0, 0.5) var pixel_pitch := 0.0
-## The pixel camera's lens here (degrees; 0: orthographic; -1: the project's n64/pixel_art/fov).
-## 15: the close perspective - depth without losing the pixel grid at the player.
-@export_range(-1.0, 60.0, 0.5) var pixel_fov := -1.0
 ## How far over the player the pixel camera looks (metres): a side-on zone puts the player low on
 ## the screen, more of what's above (and of a cave's room) in view.
 @export_range(-10.0, 10.0, 0.25, "suffix:m") var pixel_look_up := 0.0
@@ -781,16 +778,6 @@ func _update_fog(delta: float) -> void:
 		origin = cam.global_position + cam.global_basis.z * back
 		start += back
 		end += back
-	elif cam and is_instance_valid(player) and bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)) \
-			and PixelArt.fov(get_tree()) > 0.0:
-		# (the perspective pixel camera: far back - its focal distance - so the view is narrow;
-		# fog counted from the player's depth as the orthographic one is, else everything
-		# near the player sits that far into the fog - actors came out washed pale)
-		var focal := (cam.global_position - player.global_position).dot(cam.global_basis.z)
-		# (sent again: n64_fog went out above, before this - origin stays the camera)
-		start += focal
-		end += focal
-		RenderingServer.global_shader_parameter_set(&"n64_fog", Vector4(start, end, mode, amount))
 	RenderingServer.global_shader_parameter_set(&"n64_fog_origin", origin)
 	RenderingServer.global_shader_parameter_set(&"n64_fog_height",
 		Vector4(fog_floor, fog_now.get("height", 0.0), fog_now.get("thin", 0.0), 0.0))

@@ -41,11 +41,6 @@ uniform float brush_id = 5.0;
 global uniform float n64_time;
 global uniform float n64_pixel_flash;
 uniform float rain = 0.0;      // the weather's rain amount (PixelRoom sets it)
-// Probe mode (perspective, the screen layer picking water texel by texel): everything worked
-// out at this fragment's world texel's centre - every render pixel of a texel the same colour,
-// fixed to the world - and the screen layer shows each window pixel the texel under it.
-// (PixelRoomView sets it from RenderScale.osrc_persp.)
-uniform bool texel_pick = false;
 global uniform float n64_pixel_metres;
 // Actors (PixelRoom's casters: feet x, y, z, radius) standing in the water get a foam ring
 // round their legs that breathes at 12 fps.
@@ -82,11 +77,6 @@ void fragment() {
 		discard;
 	}
 	vec2 tx = floor(wp.xz / texel + 0.013);
-	if (texel_pick) {
-		vec3 wf = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		tx = floor(wf.xz / texel);
-		wp = vec3((tx.x + 0.5) * texel, wf.y, (tx.y + 0.5) * texel);
-	}
 	float t = floor(n64_time * fps) / fps;
 	float px = max(n64_pixel_metres, 0.01);
 
@@ -120,50 +110,12 @@ void fragment() {
 			col = mix(col, r.rgb * reflect_tint, reflect_strength);
 		}
 	}
-	// glints: short white dashes drifting slowly - each drawn as the pixel line between its
-	// two ends' snapped screen pixels (projected from the world): every frame the same pixels
-	// for the same dash, moving whole pixels; sampled by texel they lit 0, 1 or 2 pixels as
-	// the water slid a fraction under the perspective camera (flicker)
-	if (glints > 0.0 && (PROJECTION_MATRIX[3][3] > 0.5 || texel_pick)) {
-		// (orthographic: by texel - the camera's snap keeps them still)
+	// glints: short white dashes drifting slowly, by texel (the camera's snap keeps them still)
+	if (glints > 0.0) {
 		vec2 g = vec2(floor((tx.x + floor(t * 0.8)) / 6.0), tx.y);
 		float gh = hash(g + floor(t * 0.25) * 13.1);
 		float within = mod(tx.x + floor(t * 0.8), 6.0);
 		if (gh < 0.035 * glints && within < 2.0 + floor(gh * 120.0)) {
-			col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
-		}
-	} else if (glints > 0.0) {
-		float drift = floor(t * 0.8);
-		float gx = floor((tx.x + drift) / 6.0);
-		bool lit = false;
-		for (int j = -1; j <= 1 && !lit; j++) {
-			for (int i = -1; i <= 1 && !lit; i++) {
-				vec2 g = vec2(gx + float(i), tx.y + float(j));
-				float gh = hash(g + floor(t * 0.25) * 13.1);
-				if (gh >= 0.035 * glints) {
-					continue;
-				}
-				float len = min(2.0 + floor(gh * 120.0), 6.0);  // (texels; the dash's length)
-				vec2 w0 = vec2(g.x * 6.0 - drift, g.y) * texel;
-				vec2 w1 = w0 + vec2(len - 1.0, 0.0) * texel;
-				vec4 c0 = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w0.x + texel * 0.5, wp.y, w0.y + texel * 0.5, 1.0));
-				vec4 c1 = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w1.x + texel * 0.5, wp.y, w1.y + texel * 0.5, 1.0));
-				vec2 p0 = floor((c0.xy / c0.w * 0.5 + 0.5) * VIEWPORT_SIZE / resolve);
-				vec2 p1 = floor((c1.xy / c1.w * 0.5 + 0.5) * VIEWPORT_SIZE / resolve);
-				// (Godot's clip space (Vulkan): y already down, as FRAGCOORD)
-				vec2 dd = p1 - p0;
-				if (abs(dd.x) >= abs(dd.y)) {
-					if (blk.x >= min(p0.x, p1.x) && blk.x <= max(p0.x, p1.x)) {
-						float y = p0.y + (dd.x == 0.0 ? 0.0 : (blk.x - p0.x) * dd.y / dd.x);
-						lit = round(y) == blk.y;
-					}
-				} else if (blk.y >= min(p0.y, p1.y) && blk.y <= max(p0.y, p1.y)) {
-					float x = p0.x + (blk.y - p0.y) * dd.x / dd.y;
-					lit = round(x) == blk.x;
-				}
-			}
-		}
-		if (lit) {
 			col = mix(col, vec3(1.0), 0.75 * mix(0.5, 1.0, sh));
 		}
 	}

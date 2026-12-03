@@ -96,9 +96,6 @@ uniform bool under_layer = false;
 uniform bool edgeless = false;
 uniform vec4 lamps[24];  // (MAX_LAMPS in pixel_room_view.gd)
 uniform vec4 lamp_cols[24];
-// (snapshot probes: the splashes drawn by the screen layer instead - held in a snapshot they
-// stood still or vanished; the wet darkening stays)
-uniform bool screen_splash = false;
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -954,7 +951,7 @@ void fragment() {
 		float u = n64_time / per + hash(cell);
 		float k = floor(u);
 		float lt = fract(u) * per;
-		if (!screen_splash && lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
+		if (lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
 			// (kept a texel inside its cell: the crown never crosses into the next)
 			vec2 at = cell * cs + 1.0 + floor(vec2(hash(cell + k), hash(cell + k + 9.0)) * (cs - 2.0));
 			vec2 dd = gt - at;

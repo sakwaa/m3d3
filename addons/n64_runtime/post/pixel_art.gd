@@ -147,18 +147,13 @@ static func view_height(tree: SceneTree, zone: Node = null) -> float:
 
 ## A pixel-camera setting with a per-zone override: the current zone's `zone_key` when set
 ## (>= 0, or `zone_on`'s rule), else the project's n64/pixel_art/`project_key`. The side-on test
-## zones turn the camera and lens their own way (Zone: pixel_yaw, pixel_pitch, pixel_fov).
+## zones turn the camera their own way (Zone: pixel_yaw, pixel_pitch).
 static func zone_setting(tree: SceneTree, zone_key: StringName, project_key: String, fallback: float) -> float:
 	var zone: Node = tree.current_scene if tree else null
 	var zv = zone.get(zone_key) if zone else null
 	if zv != null and float(zv) >= 0.0:
 		return float(zv)
 	return float(ProjectSettings.get_setting("n64/pixel_art/" + project_key, fallback))
-
-
-## The pixel camera's lens (degrees; 0: orthographic): the zone's pixel_fov, else n64/pixel_art/fov.
-static func fov(tree: SceneTree) -> float:
-	return zone_setting(tree, &"pixel_fov", "fov", 0.0)
 
 
 ## The pixel camera's pitch (degrees): the zone's pixel_pitch (> 0), else n64/pixel_art/pitch.

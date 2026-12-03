@@ -20,7 +20,6 @@ horizon_ground = 6.53
 pixel_yaw = 180.0
 pixel_turns = false
 pixel_pitch = 15.0
-pixel_fov = 0.0
 pixel_look_up = 3.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]

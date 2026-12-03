@@ -31,7 +31,6 @@ const PX_INFO := &"px_info"
 const PX_OUT := &"px_out"
 const PX_NRM := &"px_nrm"
 const PX_EDGE := &"px_edge"
-const PX_FINAL := &"px_final"  # (finished blocks, a = distance: what an ortho source hands on)
 const PX_WARP := &"px_warp"  # (the perspective warp's splat: nearest depth + source block, per output block)
 const PX_HIST := [&"px_hc0", &"px_hi0", &"px_hc1", &"px_hi1"]
 const HUD_SHADER := preload("res://addons/n64_runtime/post/n64_video_hud.glsl")
@@ -290,62 +289,6 @@ var _cov_ss_shader: RID  # (the coverage resolve without MSAA: the pixel-art sta
 var _cov_ss_pipe: RID
 var _px_hist := 0  # (which history pair is read this frame)
 var _px_prev_cam := Transform3D()
-## Perspective pixel camera: the orthographic pass whose finished pixel art this one shows
-## (CameraDirector sets it; null: none). Its last frame: final_rid (blocks), last_cam,
-## last_half (view half width / height, m).
-var ortho_source: N64VideoOut
-var final_rid := RID()
-var last_cam := Transform3D()
-var last_half := Vector2.ONE
-## Its projection's depth terms (P22, P32: raw reversed-Z depth -> distance, as the pixel
-## stage's dist()) - the screen layer turns the render's depths into distances with them.
-var last_proj := Vector2.ZERO
-## Keep the finished blocks (a probe rendered now and then - CameraDirector probe mode): each
-## render's copied into a texture of our own (final_rid then), which outlives the frames it
-## isn't drawn in - the render buffers' own don't.
-var keep_final := false
-## A source pass (an orthographic source, a probe): only its pixel-art blocks are read, so the
-## chain stops once the pixel stage has written them - no grade, tape, HUD, VI dither / filter
-## or upscale on a picture nobody sees.
-var source_only := false
-## The finished blocks (final) with the stage's lines baked in as the screen layer draws them -
-## the shown colour left without: snapshots of the live picture (CameraDirector probe_self)
-## carry their lines, world-fixed with them, like a probe's.
-var bake_final_lines := false
-## Snapshots: set snapshot_slot (0 / 1) and the next render copies its finished blocks into
-## that slot - snap_rid[slot] - with the camera it rendered from (snap_cam) and its tan
-## half-angles (snap_tan); snap_count counts the copies made (the director sees it landed).
-var snapshot_slot := -1
-var snap_rid: Array[RID] = [RID(), RID()]
-var snap_cam: Array[Transform3D] = [Transform3D(), Transform3D()]
-var snap_tan: Array[Vector2] = [Vector2.ONE, Vector2.ONE]
-var snap_count := 0
-var _snap_size := Vector2i.ZERO
-
-
-## A source pass under screen lines: the stage marks no edges (its lines would be dropped) -
-## unless the probes draw the lines themselves (_px_bake_lines).
-func _px_no_edges() -> bool:
-	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) \
-		and not _px_bake_lines()
-
-
-## A source pass under screen lines with n64/pixel_art/probe_lines (on): the stage's line codes
-## (outline, lit / dark corner) applied to its finished colour as the screen layer draws them -
-## the screen layer's, from the live render, stepped a render pixel against the probes'
-## world-fixed picture at every depth but the player's: lines shimmered a pixel against their
-## surfaces. Baked in, they're world-fixed with them.
-func _px_bake_lines() -> bool:
-	return source_only and bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) \
-		and bool(ProjectSettings.get_setting("n64/pixel_art/probe_lines", true))
-
-
-## Forget the pixel stage's history (a probe moved: its last place's picture mustn't be
-## reprojected into its first render at the new one).
-func reset_history() -> void:
-	_px_prev_ok = false
-var _kept_rid := RID()
-var _kept_size := Vector2i.ZERO
 var _px_prev_ok := false
 var _up_retired := []  # [rid, frames left]: replaced upscale textures, freed once nothing draws them
 
@@ -645,8 +588,6 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 					_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
 				if pixel:
 					_pixel(buffers, view, color, info_to, size, render_data, groups)
-					if source_only:
-						continue
 			else:
 				_edge(color, t2, buffers.get_depth_layer(view, false), e, groups)
 				_pass(_soft_shader, _soft_pipe, t2, color, copy, groups)
@@ -777,13 +718,11 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		if buffers.has_texture(PX_CONTEXT, PX_COL):
 			buffers.clear_context(PX_CONTEXT)  # (the resolve factor changed)
 		_px_prev_ok = false  # (new textures: no history yet)
-		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE, PX_WARP, PX_FINAL] + PX_HIST:
-			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or name == PX_FINAL or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+		for name in [PX_COL, PX_INFO, PX_OUT, PX_NRM, PX_EDGE, PX_WARP] + PX_HIST:
+			var fmt := RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT if name == PX_INFO or String(name).begins_with("px_hi") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 			if name == PX_WARP:
 				fmt = RenderingDevice.DATA_FORMAT_R32_UINT
 			var usage := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
-			if name == PX_FINAL:
-				usage |= RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT  # (the screen layer samples an ortho source's; a kept copy)
 			buffers.create_texture(PX_CONTEXT, name, fmt, usage,
 				RenderingDevice.TEXTURE_SAMPLES_1, bs, 1, 1, true, false)
 	var pr := render_data.get_render_scene_data().get_cam_projection()
@@ -805,22 +744,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	ubo_data.append_array(PackedFloat32Array([focal, float(ProjectSettings.get_setting("n64/pixel_art/warp_near", -20.0)),
 		float(ProjectSettings.get_setting("n64/pixel_art/warp_far", 60.0)), 1.0 if focal > 0.0 else 0.0,
 		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0,
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 1.0 if _px_no_edges() else 0.0,
-		pixel_art.outline if _px_bake_lines() or bake_final_lines else 0.0]))  # (w: lines baked in - the room's outline strength)  # (v[45]: baked edges, screen lines, no edges)
-	# The orthographic source (perspective only): its finished blocks, where its camera was.
-	var src := ortho_source
-	# (a perspective probe - RenderScale.osrc_persp - is looked up by the screen layer only: the
-	# stage's own block lookup assumes an orthographic source)
-	var src_ok := src != null and ortho < 0.5 and src.final_rid.is_valid() and _rd.texture_is_valid(src.final_rid) \
-		and not RenderScale.osrc_persp
-	var cam_now := render_data.get_render_scene_data().get_cam_transform()
-	if src_ok:
-		var wo := src.last_cam.affine_inverse()  # (world -> source view)
-		ubo_data.append_array(PackedFloat32Array([1.0, src.last_half.x, src.last_half.y, float(ProjectSettings.get_setting("n64/pixel_art/ortho_tolerance", 0.25))]))
-		for r in 3:
-			ubo_data.append_array(PackedFloat32Array([wo.basis.x[r], wo.basis.y[r], wo.basis.z[r], wo.origin[r]]))
-		for r in 3:
-			ubo_data.append_array(PackedFloat32Array([cam_now.basis.x[r], cam_now.basis.y[r], cam_now.basis.z[r], cam_now.origin[r]]))
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0, 0.0]))  # (v[45]: baked edges, screen lines)
 	ubo_data.resize(53 * 4)
 	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), float(pixel_art.no_outline_code), 0.0, 0.0]))  # (v[53]: extras)
 	_rd.buffer_update(_px_ubo, 0, 54 * 16, ubo_data.to_byte_array())
@@ -866,17 +790,6 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	uw.binding = 14
 	uw.add_id(buffers.get_texture_slice(PX_CONTEXT, PX_WARP, view, 0, 1, 1))
 	us.append(uw)
-	var own_final := buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1)
-	for i in 2:
-		var uf := RDUniform.new()
-		uf.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-		uf.binding = 15 + i
-		uf.add_id(own_final if i == 0 or not src_ok else src.final_rid)
-		us.append(uf)
-	final_rid = own_final
-	last_cam = cam_now
-	last_half = Vector2(1.0 / absf(pr.x.x), 1.0 / absf(pr.y.y))
-	last_proj = Vector2(pr.z.z, pr.w.z)
 	# History: read pair _px_hist, write the other.
 	var hr := _px_hist
 	var hw := 1 - _px_hist
@@ -911,10 +824,6 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	for stage in 7:
 		if (stage == 4 or stage == 5) and focal <= 0.0:
 			continue
-		# (a source pass - a probe standing still - has nothing to stabilise; with screen lines
-		# its lines are thrown away - the screen layer draws them - so no edges either)
-		if source_only and (stage == 3 or (stage == 1 and _px_no_edges())):
-			continue
 		var params := PackedFloat32Array([size.x, size.y, float(stage), ortho, absf(pr.x.x), absf(pr.y.y), pr.z.z, pr.w.z,
 			tmp.x, tmp.y, tmp.z, tmp.w, float(pixel_art.stabilise_frames), pixel_art.outline_depth * 0.5, (3.0 if pixel_art_debug_codes else (2.0 if pixel_art_debug_normals else (1.0 if pixel_art.show_stabilise else 0.0))), 1.0 if has_nrm else 0.0,
 			rel.basis.x.x, rel.basis.y.x, rel.basis.z.x, rel.origin.x,
@@ -927,39 +836,6 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 		_rd.compute_list_set_push_constant(list, params, params.size())
 		_rd.compute_list_dispatch(list, g.x, g.y, 1)
 		_rd.compute_list_end()
-	if keep_final:
-		if not _kept_rid.is_valid() or _kept_size != bs:
-			if _kept_rid.is_valid():
-				_rd.free_rid(_kept_rid)
-			var tf := RDTextureFormat.new()
-			tf.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
-			tf.width = bs.x
-			tf.height = bs.y
-			tf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-			_kept_rid = _rd.texture_create(tf, RDTextureView.new())
-			_kept_size = bs
-		_rd.texture_copy(buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1), _kept_rid, Vector3.ZERO, Vector3.ZERO, Vector3(bs.x, bs.y, 1), 0, 0, 0, 0)
-		final_rid = _kept_rid
-	var slot := snapshot_slot
-	if slot >= 0 and slot < 2:
-		snapshot_slot = -1
-		if _snap_size != bs:
-			for i in 2:
-				if snap_rid[i].is_valid():
-					_rd.free_rid(snap_rid[i])
-				snap_rid[i] = RID()
-			_snap_size = bs
-		if not snap_rid[slot].is_valid():
-			var sf := RDTextureFormat.new()
-			sf.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
-			sf.width = bs.x
-			sf.height = bs.y
-			sf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-			snap_rid[slot] = _rd.texture_create(sf, RDTextureView.new())
-		_rd.texture_copy(buffers.get_texture_slice(PX_CONTEXT, PX_FINAL, view, 0, 1, 1), snap_rid[slot], Vector3.ZERO, Vector3.ZERO, Vector3(bs.x, bs.y, 1), 0, 0, 0, 0)
-		snap_cam[slot] = last_cam
-		snap_tan[slot] = last_half
-		snap_count += 1
 
 
 ## The video tape (n64_video_tape.glsl): the picture copied aside, then read back through the

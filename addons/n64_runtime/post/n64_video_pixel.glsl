@@ -35,10 +35,8 @@ layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
 layout(r32ui, set = 0, binding = 14) uniform restrict uimage2D pwarp;   // blocks: the warp's splat (depth << 19 | source block)
-layout(rgba32f, set = 0, binding = 15) uniform restrict image2D bfinal;  // blocks: this pass's finished colour, a = distance (1e9 backdrop)
-layout(rgba32f, set = 0, binding = 16) uniform restrict readonly image2D ofinal;  // the orthographic source pass's bfinal
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[54];  // 12 settings, up to 32 palette colours (OKLab), the warp, the ortho source, extras
+	vec4 v[54];  // 12 settings, up to 32 palette colours (OKLab), the warp, lines, (unused), extras
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -100,9 +98,6 @@ layout(push_constant, std430) uniform Params {
 // Perspective warp: x the virtual camera's distance in front of the focal plane (m), y / z the
 // march's near / far (m along the view), w on.
 #define WARP px.v[44]
-// Orthographic source (perspective camera): x on, y / z the source view's half width / height
-// (m), w depth tolerance (m); 47-49 world -> source view rows; 50-52 this view -> world rows.
-#define OSRC px.v[46]
 // Baked edges (n64/pixel_art/baked_edges): x on - the room's surfaces draw their own one-pixel
 // lines (pixel_surface PX_EDGES, as the normal buffer's roughness), stage 1 takes them as they are.
 #define BAKED_EDGES px.v[45].x
@@ -535,7 +530,7 @@ void mark_edges(ivec2 xy) {
 }
 
 float edge_at(ivec2 q) {
-	if (px.v[45].z > 0.5 || any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bsize()))) {
+	if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, bsize()))) {
 		return 0.0;
 	}
 	return imageLoad(bedge, q).x;
@@ -1196,60 +1191,6 @@ ivec2 warp_block(ivec2 b) {
 	return ivec2(idx % bs.x, idx / bs.x);
 }
 
-// The perspective picture's colour taken from the orthographic source pass (pixel art made by
-// the snapped orthographic camera - stable as it moves): this block's surface point found in
-// the source picture; the source's finished pixel shows where it holds the same surface (its
-// distance agrees), else this pass's own. Textures, tones and outlines come from a picture
-// pinned to the world in whole pixels: they move with it, never flick.
-vec3 ortho_colour(ivec2 b, vec3 c) {
-	float raw = binfo_at(b).z;
-	if (raw <= 0.0) {
-		return c;
-	}
-	vec4 v = vec4(vpos(b), 1.0);
-	vec4 w = vec4(dot(px.v[50], v), dot(px.v[51], v), dot(px.v[52], v), 1.0);
-	vec3 ov = vec3(dot(px.v[47], w), dot(px.v[48], w), dot(px.v[49], w));
-	ivec2 os = imageSize(ofinal);
-	vec2 n = vec2(ov.x / OSRC.y, -ov.y / OSRC.z) * 0.5 + 0.5;
-	ivec2 q = ivec2(floor(n * vec2(os)));
-	if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, os))) {
-		return c;
-	}
-	vec4 o = imageLoad(ofinal, q);
-	if (o.a < 1e8 && abs(o.a - (-ov.z)) < OSRC.w) {
-		return o.rgb;
-	}
-	return c;
-}
-
-vec3 px_enc(vec3 c) {
-	c = max(c, vec3(0.0));
-	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
-
-vec3 px_dec(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
-
-// A source pass baking its lines (Px v[45].w = the outline strength): a block's line code
-// (type + strength) drawn as the screen layer (n64_upscale_layer mode 4) draws it - outline:
-// darker by the outline (x 0.85, cubed); lit corner: + strength x 0.9 in display values; dark
-// corner: x (1 - strength) cubed. (Foam is the water's: not in a probe.)
-vec3 bake_line(vec3 c, float lc) {
-	float t = floor(lc);
-	float k = fract(lc);
-	if (t == 1.0) {
-		return c * pow(1.0 - min(px.v[45].w * 0.85, 0.95), 3.0);
-	} else if (t == 2.0) {
-		// (the surface's own colour lighter, hue and saturation kept - the screen layer's
-		// lit_lift; white added washed green creases out)
-		return px_dec(min(px_enc(c) * (1.0 + k * 0.9), vec3(1.0)));
-	} else if (t == 3.0) {
-		return c * pow(1.0 - k, 3.0);
-	}
-	return c;
-}
-
 void main() {
 	ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
 	if (p.stage < 0.5) {
@@ -1287,21 +1228,6 @@ void main() {
 			ad = raw <= 0.0 ? 0.0 : min(dist(raw), 1000.0);
 		}
 		vec3 fc = finish_block(wb);
-		if (all(equal(xy % int(FACTOR), ivec2(0)))) {
-			float raw0 = binfo_at(b).z;
-			// (a = distance - negative in front of an orthographic camera at the player; the
-			// backdrop 1e9. Lines baked in here only: the shown colour gets the screen layer's)
-			vec3 ff = px.v[45].w > 0.0 ? bake_line(fc, imageLoad(bout, wb).a) : fc;
-			// (snapshots - lines baked in: v45.w - hold the room only: a moving object's pixels
-			// (actors, faded objects; not the static 126) marked as no surface - held, a moving
-			// character left a trail of itself wherever it had been when the snapshot was taken)
-			float c0 = binfo_at(b).y;
-			bool mover = px.v[45].w > 0.0 && ((is_object(c0) && c0 != 126.0) || c0 == GLOW_CODE);  // (glow: actors' eyes)
-			imageStore(bfinal, b, vec4(ff, raw0 <= 0.0 || mover ? 1e9 : dist(raw0)));
-		}
-		if (OSRC.x > 0.5) {
-			fc = ortho_colour(b, fc);
-		}
 		bool detail = imageLoad(info, xy).y == DETAIL_CODE;
 		if (detail) {
 			// (a detail decal: its own sample, toned as the block it's in - the block's finish
@@ -1312,7 +1238,7 @@ void main() {
 		if (SCREEN_LINES > 0.5) {
 			ad = imageLoad(bout, wb).a;  // (the block's line, for the screen layer)
 		}
-		if (detail && p.ortho > 0.5 && SCREEN_LINES < 0.5 && OSRC.x < 0.5) {
+		if (detail && p.ortho > 0.5 && SCREEN_LINES < 0.5) {
 			ad = -1.0;  // (the screen layer reads this pixel itself, not its block)
 		}
 		imageStore(color, xy, vec4(fc, ad));  // (stage 3)

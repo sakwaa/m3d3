@@ -99,10 +99,6 @@ var _slope_ground := 0.0
 const PIXEL_SETTING := "n64/pixel_art/camera"
 var _px_yaw := 0.0
 var _px_step := 0
-var _px_want_yaw := 0.0  # (the snap yaw the view is turning to)
-var _px_target := Vector3.ZERO  # (the eased point the view centres on, this frame)
-var _px_metres := 0.05  # (a pixel at focal depth, metres)
-var _px_focal := 0.0  # (the perspective pixel camera's distance to it)
 ## Where the bent ground's horizon sits on screen (UV y, 0 the top; -1: no bend) - the sky draws
 ## its horizon there (n64_sky screen_dir, AuroraBackdrop).
 static var horizon_uv := -1.0
@@ -115,58 +111,6 @@ var _held_k := Vector2.INF  # (the player's whole-pixel place on screen from the
 var _px_mark_left := 0
 var _px_mark_t := 0.0
 var _px_marked: Node  # (the scene whose level materials have their pattern strength set)
-## Perspective pixel camera, n64/pixel_art/ortho_source: a second, orthographic camera (in its
-## own SubViewport on the same world) renders the pixel art as the orthographic mode does -
-## snapped, stable - and the perspective pass shows its finished colours (N64VideoOut.
-## ortho_source). ortho_margin: how much further it sees each side (perspective sees more
-## far away).
-var _os_vp: SubViewport
-var _os_cam: Camera3D
-var _os_fx: N64VideoOut
-## Probe mode's second probe (the pair alternate, texel splatting's grid / previous probes): when
-## the eye enters a new cell the idle one moves there and the screen dissolves over to it
-## (PROBE_FADE seconds, a 4 x 4 dither), then they swap. Slot 0 is _os_*.
-var _pb_vp: SubViewport
-var _pb_cam: Camera3D
-var _pb_fx: N64VideoOut
-var _pb_cell: Array[Vector3] = [Vector3.INF, Vector3.INF]
-var _pb_cur := 0
-var _pb_fade := -1.0
-const PROBE_FADE := 0.2
-var _pb_last_eye := Vector3.INF
-## What the probes draw: the room's own surfaces - water and actors move, and come from the
-## live frame. Grass tufts too unless n64/pixel_art/probe_tufts is off (then still: no sway or
-## push - drawn live, they stepped a render pixel against the probed ground's glide).
-const PROBE_MASK := 1 << 15
-const PROBE_TUFTS := 1 << 17
-
-
-static func probe_mask() -> int:
-	return PROBE_MASK | (PROBE_TUFTS if bool(ProjectSettings.get_setting("n64/pixel_art/probe_tufts", true)) else 0)
-var _pb_speed := 0.0
-var _pb_vel := Vector3.ZERO
-var _pb_scene: Node  # (the eye's eased velocity: where the next cell will be)
-## Each probe's view basis (a turn pins the shown one at the turn's start, the other at its end)
-## and how many frames the idle one has rendered where it stands (rendered ahead: ready).
-var _pb_basis: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
-var _pb_frames: Array[int] = [0, 0]  # (frames each probe has rendered where it stands)
-var _pb_pose: Array[Transform3D] = [Transform3D(), Transform3D()]
-var _pb_refresh := 0.0
-## Rendered only when needed: a probe moved renders PROBE_SETTLE frames (its history cleared
-## first) and then stands still, its picture kept (keep_final); the shown one renders again
-## every PROBE_REFRESH seconds (the hour's light, a level still loading).
-const PROBE_SETTLE := 2
-const PROBE_REFRESH := 2.0
-var _pb_ahead := false  # (the idle probe placed somewhere it's wanted: ahead, or a turn's end)
-var _pb_turn := false
-var _pb_turn_yaw := 0.0  # (the yaw the turn's end probe was placed for)
-var _pb_live := 0.0  # (RenderScale.osrc_live: a turn shows the live picture, then dissolves back)
-const TURN_HANDOVER := deg_to_rad(2.0)
-## Rendered ahead: the idle probe goes to the cell the eye will be in PROBE_LEAD seconds on (its
-## velocity), so a crossing dissolves at once to a picture already settled.
-const PROBE_LEAD := 0.3
-## Cells along the view: this many times the cell across (_probe_at).
-const PROBE_DEPTH_CELLS := 4.0
 
 
 ## Pixel art: ground textures that are noise (grass, dirt, gravel, sand, moss) show as flat
@@ -625,7 +569,6 @@ func _pixel_camera(delta: float) -> void:
 	if can_turn and not picking and InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
 		_px_step += 1
 	var want := start + TAU * _px_step / steps
-	_px_want_yaw = wrapf(want, -PI, PI)
 	_px_yaw = lerp_angle(_px_yaw, want, 1.0 - exp(-delta * 4.0 / maxf(turn, 0.01)))
 	if absf(angle_difference(_px_yaw, want)) < 0.0005:
 		_px_yaw = want
@@ -636,7 +579,6 @@ func _pixel_camera(delta: float) -> void:
 	# (the perspective warp's overscan: a bigger orthographic view, the same pixel size)
 	var ov := RenderScale.warp_overscan()
 	var px := height * ov / rows
-	_px_metres = px
 	# The player drawn on the pixel grid (whole pixels, like a sprite: no shimmer, no wobble
 	# against the world); the camera follows that snapped point, eased over follow_time.
 	var p_true := _ip(player) + Vector3.UP * (_player_size() + _zone_look_up())
@@ -687,7 +629,6 @@ func _pixel_camera(delta: float) -> void:
 		var tx := roundf(anchor.dot(b.x) / px) * px + roundf(lag.dot(b.x) / px) * px
 		var ty := roundf(anchor.dot(b.y) / px) * px + roundf(lag.dot(b.y) / px) * px
 		target += b.x * (tx - target.dot(b.x)) + b.y * (ty - target.dot(b.y))
-	_px_target = target
 	var x := target.dot(b.x)
 	var y := target.dot(b.y)
 	var xs := roundf(x / px) * px
@@ -697,18 +638,11 @@ func _pixel_camera(delta: float) -> void:
 	var z := target.dot(b.z)
 	var zs := roundf(z / px) * px
 	var snapped := target + b.x * (xs - x) + b.y * (ys - y) + b.z * (zs - z)
-	# n64/pixel_art/fov > 0: a narrow perspective (Tunic-like depth) instead of orthographic -
-	# the camera that far back that view_height metres fill the view at the player (its
-	# focal depth, where the pixel grid is exact). Each surface elsewhere samples as if the
-	# camera were snapped at its own depth (n64_pixel_snap: pixel_surface), so its pattern
-	# steps whole pixels at its own parallax speed instead of crawling.
-	var fov := PixelArt.fov(get_tree())
 	# n64/pixel_art/layers > 0: parallax layers instead - the orthographic camera, the world
 	# cut into that many slabs of depth (layer_range metres in all), each moved whole by where a
 	# layer_fov perspective would put it (n64_pixel_snap.gdshaderinc n64_layer_offset)
 	var layers := int(ProjectSettings.get_setting("n64/pixel_art/layers", 0))
 	if layers > 0:
-		fov = 0.0
 		var lfov := float(ProjectSettings.get_setting("n64/pixel_art/layer_fov", 15.0))
 		var lrange := float(ProjectSettings.get_setting("n64/pixel_art/layer_range", 30.0))
 		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4(height * 0.5 / tan(deg_to_rad(lfov) * 0.5), lrange / layers, px, 1.0))
@@ -737,28 +671,10 @@ func _pixel_camera(delta: float) -> void:
 	_bend_cull(bend_zone, tp * tp / bend if bend > 0.0 else 0.0)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
 	var focal := 0.0
-	if fov > 0.0:
-		focal = height * 0.5 / tan(deg_to_rad(fov) * 0.5)
-		_px_focal = focal
-		RenderScale.px_focal = Vector2(px, focal)
-		view.projection = Camera3D.PROJECTION_PERSPECTIVE
-		view.fov = fov
-		view.near = maxf(focal - back, 0.5)
-		view.far = focal + 400.0
-		view.global_transform = Transform3D(b, snapped + b.z * focal)
-	else:
-		view.projection = Camera3D.PROJECTION_ORTHOGONAL
-		view.size = height * ov
-		view.near = -back
-		view.global_transform = Transform3D(b, snapped)
-	# (n64/pixel_art/probe: the source a perspective probe at the eye snapped to a world grid
-	# instead - texel splatting's idea on the level's own triangles; see _ortho_source)
-	var probe := fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/probe", false))
-	# (n64/pixel_art/probe_self: probe mode with no probe renders - snapshots of the view's own
-	# picture, _snapshots)
-	var snaps := probe and bool(ProjectSettings.get_setting("n64/pixel_art/probe_self", true))
-	_ortho_source(not snaps and (probe or (fov > 0.0 and bool(ProjectSettings.get_setting("n64/pixel_art/ortho_source", true)))), b, snapped, height, px, back, probe and not snaps)
-	_snapshots(snaps, b)
+	view.projection = Camera3D.PROJECTION_ORTHOGONAL
+	view.size = height * ov
+	view.near = -back
+	view.global_transform = Transform3D(b, snapped)
 	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
 	# pixel there - with the render's snapped place, the shader works out each depth's snap)
 	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
@@ -837,394 +753,9 @@ func _px_pitch_now(delta: float) -> float:
 	return _px_pitch
 
 
-## A probe's place for eye `e` in view basis `b`, snapped in the view's own axes: across and up
-## it by whole pixels at focal depth (the cell rounded to them: there the two probes' blocks line
-## up at a crossing), along it PROBE_DEPTH_CELLS cells (a step along the view rescales the whole
-## picture slightly). Against a world grid: pans' worst frames 1.44% / 2.24% changed (360 / 720
-## lines), against 1.61% / 2.30%; means about the same.
-func _probe_at(e: Vector3, b: Basis, cell: float) -> Vector3:
-	var cx := maxf(roundf(cell / _px_metres), 1.0) * _px_metres
-	var cz := cell * PROBE_DEPTH_CELLS
-	return b.x * (roundf(e.dot(b.x) / cx) * cx) + b.y * (roundf(e.dot(b.y) / cx) * cx) + b.z * (roundf(e.dot(b.z) / cz) * cz)
-
-
-## Probe mode (_ortho_source): the two probes placed, rendered and dissolved between.
-##   - Walking: the shown probe stands in its cell; the idle one renders ahead in the next
-##     (PROBE_LEAD); crossing into it the screen dissolves over (PROBE_FADE, per block), then
-##     they swap. Into a cell not foreseen: the idle one moves there and the dissolve waits
-##     two frames for it.
-##   - Turning (the snap yaw changing): the screen shows its own live picture (the probes'
-##     outlines are drawn from their own viewpoints - wrong seen from far round); the idle probe
-##     renders ahead where the view will end, takes over within TURN_HANDOVER of the end and
-##     dissolves in. Pans: 1.02% / 1.73% of the picture changed per frame (360 / 720 lines);
-##     a turn no longer chases cells (it had 1.5-9% extra change for its last 20 frames).
-func _probes(b: Basis, margin: float, blocks: Vector2i, res: int, vo: N64VideoOut) -> void:
-	var dt := get_process_delta_time()
-	var settle := maxi(int(ProjectSettings.get_setting("n64/pixel_art/probe_settle", PROBE_SETTLE)), 1)
-	var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
-	# (faster, bigger cells - x2 / x4 past 2.5 / 5 m/s: fewer crossings when there's motion
-	# to hide them less; powers of two, so a change of size is one crossing)
-	var eye := view.global_transform.origin
-	var vel := Vector3.ZERO
-	if _pb_last_eye != Vector3.INF and dt > 0.0:
-		vel = (eye - _pb_last_eye) / dt
-	if vel.length() > 40.0:
-		vel = Vector3.ZERO  # (a teleport)
-	_pb_last_eye = eye
-	_pb_vel = _pb_vel.lerp(vel, 1.0 - exp(-dt / 0.15))
-	_pb_speed = lerpf(_pb_speed, vel.length(), 1.0 - exp(-dt / 0.3))
-	if bool(ProjectSettings.get_setting("n64/pixel_art/probe_adaptive", true)):
-		cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
-	# (cells in the basis the view is turning to - the last of a turn's easing, within
-	# TURN_HANDOVER, is seen through the end probe as it stands)
-	var want_b := Basis.from_euler(Vector3(-_px_pitch_want, _px_want_yaw, 0.0))
-	var at := _probe_at(eye, want_b, cell)
-	if _pb_vp == null:
-		_pb_vp = SubViewport.new()
-		_pb_vp.name = "ProbeB"
-		_pb_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_pb_vp.msaa_3d = get_viewport().msaa_3d
-		_pb_vp.positional_shadow_atlas_size = 0
-		_pb_cam = Camera3D.new()
-		_pb_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (placed every frame; interpolated, a moved probe rendered from between its old and new place)
-		_pb_cam.cull_mask = probe_mask()
-		_pb_vp.add_child(_pb_cam)
-		_pb_fx = vo.duplicate() as N64VideoOut
-		_pb_fx.keep_final = true
-		_pb_fx.edge_upscale = 0.0
-		_pb_fx.upscale_screen = false
-		_pb_fx.ortho_source = null
-		_pb_fx.source_only = true
-		var comp := Compositor.new()
-		comp.compositor_effects = [_pb_fx]
-		_pb_cam.compositor = comp
-		add_child(_pb_vp)
-		_pb_cam.current = true
-	if _pb_vp.size != blocks * res:
-		_pb_vp.size = blocks * res
-	_os_fx.keep_final = true
-	# (n64/pixel_art/probe_msaa: the probes' multisampling, at most the view's - -1 the view's
-	# own. Fewer samples cost less; with none the 720-line probe's edges crawled - the stage's
-	# coverage resolve needs them)
-	var pmi := int(ProjectSettings.get_setting("n64/pixel_art/probe_msaa", -1))
-	var pm := get_viewport().msaa_3d if pmi < 0 else mini(pmi, get_viewport().msaa_3d) as Viewport.MSAA
-	_os_vp.msaa_3d = pm
-	_pb_vp.msaa_3d = pm
-	_pb_fx.pixel_offset = Vector2.ZERO
-	if _pb_cell[_pb_cur] == Vector3.INF:
-		_pb_cell[_pb_cur] = at
-		_pb_basis[_pb_cur] = want_b
-	var other := 1 - _pb_cur
-	var place := func(c: Vector3, bb: Basis) -> void:
-		if not c.is_equal_approx(_pb_cell[other]) or not bb.is_equal_approx(_pb_basis[other]):
-			_pb_cell[other] = c
-			_pb_basis[other] = bb
-			_pb_frames[other] = 0
-		_pb_ahead = true
-	# (the turn: the view's yaw heading for _px_want_yaw; the shown probe faces where it was)
-	var turning := not _pb_basis[_pb_cur].is_equal_approx(want_b)
-	if turning and (not _pb_turn or not is_equal_approx(_pb_turn_yaw, _px_want_yaw)):
-		# (a turn starts - or another step is pressed during one: the end probe moves to the
-		# new end; the dissolve picks up from where it was)
-		place.call(_probe_at(_px_target + want_b.z * _px_focal, want_b, cell), want_b)
-		_pb_turn = true
-		_pb_turn_yaw = _px_want_yaw
-	if _pb_turn and not turning:
-		_pb_turn = false  # (turned back before the end: the shown probe faces the view again)
-		_pb_ahead = false
-	if _pb_turn:
-		# (the turn shows this frame's own picture - the probes' outlines are drawn from their own
-		# viewpoints, wrong seen from far round; within TURN_HANDOVER of the end the end probe -
-		# rendered ahead all along - takes over, dissolving in per block)
-		_pb_live = 1.0
-		_pb_fade = -1.0
-		if absf(angle_difference(_px_yaw, _px_want_yaw)) < TURN_HANDOVER and _pb_frames[other] >= settle:
-			_pb_cur = other
-			_pb_turn = false
-			_pb_ahead = false
-	elif _pb_live > 0.0:
-		_pb_live = maxf(_pb_live - dt / PROBE_FADE, 0.0)
-	elif _pb_fade < 0.0:
-		if not at.is_equal_approx(_pb_cell[_pb_cur]):
-			# (crossing: foreseen - the idle probe already there and settled - the dissolve goes at
-			# once; else it waits for the idle one to move there and settle)
-			place.call(at, want_b)
-			_pb_fade = 0.0
-		else:
-			var ahead := _probe_at(eye + _pb_vel * PROBE_LEAD, want_b, cell)
-			if not ahead.is_equal_approx(_pb_cell[_pb_cur]):
-				place.call(ahead, want_b)
-			else:
-				_pb_ahead = false  # (stopped, or turned back: no next cell to get ready)
-	# (mid-dissolve the incoming probe never moves - its half-shown picture would jump: the
-	# dissolve finishes, then the next starts from wherever the eye is by then)
-	if not _pb_turn and _pb_fade >= 0.0:
-		if _pb_frames[other] < settle:
-			pass
-		else:
-			_pb_fade += dt / PROBE_FADE
-			if _pb_fade >= 1.0:
-				_pb_cur = other
-				_pb_fade = -1.0
-				_pb_ahead = false
-	other = 1 - _pb_cur
-	var cams: Array[Camera3D] = [_os_cam, _pb_cam]
-	var vps: Array[SubViewport] = [_os_vp, _pb_vp]
-	var fxs0: Array[N64VideoOut] = [_os_fx, _pb_fx]
-	_pb_refresh += dt
-	if _pb_refresh >= PROBE_REFRESH or get_tree().current_scene != _pb_scene:
-		_pb_refresh = 0.0
-		_pb_scene = get_tree().current_scene
-		_pb_frames[_pb_cur] = mini(_pb_frames[_pb_cur], 0)
-	# (the lens: the view's, the margin wider each way)
-	var th := tan(deg_to_rad(view.fov) * 0.5) * (1.0 + 2.0 * margin)
-	# (whether the idle probe stands somewhere useful: rendered ahead, or being dissolved to)
-	var idle_used := _pb_fade >= 0.0 or _pb_turn or _pb_ahead
-	var idle_needs := idle_used and _pb_frames[other] < settle
-	for i in 2:
-		var c := cams[i]
-		c.projection = Camera3D.PROJECTION_PERSPECTIVE
-		c.fov = rad_to_deg(2.0 * atan(th))
-		c.near = view.near
-		c.far = view.far
-		c.cull_mask = probe_mask()
-		c.global_transform = Transform3D(_pb_basis[i], _pb_cell[i] if _pb_cell[i] != Vector3.INF else at)
-		# (only the room: PROBE_MASK. Each probe renders PROBE_SETTLE frames where it's placed -
-		# the shown one, and the other while it stands ahead or dissolves in - then stands
-		# still. Its history goes when it moves: reprojected from the last place into the first
-		# render at the new one, it made the settled picture differ - crossings jumped)
-		var pose := c.global_transform
-		if not pose.is_equal_approx(_pb_pose[i]):
-			_pb_pose[i] = pose
-			_pb_frames[i] = 0
-			fxs0[i].reset_history()
-		var on := i == _pb_cur or idle_used
-		# (one probe render a frame at most - each is ~10 ms at 720 lines: the incoming one
-		# first, the shown one's refresh after; both only while the shown one has no picture)
-		if i == _pb_cur and idle_needs and fxs0[i].final_rid.is_valid():
-			on = false
-		if on and _pb_frames[i] < settle:
-			vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
-			_pb_frames[i] += 1
-		else:
-			vps[i].render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var fxs: Array[N64VideoOut] = [_os_fx, _pb_fx]
-	RenderScale.osrc_b = fxs[other]
-	# (the probes' cameras as set now - what they render from this frame; their own last
-	# render's camera lagged a frame behind a move: one frame drawn through the old place)
-	RenderScale.osrc_probe_xf = cams[_pb_cur].global_transform
-	RenderScale.osrc_b_xf = cams[other].global_transform
-	RenderScale.osrc_probe_tan = Vector2(th * float(blocks.x) / float(blocks.y), th)
-	RenderScale.osrc_fade = maxf(_pb_fade, 0.0)
-	RenderScale.osrc_live = _pb_live
-
-
-## Snapshot probes (n64/pixel_art/probe_self): probe mode without rendering the room again -
-## the probes are copies of the view's own finished picture (N64VideoOut snapshot slots, lines
-## baked in), taken where the view stands. A new one when the eye is half a probe cell from the
-## shown one's place (across; PROBE_DEPTH_CELLS along the view), every PROBE_REFRESH, and at a
-## turn's end; the screen dissolves to it (PROBE_FADE). Turning: the live picture, as probes.
-## Only the room is looked up in them (actors and props are in the copies too).
-var _sn_cur := 0
-var _sn_have: Array[bool] = [false, false]
-var _sn_pose: Array[Transform3D] = [Transform3D(), Transform3D()]
-var _sn_wait := -1
-var _sn_count_at := 0
-var _sn_fade := -1.0
-var _sn_live := 1.0
-var _sn_refresh := 0.0
-## (a new scene: its first pictures can come before its room is ready - flat, unlit - so the
-## snapshots go, and for SNAP_YOUNG seconds they're retaken every SNAP_YOUNG_REFRESH)
-var _sn_scene: Node
-var _sn_age := 0.0
-const SNAP_YOUNG := 3.0
-const SNAP_YOUNG_REFRESH := 0.25
-var _sn_casters: Array = [RenderScale.casters.duplicate(), RenderScale.casters.duplicate()]  # (the blobs as each was taken)
-
-
-func _snapshots(on: bool, b: Basis) -> void:
-	var vo := RenderScale.video_out() as N64VideoOut
-	RenderScale.osrc_rid = RID()
-	RenderScale.osrc_b_rid = RID()
-	RenderScale.osrc_room_only = false
-	if vo:
-		vo.bake_final_lines = on
-	if not on or vo == null:
-		RenderScale.casters_a.fill(Vector4.ZERO)
-		RenderScale.casters_b.fill(Vector4.ZERO)
-		_sn_have = [false, false]
-		_sn_wait = -1
-		_sn_fade = -1.0
-		_sn_live = 1.0
-		return
-	var dt := get_process_delta_time()
-	var eye := view.global_transform.origin
-	var vel := Vector3.ZERO
-	if _pb_last_eye != Vector3.INF and dt > 0.0:
-		vel = (eye - _pb_last_eye) / dt
-	if vel.length() > 40.0:
-		vel = Vector3.ZERO
-	_pb_last_eye = eye
-	_pb_speed = lerpf(_pb_speed, vel.length(), 1.0 - exp(-dt / 0.3))
-	var cell := maxf(float(ProjectSettings.get_setting("n64/pixel_art/probe_cell", 1.0)), 0.05)
-	if bool(ProjectSettings.get_setting("n64/pixel_art/probe_adaptive", true)):
-		cell *= 4.0 if _pb_speed > 5.0 else (2.0 if _pb_speed > 2.5 else 1.0)
-	if get_tree().current_scene != _sn_scene:
-		_sn_scene = get_tree().current_scene
-		_sn_age = 0.0
-		_sn_have = [false, false]
-		_sn_wait = -1
-		_sn_fade = -1.0
-		_sn_live = 1.0
-	_sn_age += dt
-	var refresh := SNAP_YOUNG_REFRESH if _sn_age < SNAP_YOUNG else PROBE_REFRESH
-	var other := 1 - _sn_cur
-	# a requested copy landed
-	if _sn_wait >= 0 and vo.snap_count != _sn_count_at:
-		var slot := _sn_wait
-		_sn_wait = -1
-		_sn_have[slot] = true
-		_sn_pose[slot] = vo.snap_cam[slot]
-		if _sn_live >= 1.0 or not _sn_have[_sn_cur] or slot == _sn_cur:
-			_sn_cur = slot  # (the live picture shown: no dissolve needed - the live one fades out)
-			_sn_fade = -1.0
-		else:
-			_sn_fade = 0.0
-	other = 1 - _sn_cur
-	# (a pitch easing - into or out of targeting - is a turn too)
-	var turning := absf(angle_difference(_px_yaw, _px_want_yaw)) > 0.0005 or _px_pitch != _px_pitch_want
-	if RenderScale.layer_changing:
-		# (the room dissolving over the underground's cut: every snapshot of it goes stale - the
-		# live picture until it settles, then new ones)
-		turning = true
-		_sn_have = [false, false]
-		_sn_wait = -1
-	var facing := _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
-	_sn_refresh += dt
-	if turning:
-		_sn_live = 1.0
-		_sn_fade = -1.0
-	elif _sn_fade >= 0.0:
-		_sn_fade += dt / PROBE_FADE
-		if _sn_fade >= 1.0:
-			_sn_cur = other
-			_sn_fade = -1.0
-			_sn_refresh = 0.0
-	elif _sn_wait < 0:
-		var d := eye - _sn_pose[_sn_cur].origin
-		var far_ := absf(d.dot(b.x)) > cell * 0.5 or absf(d.dot(b.y)) > cell * 0.5 or absf(d.dot(b.z)) > cell * PROBE_DEPTH_CELLS * 0.5
-		if not facing or far_ or _sn_refresh >= refresh:
-			var slot := other if facing else _sn_cur
-			vo.snapshot_slot = slot
-			_sn_casters[slot] = RenderScale.casters.duplicate()
-			_sn_wait = slot
-			_sn_count_at = vo.snap_count
-			_sn_refresh = 0.0
-	facing = _sn_have[_sn_cur] and _sn_pose[_sn_cur].basis.is_equal_approx(b)
-	if not turning and facing:
-		_sn_live = maxf(_sn_live - dt / PROBE_FADE, 0.0)
-	other = 1 - _sn_cur
-	var render := Vector2(get_window().size) * get_viewport().scaling_3d_scale
-	var p11 := 1.0 / tan(deg_to_rad(view.fov) * 0.5)
-	RenderScale.osrc = vo
-	RenderScale.osrc_persp = true
-	RenderScale.osrc_room_only = true
-	RenderScale.osrc_rid = vo.snap_rid[_sn_cur] if _sn_have[_sn_cur] else RID()
-	RenderScale.osrc_b_rid = vo.snap_rid[other] if _sn_have[other] else RID()
-	RenderScale.osrc_cam = view.global_transform
-	RenderScale.osrc_proj = Vector2(p11 / (render.x / maxf(render.y, 1.0)), p11)
-	RenderScale.osrc_probe_xf = _sn_pose[_sn_cur]
-	RenderScale.osrc_b_xf = _sn_pose[other]
-	RenderScale.osrc_probe_tan = vo.snap_tan[_sn_cur]
-	RenderScale.osrc_fade = maxf(_sn_fade, 0.0) if _sn_have[other] else 0.0
-	RenderScale.osrc_live = _sn_live if _sn_have[_sn_cur] else 1.0
-	RenderScale.casters_a.assign(_sn_casters[_sn_cur])
-	RenderScale.casters_b.assign(_sn_casters[other])
-
-
 ## Turns the pixel-art camera a snap step (+1 clockwise seen from above).
 func pixel_turn(step: int) -> void:
 	_px_step += step
-
-
-## The source camera (perspective pixel camera): orthographic at the player (ortho_source), or
-## with `probe` (n64/pixel_art/probe) a perspective probe - the view's own lens, probe_margin
-## wider - at the view's eye snapped to a probe_cell metre world grid: while the eye stays in a
-## cell the probe stands still, its pixel art fixed in the world; the screen layer looks every
-## window pixel's surface point up in it (RenderScale.osrc_persp).
-func _ortho_source(on: bool, b: Basis, snapped: Vector3, height: float, px: float, back: float, probe := false) -> void:
-	var vo := RenderScale.video_out() as N64VideoOut
-	RenderScale.osrc = null
-	if not probe and _pb_vp:
-		_pb_vp.queue_free()
-		_pb_vp = null
-		_pb_cam = null
-		_pb_fx = null
-		_pb_cell = [Vector3.INF, Vector3.INF]
-		_pb_fade = -1.0
-	if not probe:
-		RenderScale.osrc_b = null
-		RenderScale.osrc_fade = 0.0
-		RenderScale.osrc_live = 0.0
-	if not on or vo == null:
-		if vo:
-			vo.ortho_source = null
-		if _os_vp:
-			_os_vp.queue_free()
-			_os_vp = null
-			_os_cam = null
-			_os_fx = null
-		return
-	var margin := float(ProjectSettings.get_setting("n64/pixel_art/ortho_margin", 0.15))
-	var res := RenderScale.pixel_resolve()
-	var render := Vector2(get_window().size) * get_viewport().scaling_3d_scale
-	var rows := roundf(render.y / float(res))
-	# (the same pixel size: whole blocks, margin more each way)
-	var blocks := Vector2i(roundi(render.x / float(res) * (1.0 + 2.0 * margin)), roundi(rows * (1.0 + 2.0 * margin)))
-	if _os_vp == null:
-		_os_vp = SubViewport.new()
-		_os_vp.name = "OrthoSource"
-		_os_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		_os_vp.msaa_3d = get_viewport().msaa_3d
-		_os_vp.positional_shadow_atlas_size = 0
-		_os_cam = Camera3D.new()
-		_os_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (placed every frame; interpolated, a moved probe rendered from between its old and new place)
-		_os_cam.projection = Camera3D.PROJECTION_PERSPECTIVE if probe else Camera3D.PROJECTION_ORTHOGONAL
-		_os_cam.cull_mask = view.cull_mask
-		_os_vp.add_child(_os_cam)
-		_os_fx = vo.duplicate() as N64VideoOut
-		_os_fx.edge_upscale = 0.0
-		_os_fx.upscale_screen = false
-		_os_fx.ortho_source = null
-		_os_fx.source_only = true
-		var comp := Compositor.new()
-		comp.compositor_effects = [_os_fx]
-		_os_cam.compositor = comp
-		add_child(_os_vp)
-		_os_cam.current = true
-	if _os_vp.size != blocks * res:
-		_os_vp.size = blocks * res
-	_os_fx.pixel_offset = Vector2.ZERO
-	RenderScale.osrc_persp = probe
-	if probe:
-		_probes(b, margin, blocks, res, vo)
-	else:
-		_os_fx.keep_final = false
-		_os_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		_os_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-		_os_cam.size = px * float(blocks.y)
-		_os_cam.near = -back
-		_os_cam.far = back + 400.0
-		_os_cam.global_transform = Transform3D(b, snapped)
-	vo.ortho_source = _os_fx
-	# (the screen layer's per-window-pixel lookup: both cameras as they render this frame)
-	var aspect := render.x / maxf(render.y, 1.0)
-	var p11 := 1.0 / tan(deg_to_rad(view.fov) * 0.5)
-	RenderScale.osrc = ([_os_fx, _pb_fx][_pb_cur] if probe and _pb_fx else _os_fx)
-	RenderScale.osrc_cam = view.global_transform
-	RenderScale.osrc_proj = Vector2(p11 / aspect, p11)
-	RenderScale.osrc_w2o = _os_cam.global_transform.affine_inverse()
-	RenderScale.osrc_half = Vector2(_os_cam.size * 0.5 * float(blocks.x) / float(blocks.y), _os_cam.size * 0.5)
 
 
 func _mark_patterns() -> void:

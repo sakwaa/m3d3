@@ -33,7 +33,7 @@ func _ready() -> void:
 	var sp := cam.unproject_position(p.global_position + Vector3.UP * 0.9)
 	print("EMBLEM screen ", sp, " vp ", get_viewport().get_visible_rect().size)
 	await _shot("emblem_on.png")
-	print("EMBLEM vis ", RenderScale._up_rect.is_visible_in_tree(), " layer ", RenderScale._up_rect.get_parent(), " mode ", RenderScale._up_mat.get_shader_parameter(&"mode"), " info ", RenderScale._up_mat.get_shader_parameter(&"info_tex"), " osrc ", RenderScale._up_mat.get_shader_parameter(&"osrc_on"), RenderScale._up_mat.get_shader_parameter(&"osrc_persp"))
+	print("EMBLEM vis ", RenderScale._up_rect.is_visible_in_tree(), " layer ", RenderScale._up_rect.get_parent(), " mode ", RenderScale._up_mat.get_shader_parameter(&"mode"), " info ", RenderScale._up_mat.get_shader_parameter(&"info_tex"))
 	if OS.get_environment("DBG") != "":
 		RenderScale._up_mat.set_shader_parameter(&"debug_code", int(OS.get_environment("DBG")))
 		await _shot("emblem_dbg.png")
