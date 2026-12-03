@@ -12,9 +12,9 @@
  "camera": {
   "yaw": 180,
   "pitch": 15,
-  "fov": 15,
+  "fov": 0,
   "turns": false,
-  "note": "side-on: plan south to the camera, east to the right; the close perspective (fov 15)",
+  "note": "side-on: plan south to the camera, east to the right; orthographic (perspective shimmered in the background - user picked ortho)",
   "sun": [
    0.45,
    0.75,
@@ -24,11 +24,7 @@
   "bounds": [
    -7.5,
    6.6
-  ],
-  "overrides": {
-   "probe": true,
-   "probe_self": false
-  }
+  ]
  },
  "notes": [
   "Side-on test village (metroidvania camera): a lane east-west, houses along the back, the lookout west, the windmill terrace east.",
