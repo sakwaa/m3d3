@@ -63,6 +63,10 @@ def one_pass(build=True):
 
 
 def main(argv):
+    # (retired 2026-12-03: the maps are edited in the Godot Map tab now - addons/n64_map_editor -
+    # and an import would overwrite those plans; FORCE=1 to run it anyway)
+    if not os.environ.get("FORCE"):
+        sys.exit("LDtk import retired: maps are edited in the Godot Map tab (FORCE=1 to overwrite the plans anyway)")
     build = "--no-build" not in argv
     if "--once" in argv:
         one_pass(build)

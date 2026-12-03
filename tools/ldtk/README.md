@@ -1,3 +1,5 @@
+> **Retired 2026-12-03.** The maps are edited in the Godot Map tab (addons/n64_map_editor) from now on; `import_ldtk.py` and `watch.py` refuse to run (they would overwrite the plans) unless `FORCE=1`. `assets.py` (tile sets, catalog.json for the Map tab) is still used.
+
 # Map design in LDtk
 
 The tactics maps are designed in **LDtk 1.5.3** (`~/Applications/LDtk.app`), one project for the

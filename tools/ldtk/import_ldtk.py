@@ -210,6 +210,10 @@ def to_plan(m):
 
 
 def main(argv):
+    # (retired 2026-12-03: the maps are edited in the Godot Map tab now - addons/n64_map_editor -
+    # and an import would overwrite those plans; FORCE=1 to run it anyway)
+    if not os.environ.get("FORCE"):
+        sys.exit("LDtk import retired: maps are edited in the Godot Map tab (FORCE=1 to overwrite the plans anyway)")
     only = set(a for a in argv[1:] if not a.startswith("-"))
     proj = json.load(open(C.LDTK))
     changed = []
