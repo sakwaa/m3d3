@@ -71,6 +71,11 @@ func _ready() -> void:
 		ProjectSettings.set_setting("n64/pixel_art/yaw_steps", int(OS.get_environment("YAW_STEPS")))
 	var zone: Node = (load(path) as PackedScene).instantiate()
 	zone.set(&"intro", false)
+	if OS.get_environment("ZONE_SET") != "":
+		# ZONE_SET="pixel_fov=0;pixel_pitch=30": the zone's own settings, this run only
+		for kv in OS.get_environment("ZONE_SET").split(";", false):
+			var two := kv.split("=")
+			zone.set(StringName(two[0]), str_to_var(two[1]))
 	if OS.get_environment("ZONE_VIEW") != "":
 		# ZONE_VIEW=m: the zone's own pixel-camera view height, this run only (rooms built for it)
 		zone.set(&"pixel_view_height", float(OS.get_environment("ZONE_VIEW")))
