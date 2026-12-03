@@ -13,7 +13,8 @@
   "Woodcutters' houses on stone terraces over the river (ff1, ff3): plaster and timber under red shingles, grey stone below; gardens, fences, lanterns.",
   "The river comes in from the falls (east), runs west under the hamlet's arch bridge and turns south down to the Gorge; a mill wheel turns in it.",
   "Terraces: y 2 by the south road, 3 along the river, 4 up the north; stairs between.",
-  "Exits: south down to the Gorge (y 2), east on to the Citadel Gate (y 3)."
+  "Exits: south down to the Gorge (y 2), east on to the Citadel Gate (y 3).",
+  "Front-on (2026-12-03): the camera looks north - doors face south, the middle-row houses one storey, the mill faces the river with its wheel in front, no trees over the play space (they stand in the margins and north)."
  ],
  "ground": [
   {
@@ -1726,8 +1727,8 @@
    "roof": "gable",
    "door": [
     -13,
-    -1.0,
-    "n"
+    3.0,
+    "s"
    ],
    "look": "stone"
   },
@@ -1739,29 +1740,30 @@
     4.0
    ],
    "base_y": 3,
-   "storeys": 2,
+   "storeys": 1,
    "roof": "gable",
    "door": [
     11,
-    0.0,
-    "n"
+    4.0,
+    "s"
    ],
-   "look": "plaster"
+   "look": "plaster",
+   "note": "the mill: its wheel in the river in front"
   },
   {
    "rect": [
-    10.0,
-    10.0,
-    14.0,
-    14.0
+    12.0,
+    11.0,
+    16.0,
+    15.0
    ],
    "base_y": 2,
    "storeys": 1,
    "roof": "gable",
    "door": [
-    10.0,
-    12,
-    "w"
+    14,
+    15.0,
+    "s"
    ],
    "look": "plaster"
   }
@@ -1914,8 +1916,8 @@
   {
    "kind": "tree",
    "at": [
-    -6,
-    -6
+    -9,
+    -13
    ],
    "y": 4
   },
@@ -1926,6 +1928,46 @@
     1
    ],
    "y": 3
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -14,
+    10
+   ],
+   "y": 2
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -9,
+    14
+   ],
+   "y": 2
+  },
+  {
+   "kind": "stump",
+   "at": [
+    -15,
+    6
+   ],
+   "y": 3
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -16,
+    -2
+   ],
+   "y": 3
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    -12,
+    15
+   ],
+   "y": 2
   }
  ],
  "features": [
@@ -1963,28 +2005,6 @@
    "y": -1,
    "note": "the mill's wheel",
    "r": 1.4
-  },
-  {
-   "kind": "forest",
-   "rect": [
-    -17.0,
-    9.0,
-    -4.0,
-    16.0
-   ],
-   "y": 2,
-   "n": 5
-  },
-  {
-   "kind": "forest",
-   "rect": [
-    -17.0,
-    -4.0,
-    -12.0,
-    3.0
-   ],
-   "y": 3,
-   "n": 2
   },
   {
    "kind": "forest",

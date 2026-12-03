@@ -174,6 +174,7 @@ func _build(m: String, given := {}) -> void:
 	_town_walls()
 	_outskirts()
 	_previews()
+	_clear_south()
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	for b in data.brushes:
 		b.transform = turn * b.transform
@@ -1531,6 +1532,9 @@ func _previews() -> void:
 			# (how far past our own edge, towards it)
 			var past := maxf(absf(c.x) - sz.x * 0.5, absf(c.z) - sz.y * 0.5)
 			if past > GAP + (PREVIEW if (me in TOWN) == (m2 in TOWN) else PREVIEW_WALL):
+				continue
+			# (inside this map: a neighbour's piece reaching in over the play space)
+			if past < 0.5:
 				continue
 			if br.prop == null:
 				br.bake_mode = LevelBrush.BakeMode.VISUAL_ONLY
@@ -3283,3 +3287,31 @@ func _bounds() -> void:
 			for k in 16:
 				_ubox("bounds", x, -0.5 + k, float(z) - 0.1, minf(x + 8.0, hw), 0.5 + k, float(z) + 0.1, look(""), LevelBrush.BakeMode.COLLISION_ONLY)
 			x += 8.0
+
+
+## The front-on camera (since 2026-12-03) looks north from the map's south side: anything tall
+## just past the south edge - the outskirts' trees, a neighbour's preview - stands between it and
+## the map, hiding the play space (a 6 m tree hides ~10 m behind it at pitch 30). Within
+## SOUTH_CLEAR metres of the edge, whatever stands taller than 1.5 m goes (the ground, low walls
+## and props stay).
+const SOUTH_CLEAR := 16.0
+
+
+func _clear_south() -> void:
+	var hd := _size().y * 0.5
+	var keep: Array[LevelBrush] = []
+	var dropped := 0
+	for br in data.brushes:
+		if br.prop != null or br.vertices.is_empty() or (br.pixel and br.pixel.terrain):
+			keep.append(br)
+			continue
+		var bb := AABB(br.transform * br.vertices[0], Vector3.ZERO)
+		for v in br.vertices:
+			bb = bb.expand(br.transform * v)
+		if bb.position.z > hd - 0.25 and bb.position.z < hd + SOUTH_CLEAR and bb.size.y > 1.5:
+			dropped += 1
+			continue
+		keep.append(br)
+	data.brushes = keep
+	if dropped > 0:
+		print("market tactics %s: %d tall brushes cleared south of the map" % [me, dropped])
