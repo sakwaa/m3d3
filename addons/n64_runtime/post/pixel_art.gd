@@ -165,11 +165,14 @@ static func pitch(tree: SceneTree) -> float:
 	return float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0))
 
 
-## Whether the player can turn the pixel camera here (the zone's pixel_turns; side-on zones hold it).
+## Whether the player can turn the pixel camera here: off when the zone's pixel_turns is, or the
+## project's n64/pixel_art/turns (off since 2026-12-03: every zone front-on, the camera held).
 static func turns(tree: SceneTree) -> bool:
 	var zone: Node = tree.current_scene if tree else null
 	var zv = zone.get(&"pixel_turns") if zone else null
-	return zv == null or bool(zv)
+	if zv != null and not bool(zv):
+		return false
+	return bool(ProjectSettings.get_setting("n64/pixel_art/turns", true))
 
 
 ## A game pixel's size (metres) at that view height (n64/render/target_lines rows).

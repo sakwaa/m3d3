@@ -38,7 +38,7 @@ project/assembly_name="m3d3"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/n64_actor_tools/plugin.cfg", "res://addons/n64_audio_tools/plugin.cfg", "res://addons/n64_grade/plugin.cfg", "res://addons/n64_level_tools/plugin.cfg", "res://addons/n64_pixel_tools/plugin.cfg", "res://addons/n64_script_builder/plugin.cfg", "res://addons/n64_story_tools/plugin.cfg", "res://addons/zz_view_debug/plugin.cfg")
+enabled=PackedStringArray("res://addons/n64_actor_tools/plugin.cfg", "res://addons/n64_audio_tools/plugin.cfg", "res://addons/n64_grade/plugin.cfg", "res://addons/n64_level_tools/plugin.cfg", "res://addons/n64_map_editor/plugin.cfg", "res://addons/n64_pixel_tools/plugin.cfg", "res://addons/n64_script_builder/plugin.cfg", "res://addons/n64_story_tools/plugin.cfg", "res://addons/zz_view_debug/plugin.cfg")
 
 [n64]
 
@@ -57,7 +57,8 @@ pixel_art/camera=true
 pixel_art/view_height=15.0
 pixel_art/pitch=30.0
 pixel_art/yaw_steps=4
-pixel_art/start_yaw=225.0
+pixel_art/turns=false
+pixel_art/start_yaw=180.0
 pixel_art/anim_fps=24.0
 pixel_art/back=30.0
 pixel_art/see_through=0.0
@@ -221,27 +222,7 @@ n64_pixel_metres={
 "type": "float",
 "value": 0.0
 }
-n64_pixel_snap={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-n64_pixel_snap_at={
-"type": "vec2",
-"value": Vector2(0, 0)
-}
-n64_pixel_snap_part={
-"type": "float",
-"value": 0.0
-}
-n64_pixel_layers={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
 n64_pixel_layers_ref={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
-n64_pixel_layers_centre={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
