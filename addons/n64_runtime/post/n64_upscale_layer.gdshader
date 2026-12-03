@@ -22,10 +22,6 @@ uniform vec2 held_offset = vec2(0.0);
 // The part of the picture shown (render px; modes 3 / 4): from `inset`, `shown_size` across
 // (0: all of it) - the perspective warp's overscan leaves a margin round it.
 uniform vec2 inset = vec2(0.0);
-// Perspective pixel camera (mode 3): each depth glides by its own remainder - the picture's
-// alpha holds each pixel's distance (m; 0 none: the backdrop). x, y the camera's true place
-// across the view, z its focal depth (0: off), w a pixel there (m).
-uniform vec4 persp_snap = vec4(0.0);
 uniform vec2 shown_size = vec2(0.0);
 // Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
 // pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
@@ -441,19 +437,6 @@ void fragment() {
 		vec2 win = floor(UV * (shown_size.x > 0.0 ? shown_size : src_size) * factor) + 0.5;  // (this window pixel's centre, window px)
 		vec2 bp = (win / max(factor, 1e-3) + off + inset) / block;
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
-		if (persp_snap.z > 0.0) {
-			// (this pixel's depth: the camera's remainder on that depth's own grid - the render
-			// holds each depth snapped on it - so every depth glides at its own rate)
-			float z = texelFetch(TEXTURE, q * int(block), 0).a;
-			if (z > 0.01) {
-				float pz = persp_snap.w * z / persp_snap.z;
-				vec2 cz = persp_snap.xy / pz;
-				vec2 rem = (cz - round(cz)) * vec2(1.0, -1.0) * block;  // (render px)
-				vec2 offz = round(rem * factor) / max(factor, 1e-3);
-				bp = (win / max(factor, 1e-3) + offz + inset) / block;
-				q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
-			}
-		}
 		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
 		{
 			// (a detail decal - code 125: its render pixel, not its block's)

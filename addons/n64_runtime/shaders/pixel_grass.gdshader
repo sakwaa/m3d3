@@ -79,9 +79,6 @@ void vertex() {
 	// billboard: the root in view space, snapped to the pixel grid; the quad in the camera's
 	// plane, one sprite texel per game pixel
 	vec3 rv = n64_bend(VIEW_MATRIX * vec4(root, 1.0), VIEW_MATRIX, PROJECTION_MATRIX).xyz;
-	if (n64_pixel_snap.z > 0.0) {
-		px *= max(-rv.z, 0.01) / n64_pixel_snap.z;  // (perspective: a pixel at its depth)
-	}
 	rv.xy = (round(rv.xy / px - snap_phase) + snap_phase) * px;
 	tex = vec2((UV.x - 0.5) * spr.x, UV.y * spr.y);
 	// (pulled into the ground sink_px pixels: the sprite drawn that far down the screen, so
@@ -90,8 +87,7 @@ void vertex() {
 	vec3 v = rv + vec3(tex.x * px, (tex.y - sink_px) * px, 0.0);
 	right_w = normalize(INV_VIEW_MATRIX[0].xyz) * px;
 	// the quad's vertices straight into view space (MODELVIEW bypassed)
-	// (parallax layers: the tuft moves with its root's slab)
-	POSITION = PROJECTION_MATRIX * vec4(v + vec3(n64_layers_on() ? n64_layer_offset(root, VIEW_MATRIX) : vec2(0.0), 0.0), 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
 	// sway: stepped at sway_fps, gusts from scrolling noise, a little phase per tuft
 	float t = floor(n64_time * sway_fps) / sway_fps;
 	vec2 dir = normalize(wind.xy);

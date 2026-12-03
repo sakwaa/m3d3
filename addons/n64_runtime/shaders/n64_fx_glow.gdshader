@@ -10,9 +10,10 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #define N64_OBJECT_CODE 55.0
 #include "res://addons/n64_runtime/shaders/n64_coverage.gdshaderinc"
 
-global uniform vec4 n64_pixel_snap;
+// The pixel-art camera's game pixel (metres; CameraDirector, 0 when it's off).
+global uniform float n64_pixel_metres;
 uniform vec4 tint : source_color = vec4(1.0);
-// Dither cell (m) when there's no pixel grid (n64_pixel_snap.w 0): ~a screen pixel or two.
+// Dither cell (m) when there's no pixel grid (n64_pixel_metres 0): ~a screen pixel or two.
 uniform float cell = 0.02;
 // Drawn over everything (hit streaks) or depth-tested (trails, rings).
 uniform bool on_top = false;
@@ -35,7 +36,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = COLOR * tint;
-	float px = n64_pixel_snap.w > 0.0 ? n64_pixel_snap.w : cell;
+	float px = n64_pixel_metres > 0.0 ? n64_pixel_metres : cell;
 	if (c.a < bayer4(VERTEX.xy / px)) {
 		discard;
 	}

@@ -638,19 +638,9 @@ func _pixel_camera(delta: float) -> void:
 	var z := target.dot(b.z)
 	var zs := roundf(z / px) * px
 	var snapped := target + b.x * (xs - x) + b.y * (ys - y) + b.z * (zs - z)
-	# n64/pixel_art/layers > 0: parallax layers instead - the orthographic camera, the world
-	# cut into that many slabs of depth (layer_range metres in all), each moved whole by where a
-	# layer_fov perspective would put it (n64_pixel_snap.gdshaderinc n64_layer_offset)
-	var layers := int(ProjectSettings.get_setting("n64/pixel_art/layers", 0))
-	if layers > 0:
-		var lfov := float(ProjectSettings.get_setting("n64/pixel_art/layer_fov", 15.0))
-		var lrange := float(ProjectSettings.get_setting("n64/pixel_art/layer_range", 30.0))
-		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4(height * 0.5 / tan(deg_to_rad(lfov) * 0.5), lrange / layers, px, 1.0))
-	else:
-		RenderingServer.global_shader_parameter_set(&"n64_pixel_layers", Vector4.ZERO)
-	# (n64_pixel_layers_ref: the focus - the layers' centre, and the horizon bend's (w: the
-	# zone's horizon_bend, 0 flat). The snapped target: the bend moves in whole pixels with the
-	# camera, steady on screen between its steps.)
+	# (n64_pixel_layers_ref: the focus - the horizon bend's centre (w: the zone's horizon_bend,
+	# 0 flat). The snapped target: the bend moves in whole pixels with the camera, steady on
+	# screen between its steps.)
 	# The bend (Zone.horizon_bend; -1: from where the horizon should sit). Seen down the camera's
 	# pitch p, ground d metres ahead drawn k d^2 lower sits d sin p - k d^2 cos p up the screen:
 	# highest - the horizon - at sin p tan p / 4k (for ground at the focus's height). So k for a horizon at horizon_at of the way
@@ -669,29 +659,11 @@ func _pixel_camera(delta: float) -> void:
 	var dy: float = snapped.y - float(bend_zone.call(&"bend_ground")) if bend_zone and bend_zone.has_method(&"bend_ground") else 0.0
 	horizon_uv = 0.5 - (sp * tp / (4.0 * bend) - dy * sqrt(1.0 - sp * sp)) / height if bend > 0.0 else -1.0
 	_bend_cull(bend_zone, tp * tp / bend if bend > 0.0 else 0.0)
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend) if layers <= 0 else Vector4(target.x, target.y, target.z, bend))
-	var focal := 0.0
+	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend))
 	view.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.size = height * ov
 	view.near = -back
 	view.global_transform = Transform3D(b, snapped)
-	# (x, y: the camera's true place across the view; z: focal depth, 0 orthographic; w: a
-	# pixel there - with the render's snapped place, the shader works out each depth's snap)
-	# (n64/pixel_art/depth_snap: each depth drawn snapped on its own grid - n64_pixel_snap.gdshaderinc
-	# - and glided by its own remainder on screen (RenderScale.persp_snap): off, every depth
-	# glides at the player's rate and saws back a fraction at each camera step)
-	var dsnap := bool(ProjectSettings.get_setting("n64/pixel_art/depth_snap", false))
-	# (n64/pixel_art/part_snap: the snap per part - each brush / actor shifted whole by its
-	# origin's depth's snap, n64_part_snap - and no screen glide: every part already steps whole
-	# pixels)
-	var psnap := bool(ProjectSettings.get_setting("n64/pixel_art/part_snap", false))
-	# (n64/pixel_art/actor_snap: actors - one rigid thing each - shifted whole to their own
-	# depth's pixel grid, the level left alone: n64_pixel_snap_part 2)
-	var asnap := bool(ProjectSettings.get_setting("n64/pixel_art/actor_snap", true))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap", Vector4(x, y, focal if dsnap or psnap or asnap else 0.0, px))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_at", Vector2(xs, ys))
-	RenderingServer.global_shader_parameter_set(&"n64_pixel_snap_part", 1.0 if psnap else (0.0 if dsnap else (2.0 if asnap else 0.0)))
-	RenderScale.persp_snap = Vector4(x, y, focal if dsnap and not psnap else 0.0, px)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
 	# Time of day for the pixel stage: the world tint x the weather's (what darkens the scene).
 	var wt := PixelArt.world_tint

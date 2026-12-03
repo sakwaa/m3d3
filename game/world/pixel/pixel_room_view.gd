@@ -333,7 +333,7 @@ func _update_cut(delta: float) -> void:
 
 
 ## Every mesh under an actor - its body, eyes, held sword - snapped from one point, the actor's
-## origin (instance n64_snap_anchor on actor / textured materials): each from its own origin,
+## origin (instance n64_snap_anchor on actor materials): each from its own origin,
 ## parts at a different depth stepped a pixel off the rest now and then (eyes showing past the
 ## hood, a sword gliding while the body stepped). The meshes are found again every second.
 var _anchor_meshes := {}  # actor -> [GeometryInstance3D]

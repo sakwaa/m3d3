@@ -19,10 +19,6 @@ uniform bool glow_part = false;
 uniform bool detail_part = false;
 // (a decal: the texture's clear texels cut out - the wanderer's back emblem)
 uniform bool alpha_cut = false;
-// (a glowing part on a bone - the eyes: snapped for its depth from this far below it - the
-// body's origin, its feet - as the body is; from its own place it stepped a pixel off the
-// hood now and then and showed past its edge)
-uniform float snap_anchor_drop = 0.0;
 instance uniform vec4 n64_snap_anchor = vec4(0.0);
 // Flat albedo_color, no texture lookup (generated parts: pixel eyes, hair).
 uniform bool untextured = false;
@@ -122,10 +118,6 @@ void vertex() {
 		vec2 av = av3.xy + bshift.xy;
 		vp.xy = round((vp.xy - av) / n64_pixel_metres) * n64_pixel_metres + round(av / n64_pixel_metres) * n64_pixel_metres;
 		POSITION = PROJECTION_MATRIX * vp;
-	} else if (n64_pixel_snap.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
-		// (perspective pixel camera: drawn snapped for its depth - n64_pixel_snap)
-		POSITION = PROJECTION_MATRIX * (n64_layers_on() ? n64_layer_pos(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), MODEL_MATRIX[3].xyz, VIEW_MATRIX)
-			: n64_actor_snap(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), n64_anchor_view(n64_snap_anchor, MODEL_MATRIX[3].xyz - vec3(0.0, snap_anchor_drop, 0.0), VIEW_MATRIX)));
 	}
 }
 

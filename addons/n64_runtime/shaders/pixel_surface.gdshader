@@ -137,12 +137,6 @@ uniform vec3 brush_origin = vec3(0.0);
 // part's frame - CUSTOM0 origin xyz and inverse turn about the vertical, CUSTOM1 its height
 // range - in place of brush_inv / brush_origin / base_y / top_y.
 uniform bool vertex_frame = false;
-// Part snap groups (PixelRoom._snap_groups): their centres (world); this brush's group
-// (1-based, 0 none - merged parts carry theirs in CUSTOM1.z).
-uniform vec4 snap_centres[64];
-uniform float snap_group = 0.0;
-// Parallax layers (n64/pixel_art/layers): a brush of its own's anchor (world).
-uniform vec3 layer_anchor = vec3(0.0);
 #ifdef PX_PAINT
 // The ground's painted layers (PixelRoom: dirt paths, paving): a top-down map over the room
 // (RGBA: layers 0-3), each layer's pixel image and colour, and its mode (-1 off; 0 over in its
@@ -206,28 +200,8 @@ vec3 unpack_normal(float p) {
 #endif
 
 void vertex() {
-	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
-	// doesn't; the shift is zero without the perspective pixel camera)
-	// (part_snap: the part's origin - merged parts carry it per vertex, CUSTOM0; a brush of
-	// its own has brush_origin)
-	// (and touching parts - a house's walls, posts, roof - as one: their group's centre)
-	vec3 part_origin = vertex_frame ? CUSTOM0.xyz : brush_origin;
-	if (n64_layers_on()) {
-		// (parallax layers: the face's anchor - merged parts carry it per vertex, CUSTOM1.zw:
-		// x, and y / z packed; a brush of its own has layer_anchor)
-		vec3 anchor = layer_anchor;
-		if (vertex_frame) {
-			float yi = floor(CUSTOM1.w / 4096.0);
-			anchor = vec3(CUSTOM1.z, (yi - 1000.0) * 0.1, (CUSTOM1.w - yi * 4096.0 - 2000.0) * 0.05);
-		}
-		POSITION = PROJECTION_MATRIX * n64_layer_pos(n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), anchor, VIEW_MATRIX);
-	} else {
-		int sg = int((vertex_frame ? CUSTOM1.z : snap_group) + 0.5);
-		if (sg > 0) {
-			part_origin = snap_centres[sg - 1].xyz;
-		}
-		POSITION = PROJECTION_MATRIX * n64_part_snap(n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX), (VIEW_MATRIX * vec4(part_origin, 1.0)).xyz);  // (world)
-	}
+	// (the horizon bend: drawn only)
+	POSITION = PROJECTION_MATRIX * n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX);
 	v_frame = CUSTOM0;
 	v_range = CUSTOM1.xy;
 #ifdef PX_EDGES

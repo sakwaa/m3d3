@@ -10,11 +10,8 @@ render_mode specular_disabled, cull_disabled;
 #include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 
 void vertex() {
-	// (written on every path: a shader that writes POSITION anywhere draws nothing where it
-	// doesn't; the shift is zero without the perspective pixel camera)
-	vec4 bent = n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX);
-	POSITION = PROJECTION_MATRIX * (n64_layers_on() ? n64_layer_pos(bent, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX)
-		: n64_part_snap(bent, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz));
+	// (the horizon bend: drawn only)
+	POSITION = PROJECTION_MATRIX * n64_bend(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 uniform vec3 water_color : source_color = vec3(0.36, 0.68, 0.72);

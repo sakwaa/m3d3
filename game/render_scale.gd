@@ -33,9 +33,6 @@ var _override_left := 0.0
 ## with the video output off) layers draw normally, sharp at full resolution.
 ## Light shafts over the picture (pixel art's screen layer): strength, angle, time, dust -
 ## set each frame by a pixel-art room (PixelRoom), 0 strength off.
-## The perspective pixel camera's per-depth glide (CameraDirector): x, y its true place across
-## the view (m), z its focal depth (0: one glide for all - orthographic), w a pixel there (m).
-static var persp_snap := Vector4.ZERO
 ## Underground (PixelRoomView._update_cut): how far the room over the cut has dissolved (0..1).
 static var under_amount := 0.0
 ## A rain splash: the wet surface under it times this (pixel rooms: pixel_surface) -
@@ -73,12 +70,6 @@ func _ready() -> void:
 	# camera sets it in its _process) - a frame late, the picture jumped back and forth a
 	# pixel every time the snapped camera stepped.
 	process_priority = 1000
-	# (ScreenDistortion's global, in case project.godot lost it: listing the globals is
-	# editor-only, so check the setting)
-	# (the pixel camera's per-depth snap: pixel_surface reads them; added here when the
-	# project's list doesn't have them yet)
-	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap"):
-		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	# (characters in a pixel room's underground: how far underground, and the nearest lamps -
 	# PixelRoomView._update_actor_light)
 	if not ProjectSettings.has_setting("shader_globals/n64_actor_under"):
@@ -87,8 +78,8 @@ func _ready() -> void:
 		for nm in ["n64_actor_lamp%d" % i, "n64_actor_lamp_col%d" % i]:
 			if not ProjectSettings.has_setting("shader_globals/" + nm):
 				RenderingServer.global_shader_parameter_add(StringName(nm), RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
-	if not ProjectSettings.has_setting("shader_globals/n64_pixel_snap_at"):
-		RenderingServer.global_shader_parameter_add(&"n64_pixel_snap_at", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
+	# (ScreenDistortion's global, in case project.godot lost it: listing the globals is
+	# editor-only, so check the setting)
 	if not ProjectSettings.has_setting("shader_globals/n64_distort"):
 		RenderingServer.global_shader_parameter_add(&"n64_distort", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 0, 0, 1))
 	var effect := load(VIDEO_OUT) as CompositorEffect if ResourceLoader.exists(VIDEO_OUT) else null
@@ -559,7 +550,6 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
 		_up_mat.set_shader_parameter(&"held_code", e.get(&"held_code"))
 		_up_mat.set_shader_parameter(&"held_offset", e.get(&"held_offset"))
-		_up_mat.set_shader_parameter(&"persp_snap", persp_snap)
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)

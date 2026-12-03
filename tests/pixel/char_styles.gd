@@ -136,7 +136,6 @@ static func _wanderer_eyes(skel: Skeleton3D) -> void:
 		col = Color(OS.get_environment("EYE_GLOW"))  # (renders: try a colour)
 	mat.set_shader_parameter(&"albedo_color", col)
 	mat.set_shader_parameter(&"glow_part", true)
-	mat.set_shader_parameter(&"snap_anchor_drop", 1.51 * skel.global_basis.get_scale().y)  # (the eyes' height: snapped as the body is, from the feet)
 	mat.set_shader_parameter(&"untextured", true)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.03, 0.035, 0.004)  # (over the resolve samples' spacing: always seen)
