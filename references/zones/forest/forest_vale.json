@@ -24,7 +24,11 @@
   "bounds": [
    -7.5,
    6.6
-  ]
+  ],
+  "overrides": {
+   "probe": true,
+   "probe_self": false
+  }
  },
  "notes": [
   "Side-on test village (metroidvania camera): a lane east-west, houses along the back, the lookout west, the windmill terrace east.",

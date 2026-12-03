@@ -1603,6 +1603,8 @@ func _write_scene(m: String) -> void:
 				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s\npixel_fov = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
 					float(cam.get("pitch", 0)), float(cam.get("fov", -1))]
 				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
+				if cam.has("overrides"):
+					l += "\npixel_overrides = %s" % var_to_str(cam["overrides"])
 		out.append(l)
 	var text := "\n".join(out)
 	var re := RegEx.new()

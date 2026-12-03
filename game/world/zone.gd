@@ -88,6 +88,10 @@ signal room_changed(room: Room)
 ## How far over the player the pixel camera looks (metres): a side-on zone puts the player low on
 ## the screen, more of what's above (and of a cave's room) in view.
 @export_range(-10.0, 10.0, 0.25, "suffix:m") var pixel_look_up := 0.0
+## Pixel-art settings for this zone only: n64/pixel_art/<key> -> value, set while it's loaded and
+## put back on leaving (game only, never in the editor). Mossvale: {"probe": true, "probe_self":
+## false} - the perspective view's probes, rendered, holding the background's shimmer down.
+@export var pixel_overrides := {}
 ## The ground bending away to the horizon (1/m: a point d metres from the camera's focus drawn
 ## k x d^2 lower - the 16-bit world maps' curved floor). Drawn only (shaders, n64_bend): the
 ## collision and the light stay flat. -1: worked out by the camera so the horizon sits the
@@ -133,9 +137,17 @@ var _inside_portals: Array[RoomPortal] = []
 var _held_rooms: Array[Room] = []
 
 
+var _pixel_before := {}
+
+
 func _enter_tree() -> void:
 	if not Engine.is_editor_hint():
 		MachineBus.reset()  # (a new zone's machines start from rest)
+		if not pixel_overrides.is_empty() and not DropPortal.is_preview(self):
+			for k in pixel_overrides:
+				var key := "n64/pixel_art/" + String(k)
+				_pixel_before[key] = ProjectSettings.get_setting(key) if ProjectSettings.has_setting(key) else null
+				ProjectSettings.set_setting(key, pixel_overrides[k])
 
 
 func _ready() -> void:
@@ -895,6 +907,9 @@ func _sky() -> DynamicSky:
 
 
 func _exit_tree() -> void:
+	for key in _pixel_before:
+		ProjectSettings.set_setting(key, _pixel_before[key])  # (null clears one the project hadn't)
+	_pixel_before.clear()
 	if _weather_before != &"" and GameState.weather == local_weather:
 		GameState.set_weather(_weather_before, 0.0)
 	if distortion != ScreenDistortion.Kind.NONE and not DropPortal.is_preview(self):

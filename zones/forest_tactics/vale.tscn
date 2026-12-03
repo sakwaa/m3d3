@@ -22,6 +22,10 @@ pixel_turns = false
 pixel_pitch = 15.0
 pixel_fov = 15.0
 pixel_look_up = 3.0
+pixel_overrides = {
+"probe": true,
+"probe_self": false
+}
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")
