@@ -130,20 +130,31 @@ func set_tile(layer: int, c: Vector2i, h: float, lk: String) -> void:
 	dirty = true
 
 
-## A copy of every layer's grids (for undo).
-func snapshot() -> Array:
+const OBJECT_KEYS := ["houses", "walls", "steps", "props", "features", "exits", "spawn"]
+
+
+## A copy of every layer's grids and the plan's objects (for undo).
+func snapshot() -> Dictionary:
 	var out := []
 	for L in layers:
 		out.append({heights = (L["heights"] as PackedFloat32Array).duplicate(), looks = (L["looks"] as PackedStringArray).duplicate(),
 			holes = (L["holes"] as PackedByteArray).duplicate()})
-	return out
+	var objs := {}
+	for k in OBJECT_KEYS:
+		if plan.has(k):
+			objs[k] = (plan[k] as Variant).duplicate(true)
+	return {grids = out, objects = objs}
 
 
-func restore(snap: Array) -> void:
-	for i in mini(snap.size(), layers.size()):
-		layers[i]["heights"] = snap[i]["heights"].duplicate()
-		layers[i]["looks"] = snap[i]["looks"].duplicate()
-		layers[i]["holes"] = snap[i]["holes"].duplicate()
+func restore(snap: Dictionary) -> void:
+	var g: Array = snap["grids"]
+	for i in mini(g.size(), layers.size()):
+		layers[i]["heights"] = g[i]["heights"].duplicate()
+		layers[i]["looks"] = g[i]["looks"].duplicate()
+		layers[i]["holes"] = g[i]["holes"].duplicate()
+	var objs: Dictionary = snap["objects"]
+	for k in objs:
+		plan[k] = (objs[k] as Variant).duplicate(true)
 	dirty = true
 
 

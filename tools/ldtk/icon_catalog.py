@@ -75,16 +75,11 @@ def plan():
             f = {"kind": kind, "y": 0.0}
             if kind in ("forest", "mist", "no_climb"):
                 f["rect"] = [r[0] + 0.5, r[1] + 0.5, r[2] - 0.5, r[3] - 0.5]
-                if kind == "forest":
-                    f["n"] = 3
             elif size_:
                 f["rect"] = [r[0] + 0.5, r[1] + 0.5, r[2] - 0.5, r[3] - 0.5]
             else:
                 f["at"] = [cx, cz]
-            defaults = {"bridge": {"dir": "ew"}, "arch_bridge": {"dir": "ew"}, "gateway": {"dir": "s"}, "amphitheatre": {"radii": [1.5, 2.2]},
-                        "waterwheel": {"r": 1.2}, "kiln": {"r": 1.0}, "hedge": {"h": 1.2}, "boat": {"dir": "ns"}, "barge": {"dir": "s"},
-                        "fall": {"dir": "s"}, "slipway": {"dir": "s", "from_y": 0.0}, "aqueduct": {"dir": "w"}, "sand_flow": {"dir": "s"},
-                        "ladder": {"dir": "s", "height": 2.0}, "pavilion": {"r": 2.0}, "statue_head": {"r": 1.5}, "hex_pillar": {"h": 3.0, "w": 1.5}}
+            defaults = C.FEATURE_DEFAULTS
             f.update(defaults.get(kind, {}))
             pl["features"].append(f)
         elif group == "house":

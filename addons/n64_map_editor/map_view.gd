@@ -7,9 +7,15 @@ extends HSplitContainer
 ## bake: the zone bakes its light when it loads), Play runs it.
 ##
 ## Mouse: left paints, right picks the tile's look and height (Stamp paints both), middle drags the view, wheel zooms.
-## Keys: Q / E turn the camera, 1-7 tools, [ ] brush size, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S save.
+## Keys: Q / E turn the camera, 1-9 tools, [ ] brush size, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S save.
+## Objects (Select, Place): click picks, drag moves (0.5 m; standing on the ground follows it),
+## R turns, Delete removes, Ctrl+D copies, arrows nudge, Page Up / Down lift; the inspector
+## edits the rest.
 
 const MapDoc := preload("res://addons/n64_map_editor/map_doc.gd")
+const Objects := preload("res://addons/n64_map_editor/map_objects.gd")
+const Inspector := preload("res://addons/n64_map_editor/inspector.gd")
+const ICONS_PNG := "res://references/zones/ldtk/icons.png"
 const CATALOG := "res://references/zones/ldtk/catalog.json"
 const GROUND_PNG := "res://references/zones/ldtk/ground.png"
 const PITCH := 30.0
@@ -20,8 +26,8 @@ const ZONE_DIRS := {"town": "res://zones/market_tactics", "desert": "res://zones
 ## setup_market_tactics MAP=<id> ("market tactics <id>: OK").
 const BUILDERS := {"tiers": ["tests/pixel/setup_tiers.tscn", "tiers level: OK"]}
 
-enum Tool { RAISE, LOWER, FLATTEN, PAINT, HOLE, PICK, STAMP }
-const TOOL_NAMES := ["Raise", "Lower", "Flatten", "Paint", "Hole", "Pick", "Stamp"]
+enum Tool { RAISE, LOWER, FLATTEN, PAINT, HOLE, PICK, STAMP, SELECT, PLACE }
+const TOOL_NAMES := ["Raise", "Lower", "Flatten", "Paint", "Hole", "Pick", "Stamp", "Select", "Place"]
 
 var doc: RefCounted  # MapDoc
 var layer := 0
@@ -70,6 +76,19 @@ var _tex_mat: StandardMaterial3D  # (ground: the looks' swatches, shaded by vert
 var _grey_mat: ShaderMaterial  # (neighbours: the same swatches, washed out to grey)
 var _atlas_size := Vector2.ONE
 var _look_tile := {}
+var _cat: Dictionary = {}
+# objects
+var _palette: ItemList
+var _list_label: Label
+var _palette_entries: PackedStringArray = []
+var _inspector: VBoxContainer
+var _sel_mesh: MeshInstance3D
+var _sel: Array = []  # [list, index] or []
+var _drag := false
+var _drag_start := Vector2.ZERO  # (plan point grabbed)
+var _drag_moved := Vector2.ZERO  # (snapped, applied so far)
+var _drag_follow := false
+var _drag_undo := false  # (standing on the ground: its height follows the ground)
 
 
 func _ready() -> void:
@@ -95,6 +114,7 @@ func _load_catalog() -> void:
 		_looks = [{name = "grass", colour = Color(0.4, 0.6, 0.2)}]
 		return
 	var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
+	_cat = c
 	for l in c["looks"]:
 		var col := Color8(int(l["colour"][0]), int(l["colour"][1]), int(l["colour"][2]))
 		_looks.append({name = l["name"], colour = col, tile = int(l["tile"])})
@@ -169,7 +189,8 @@ func _build_ui() -> void:
 	hrow.add_child(_label("Brush"))
 	hrow.add_child(_brush)
 	side.add_child(hrow)
-	side.add_child(_label("Ground"))
+	_list_label = _label("Ground")
+	side.add_child(_list_label)
 	_look_list = ItemList.new()
 	_look_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_look_list.max_columns = 2
@@ -179,6 +200,24 @@ func _build_ui() -> void:
 		_look_list.add_item(_looks[i].name, sw[i] if i < sw.size() else null)
 	_look_list.item_selected.connect(_look_selected)
 	side.add_child(_look_list)
+	_palette = ItemList.new()
+	_palette.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_palette.max_columns = 2
+	_palette.same_column_width = true
+	_palette.fixed_icon_size = Vector2i(28, 28)
+	_palette.item_selected.connect(_palette_selected)
+	_palette.visible = false
+	_fill_palette()
+	side.add_child(_palette)
+	var isc := ScrollContainer.new()
+	isc.custom_minimum_size = Vector2(0, 190)
+	isc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_inspector = Inspector.new()
+	_inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector.edited.connect(_obj_edited)
+	_inspector.removed.connect(_obj_key_removed)
+	isc.add_child(_inspector)
+	side.add_child(isc)
 	var trow := HBoxContainer.new()
 	for spec in [["⟲", _turn.bind(90.0)], ["⟳", _turn.bind(-90.0)], ["−", _zoom_by.bind(1.25)], ["+", _zoom_by.bind(0.8)], ["Reset view", _fit]]:
 		var tb := Button.new()
@@ -208,7 +247,7 @@ func _build_ui() -> void:
 	_info.add_theme_font_size_override("font_size", 11)
 	_info.modulate = Color(1, 1, 1, 0.6)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.text = "Left paint · right pick · middle drag / two fingers pan · wheel / pinch / + − zoom · 0 reset view · Q/E turn · [ ] brush · 1-7 tools · Ctrl+Z / Ctrl+S"
+	_info.text = "Left paint · right pick · middle drag / two fingers pan · wheel / pinch / + − zoom · 0 reset view · Q/E turn · [ ] brush · 1-9 tools · Ctrl+Z / Ctrl+S · objects: R turn, Del, Ctrl+D, arrows, PgUp/PgDn"
 	side.add_child(_info)
 
 
@@ -245,6 +284,14 @@ func _set_tool(t: int) -> void:
 	tool = t
 	for i in _tool_buttons.size():
 		_tool_buttons[i].button_pressed = i == t
+	var objs := t in [Tool.SELECT, Tool.PLACE]
+	_palette.visible = t == Tool.PLACE
+	_look_list.visible = t != Tool.PLACE
+	_list_label.text = "Objects" if t == Tool.PLACE else "Ground"
+	if objs and doc and not _objects_ok():
+		_status.text = "this map's objects aren't editable here yet (its own plan format)"
+	if not objs:
+		_select([])
 
 
 # --- The 3D view -----------------------------------------------------------------------------
@@ -328,6 +375,15 @@ void fragment() {
 	cm.no_depth_test = true
 	_cursor.material_override = cm
 	_vp.add_child(_cursor)
+	_sel_mesh = MeshInstance3D.new()
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(1, 0.85, 0.2, 0.35)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.no_depth_test = true
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sel_mesh.material_override = sm
+	_vp.add_child(_sel_mesh)
 	_place_camera()
 	_compass.camera = _cam
 
@@ -389,6 +445,8 @@ func _open(i: int) -> void:
 	layer = 0
 	_undo.clear()
 	_redo.clear()
+	_sel = []
+	_inspector.show_obj({}, [], _cat)
 	_layer_pick.clear()
 	for L in doc.layers:
 		_layer_pick.add_item("%s (%s)" % [L["name"], L["kind"]])
@@ -567,23 +625,15 @@ func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, col: Color) -> void:
 	_quad(st, p[0], p[4], p[7], p[3], col.darkened(0.3))
 
 
-## The objects as simple shapes on the draft: houses as boxes (a roof band on top), props as
-## posts (trees tall and green), set pieces as their footprint, exits red, the spawn white.
+## The objects as simple shapes on the draft (map_objects.gd boxes): houses (a roof band on
+## top), walls, steps, props (trees tall and green), set pieces, exits red, the spawn white; the
+## selected one lit over them.
 func _draw_objects() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plan: Dictionary = doc.plan
 	var any := false
 	if layer == 0:
-		for h in plan.get("houses", []):
-			var r: Array = h["rect"]
-			var base := float(h.get("base_y", 0.0))
-			var top := base + float(h["storeys"]) * STOREY
-			var wall := Color(0.86, 0.82, 0.74) if String(h.get("look", "plaster")) in ["plaster", "lime", "adobe", "bay"] else Color(0.6, 0.6, 0.58)
-			_box(st, Vector3(r[0], base, r[1]), Vector3(r[2], top, r[3]), wall)
-			if String(h["roof"]) not in ["flat", "none", "terrace"]:
-				_box(st, Vector3(float(r[0]) - 0.15, top, float(r[1]) - 0.15), Vector3(float(r[2]) + 0.15, top + 0.5, float(r[3]) + 0.15), Color(0.66, 0.33, 0.24))
-			any = true
 		var walls: Variant = plan.get("walls", [])
 		if walls is Dictionary:
 			# (the Tiers plan: named wall runs [[x, z], [x, z]] standing on the terrace)
@@ -594,54 +644,81 @@ func _draw_objects() -> void:
 					var a: Array = wd[k][0]
 					var b: Array = wd[k][1]
 					_box(st, Vector3(minf(a[0], b[0]) - t, 4.0, minf(a[1], b[1]) - t), Vector3(maxf(a[0], b[0]) + t, 4.0 + float(wd.get("height", 3.0)), maxf(a[1], b[1]) + t), Color(0.62, 0.62, 0.64))
-			walls = []
-		for w in walls:
-			var r: Array = w["rect"]
-			var y0 := float(w.get("y0", 0.0))
-			_box(st, Vector3(r[0], y0, r[1]), Vector3(r[2], y0 + float(w["h"]), r[3]), Color(0.55, 0.42, 0.3) if w.get("look") == "fence" else Color(0.62, 0.62, 0.64))
-			any = true
-		for p in plan.get("props", []):
-			var at: Array = p["at"] if p.has("at") else [(float(p["rect"][0]) + float(p["rect"][2])) * 0.5, (float(p["rect"][1]) + float(p["rect"][3])) * 0.5]
-			var pc: Vector2i = doc.tile_at(Vector2(float(at[0]), float(at[1])))
-			var y := float(p.get("y", doc.height(0, pc) if doc.has(pc) else 0.0))
-			var k := String(p["kind"])
-			if k in ["tree", "willow", "pine", "palm", "deadtree"]:
-				_box(st, Vector3(float(at[0]) - 0.15, y, float(at[1]) - 0.15), Vector3(float(at[0]) + 0.15, y + 1.6, float(at[1]) + 0.15), Color(0.4, 0.28, 0.18))
-				_box(st, Vector3(float(at[0]) - 1.1, y + 1.6, float(at[1]) - 1.1), Vector3(float(at[0]) + 1.1, y + 3.6, float(at[1]) + 1.1), Color(0.25, 0.5, 0.25))
-			else:
-				_box(st, Vector3(float(at[0]) - 0.25, y, float(at[1]) - 0.25), Vector3(float(at[0]) + 0.25, y + 0.7, float(at[1]) + 0.25), Color(0.9, 0.75, 0.4))
-			any = true
-		for f in plan.get("features", []):
-			var y := float(f.get("y", 0.0))
-			if f.has("rect"):
-				var r: Array = f["rect"]
-				var hx: float = doc.size.x * 0.5 + 0.5
-				var hz: float = doc.size.y * 0.5 + 0.5
-				if absf(float(r[0])) > hx or absf(float(r[2])) > hx or absf(float(r[1])) > hz or absf(float(r[3])) > hz:
+					any = true
+		if _objects_ok():
+			for ref in Objects.refs(plan):
+				var o := Objects.get_obj(plan, ref)
+				if not _in_map(o):
 					continue  # (the forests out past the edge)
-				_box(st, Vector3(r[0], y, r[1]), Vector3(r[2], y + 0.15, r[3]), Color(0.4, 0.65, 0.95, 1))
-			elif f.has("at"):
-				var at: Array = f["at"]
-				_box(st, Vector3(float(at[0]) - 0.4, y, float(at[1]) - 0.4), Vector3(float(at[0]) + 0.4, y + 1.2, float(at[1]) + 0.4), Color(0.4, 0.65, 0.95))
-			any = true
-		for e in plan.get("exits", []):
-			var at: Array = e["at"]
-			var c: Vector2i = doc.tile_at(Vector2(float(at[0]), float(at[1])))
-			var y: float = doc.height(0, c) if doc.has(c) else 0.0
-			_box(st, Vector3(float(at[0]) - 0.5, y, float(at[1]) - 0.5), Vector3(float(at[0]) + 0.5, y + 0.3, float(at[1]) + 0.5), Color(0.95, 0.35, 0.25))
-			any = true
-		var sp: Array = plan.get("spawn", [0, 0])
-		var sc: Vector2i = doc.tile_at(Vector2(float(sp[0]), float(sp[1])))
-		var sy: float = doc.height(0, sc) if doc.has(sc) else 0.0
-		_box(st, Vector3(float(sp[0]) - 0.3, sy, float(sp[1]) - 0.3), Vector3(float(sp[0]) + 0.3, sy + 1.6, float(sp[1]) + 0.3), Color(0.95, 0.95, 0.95))
-		any = true
+				var bx := _obj_box(ref)
+				var list := String(ref[0])
+				var col := _obj_colour(list, o)
+				if list == "props" and Objects.height(list, o) > 1.0:
+					var c := Objects.centre(o)
+					_box(st, Vector3(c.x - 0.15, bx.position.y, c.y - 0.15), Vector3(c.x + 0.15, bx.position.y + 1.6, c.y + 0.15), Color(0.4, 0.28, 0.18))
+					_box(st, Vector3(c.x - 1.1, bx.position.y + 1.6, c.y - 1.1), Vector3(c.x + 1.1, bx.end.y, c.y + 1.1), col)
+				else:
+					_box(st, bx.position, bx.end, col)
+				if list == "houses" and String(o.get("roof", "gable")) not in ["flat", "none", "terrace"]:
+					_box(st, Vector3(bx.position.x - 0.15, bx.end.y, bx.position.z - 0.15), Vector3(bx.end.x + 0.15, bx.end.y + 0.5, bx.end.z + 0.15), Color(0.66, 0.33, 0.24))
+				if list == "houses" and o.has("door"):
+					var dr: Array = o["door"]
+					_box(st, Vector3(float(dr[0]) - 0.45, bx.position.y, float(dr[1]) - 0.45), Vector3(float(dr[0]) + 0.45, bx.position.y + 1.6, float(dr[1]) + 0.45), Color(0.35, 0.22, 0.14))
+				any = true
 	if not any:
 		_objects.mesh = null
+	else:
+		st.generate_normals()
+		var mesh := st.commit()
+		mesh.surface_set_material(0, _mat)
+		_objects.mesh = mesh
+	_draw_selection()
+
+
+func _obj_colour(list: String, o: Dictionary) -> Color:
+	match list:
+		"houses":
+			return Color(0.86, 0.82, 0.74) if String(o.get("look", "plaster")) in ["plaster", "lime", "adobe", "bay"] else Color(0.6, 0.6, 0.58)
+		"walls":
+			return Color(0.55, 0.42, 0.3) if o.get("look") == "fence" else Color(0.62, 0.62, 0.64)
+		"steps":
+			return Color(0.78, 0.74, 0.66)
+		"props":
+			return Color(0.25, 0.5, 0.25) if Objects.height(list, o) > 1.0 else Color(0.9, 0.75, 0.4)
+		"features":
+			return Color(0.4, 0.65, 0.95)
+		"exits":
+			return Color(0.95, 0.35, 0.25)
+	return Color(0.95, 0.95, 0.95)
+
+
+## Within the map (plus a metre): the outskirts' forests and mist lie past it.
+func _in_map(o: Dictionary) -> bool:
+	var f := Objects.footprint(o)
+	var m := Rect2(doc.origin - Vector2.ONE, Vector2(doc.size) + Vector2(2, 2))
+	return m.encloses(f)
+
+
+## The ground height under a plan point (the surface; 0 off the map).
+func _ground_at(p: Vector2) -> float:
+	var c: Vector2i = doc.tile_at(p)
+	return doc.height(0, c) if doc.has(c) else 0.0
+
+
+func _obj_box(ref: Array) -> AABB:
+	var o := Objects.get_obj(doc.plan, ref)
+	return Objects.box(String(ref[0]), o, _ground_at(Objects.centre(o)))
+
+
+func _draw_selection() -> void:
+	if _sel.is_empty() or layer != 0:
+		_sel_mesh.mesh = null
 		return
-	st.generate_normals()
-	var mesh := st.commit()
-	mesh.surface_set_material(0, _mat)
-	_objects.mesh = mesh
+	var bx := _obj_box(_sel).grow(0.06)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(st, bx.position, bx.end, Color(1, 1, 1))
+	_sel_mesh.mesh = st.commit()
 
 
 func _draw_cursor() -> void:
@@ -710,7 +787,9 @@ func _view_input(ev: InputEvent) -> void:
 			_target += (-right * mm.relative.x + fwd * mm.relative.y / sin(deg_to_rad(PITCH))) * k
 			_place_camera()
 		_hover = _pick(mm.position)
-		if _stroke:
+		if _drag:
+			_obj_drag(mm.position)
+		elif _stroke:
 			_apply(_hover)
 		_draw_cursor()
 	elif ev is InputEventMouseButton:
@@ -727,14 +806,17 @@ func _view_input(ev: InputEvent) -> void:
 				if mb.pressed and doc.has(_hover):
 					_pick_tile(_hover)
 			MOUSE_BUTTON_LEFT:
+				if tool in [Tool.SELECT, Tool.PLACE]:
+					if mb.pressed:
+						_obj_press(mb.position)
+					else:
+						_drag = false
+					return
 				if mb.pressed:
 					if tool == Tool.PICK:
 						_pick_tile(_hover)
 						return
-					_undo.append(doc.snapshot())
-					_redo.clear()
-					if _undo.size() > 60:
-						_undo.pop_front()
+					_push_undo()
 					_stroke = true
 					_stroke_done.clear()
 					if tool == Tool.FLATTEN and mb.shift_pressed and doc.has(_hover):
@@ -751,6 +833,12 @@ func _view_input(ev: InputEvent) -> void:
 			elif k.keycode == KEY_S:
 				_save()
 				accept_event()
+			elif k.keycode == KEY_D and not _sel.is_empty():
+				_obj_copy()
+				accept_event()
+			return
+		if not _sel.is_empty() and _obj_key(k):
+			accept_event()
 			return
 		match k.keycode:
 			KEY_Q:
@@ -767,7 +855,7 @@ func _view_input(ev: InputEvent) -> void:
 				_brush.value = maxi(brush - 1, 1)
 			KEY_BRACKETRIGHT:
 				_brush.value = mini(brush + 1, 9)
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				_set_tool(k.keycode - KEY_1)
 		accept_event()
 
@@ -836,6 +924,13 @@ func _apply(centre: Vector2i) -> void:
 		_redraw()
 
 
+func _push_undo() -> void:
+	_undo.append(doc.snapshot())
+	_redo.clear()
+	if _undo.size() > 60:
+		_undo.pop_front()
+
+
 func _undo_step(redo: bool) -> void:
 	var from := _redo if redo else _undo
 	var to := _undo if redo else _redo
@@ -843,7 +938,237 @@ func _undo_step(redo: bool) -> void:
 		return
 	to.append(doc.snapshot())
 	doc.restore(from.pop_back())
+	if not _sel.is_empty() and _sel[0] != "spawn" and int(_sel[1]) >= (doc.plan.get(_sel[0], []) as Array).size():
+		_sel = []
 	_redraw()
+	_inspector.show_obj(doc.plan, _sel, _cat)
+
+
+# --- Objects -----------------------------------------------------------------------------------
+
+## The plan holds objects the town builder's way (Tiers keeps its own).
+func _objects_ok() -> bool:
+	return doc != null and doc.plan.get("walls", []) is Array and doc.plan.has("props")
+
+
+func _fill_palette() -> void:
+	_palette.clear()
+	_palette_entries.clear()
+	var img := Image.load_from_file(ProjectSettings.globalize_path(ICONS_PNG))
+	var names: Array = _cat.get("icons", [])
+	var size := int(_cat.get("icon", 64))
+	var entries := []
+	for k in _cat.get("house_looks", []):
+		entries.append(["house:" + k, "house:" + k, "house " + k])
+	for k in _cat.get("wall_looks", []):
+		entries.append(["wall:" + k, "wall:" + k, "wall " + k])
+	entries.append(["steps", "mark:steps", "steps"])
+	entries.append(["exit", "mark:exit", "exit"])
+	for k in _cat.get("props", []):
+		entries.append(["prop:" + k, "prop:" + k, k])
+	for k in _cat.get("features", []):
+		entries.append(["feature:" + k, "feature:" + k, k])
+	for e in entries:
+		var tex: Texture2D = null
+		var i := names.find(e[1])
+		if img and i >= 0:
+			var sub := img.get_region(Rect2i((i % 8) * size, (i / 8) * size, size, size))
+			sub.resize(28, 28, Image.INTERPOLATE_BILINEAR)
+			tex = ImageTexture.create_from_image(sub)
+		_palette.add_item(e[2], tex)
+		_palette_entries.append(e[0])
+	_palette.select(0)
+
+
+func _palette_selected(_i: int) -> void:
+	_set_tool(Tool.PLACE)
+
+
+func _select(ref: Array) -> void:
+	_sel = ref
+	if doc:
+		_draw_selection()
+	_inspector.show_obj(doc.plan if doc else {}, _sel, _cat)
+	if not ref.is_empty():
+		_status.text = Objects.label(doc.plan, ref)
+
+
+## The object whose draft box the mouse ray meets first (a flat footprint - a forest, the mist -
+## loses to anything standing on it).
+func _pick_object(mouse: Vector2) -> Array:
+	var o := _cam.project_ray_origin(mouse)
+	var d := _cam.project_ray_normal(mouse)
+	var best := []
+	var best_t := INF
+	for ref in Objects.refs(doc.plan):
+		if not _in_map(Objects.get_obj(doc.plan, ref)):
+			continue
+		var bx := _obj_box(ref)
+		var hit: Variant = bx.intersects_ray(o, d)
+		if hit != null:
+			var t := ((hit as Vector3) - o).length()
+			if bx.size.y < 0.3:
+				t += 1000.0
+			if t < best_t:
+				best_t = t
+				best = ref
+	return best
+
+
+## The plan point under the mouse on the level `y`.
+func _plane_point(mouse: Vector2, y: float) -> Vector2:
+	var o := _cam.project_ray_origin(mouse)
+	var d := _cam.project_ray_normal(mouse)
+	if absf(d.y) < 0.0001:
+		return Vector2(o.x, o.z)
+	var p := o + d * ((y - o.y) / d.y)
+	return Vector2(p.x, p.z)
+
+
+func _obj_press(mouse: Vector2) -> void:
+	if not _objects_ok():
+		_status.text = "this map's objects aren't editable here yet (its own plan format)"
+		return
+	if tool == Tool.PLACE:
+		if not doc.has(_hover) or _palette.get_selected_items().is_empty():
+			return
+		var entry: String = _palette_entries[_palette.get_selected_items()[0]]
+		var made := Objects.make(entry, doc.centre(_hover), doc.height(0, _hover), _cat)
+		if made.is_empty():
+			return
+		_push_undo()
+		var list: Array = doc.plan.get(made[0], [])
+		list.append(made[1])
+		doc.plan[made[0]] = list
+		doc.dirty = true
+		_select([made[0], list.size() - 1])
+		_draw_objects()
+		return
+	var ref := _pick_object(mouse)
+	_select(ref)
+	if ref.is_empty():
+		return
+	# (grabbed: dragging moves it on its own level)
+	var bx := _obj_box(ref)
+	_drag_undo = true  # (pushed with the first move: a click alone changes nothing)
+	_drag = true
+	_drag_start = _plane_point(mouse, bx.position.y)
+	_drag_moved = Vector2.ZERO
+	var c := Objects.centre(Objects.get_obj(doc.plan, ref))
+	_drag_follow = String(ref[0]) in Objects.Y_KEY and is_equal_approx(bx.position.y, _ground_at(c))
+
+
+func _obj_drag(mouse: Vector2) -> void:
+	var p := _plane_point(mouse, _obj_box(_sel).position.y)
+	var want := ((p - _drag_start) / Objects.SNAP).round() * Objects.SNAP
+	var d := want - _drag_moved
+	if d == Vector2.ZERO:
+		return
+	if _drag_undo:
+		_push_undo()
+		_drag_undo = false
+	_drag_moved = want
+	_move_sel(d)
+	# (its level moved with the ground: grab again from where the mouse is now)
+	_drag_start = _plane_point(mouse, _obj_box(_sel).position.y) - _drag_moved
+
+
+func _move_sel(d: Vector2) -> void:
+	Objects.move(doc.plan, _sel, d)
+	var o := Objects.get_obj(doc.plan, _sel)
+	if _drag_follow and _sel[0] != "spawn":
+		var list := String(_sel[0])
+		Objects.lift(list, o, _ground_at(Objects.centre(o)) - Objects.base_y(list, o, 0.0))
+	doc.dirty = true
+	_draw_objects()
+	_inspector.show_obj(doc.plan, _sel, _cat)
+
+
+## Object keys: R turn, Delete, arrows nudge (the screen's directions on the nearest plan axis),
+## Page Up / Down lift.
+func _obj_key(k: InputEventKey) -> bool:
+	match k.keycode:
+		KEY_R:
+			_push_undo()
+			Objects.turn(doc.plan, _sel)
+			doc.dirty = true
+			_draw_objects()
+			_inspector.show_obj(doc.plan, _sel, _cat)
+		KEY_DELETE, KEY_BACKSPACE:
+			if _sel[0] == "spawn":
+				return true
+			_push_undo()
+			(doc.plan[_sel[0]] as Array).remove_at(int(_sel[1]))
+			doc.dirty = true
+			_select([])
+			_draw_objects()
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			var right := Vector2(_cam.global_transform.basis.x.x, _cam.global_transform.basis.x.z)
+			var fwd := Vector2(-_cam.global_transform.basis.z.x, -_cam.global_transform.basis.z.z)
+			var v: Vector2 = {KEY_LEFT: -right, KEY_RIGHT: right, KEY_UP: fwd, KEY_DOWN: -fwd}[k.keycode]
+			v = Vector2(signf(v.x), 0) if absf(v.x) > absf(v.y) else Vector2(0, signf(v.y))
+			_push_undo()
+			_drag_follow = false
+			_move_sel(v * Objects.SNAP)
+		KEY_PAGEUP, KEY_PAGEDOWN:
+			if _sel[0] == "spawn":
+				return true
+			_push_undo()
+			Objects.lift(String(_sel[0]), Objects.get_obj(doc.plan, _sel), Objects.SNAP if k.keycode == KEY_PAGEUP else -Objects.SNAP)
+			doc.dirty = true
+			_draw_objects()
+			_inspector.show_obj(doc.plan, _sel, _cat)
+		_:
+			return false
+	return true
+
+
+func _obj_copy() -> void:
+	if _sel[0] == "spawn":
+		return
+	_push_undo()
+	var list: Array = doc.plan[_sel[0]]
+	list.append((Objects.get_obj(doc.plan, _sel) as Dictionary).duplicate(true))
+	var ref := [_sel[0], list.size() - 1]
+	Objects.move(doc.plan, ref, Vector2(1, 1))
+	doc.dirty = true
+	_select(ref)
+	_draw_objects()
+
+
+## The inspector changed a setting (the same value again - a field left - does nothing).
+func _obj_edited(key: String, value: Variant) -> void:
+	if _sel.is_empty():
+		return
+	if _sel[0] == "spawn":
+		if key == "at" and value is Array and (value as Array).size() == 2:
+			_push_undo()
+			doc.plan["spawn"] = value
+			doc.dirty = true
+			_draw_objects()
+		return
+	var o := Objects.get_obj(doc.plan, _sel)
+	if o.has(key) and str(o[key]) == str(value):
+		return
+	_push_undo()
+	o[key] = value
+	doc.dirty = true
+	_draw_objects()
+	# (numbers typed in place: the boxes stay; the rest redraws the rows)
+	if value is float or value is int:
+		_status.text = Objects.label(doc.plan, _sel)
+	else:
+		_inspector.show_obj(doc.plan, _sel, _cat)
+
+
+func _obj_key_removed(key: String) -> void:
+	if _sel.is_empty() or _sel[0] == "spawn":
+		return
+	_push_undo()
+	Objects.get_obj(doc.plan, _sel).erase(key)
+	doc.dirty = true
+	_draw_objects()
+	_inspector.show_obj(doc.plan, _sel, _cat)
 
 
 # --- Save / build / play -----------------------------------------------------------------------

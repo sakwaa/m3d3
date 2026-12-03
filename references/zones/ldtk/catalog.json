@@ -416,6 +416,226 @@
   "dir:ns"
  ],
  "icon": 64,
+ "feature_sizes": {
+  "bridge": [
+   4,
+   2
+  ],
+  "arch_bridge": [
+   6,
+   2
+  ],
+  "jetty": [
+   2,
+   5
+  ],
+  "boat": null,
+  "belltower": null,
+  "gateway": null,
+  "forest": [
+   8,
+   8
+  ],
+  "amphitheatre": null,
+  "fountain": null,
+  "waterwheel": null,
+  "kiln": null,
+  "hedge": [
+   4,
+   1
+  ],
+  "weir": [
+   2,
+   2
+  ],
+  "rock_gate": null,
+  "pillar": null,
+  "hex_pillar": null,
+  "lintel": [
+   4,
+   1
+  ],
+  "barge": null,
+  "sign": null,
+  "wreck": [
+   5,
+   3
+  ],
+  "pavilion": null,
+  "fall": null,
+  "slipway": [
+   4,
+   8
+  ],
+  "hull": [
+   4,
+   9
+  ],
+  "gantry": [
+   6,
+   3
+  ],
+  "chimney": null,
+  "crane": null,
+  "shrine": null,
+  "statue_head": null,
+  "ladder": null,
+  "mist": [
+   8,
+   8
+  ],
+  "aqueduct": [
+   6,
+   2
+  ],
+  "arches": [
+   8,
+   1
+  ],
+  "sluice_ruin": null,
+  "sluice": null,
+  "capstan": null,
+  "no_climb": [
+   2,
+   2
+  ],
+  "channel_head": null,
+  "tent": [
+   3,
+   3
+  ],
+  "campfire": null,
+  "spring": null,
+  "skiff": null,
+  "arch": [
+   4,
+   1
+  ],
+  "column": null,
+  "spire": null,
+  "rock_arch": [
+   5,
+   2
+  ],
+  "temple_gate": [
+   6,
+   2
+  ],
+  "sand_flow": [
+   4,
+   8
+  ]
+ },
+ "feature_defaults": {
+  "bridge": {
+   "dir": "ew"
+  },
+  "arch_bridge": {
+   "dir": "ew"
+  },
+  "gateway": {
+   "dir": "s"
+  },
+  "amphitheatre": {
+   "radii": [
+    1.5,
+    2.2
+   ]
+  },
+  "waterwheel": {
+   "r": 1.2
+  },
+  "kiln": {
+   "r": 1.0
+  },
+  "hedge": {
+   "h": 1.2
+  },
+  "boat": {
+   "dir": "ns"
+  },
+  "barge": {
+   "dir": "s"
+  },
+  "fall": {
+   "dir": "s"
+  },
+  "slipway": {
+   "dir": "s",
+   "from_y": 0.0
+  },
+  "aqueduct": {
+   "dir": "w"
+  },
+  "sand_flow": {
+   "dir": "s"
+  },
+  "ladder": {
+   "dir": "s",
+   "height": 2.0
+  },
+  "pavilion": {
+   "r": 2.0
+  },
+  "statue_head": {
+   "r": 1.5
+  },
+  "hex_pillar": {
+   "h": 3.0,
+   "w": 1.5
+  },
+  "forest": {
+   "n": 3
+  }
+ },
+ "rect_props": [
+  "stall",
+  "rack",
+  "line",
+  "bench",
+  "cart"
+ ],
+ "house_looks": [
+  "plaster",
+  "stone",
+  "lime",
+  "plank",
+  "ruin",
+  "adobe",
+  "bay",
+  "foundry"
+ ],
+ "roofs": [
+  "gable",
+  "gable_ew",
+  "gable_ns",
+  "flat",
+  "none",
+  "terrace",
+  "adobe",
+  "dome"
+ ],
+ "wall_looks": [
+  "stone",
+  "fence",
+  "kerb",
+  "ruin"
+ ],
+ "dirs": [
+  "n",
+  "e",
+  "s",
+  "w"
+ ],
+ "feature_dirs": [
+  "auto",
+  "n",
+  "e",
+  "s",
+  "w",
+  "ew",
+  "ns"
+ ],
  "maps": [
   {
    "id": "green",

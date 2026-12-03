@@ -149,6 +149,8 @@ def build():
     looks = [{"name": l[0], "tile": i, "colour": list(swatch(l).resize((1, 1), Image.BOX).getpixel((0, 0)))} for i, l in enumerate(C.LOOKS)]
     json.dump({"looks": looks, "tile": T, "cols": COLS, "water": sorted(C.WATER_LOOKS), "props": C.PROP_KINDS,
                "features": C.FEATURE_NAMES, "icons": names, "icon": ICON,
+               "feature_sizes": C.FEATURE_KINDS, "feature_defaults": C.FEATURE_DEFAULTS, "rect_props": C.RECT_PROPS,
+               "house_looks": C.HOUSE_LOOKS, "roofs": C.ROOFS, "wall_looks": C.WALL_LOOKS, "dirs": C.DIRS, "feature_dirs": C.FEATURE_DIRS,
                "maps": [{"id": m, "set": v[0], "path": "res://references/zones/" + v[1], "centre": list(v[2])} for m, v in list(C.MAPS.items()) + list(EDITOR_MAPS.items())]}, open(os.path.join(C.ASSETS, "catalog.json"), "w"), indent=1)
     return names
 

@@ -117,6 +117,14 @@ ROOFS = ["gable", "gable_ew", "gable_ns", "flat", "none", "terrace", "adobe", "d
 WALL_LOOKS = ["stone", "fence", "kerb", "ruin"]
 DIRS = ["n", "e", "s", "w"]
 FEATURE_DIRS = ["auto", "n", "e", "s", "w", "ew", "ns"]
+# props laid out as a rect (the rest stand at a point)
+RECT_PROPS = ["stall", "rack", "line", "bench", "cart"]
+# a new feature's settings past kind / rect or at / y (the icon catalog and the map editor's Place)
+FEATURE_DEFAULTS = {"bridge": {"dir": "ew"}, "arch_bridge": {"dir": "ew"}, "gateway": {"dir": "s"}, "amphitheatre": {"radii": [1.5, 2.2]},
+                    "waterwheel": {"r": 1.2}, "kiln": {"r": 1.0}, "hedge": {"h": 1.2}, "boat": {"dir": "ns"}, "barge": {"dir": "s"},
+                    "fall": {"dir": "s"}, "slipway": {"dir": "s", "from_y": 0.0}, "aqueduct": {"dir": "w"}, "sand_flow": {"dir": "s"},
+                    "ladder": {"dir": "s", "height": 2.0}, "pavilion": {"r": 2.0}, "statue_head": {"r": 1.5}, "hex_pillar": {"h": 3.0, "w": 1.5},
+                    "forest": {"n": 3}}
 
 # the plan colours of the props (from plan_tactics.py), for fallback icons
 PROP_COLOURS = {"tree": (70, 130, 70), "willow": (90, 150, 90), "pine": (60, 100, 80), "palm": (110, 160, 70),
