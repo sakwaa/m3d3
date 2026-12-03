@@ -8,8 +8,7 @@ extends Node3D
 ## off onto (a deck, a ledge); without one the climb stops at the top rung. A thin box over
 ## its face blocks walking through it. Placed from the level tools' Props menu.
 
-## The coverage ID static objects draw with (code 64 + 62 = 126): unlike actors, which move,
-## the screen layer looks them up in the snapshot probes, as the room's surfaces.
+## The coverage ID static objects draw with (code 64 + 62 = 126): an object that doesn't move.
 const STATIC_OBJECT_ID := 62
 
 ## Metres from the origin to the top (the top rung is at most this high).
@@ -33,8 +32,7 @@ const STATIC_OBJECT_ID := 62
 		_rebuild()
 ## Rails stand this far over the top rung (0 = flush with a deck, MM-style).
 ## Whether the ladder draws its own rails and rungs (off: only climbed and collided with - the
-## level draws it, as pixel-room brushes held in the snapshot probes with the room: drawn as an
-## object its thin parts shimmered against the held room as the view moved).
+## level draws it, as pixel-room brushes).
 @export var drawn := true:
 	set(v):
 		drawn = v

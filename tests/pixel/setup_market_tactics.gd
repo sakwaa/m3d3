@@ -41,7 +41,7 @@ const SNOW_BEND := -1.0
 ## deep green over grey stone and rivers - the Gorge (the way in), Mossbridge (the woodcutters'
 ## hamlet), the Citadel Gate (the falls, the weir, the citadel's carved gate). SET=forest.
 ## Mossvale (vale): a side-on test village in the forest's look - the metroidvania camera (the
-## plan's "camera": Zone pixel_yaw / pixel_pitch / pixel_fov, turning held), a cave under it
+## plan's "camera": Zone pixel_yaw / pixel_pitch, turning held), a cave under it
 ## (the plan's underground layer, _underground) down the well. Off on its own, no exits.
 const FOREST := ["gorge", "hamlet", "gate", "vale"]
 const FOREST_DIR := "res://zones/forest_tactics"
@@ -1600,11 +1600,9 @@ func _write_scene(m: String) -> void:
 			if plan.has("camera"):
 				# (the plan's own camera: a side-on map faces it square - Zone's pixel overrides)
 				var cam: Dictionary = plan["camera"]
-				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s\npixel_fov = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
-					float(cam.get("pitch", 0)), float(cam.get("fov", -1))]
+				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
+					float(cam.get("pitch", 0))]
 				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
-				if cam.has("overrides"):
-					l += "\npixel_overrides = %s" % var_to_str(cam["overrides"])
 		out.append(l)
 	var text := "\n".join(out)
 	var re := RegEx.new()

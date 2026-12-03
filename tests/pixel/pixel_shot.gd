@@ -72,7 +72,7 @@ func _ready() -> void:
 	var zone: Node = (load(path) as PackedScene).instantiate()
 	zone.set(&"intro", false)
 	if OS.get_environment("ZONE_SET") != "":
-		# ZONE_SET="pixel_fov=0;pixel_pitch=30": the zone's own settings, this run only
+		# ZONE_SET="pixel_yaw=180;pixel_pitch=30": the zone's own settings, this run only
 		for kv in OS.get_environment("ZONE_SET").split(";", false):
 			var two := kv.split("=")
 			zone.set(StringName(two[0]), str_to_var(two[1]))
@@ -399,7 +399,7 @@ func _ready() -> void:
 		if out != "":
 			get_viewport().get_texture().get_image().save_png(out.path_join("px_%d.png" % k))
 			if OS.get_environment("PRIMS") != "":
-				# PRIMS=1: what this frame drew (all viewports - the probes too)
+				# PRIMS=1: what this frame drew (all viewports - the reflection too)
 				print("PRIMS ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			if OS.get_environment("SIZE_INFO") != "" and p.get(&"_model"):
 				# SIZE_INFO=1: the player's drawn scale and capsule height
@@ -486,7 +486,7 @@ func _motion(p: Actor, space: PhysicsDirectSpaceState3D, out: String) -> void:
 	if OS.get_environment("MOTION") == "cost":
 		# MOTION=cost PAN="x,z,speed": the frame's real cost, uncapped (run without --fixed-fps):
 		# COST_FRAMES frames standing, then as many panning - wall-clock frame time, the window's
-		# GPU time, and each SubViewport's (the probes, the reflection) GPU time
+		# GPU time, and each SubViewport's (the reflection's) GPU time
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
 		var vps: Array[Viewport] = [get_viewport()]

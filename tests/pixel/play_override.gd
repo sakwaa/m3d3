@@ -2,7 +2,7 @@ extends Node
 ## Plays a zone live with another level data file in place of its own (a build_bake copy -
 ## e.g. a finer lighting grid) without touching the zone. Normal control.
 ##   godot --path . tests/pixel/play_override.tscn  ZONE=res://...tscn LEVEL_OVERRIDE=/abs/or/res/path.res
-## [PROJECT_SET="n64/pixel_art/warp_fov=15.0;...": project settings, this run only;
+## [PROJECT_SET="n64/pixel_art/pitch=30.0;...": project settings, this run only;
 ##  STYLE=wanderer: the player re-made in a char_styles style;
 ##  VIEW_HEIGHT=12.5: the zone's pixel_view_height, this run only;
 ##  PX_RESOLVE=1 / MSAA=0: render pixels per art pixel, viewport MSAA, this run only]
@@ -52,7 +52,7 @@ func _ready() -> void:
 		rs.call(&"_apply")  # (worked out at start-up, before these settings)
 	var zone: Node = (load(OS.get_environment("ZONE")) as PackedScene).instantiate()
 	if OS.get_environment("ZONE_SET") != "":
-		# ZONE_SET="pixel_fov=0.0;pixel_pitch=30.0": the zone's own settings, this run only
+		# ZONE_SET="pixel_yaw=180.0;pixel_pitch=30.0": the zone's own settings, this run only
 		for kv in OS.get_environment("ZONE_SET").split(";", false):
 			var two := kv.split("=")
 			zone.set(StringName(two[0]), str_to_var(two[1]))

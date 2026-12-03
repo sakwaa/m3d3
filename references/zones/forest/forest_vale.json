@@ -12,7 +12,6 @@
  "camera": {
   "yaw": 180,
   "pitch": 15,
-  "fov": 0,
   "turns": false,
   "note": "side-on: plan south to the camera, east to the right; orthographic (perspective shimmered in the background - user picked ortho)",
   "sun": [
