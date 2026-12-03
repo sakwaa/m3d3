@@ -224,9 +224,6 @@ func build() -> void:
 				_water_tris.append(Vector2(v.x, v.z))
 				_water_top = maxf(_water_top, v.y)
 	var merged := {}  # [look, moss, features] -> {mat, tris, c0, c1, index}
-	# Baked edges (n64/pixel_art/baked_edges): every face's neighbours across its edges, room-wide
-	var baked_edges := bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false))
-	var emap := _edge_map(shapes) if baked_edges else {}
 	var ground_area := {}  # look key -> [upward area, look] (the skirt's look)
 	for sh in shapes:
 		var tris: PackedVector3Array = sh[0]
@@ -254,9 +251,6 @@ func build() -> void:
 			ge[0] += ga
 			ground_area[look_key] = ge
 		var feats := _features(spec, tris)
-		var edged := baked_edges and not (spec and spec.tree)
-		if edged:
-			feats.append("PX_EDGES")
 		if cfg.has("paint") and _painted(b):
 			feats.append("PX_PAINT")
 		var fp = sh[4] if sh.size() > 4 else null  # (painted walls: their set and faces)
@@ -279,8 +273,7 @@ func build() -> void:
 				gm.shader = shader_variant(feats)
 				if fp != null:
 					_set_face_paint(gm, fp.set)
-				merged[gk] = {mat = gm, tris = PackedVector3Array(), c0 = PackedColorArray(), c1 = PackedColorArray(), uv2 = PackedVector2Array(), index = sh[2],
-					c2 = PackedColorArray(), c3 = PackedColorArray()}
+				merged[gk] = {mat = gm, tris = PackedVector3Array(), c0 = PackedColorArray(), c1 = PackedColorArray(), uv2 = PackedVector2Array(), index = sh[2]}
 			var g: Dictionary = merged[gk]
 			var o := b.transform.origin
 			var f0 := Color(o.x, o.y, o.z, -yaw)
@@ -305,16 +298,8 @@ func build() -> void:
 			g.c0 = g0
 			g.c1 = g1
 			g.uv2 = gu
-			if edged:
-				var ed := _edge_data(tris, emap)
-				var g2: PackedColorArray = g.c2
-				var g3: PackedColorArray = g.c3
-				g2.append_array(ed[0])
-				g3.append_array(ed[1])
-				g.c2 = g2
-				g.c3 = g3
 		else:
-			var mi := _add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img, uv2, _edge_data(tris, emap) if edged else [])
+			var mi := _add_shape_mesh(tris, b, spec, sh[2], lo, hi, code, feats, cap_img, moss_img, uv2)
 			if fp != null:
 				_set_face_paint(mi.material_override, fp.set)
 		var grows := spec and not spec.tree and not spec.water and (spec.cap or spec.image.begins_with("grass/") \
@@ -324,7 +309,7 @@ func build() -> void:
 			_add_grass(tris, spec, code, -INF if b.pixel and b.pixel.terrain else hi, cap_img, sh[2])
 	for gk in merged:
 		var g: Dictionary = merged[gk]
-		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1, g.uv2, g.c2, g.c3)
+		_add_mesh("Surface%d" % g.index, g.tris, g.mat, false, g.c0, g.c1, g.uv2)
 	if data.pixel_ground_skirt and not ground_area.is_empty():
 		_add_skirt(ground_area, cap_img, moss_img)
 	for i in data.pixel_signs.size():
@@ -649,7 +634,7 @@ func _add_skirt(ground_area: Dictionary, cap_img: Texture2D, moss_img: Texture2D
 
 ## A part with its own mesh and material (trees; brushes tilted off the vertical).
 func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface, index: int, lo: float, hi: float, code: float,
-		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D, uv2 := PackedVector2Array(), edges := []) -> MeshInstance3D:
+		feats: PackedStringArray, cap_img: Texture2D, moss_img: Texture2D, uv2 := PackedVector2Array()) -> MeshInstance3D:
 	var mat := _material(spec, lo, hi, cap_img, moss_img)
 	if _under(b):
 		_under_material(mat)
@@ -667,8 +652,7 @@ func _add_shape_mesh(tris: PackedVector3Array, b: LevelBrush, spec: PixelSurface
 	mat.set_shader_parameter(&"brush_origin", b.transform.origin)
 	mat.set_shader_parameter(&"brush_id", code)
 	mat.shader = shader_variant(feats)
-	return _add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % index, tris, mat, spec != null and spec.tree, PackedColorArray(), PackedColorArray(), uv2,
-		edges[0] if edges.size() == 2 else PackedColorArray(), edges[1] if edges.size() == 2 else PackedColorArray())
+	return _add_mesh(("Leaves%d" if spec and spec.tree else "Brush%d") % index, tris, mat, spec != null and spec.tree, PackedColorArray(), PackedColorArray(), uv2)
 
 
 ## The brush's turn about the vertical (radians) when that's all its rotation; NAN when it's
@@ -785,10 +769,6 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 			mat.set_shader_parameter(&"wear_tex", PixelSurface.load_image(data.pixel_wear_image))
 	var px = _pixel_art()
 	mat.set_shader_parameter(&"resolve", float(px.resolve) if px else 2.0)
-	mat.set_shader_parameter(&"edge_crease", float(px.crease_threshold) if px else 0.13)
-	if px:
-		mat.set_shader_parameter(&"line_light", (px.light_view if px.light_in_view else px.light_dir).normalized())
-		mat.set_shader_parameter(&"line_light_in_view", px.light_in_view)
 	mat.set_shader_parameter(&"blur_radius", data.pixel_shadow_blur)
 	mat.set_shader_parameter(&"shadow_expand", data.pixel_shadow_expand)
 	mat.set_shader_parameter(&"shadow_alpha", data.pixel_shadow_strength)
@@ -807,7 +787,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 
 
 func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := false, c0 := PackedColorArray(),
-		c1 := PackedColorArray(), uv2 := PackedVector2Array(), c2 := PackedColorArray(), c3 := PackedColorArray()) -> MeshInstance3D:
+		c1 := PackedColorArray(), uv2 := PackedVector2Array()) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0 if smooth else -1)
@@ -815,19 +795,10 @@ func _add_mesh(n: String, tris: PackedVector3Array, mat: Material, smooth := fal
 		# (merged parts: CUSTOM0 the part's origin and inverse turn, CUSTOM1 its height range)
 		st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 		st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
-	var edged := c2.size() == tris.size() and not c2.is_empty()
-	if edged:
-		# (baked edges: CUSTOM2 the corner's barycentric + which edges are convex, CUSTOM3 the
-		# faces across the three edges and the face's own normal - _edge_data)
-		st.set_custom_format(2, SurfaceTool.CUSTOM_RGBA_FLOAT)
-		st.set_custom_format(3, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	for i in tris.size():
 		if not c0.is_empty():
 			st.set_custom(0, c0[i])
 			st.set_custom(1, c1[i])
-		if edged:
-			st.set_custom(2, c2[i])
-			st.set_custom(3, c3[i])
 		if i < uv2.size():
 			st.set_uv2(uv2[i])
 		st.add_vertex(tris[i])
@@ -1435,154 +1406,6 @@ func _add_sign(sign: PixelSign, i: int) -> void:
 	mat.set_shader_parameter(&"tex_origin", Vector2(floor(u0 / sign.texel_size + 0.013), floor(a.y / sign.texel_size + 0.013)))
 	mat.set_shader_parameter(&"brush_id", 6.0)
 	_add_mesh("Sign%d" % i, PackedVector3Array([a, c, b, a, d, c]), mat)
-
-
-## Baked edges: every edge of the room's faces (not water, not leaves) -> the faces on it, as
-## [normal, far corner] pairs. Keyed by the edge's two ends (snapped to a millimetre, in order)
-## so touching brushes' faces meet across their shared edges too.
-func _edge_map(shapes: Array) -> Dictionary:
-	var m := {}
-	# (every face - water and leaves too - in 1 m cells: an open edge something else touches)
-	var cells := {}
-	var all := PackedVector3Array()
-	for sh in shapes:
-		var tris: PackedVector3Array = sh[0]
-		for t in range(0, tris.size() - 2, 3):
-			var lo := tris[t].min(tris[t + 1]).min(tris[t + 2])
-			var hi := tris[t].max(tris[t + 1]).max(tris[t + 2])
-			var c0 := Vector3i((lo - Vector3.ONE * 0.05).floor())
-			var c1 := Vector3i((hi + Vector3.ONE * 0.05).floor())
-			if (c1 - c0).x * (c1 - c0).y * (c1 - c0).z > 512:
-				continue  # (a huge face: not a seam's neighbour)
-			var at := all.size()
-			all.append_array([tris[t], tris[t + 1], tris[t + 2]])
-			for z in range(c0.z, c1.z + 1):
-				for y in range(c0.y, c1.y + 1):
-					for x in range(c0.x, c1.x + 1):
-						var k := Vector3i(x, y, z)
-						if not cells.has(k):
-							cells[k] = PackedInt32Array()
-						var l: PackedInt32Array = cells[k]
-						l.append(at)
-						cells[k] = l
-	m[&"_cells"] = cells
-	m[&"_all"] = all
-	for sh in shapes:
-		var b: LevelBrush = sh[1]
-		var spec: PixelSurface = sh[3] if sh.size() > 3 else b.pixel
-		if spec and (spec.water or spec.tree):
-			continue
-		var tris: PackedVector3Array = sh[0]
-		for t in range(0, tris.size() - 2, 3):
-			var n := _face_normal(tris, t)
-			if n == Vector3.ZERO:
-				continue
-			for e in 3:
-				var k := _edge_key(tris[t + (e + 1) % 3], tris[t + (e + 2) % 3])
-				var l: Array = m.get(k, [])
-				l.append([n, tris[t + e]])
-				m[k] = l
-	return m
-
-
-## An open edge (no face across) that nothing else touches - within 2 cm of its middle, no
-## face but its own: a free edge (the terrain's foot, a sheet's rim) - outlined.
-static func _free_edge(a: Vector3, b: Vector3, n: Vector3, emap: Dictionary) -> bool:
-	var mid := (a + b) * 0.5
-	var all: PackedVector3Array = emap[&"_all"]
-	var l = (emap[&"_cells"] as Dictionary).get(Vector3i(mid.floor()))
-	if l == null:
-		return true
-	for at in (l as PackedInt32Array):
-		var p0 := all[at]
-		var p1 := all[at + 1]
-		var p2 := all[at + 2]
-		var fn := (p2 - p0).cross(p1 - p0)
-		if fn.length_squared() < 1e-12:
-			continue
-		fn = fn.normalized()
-		var has_a := p0.is_equal_approx(a) or p1.is_equal_approx(a) or p2.is_equal_approx(a)
-		var has_b := p0.is_equal_approx(b) or p1.is_equal_approx(b) or p2.is_equal_approx(b)
-		if has_a and has_b and fn.is_equal_approx(n):
-			continue  # (this face itself; a face in its plane past the edge - a T-junction - counts)
-		if _tri_distance(mid, p0, p1, p2, fn) < 0.02:
-			return false
-	return true
-
-
-static func _tri_distance(p: Vector3, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> float:
-	var q := p - n * (p - a).dot(n)
-	var inside := (b - a).cross(q - a).dot(n) <= 1e-6 and (c - b).cross(q - b).dot(n) <= 1e-6 and (a - c).cross(q - c).dot(n) <= 1e-6
-	var inside2 := (b - a).cross(q - a).dot(n) >= -1e-6 and (c - b).cross(q - b).dot(n) >= -1e-6 and (a - c).cross(q - c).dot(n) >= -1e-6
-	if inside or inside2:
-		return absf((p - a).dot(n))
-	var d := p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b))
-	d = minf(d, p.distance_to(Geometry3D.get_closest_point_to_segment(p, b, c)))
-	return minf(d, p.distance_to(Geometry3D.get_closest_point_to_segment(p, c, a)))
-
-
-static func _edge_key(a: Vector3, b: Vector3) -> Array:
-	var ia := Vector3i((a * 1000.0).round())
-	var ib := Vector3i((b * 1000.0).round())
-	return [ia, ib] if ia < ib else [ib, ia]
-
-
-## A face's outward normal (Godot's clockwise front faces); zero for a sliver.
-static func _face_normal(tris: PackedVector3Array, t: int) -> Vector3:
-	var n := (tris[t + 2] - tris[t]).cross(tris[t + 1] - tris[t])
-	return n.normalized() if n.length_squared() > 1e-12 else Vector3.ZERO
-
-
-## A normal packed in one float: octahedral, 11 bits each way (exact in a 32-bit float).
-static func pack_normal(n: Vector3) -> float:
-	var o := n / (absf(n.x) + absf(n.y) + absf(n.z))
-	var e := Vector2(o.x, o.y)
-	if o.z < 0.0:
-		e = Vector2((1.0 - absf(o.y)) * (1.0 if o.x >= 0.0 else -1.0), (1.0 - absf(o.x)) * (1.0 if o.y >= 0.0 else -1.0))
-	var u := roundf((e.x * 0.5 + 0.5) * 2047.0)
-	var v := roundf((e.y * 0.5 + 0.5) * 2047.0)
-	return u * 2048.0 + v
-
-
-## Per corner of `tris`: CUSTOM2 the barycentric (1 at this corner, so channel i falls to 0 on
-## the edge opposite corner i) + w the convex edges (bit i: the edge opposite corner i bends
-## away, its other face behind this one's plane); CUSTOM3 xyz the face across each edge (packed
-## normal; -1 an open edge something else touches - a seam, a foot on the ground: no line; -2
-## a free edge, nothing there: an outline), w this face's own. The surface shader draws the
-## one-pixel line - silhouette, lit corner or dark corner - from these (PX_EDGES).
-func _edge_data(tris: PackedVector3Array, emap: Dictionary) -> Array:
-	var c2 := PackedColorArray()
-	var c3 := PackedColorArray()
-	c2.resize(tris.size())
-	c3.resize(tris.size())
-	for t in range(0, tris.size() - 2, 3):
-		var n := _face_normal(tris, t)
-		var across := [-1.0, -1.0, -1.0]
-		var convex := 0
-		if n != Vector3.ZERO:
-			for e in 3:
-				var a := tris[t + (e + 1) % 3]
-				var l: Array = emap.get(_edge_key(a, tris[t + (e + 2) % 3]), [])
-				var best = null
-				for f in l:
-					# (not this face itself, nor a copy of it; of several, the most bent)
-					if (f[1] as Vector3).is_equal_approx(tris[t + e]) and (f[0] as Vector3).is_equal_approx(n):
-						continue
-					if (f[0] as Vector3).dot(n) < -0.999:
-						continue  # (a back-to-back face: a wall's other side, not a corner)
-					if best == null or (f[0] as Vector3).dot(n) < (best[0] as Vector3).dot(n):
-						best = f
-				if best != null:
-					across[e] = pack_normal(best[0])
-					if ((best[1] as Vector3) - a).dot(n) < 0.0:
-						convex |= 1 << e
-				elif _free_edge(a, tris[t + (e + 2) % 3], n, emap):
-					across[e] = -2.0  # (nothing there: outlined)
-		var own := pack_normal(n) if n != Vector3.ZERO else 0.0
-		for c in 3:
-			c2[t + c] = Color(1.0 if c == 0 else 0.0, 1.0 if c == 1 else 0.0, 1.0 if c == 2 else 0.0, float(convex))
-			c3[t + c] = Color(across[0], across[1], across[2], own)
-	return [c2, c3]
 
 
 func _hide_level_meshes(hide: bool) -> void:

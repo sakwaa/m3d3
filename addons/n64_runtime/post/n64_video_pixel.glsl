@@ -35,7 +35,7 @@ layout(set = 0, binding = 11) uniform sampler2D normal_tex;
 layout(rgba16f, set = 0, binding = 12) uniform restrict image2D bnrm;   // blocks: normal xyz, w 1 valid
 layout(rgba16f, set = 0, binding = 13) uniform restrict image2D bedge;  // blocks: edge type (0 none, 1 silhouette, 2 lit corner, 3 dark corner)
 layout(set = 0, binding = 6, std140) uniform Px {
-	vec4 v[54];  // 12 settings, up to 32 palette colours (OKLab), the warp, lines, (unused), extras
+	vec4 v[45];  // 12 settings, up to 32 palette colours (OKLab), extras
 } px;
 layout(push_constant, std430) uniform Params {
 	vec2 size;     // full size
@@ -94,18 +94,15 @@ layout(push_constant, std430) uniform Params {
 // Worked out per pixel-art pixel, so the picture stays crisp pixels.
 #define BLOOM px.v[11].z
 #define SOFTEN px.v[11].w
-// Baked edges (n64/pixel_art/baked_edges): x on - the room's surfaces draw their own one-pixel
-// lines (pixel_surface PX_EDGES, as the normal buffer's roughness), stage 1 takes them as they are.
-#define BAKED_EDGES px.v[45].x
 // Screen lines (n64/pixel_art/screen_lines): the one-pixel lines (outline, lit / dark corner)
 // not painted into the blocks - each block's line passed on in its alpha (type + amount:
 // 1 outline, 2 lit, 3 dark; the fraction its strength) for the screen layer to draw along the
 // polygons' own edges at window resolution (n64_upscale_layer mode 4).
-#define SCREEN_LINES px.v[45].y
+#define SCREEN_LINES px.v[44].z
 // Outline width in pixels (PixelArt.outline_width): a silhouette's line grown inwards over
 // the nearer surface's own pixels (1: the one-pixel line).
-#define OUTLINE_WIDTH px.v[53].x
-#define NO_OUTLINE_CODE px.v[53].y  // (an object drawn without its outline: -1 none)
+#define OUTLINE_WIDTH px.v[44].x
+#define NO_OUTLINE_CODE px.v[44].y  // (an object drawn without its outline: -1 none)
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -226,7 +223,6 @@ void resolve_block(ivec2 b) {
 	float raws[16];
 	vec3 nsum[16];
 	float wsum[16];
-	vec3 ecnt[16];  // (baked edges: the surface's samples on an outline / lit / dark line)
 	int n = 0;
 	for (int j = 0; j < f; j++) {
 		for (int i = 0; i < f; i++) {
@@ -249,7 +245,6 @@ void resolve_block(ivec2 b) {
 				raws[n] = 0.0;
 				nsum[n] = vec3(0.0);
 				wsum[n] = 0.0;
-				ecnt[n] = vec3(0.0);
 				n++;
 			}
 			weight[k] += w;
@@ -262,13 +257,6 @@ void resolve_block(ivec2 b) {
 				vec4 nr = texelFetch(normal_tex, q, 0);
 				nq = normalize(nr.xyz * 2.0 - 1.0);
 				seen = smoothstep(GRAZING * 0.5, GRAZING, nq.z);
-				if (BAKED_EDGES > 0.5) {
-					// (roughness * 127 / 255 for static meshes: 1 none, (t - 0.5) / 4 type t)
-					float r = nr.w * 255.0 / 127.0;
-					if (r < 0.8) {
-						ecnt[k][clamp(int(floor(r * 4.0)), 0, 2)] += 1.0;  // (0.125 outline, 0.375 lit, 0.625 dark)
-					}
-				}
 			}
 			float ws = w * max(seen, 1e-3);
 			sums[k] += imageLoad(color, q).rgb * ws;
@@ -422,14 +410,7 @@ void resolve_block(ivec2 b) {
 	}
 	imageStore(bnrm, b, vec4(length(nsum[best]) > 1e-4 ? normalize(nsum[best]) : vec3(0.0, 0.0, 1.0), p.temporal2.w));
 	imageStore(bcol, b, vec4(sums[best] / max(wsum[best], 1e-6), 1.0));
-	// (baked edges: the line the winner's samples mostly lie on - the outline first, then lit,
-	// then dark - else none; w = type + 1, 0 none)
-	float be = 0.0;
-	if (BAKED_EDGES > 0.5) {
-		float half_w = weight[best] * 0.5;
-		be = ecnt[best].x > half_w ? 2.0 : (ecnt[best].y > half_w ? 3.0 : (ecnt[best].z > half_w ? 4.0 : 0.0));
-	}
-	imageStore(binfo, b, vec4(clamp(weight[best] / float(f * f), 0.0, 1.0), codes[best], raws[best], be));
+	imageStore(binfo, b, vec4(clamp(weight[best] / float(f * f), 0.0, 1.0), codes[best], raws[best], 0.0));
 }
 
 // Stage 1: edges as boundaries between regions (exact normals, depth, tags): each boundary
@@ -443,14 +424,7 @@ void mark_edges(ivec2 xy) {
 	float t = 0.0;
 	// (GRASS_CODE: pixel-art grass sprites - no edges of their own; a tuft standing in front
 	// of the ground isn't a silhouette to outline or a step to highlight)
-	if (BAKED_EDGES > 0.5 && code >= 0.0 && !is_object(code) && code != GRASS_CODE && code != GLOW_CODE && code != LEAF_CODE && code != WATER_CODE) {
-		// (the room's surfaces drew their own lines: taken as they are - only against an
-		// object nearby, the outline goes on as before)
-		t = max(here.w - 1.0, 0.0);
-		if (t == 2.0 && HIGHLIGHT <= 0.0 || t == 3.0 && CREASE <= 0.0) {
-			t = 0.0;
-		}
-	} else if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE) {
+	if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE) {
 		const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 		vec3 L = normalize(LIGHT);
 		float d = dist(here.z);

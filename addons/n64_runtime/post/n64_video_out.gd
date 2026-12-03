@@ -363,7 +363,7 @@ func _setup() -> void:
 	_tprep_pipe = _rd.compute_pipeline_create(_tprep_shader)
 	_pixel_shader = _rd.shader_create_from_spirv(PIXEL_SHADER.get_spirv())
 	_pixel_pipe = _rd.compute_pipeline_create(_pixel_shader)
-	_px_ubo = _rd.uniform_buffer_create(54 * 16)  # (PixelArt.ubo() + the perspective warp + the ortho source)
+	_px_ubo = _rd.uniform_buffer_create(45 * 16)  # (PixelArt.ubo() + extras)
 
 
 ## The looks to show, as [[ScreenLook, weight]] (weights already include each look's
@@ -730,12 +730,9 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var lv := pixel_art.light_view.normalized() if pixel_art.light_in_view else (cam.basis.inverse() * pixel_art.light_world()).normalized()
 	var ubo_data := pixel_art.ubo(lv, has_depth, (cam.basis.inverse() * Vector3.UP).normalized())
 	ubo_data.resize(44 * 4)
-	ubo_data.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 0.0,
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/baked_edges", false)) else 0.0,
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0, 0.0]))  # (v[45]: baked edges, screen lines)
-	ubo_data.resize(53 * 4)
-	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), float(pixel_art.no_outline_code), 0.0, 0.0]))  # (v[53]: extras)
-	_rd.buffer_update(_px_ubo, 0, 54 * 16, ubo_data.to_byte_array())
+	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), float(pixel_art.no_outline_code),
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0]))  # (v[44]: extras - outline width, no-outline code, screen lines)
+	_rd.buffer_update(_px_ubo, 0, 45 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]
 	var us := []
