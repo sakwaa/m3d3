@@ -599,7 +599,8 @@ func _floor_y(at: Vector3, fallback: float) -> float:
 
 func _pixel_camera(delta: float) -> void:
 	var steps := maxi(int(ProjectSettings.get_setting("n64/pixel_art/yaw_steps", 8)), 1)
-	var start := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/start_yaw", 180.0)))
+	var start := deg_to_rad(PixelArt.zone_setting(get_tree(), &"pixel_yaw", "start_yaw", 180.0))
+	var can_turn := PixelArt.turns(get_tree())
 	var height := PixelArt.view_height(get_tree())
 	var tilt := _px_pitch_now(delta)
 	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
@@ -610,16 +611,18 @@ func _pixel_camera(delta: float) -> void:
 		_px_started = true
 		_px_step = 0
 		_px_yaw = start
-	if Input.is_action_just_pressed(&"camera_left"):
+	if can_turn and Input.is_action_just_pressed(&"camera_left"):
 		_px_step -= 1
-	if Input.is_action_just_pressed(&"camera_right"):
+	if can_turn and Input.is_action_just_pressed(&"camera_right"):
 		_px_step += 1
 	# (the two rotate keys: yaw grows counter-clockwise seen from above)
 	var it = player.get(&"item_targeting")
 	var picking: bool = it != null and bool(it.get(&"active"))  # (item targeting: the d-pad picks targets then)
-	if not picking and InputMap.has_action(&"camera_rotate_cw") and Input.is_action_just_pressed(&"camera_rotate_cw"):
+	if not can_turn:
+		_px_step = 0
+	if can_turn and not picking and InputMap.has_action(&"camera_rotate_cw") and Input.is_action_just_pressed(&"camera_rotate_cw"):
 		_px_step -= 1
-	if not picking and InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
+	if can_turn and not picking and InputMap.has_action(&"camera_rotate_ccw") and Input.is_action_just_pressed(&"camera_rotate_ccw"):
 		_px_step += 1
 	var want := start + TAU * _px_step / steps
 	_px_want_yaw = wrapf(want, -PI, PI)
@@ -636,7 +639,7 @@ func _pixel_camera(delta: float) -> void:
 	_px_metres = px
 	# The player drawn on the pixel grid (whole pixels, like a sprite: no shimmer, no wobble
 	# against the world); the camera follows that snapped point, eased over follow_time.
-	var p_true := _ip(player) + Vector3.UP * _player_size()
+	var p_true := _ip(player) + Vector3.UP * (_player_size() + _zone_look_up())
 	var p_snap := p_true + b.x * (roundf(p_true.dot(b.x) / px) * px - p_true.dot(b.x)) \
 		+ b.y * (roundf(p_true.dot(b.y) / px) * px - p_true.dot(b.y))
 	# (snap_actor off: the player drawn where it is - the camera holds it exactly at the centre
@@ -699,7 +702,7 @@ func _pixel_camera(delta: float) -> void:
 	# focal depth, where the pixel grid is exact). Each surface elsewhere samples as if the
 	# camera were snapped at its own depth (n64_pixel_snap: pixel_surface), so its pattern
 	# steps whole pixels at its own parallax speed instead of crawling.
-	var fov := float(ProjectSettings.get_setting("n64/pixel_art/fov", 0.0))
+	var fov := PixelArt.fov(get_tree())
 	# n64/pixel_art/layers > 0: parallax layers instead - the orthographic camera, the world
 	# cut into that many slabs of depth (layer_range metres in all), each moved whole by where a
 	# layer_fov perspective would put it (n64_pixel_snap.gdshaderinc n64_layer_offset)
@@ -807,9 +810,18 @@ var _px_pitch := -1.0
 var _px_pitch_want := 0.0
 
 
+## The zone's pixel_look_up (metres over the player the pixel camera centres on).
+func _zone_look_up() -> float:
+	var z := get_tree().current_scene
+	var v = z.get(&"pixel_look_up") if z else null
+	return float(v) if v != null else 0.0
+
+
 func _px_pitch_now(delta: float) -> float:
-	var base := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0)))
+	var base := deg_to_rad(PixelArt.pitch(get_tree()))
 	var aim := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/target_pitch", 41.81)))
+	if not PixelArt.turns(get_tree()):
+		aim = base  # (a side-on zone holds its view while targeting)
 	var lock: TargetLock = player.lock if "lock" in player else null
 	var it = player.get(&"item_targeting")
 	var targeting := (lock != null and lock.active()) or (it != null and bool(it.get(&"active")))

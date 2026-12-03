@@ -1,0 +1,960 @@
+{
+ "name": "forest_vale",
+ "title": "The Old Forest test: Mossvale (side view)",
+ "size": [
+  60,
+  14
+ ],
+ "spawn": [
+  -12,
+  0.5
+ ],
+ "camera": {
+  "yaw": 180,
+  "pitch": 15,
+  "fov": 15,
+  "turns": false,
+  "note": "side-on: plan south to the camera, east to the right; the close perspective (fov 15)",
+  "sun": [
+   0.45,
+   0.75,
+   0.5
+  ],
+  "look_up": 3.0,
+  "bounds": [
+   -7.5,
+   6.6
+  ]
+ },
+ "notes": [
+  "Side-on test village (metroidvania camera): a lane east-west, houses along the back, the lookout west, the windmill terrace east.",
+  "Climbing: ladders up the shed, the lookout and the terrace; ledges (1.5 / 2 m) to jump-grab; the well's ladder down to the cave under the lane, the terrace shaft back up."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -70,
+    -40,
+    70,
+    40
+   ],
+   "y": 0,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -70,
+    -40,
+    70,
+    -7
+   ],
+   "y": 1,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -70,
+    -40,
+    -30,
+    40
+   ],
+   "y": 8,
+   "look": "rock",
+   "beyond": true
+  },
+  {
+   "rect": [
+    30,
+    -40,
+    70,
+    40
+   ],
+   "y": 8,
+   "look": "rock",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -30,
+    -7,
+    30,
+    7
+   ],
+   "y": 0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -30,
+    -1,
+    30,
+    2
+   ],
+   "y": 0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -29,
+    -7,
+    -21,
+    -2
+   ],
+   "y": 3,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -29,
+    -2,
+    -21,
+    -1
+   ],
+   "y": 3,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -21,
+    -7,
+    -19,
+    -4
+   ],
+   "y": 1.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    11,
+    -7,
+    12.5,
+    -3
+   ],
+   "y": 1.5,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    12.5,
+    -7,
+    14,
+    -3
+   ],
+   "y": 3,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    14,
+    -7,
+    30,
+    -1
+   ],
+   "y": 4,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    14,
+    -2,
+    30,
+    -1
+   ],
+   "y": 4,
+   "look": "rock"
+  },
+  {
+   "rect": [
+    -1,
+    -1,
+    1,
+    1
+   ],
+   "y": 0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    15,
+    -4,
+    17,
+    -2
+   ],
+   "y": 4,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -30,
+    2,
+    30,
+    3
+   ],
+   "y": 0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -30,
+    5,
+    30,
+    7
+   ],
+   "y": 0,
+   "look": "grass"
+  }
+ ],
+ "steps": [],
+ "houses": [
+  {
+   "rect": [
+    -17,
+    -7,
+    -12,
+    -3
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable",
+   "door": [
+    -14.5,
+    -3,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -7,
+    -6,
+    -3,
+    -3
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "flat",
+   "door": [
+    -5.5,
+    -3,
+    "s"
+   ],
+   "look": "plank"
+  },
+  {
+   "rect": [
+    4,
+    -7,
+    9,
+    -3
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable",
+   "door": [
+    6.5,
+    -3,
+    "s"
+   ],
+   "look": "stone"
+  },
+  {
+   "rect": [
+    25,
+    -7,
+    29,
+    -4
+   ],
+   "base_y": 4,
+   "storeys": 1,
+   "roof": "gable",
+   "door": [
+    27,
+    -4,
+    "s"
+   ],
+   "look": "plaster"
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    -11,
+    -6,
+    -8,
+    -5.8
+   ],
+   "y0": 0,
+   "h": 0.9,
+   "look": "fence"
+  },
+  {
+   "rect": [
+    10,
+    -7,
+    10.3,
+    -3
+   ],
+   "y0": 0,
+   "h": 0.9,
+   "look": "fence"
+  }
+ ],
+ "props": [
+  {
+   "kind": "line",
+   "rect": [
+    -11.5,
+    -2.5,
+    -7.5,
+    -2.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    3.2,
+    -2.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    2.5,
+    -3.0
+   ],
+   "y": 0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    9.6,
+    -2.4
+   ],
+   "y": 0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    -2.4,
+    -2.6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "sack",
+   "at": [
+    -8.6,
+    -3.4
+   ],
+   "y": 0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -9.5,
+    -1.4
+   ],
+   "y": 0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    2.5,
+    -1.4
+   ],
+   "y": 0
+  },
+  {
+   "kind": "bench",
+   "rect": [
+    -20,
+    -0.8,
+    -18,
+    -0.2
+   ],
+   "y": 0
+  },
+  {
+   "kind": "cart",
+   "rect": [
+    10.5,
+    -2.2,
+    13,
+    -1.2
+   ],
+   "y": 0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -19.5,
+    -6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    1,
+    -6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -26,
+    -5.5
+   ],
+   "y": 3
+  },
+  {
+   "kind": "stump",
+   "at": [
+    -23,
+    -0.4
+   ],
+   "y": 0
+  },
+  {
+   "kind": "log",
+   "at": [
+    -27,
+    4.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -18,
+    5.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -6,
+    6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    5,
+    5.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    16,
+    6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    24,
+    5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    -25,
+    6
+   ],
+   "y": 0
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    -13,
+    5.5
+   ],
+   "y": 0
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    21,
+    5.8
+   ],
+   "y": 0
+  },
+  {
+   "kind": "fern",
+   "at": [
+    18,
+    -6
+   ],
+   "y": 4
+  },
+  {
+   "kind": "boulder",
+   "at": [
+    29,
+    -2.5
+   ],
+   "y": 4
+  },
+  {
+   "kind": "pot",
+   "at": [
+    24.6,
+    -3.4
+   ],
+   "y": 4
+  }
+ ],
+ "features": [
+  {
+   "kind": "well_shaft",
+   "rect": [
+    -1,
+    -1,
+    1,
+    1
+   ],
+   "y": 0,
+   "foot": -8,
+   "note": "the well: a stone head round a 2 m shaft, its ladder down to the cave"
+  },
+  {
+   "kind": "windmill",
+   "at": [
+    21,
+    -5
+   ],
+   "y": 4,
+   "r": 1.6,
+   "h": 6.5,
+   "sails": 4.2,
+   "note": "the windmill on the terrace, its sails to the camera"
+  },
+  {
+   "kind": "ladder",
+   "at": [
+    -3.9,
+    -2.94
+   ],
+   "y": 0,
+   "dir": "s",
+   "height": 2.2,
+   "note": "up the shed onto its flat roof"
+  },
+  {
+   "kind": "ladder",
+   "at": [
+    -24,
+    -0.94
+   ],
+   "y": 0,
+   "dir": "s",
+   "height": 3,
+   "note": "up the lookout"
+  },
+  {
+   "kind": "ladder",
+   "at": [
+    19,
+    -0.94
+   ],
+   "y": 0,
+   "dir": "s",
+   "height": 4,
+   "note": "up the windmill terrace"
+  },
+  {
+   "kind": "forest",
+   "rect": [
+    -40,
+    -24,
+    40,
+    -9
+   ],
+   "y": 1,
+   "n": 34,
+   "note": "the forest behind the village"
+  }
+ ],
+ "exits": [],
+ "layers": [
+  {
+   "name": "cave",
+   "kind": "underground",
+   "ground": [
+    {
+     "rect": [
+      -16,
+      -5,
+      -8,
+      3
+     ],
+     "y": -9.5,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -14,
+      -3,
+      -9,
+      2
+     ],
+     "y": -9.5,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -8,
+      -5,
+      14,
+      3
+     ],
+     "y": -8,
+     "look": "dirt"
+    },
+    {
+     "rect": [
+      0,
+      -5,
+      10,
+      -3
+     ],
+     "y": -5,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      14,
+      -5,
+      22,
+      3
+     ],
+     "y": -6.5,
+     "look": "grass"
+    }
+   ]
+  }
+ ],
+ "underground": {
+  "note": "the cave under the lane: a pool room west, the hall under the well, a shelf on its back wall, a mossy ledge east under the terrace",
+  "edges": {
+   "north": -5,
+   "west": -16,
+   "south": 3,
+   "east": 22
+  },
+  "open": [
+   "s"
+  ],
+  "wall_top": -4,
+  "bottom": -13,
+  "cut_y": -3.75,
+  "shafts": [
+   {
+    "rect": [
+     -1,
+     -1,
+     1,
+     1
+    ],
+    "deck": 0,
+    "foot": -8,
+    "walls": [
+     "n",
+     "w",
+     "e"
+    ]
+   },
+   {
+    "rect": [
+     15,
+     -4,
+     17,
+     -2
+    ],
+    "deck": 4,
+    "foot": -6.5,
+    "walls": [
+     "n",
+     "w",
+     "e"
+    ]
+   }
+  ],
+  "ladders": [
+   {
+    "at": [
+     6,
+     -2.94
+    ],
+    "y0": -8,
+    "y1": -5,
+    "note": "up onto the shelf"
+   }
+  ],
+  "lamps": [
+   {
+    "at": [
+     0,
+     -6.5,
+     0
+    ],
+    "radius": 5,
+    "color": [
+     1.0,
+     0.95,
+     0.8
+    ],
+    "strength": 0.9
+   },
+   {
+    "at": [
+     16,
+     -4.5,
+     -3
+    ],
+    "radius": 5,
+    "color": [
+     1.0,
+     0.95,
+     0.8
+    ],
+    "strength": 0.8
+   },
+   {
+    "at": [
+     -5,
+     -6.3,
+     -4.4
+    ],
+    "radius": 5.5,
+    "color": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "strength": 1.0
+   },
+   {
+    "at": [
+     11,
+     -6.3,
+     -4.4
+    ],
+    "radius": 5.5,
+    "color": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "strength": 1.0
+   },
+   {
+    "at": [
+     5,
+     -3.5,
+     -4.2
+    ],
+    "radius": 4.5,
+    "color": [
+     0.4,
+     1.0,
+     0.95
+    ],
+    "strength": 0.9
+   },
+   {
+    "at": [
+     -12,
+     -8.5,
+     -4.2
+    ],
+    "radius": 5,
+    "color": [
+     0.45,
+     1.0,
+     0.75
+    ],
+    "strength": 0.9
+   },
+   {
+    "at": [
+     19,
+     -4.3,
+     -4.3
+    ],
+    "radius": 5,
+    "color": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "strength": 0.9
+   },
+   {
+    "at": [
+     4,
+     -6.2,
+     1.5
+    ],
+    "radius": 6,
+    "color": [
+     1.0,
+     0.7,
+     0.4
+    ],
+    "strength": 0.7
+   },
+   {
+    "at": [
+     -12,
+     -8,
+     1.5
+    ],
+    "radius": 6,
+    "color": [
+     0.5,
+     0.9,
+     0.8
+    ],
+    "strength": 0.6
+   },
+   {
+    "at": [
+     18,
+     -4.5,
+     1.5
+    ],
+    "radius": 6,
+    "color": [
+     1.0,
+     0.7,
+     0.4
+    ],
+    "strength": 0.6
+   }
+  ],
+  "features": [
+   {
+    "kind": "torch",
+    "at": [
+     -5,
+     -4.6
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     11,
+     -4.6
+    ]
+   },
+   {
+    "kind": "torch",
+    "at": [
+     19,
+     -4.6
+    ]
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     4,
+     -4.2
+    ],
+    "n": 4
+   },
+   {
+    "kind": "chest",
+    "at": [
+     8.5,
+     -4.2
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     -12,
+     -4.2
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     -15,
+     1.5
+    ]
+   },
+   {
+    "kind": "roots",
+    "rect": [
+     -16,
+     -5,
+     22,
+     -4.9
+    ]
+   },
+   {
+    "kind": "barrels",
+    "at": [
+     -3.5,
+     -3.8
+    ]
+   },
+   {
+    "kind": "crates",
+    "at": [
+     12.5,
+     1.5
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     -7,
+     2
+    ]
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     21,
+     2
+    ]
+   },
+   {
+    "kind": "boulder",
+    "at": [
+     2,
+     2.2
+    ]
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     20,
+     -4
+    ]
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     15,
+     1.8
+    ]
+   }
+  ]
+ }
+}

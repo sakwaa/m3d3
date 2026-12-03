@@ -145,6 +145,38 @@ static func view_height(tree: SceneTree, zone: Node = null) -> float:
 	return float(ProjectSettings.get_setting("n64/pixel_art/view_height", 20.0))
 
 
+## A pixel-camera setting with a per-zone override: the current zone's `zone_key` when set
+## (>= 0, or `zone_on`'s rule), else the project's n64/pixel_art/`project_key`. The side-on test
+## zones turn the camera and lens their own way (Zone: pixel_yaw, pixel_pitch, pixel_fov).
+static func zone_setting(tree: SceneTree, zone_key: StringName, project_key: String, fallback: float) -> float:
+	var zone: Node = tree.current_scene if tree else null
+	var zv = zone.get(zone_key) if zone else null
+	if zv != null and float(zv) >= 0.0:
+		return float(zv)
+	return float(ProjectSettings.get_setting("n64/pixel_art/" + project_key, fallback))
+
+
+## The pixel camera's lens (degrees; 0: orthographic): the zone's pixel_fov, else n64/pixel_art/fov.
+static func fov(tree: SceneTree) -> float:
+	return zone_setting(tree, &"pixel_fov", "fov", 0.0)
+
+
+## The pixel camera's pitch (degrees): the zone's pixel_pitch (> 0), else n64/pixel_art/pitch.
+static func pitch(tree: SceneTree) -> float:
+	var zone: Node = tree.current_scene if tree else null
+	var zv = zone.get(&"pixel_pitch") if zone else null
+	if zv != null and float(zv) > 0.0:
+		return float(zv)
+	return float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0))
+
+
+## Whether the player can turn the pixel camera here (the zone's pixel_turns; side-on zones hold it).
+static func turns(tree: SceneTree) -> bool:
+	var zone: Node = tree.current_scene if tree else null
+	var zv = zone.get(&"pixel_turns") if zone else null
+	return zv == null or bool(zv)
+
+
 ## A game pixel's size (metres) at that view height (n64/render/target_lines rows).
 static func pixel_size(tree: SceneTree, zone: Node = null) -> float:
 	return view_height(tree, zone) / maxf(float(ProjectSettings.get_setting("n64/render/target_lines", 360)), 1.0)

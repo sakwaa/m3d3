@@ -816,6 +816,15 @@
     0,
     1000
    ]
+  },
+  {
+   "id": "vale",
+   "set": "forest",
+   "path": "res://references/zones/forest/forest_vale.json",
+   "centre": [
+    400,
+    -400
+   ]
   }
  ]
 }

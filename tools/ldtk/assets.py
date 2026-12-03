@@ -136,7 +136,7 @@ def icon_rect(name, names=None):
 
 # (maps only the Godot map editor opens - not LDtk's: their own builders, own plan formats beside
 # the grid; id: (set, plan under references/zones, centre - far from the world's maps))
-EDITOR_MAPS = {"tiers": ("tiers", "tiers_test.json", (0, 1000))}
+EDITOR_MAPS = {"tiers": ("tiers", "tiers_test.json", (0, 1000)), "vale": ("forest", "forest/forest_vale.json", (400, -400))}
 
 
 def build():

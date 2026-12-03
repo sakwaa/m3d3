@@ -265,7 +265,8 @@ func _ready() -> void:
 	var k := 0
 	for spot in spots:
 		var v := spot.split_floats(",")
-		var q := PhysicsRayQueryParameters3D.create(Vector3(v[0], 300.0, v[1]), Vector3(v[0], -60.0, v[1]))
+		# (a 4th number: look for the floor from 1.5 m over that height down - a cave under the ground)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(v[0], v[3] + 1.5 if v.size() > 3 else 300.0, v[1]), Vector3(v[0], -60.0, v[1]))
 		q.exclude = [p.get_rid()]
 		var hit := space.intersect_ray(q)
 		var y: float = hit.position.y if not hit.is_empty() else 0.0

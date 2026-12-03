@@ -75,6 +75,19 @@ signal room_changed(room: Room)
 ## - a close tactics map, a wide overworld. Pixel rooms draw their textures a texel per game
 ## pixel at it.
 @export_range(0.0, 60.0, 0.25, "suffix:m") var pixel_view_height := 0.0
+## The pixel camera's yaw here (degrees, seen from above, counter-clockwise; 0 looks north, -Z;
+## -1: the project's n64/pixel_art/start_yaw) - a side-on zone faces it square to its long way.
+@export_range(-1.0, 360.0, 0.5) var pixel_yaw := -1.0
+## The player can turn the pixel camera here (off: held at pixel_yaw - a side-on zone).
+@export var pixel_turns := true
+## The pixel camera's pitch here (degrees down; 0: the project's n64/pixel_art/pitch).
+@export_range(0.0, 89.0, 0.5) var pixel_pitch := 0.0
+## The pixel camera's lens here (degrees; 0: orthographic; -1: the project's n64/pixel_art/fov).
+## 15: the close perspective - depth without losing the pixel grid at the player.
+@export_range(-1.0, 60.0, 0.5) var pixel_fov := -1.0
+## How far over the player the pixel camera looks (metres): a side-on zone puts the player low on
+## the screen, more of what's above (and of a cave's room) in view.
+@export_range(-10.0, 10.0, 0.25, "suffix:m") var pixel_look_up := 0.0
 ## The ground bending away to the horizon (1/m: a point d metres from the camera's focus drawn
 ## k x d^2 lower - the 16-bit world maps' curved floor). Drawn only (shaders, n64_bend): the
 ## collision and the light stay flat. -1: worked out by the camera so the horizon sits the
@@ -757,7 +770,7 @@ func _update_fog(delta: float) -> void:
 		start += back
 		end += back
 	elif cam and is_instance_valid(player) and bool(ProjectSettings.get_setting("n64/pixel_art/camera", false)) \
-			and float(ProjectSettings.get_setting("n64/pixel_art/fov", 0.0)) > 0.0:
+			and PixelArt.fov(get_tree()) > 0.0:
 		# (the perspective pixel camera: far back - its focal distance - so the view is narrow;
 		# fog counted from the player's depth as the orthographic one is, else everything
 		# near the player sits that far into the fog - actors came out washed pale)

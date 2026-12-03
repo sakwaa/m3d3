@@ -18,7 +18,7 @@ extends Node
 ## (the mill on the river), Kiln Street south (the inn, the potter's kiln) - each through a gate in
 ## the wall. Plan extras: ground rects marked "beyond" run on past the map's edge (the river, the
 ## hill, fields) - every map's, so the neighbours agree; "features" (set pieces: _features_all).
-const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas", "causeway", "yard", "shrine", "steps", "field", "headworks", "gorge", "hamlet", "gate"]
+const MAPS := ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln", "edge", "oasis", "mesas", "causeway", "yard", "shrine", "steps", "field", "headworks", "gorge", "hamlet", "gate", "vale"]
 ## The desert south of Kiln Street (references/zones/desert: desert_<map>.json; zones/desert_tactics):
 ## the Edge (the road in), the Oasis (camps, the waystation), the Mesas (ruins, the temple gate).
 ## Same world and layout as the town; their own ground, light and kit. SET=desert builds these,
@@ -40,7 +40,10 @@ const SNOW_BEND := -1.0
 ## The old forest east of Hillside (references/zones/forest: forest_<map>.json; zones/forest_tactics):
 ## deep green over grey stone and rivers - the Gorge (the way in), Mossbridge (the woodcutters'
 ## hamlet), the Citadel Gate (the falls, the weir, the citadel's carved gate). SET=forest.
-const FOREST := ["gorge", "hamlet", "gate"]
+## Mossvale (vale): a side-on test village in the forest's look - the metroidvania camera (the
+## plan's "camera": Zone pixel_yaw / pixel_pitch / pixel_fov, turning held), a cave under it
+## (the plan's underground layer, _underground) down the well. Off on its own, no exits.
+const FOREST := ["gorge", "hamlet", "gate", "vale"]
 const FOREST_DIR := "res://zones/forest_tactics"
 ## The maps inside the town wall.
 const TOWN := ["plaza", "green", "lanes"]
@@ -48,7 +51,7 @@ const TOWN := ["plaza", "green", "lanes"]
 const NAMES := {"plaza": "plaza", "green": "green", "lanes": "back lanes", "riverside": "riverside", "hillside": "hillside", "mill": "mill row", "kiln": "kiln street",
 	"edge": "the edge", "oasis": "the oasis", "mesas": "the mesas", "causeway": "the causeway", "yard": "the yard", "shrine": "the drowned shrine",
 	"steps": "the meltwater steps", "field": "the snowfield", "headworks": "the headworks",
-	"gorge": "the gorge", "hamlet": "mossbridge", "gate": "the citadel gate"}
+	"gorge": "the gorge", "hamlet": "mossbridge", "gate": "the citadel gate", "vale": "mossvale"}
 const DESERT_DIR := "res://zones/desert_tactics"
 const DIR := "res://zones/market_tactics"
 const PALETTE := "res://zones/tactics/tactics_palette.png"
@@ -75,7 +78,8 @@ const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vect
 	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89),
 	"causeway": Vector2(-83, -8), "yard": Vector2(-119, 5), "shrine": Vector2(-122, 44),
 	"steps": Vector2(-83, -45), "field": Vector2(-83, -81), "headworks": Vector2(-45, -81),
-	"gorge": Vector2(92, -2), "hamlet": Vector2(92, -38), "gate": Vector2(130, -38)}
+	"gorge": Vector2(92, -2), "hamlet": Vector2(92, -38), "gate": Vector2(130, -38),
+	"vale": Vector2(400, -400)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
 ## ...and through the town wall (it hides most of it): less, for the triangle budget.
@@ -164,6 +168,8 @@ func _build(m: String, given := {}) -> void:
 	_houses_all()
 	_props_all()
 	_features_all()
+	_underground()
+	_bounds()
 	_exits_floor()
 	_town_walls()
 	_outskirts()
@@ -226,7 +232,12 @@ func _build(m: String, given := {}) -> void:
 		data.pixel_grass_density = 3.4
 		data.pixel_wear_image = "grass/ground_cover_2"
 		data.pixel_backdrop = Color(0.03, 0.06, 0.04)
+	if plan.get("camera", {}).has("sun"):
+		# (the plan's own sun, plan axes east / up / south - turned with the level)
+		var sv: Array = plan["camera"]["sun"]
+		data.pixel_sun = Vector3(-float(sv[0]), float(sv[1]), -float(sv[2])).normalized()
 	_lamp_lights()
+	_under_settings()
 	var pal := DESERT_PALETTE if me in DESERT else (BAY_PALETTE if me in BAY else ("" if me in SNOW or me in FOREST else PALETTE))
 	if pal != "" and ResourceLoader.exists(pal) and OS.get_environment("NO_PALETTE") == "":
 		data.pixel_palette = load(pal)
@@ -958,6 +969,10 @@ func _features_all() -> void:
 				_bay_feature(String(f["kind"]), f, c, y)
 			"arch_bridge", "weir", "rock_gate":
 				_forest_feature(String(f["kind"]), f, c, y)
+			"well_shaft":
+				_well_head(f["rect"], y)
+			"windmill":
+				_windmill(c, float(f.get("r", 1.6)), float(f.get("h", 6.5)), float(f.get("sails", 4.0)))
 
 
 ## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
@@ -1582,6 +1597,12 @@ func _write_scene(m: String) -> void:
 				l += "\nhorizon_ground = %s" % snappedf(_out_y / _out_area, 0.01)
 			if m in SNOW:
 				l += "\nhorizon_bend = %s" % SNOW_BEND
+			if plan.has("camera"):
+				# (the plan's own camera: a side-on map faces it square - Zone's pixel overrides)
+				var cam: Dictionary = plan["camera"]
+				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s\npixel_fov = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
+					float(cam.get("pitch", 0)), float(cam.get("fov", -1))]
+				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
 		out.append(l)
 	var text := "\n".join(out)
 	var re := RegEx.new()
@@ -1954,7 +1975,11 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			# (`dir`: the side it's climbed from - the low side; the wall it leans on the other way -
 			# `height` up the face; LDtk's importer sets both from the painted heights)
 			var yaws := {"s": 0.0, "n": PI, "e": PI * 0.5, "w": -PI * 0.5}
-			prop(PropSpec.Kind.LADDER, c, {height = float(f.get("height", 1.6))}, yaws.get(String(f.get("dir", "n")), PI))
+			# (a map with an underground: its own node - hidden over the cut while down there)
+			var ls := {height = float(f.get("height", 1.6))}
+			if plan.has("underground"):
+				ls["no_batch"] = true
+			prop(PropSpec.Kind.LADDER, c, ls, yaws.get(String(f.get("dir", "n")), PI))
 		"sand_flow":
 			# (shifting sand along the rect, flowing `dir` - the yaw turns -Z to it; plan to level the
 			# same way as everything else, the turn comes after)
@@ -2884,3 +2909,377 @@ func _forest_outskirts() -> void:
 			_flat("outskirts", pr, BAY_WATER_Y, river)
 		else:
 			_flat("outskirts", pr, Y0 + float(at[0]), grass)
+
+
+# --- Underground (the plan's "layers" of kind underground + its "underground") -------------------
+
+var _ug_boxes: Array[AABB] = []  # (level space, before the turn: where the player is underground)
+var _ug_lamps := PackedVector4Array()
+var _ug_cols := PackedColorArray()
+
+
+## The underground layers' floors (the map editor's grid) as {rect, y, look, pool, bottom,
+## surface}: a "pool" tile is water 0.15 under its tile's height over a bed 0.8 under it.
+func _under_floors() -> Array:
+	var out := []
+	for L in plan.get("layers", []):
+		if String(L.get("kind", "underground")) != "underground":
+			continue
+		for g in L["ground"]:
+			var r: Array = [float(g["rect"][0]), float(g["rect"][1]), float(g["rect"][2]), float(g["rect"][3])]
+			var y := float(g["y"])
+			var pool := String(g["look"]) == "pool"
+			out.append({rect = r, y = y, look = String(g["look"]), pool = pool, bottom = y - 0.8, surface = y - 0.15})
+	return out
+
+
+## The underground floor's height (plan) under a plan point (the highest floor rect holding it).
+func _under_y(x: float, z: float) -> float:
+	var best := -INF
+	for f in _under_floors():
+		var r: Array = f["rect"]
+		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3]:
+			best = maxf(best, float(f["bottom"]) if f["pool"] else float(f["y"]))
+	return best if best > -INF else float(plan["underground"].get("bottom", -10.0)) + 1.0
+
+
+## A box between plan corners (x, z; y plan heights).
+func _ubox(tag: String, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, s: PixelSurface, mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION) -> LevelBrush:
+	return box(tag, pt(x0, z0, y0), pt(x1, z1, y1), s, mode)
+
+
+## The underground under the map (as zones/tiers' underworks, from the plan): each floor rect a
+## solid block from the bottom up to its height - a higher floor's block is the cliff down to its
+## lower neighbour - pools sunk in; the outer walls full height except on the `open` sides (the
+## camera's: a lip a little over each floor there, looked into as a cut-away); the shafts'
+## chimneys and ladders up through the ground (its hole tiles) to the surface; ladders inside;
+## lamps; the dressing. Brushes tagged "under...": the surface dissolves away over them while
+## the player is down there (LevelData.pixel_underground, _under_settings).
+func _underground() -> void:
+	_ug_boxes.clear()
+	_ug_lamps = PackedVector4Array()
+	_ug_cols = PackedColorArray()
+	if not plan.has("underground"):
+		return
+	var ug: Dictionary = plan["underground"]
+	var bottom := float(ug["bottom"])
+	var top := float(ug["wall_top"])
+	var ed: Dictionary = ug["edges"]
+	var n := float(ed["north"])
+	var w := float(ed["west"])
+	var so := float(ed["south"])
+	var e := float(ed["east"])
+	var open: Array = ug.get("open", ["s"])
+	var t := 0.6
+	var wall := look("rock/stone_3", 0.45, 0.15, 0.015, Color(0.78, 0.84, 0.86))
+	wall.grime = 0.9
+	var cave := look("rock/stone_3", 0.35, 0.1, 0.05, Color(0.7, 0.76, 0.78))
+	cave.grime = 0.8
+	var cap := look("rock/stone_blocks_granite", 0.3, 0.0, 0.0, Color(1.0, 1.02, 1.0))
+	var styles := {
+		"cobble": look("rock/cobblestone_square", 0.35, 0.0, 0.0, Color(0.82, 0.86, 0.88)),
+		"rock": cave,
+		"grass": look("grass/ground_cover_2", 0.0, 0.0, 0.02, Color(0.5, 0.9, 0.48)),
+		"stone": look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(0.86, 0.88, 0.86)),
+		"dirt": look("ground/brown_earth_2", 0.25, 0.0, 0.03, Color(0.74, 0.7, 0.62)),
+	}
+	var water := PixelSurface.new()
+	water.water = true
+	water.color = Color(0.14, 0.34, 0.38)
+	var floors: Array = []  # ([rect, y]: the lips along the open sides follow them)
+	for f in _under_floors():
+		var r: Array = f["rect"]
+		if f["pool"]:
+			_ubox("under_floor", r[0], bottom, r[1], r[2], f["bottom"], r[3], cave)
+			_ubox("under_pool", r[0], float(f["surface"]) - 0.25, r[1], r[2], f["surface"], r[3], water, LevelBrush.BakeMode.VISUAL_ONLY)
+			floors.append([r, float(f["surface"]) + 0.3])
+		else:
+			_ubox("under_floor", r[0], bottom, r[1], r[2], f["y"], r[3], styles.get(f["look"], cave))
+			floors.append([r, float(f["y"])])
+		# (underground while inside it, from under its floor up to the walls' top)
+		var fy: float = float(f["bottom"]) - 0.5 if f["pool"] else float(f["y"]) - 1.0
+		_ug_boxes.append(AABB(pt(r[0], r[1], fy), Vector3(float(r[2]) - float(r[0]), top - fy, float(r[3]) - float(r[1]))))
+	# the closed sides full height
+	if not "n" in open:
+		_ubox("under_wall", w - t, bottom, n - t, e + t, top, n, wall)
+	if not "s" in open:
+		_ubox("under_wall", w - t, bottom, so, e + t, top, so + t, wall)
+	if not "w" in open:
+		_ubox("under_wall", w - t, bottom, n, w, top, so, wall)
+	if not "e" in open:
+		_ubox("under_wall", e, bottom, n, e + t, top, so, wall)
+	# the open sides: a lip a little over each floor along them
+	for fl in floors:
+		var r: Array = fl[0]
+		var y: float = fl[1]
+		if "s" in open and is_equal_approx(r[3], so):
+			_ubox("under_wall", r[0], bottom, so, r[2], y + 0.4, so + t, wall)
+			_ubox("under_wall", float(r[0]) - 0.05, y + 0.4, so - 0.05, float(r[2]) + 0.05, y + 0.52, so + t + 0.05, cap)
+		if "e" in open and is_equal_approx(r[2], e):
+			_ubox("under_wall", e, bottom, r[1], e + t, y + 0.4, r[3], wall)
+			_ubox("under_wall", e - 0.05, y + 0.4, float(r[1]) - 0.05, e + t + 0.05, y + 0.52, float(r[3]) + 0.05, cap)
+	# the shafts: chimney walls (inside the hole's own sides) from the walls' top up to the deck,
+	# the ladder on the north one (climbed from the south, the deck behind its top)
+	var ct := 0.3
+	for sh in ug.get("shafts", []):
+		var hole: Array = sh["rect"]
+		var deck := float(sh["deck"])
+		var foot := float(sh["foot"])
+		var sides: Array = sh.get("walls", ["n", "w", "e"])
+		if "n" in sides:
+			_ubox("under_chimney", hole[0], top, hole[1], hole[2], deck, float(hole[1]) + ct, wall)
+		if "w" in sides:
+			_ubox("under_chimney", hole[0], top, float(hole[1]) + ct, float(hole[0]) + ct, deck, hole[3], wall)
+		if "e" in sides:
+			_ubox("under_chimney", float(hole[2]) - ct, top, float(hole[1]) + ct, hole[2], deck, hole[3], wall)
+		var at := pt((float(hole[0]) + float(hole[2])) * 0.5, float(hole[1]) + ct + 0.06, foot)
+		var lh := deck - foot
+		# (climbed and collided with; drawn by the room - _under_ladder - held in the snapshots
+		# with the chimney, as the tiers' shafts)
+		prop(PropSpec.Kind.LADDER, at, {height = lh, no_batch = true, drawn = false})
+		_under_ladder(at, lh)
+		# (underground in the shaft from its foot to a metre over its deck - on the ladder's top)
+		_ug_boxes.append(AABB(pt(hole[0], hole[1], foot - 0.5), Vector3(float(hole[2]) - float(hole[0]), deck + 1.0 - foot + 0.5, float(hole[3]) - float(hole[1]))))
+	# ladders inside (onto shelves): drawn as props
+	var yaws := {"s": 0.0, "n": PI, "e": PI * 0.5, "w": -PI * 0.5}
+	for l in ug.get("ladders", []):
+		var la: Array = l["at"]
+		prop(PropSpec.Kind.LADDER, pt(la[0], la[1], float(l["y0"])), {height = float(l["y1"]) - float(l["y0"])}, yaws.get(String(l.get("dir", "s")), 0.0))
+	for l in ug.get("lamps", []):
+		var la: Array = l["at"]
+		var p := pt(la[0], la[2], float(la[1]))
+		_ug_lamps.append(Vector4(p.x, p.y, p.z, float(l["radius"])))
+		_ug_cols.append(Color(l["color"][0], l["color"][1], l["color"][2], float(l["strength"])))
+	_under_dress(ug)
+
+
+## The underground's settings on the level (after the turn: x and z negated) - the cut, where,
+## its lamps first (the room takes MAX_LAMPS).
+func _under_settings() -> void:
+	if not plan.has("underground"):
+		return
+	var ug: Dictionary = plan["underground"]
+	data.pixel_underground = Vector2(float(ug["cut_y"]) + Y0, Y0 - 0.5)
+	var boxes: Array[AABB] = []
+	for bx: AABB in _ug_boxes:
+		boxes.append(AABB(Vector3(-bx.end.x, bx.position.y, -bx.end.z), bx.size))
+	data.pixel_underground_boxes = boxes
+	var lamps := PackedVector4Array()
+	var cols := PackedColorArray()
+	for i in _ug_lamps.size():
+		var v := _ug_lamps[i]
+		lamps.append(Vector4(-v.x, v.y, -v.z, v.w))
+		cols.append(_ug_cols[i])
+	lamps.append_array(data.pixel_lamps)
+	cols.append_array(data.pixel_lamp_colors)
+	data.pixel_lamps = lamps
+	data.pixel_lamp_colors = cols
+
+
+## A shaft ladder's rails and rungs as underground room brushes (as a Ladder of `height` at `at`,
+## facing +Z, has them: 0.5 m wide, 0.06 m rails, rungs every 0.3 m from 0.3 m).
+func _under_ladder(at: Vector3, height: float) -> void:
+	var rail := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.5, 1.15, 0.8))
+	var rung := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.7, 1.3, 0.9))
+	var hw := 0.25
+	var rs := 0.06
+	var cnt := maxi(int(floorf((height - 0.3) / 0.3 + 0.001)) + 1, 1)
+	var top := 0.3 + (cnt - 1) * 0.3 + rs * 0.5
+	for sx in [-1.0, 1.0]:
+		var x: float = at.x + sx * (hw + rs * 0.5)
+		box("under_ladder", Vector3(x - rs * 0.5, at.y, at.z - rs * 0.5), Vector3(x + rs * 0.5, at.y + top, at.z + rs * 0.5), rail)
+	for i in cnt:
+		var y := at.y + 0.3 + i * 0.3
+		box("under_ladder", Vector3(at.x - hw, y - 0.025, at.z - 0.025), Vector3(at.x + hw, y + 0.025, at.z + 0.025), rung)
+
+
+## The underground's dressing (plan underground.features): torches, crystals, glowing mushrooms,
+## a chest, roots down the back wall, barrels, crates, stalagmites, boulders, ferns.
+func _under_dress(ug: Dictionary) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 11
+	var rock := look("rock/stone_3", 0.4, 0.1, 0.05, Color(0.8, 0.84, 0.86))
+	var crystal := look("", 0.0, 0.0, 0.0, Color(0.55, 1.9, 1.7))
+	var crystal_dim := look("", 0.0, 0.0, 0.0, Color(0.3, 1.1, 1.05))
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.78, 0.58, 0.4))
+	var planks := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.7, 0.54, 0.4))
+	var barrel := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.8, 0.62, 0.45))
+	var iron := look("", 0.0, 0.0, 0.0, Color(0.16, 0.15, 0.17))
+	var flame := look("", 0.0, 0.0, 0.0, Color(2.2, 1.2, 0.45))
+	var gold := look("", 0.0, 0.0, 0.0, Color(0.86, 0.66, 0.24))
+	var fern := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.5, 1.05, 0.45))
+	var root := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.4, 0.3))
+	var shroom := look("", 0.0, 0.0, 0.0, Color(0.5, 1.8, 1.3))
+	var stem := look("", 0.0, 0.0, 0.0, Color(0.85, 0.82, 0.72))
+	for f in ug.get("features", []):
+		var at: Array = f.get("at", [0, 0])
+		var x := float(at[0])
+		var z := float(at[1])
+		var y := _under_y(x, z)
+		var c := pt(x, z, y)
+		var r: Array = f.get("rect", [])
+		match String(f["kind"]):
+			"torch":
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 1.6, 0.22), c, iron, 0.0, 6, "under_torch")
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.4, 0.15, 0.4), c + Vector3(0, 1.6, 0), iron, 0.0, 6, "under_torch")
+				place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.55, 0.3), c + Vector3(0, 1.75, 0), flame, 0.4, 5, "under_torch", LevelBrush.BakeMode.VISUAL_ONLY)
+			"crystals":
+				for i in int(f.get("n", 4)):
+					var a := rr.randf_range(0.0, TAU)
+					var d := 0.0 if i == 0 else rr.randf_range(0.4, 1.0)
+					var hh := (2.2 if i == 0 else rr.randf_range(0.9, 1.6))
+					var wd := hh * 0.28
+					var p := pt(x + cos(a) * d, z + sin(a) * d, _under_y(x + cos(a) * d, z + sin(a) * d) - 0.3)
+					var s := crystal if i % 2 == 0 else crystal_dim
+					place(BrushShapes.Shape.CYLINDER, Vector3(wd, hh, wd), p, s, rr.randf_range(0, TAU), 6, "under_crystal")
+					place(BrushShapes.Shape.PYRAMID, Vector3(wd, wd * 1.4, wd), p + Vector3(0, hh, 0), s, 0.0, 6, "under_crystal")
+			"chest":
+				box("under_chest", c + Vector3(-0.4, 0, -0.28), c + Vector3(0.4, 0.42, 0.28), wood)
+				box("under_chest", c + Vector3(-0.42, 0.42, -0.3), c + Vector3(0.42, 0.58, 0.3), gold)
+			"mushrooms":
+				for k in 5:
+					var a := rr.randf_range(0, TAU)
+					var d := 0.0 if k == 0 else rr.randf_range(0.3, 0.8)
+					var hh := (0.7 if k == 0 else rr.randf_range(0.25, 0.5))
+					var p := pt(x + cos(a) * d, z + sin(a) * d, _under_y(x + cos(a) * d, z + sin(a) * d))
+					place(BrushShapes.Shape.CYLINDER, Vector3(hh * 0.22, hh, hh * 0.22), p, stem, 0.0, 5, "under_shroom", LevelBrush.BakeMode.VISUAL_ONLY)
+					place(BrushShapes.Shape.CYLINDER, Vector3(hh * 0.9, hh * 0.22, hh * 0.9), p + Vector3(0, hh, 0), shroom, 0.0, 7, "under_shroom", LevelBrush.BakeMode.VISUAL_ONLY)
+			"roots":
+				# (roots hanging down the back wall from the roof, uneven lengths)
+				var top := float(ug["wall_top"])
+				var k := 0.0
+				var run := float(r[2]) - float(r[0])
+				while k < run:
+					var wd := rr.randf_range(0.08, 0.18)
+					var ylo := top - rr.randf_range(1.0, 3.2)
+					_ubox("under_root", float(r[0]) + k, ylo, r[1], float(r[0]) + k + wd, top, r[3], root, LevelBrush.BakeMode.VISUAL_ONLY)
+					k += rr.randf_range(0.5, 1.4)
+			"barrels":
+				for o in [Vector2(-0.35, 0.0), Vector2(0.35, 0.1), Vector2(0.0, 0.6)]:
+					place(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.8, 0.6), c + Vector3(o.x, 0, o.y), barrel, 0.0, 8, "under_barrel")
+			"crates":
+				box("under_crate", c + Vector3(-0.5, 0, -0.4), c + Vector3(0.3, 0.8, 0.4), planks)
+				box("under_crate", c + Vector3(0.35, 0, -0.3), c + Vector3(0.95, 0.6, 0.3), planks)
+				box("under_crate", c + Vector3(-0.35, 0.8, -0.3), c + Vector3(0.2, 1.3, 0.25), planks)
+			"stalagmites":
+				for k in 3:
+					var a := rr.randf_range(0, TAU)
+					var d := 0.0 if k == 0 else rr.randf_range(0.5, 0.9)
+					var hh := (1.6 if k == 0 else rr.randf_range(0.6, 1.1))
+					place(BrushShapes.Shape.PYRAMID, Vector3(hh * 0.35, hh, hh * 0.35), c + Vector3(cos(a) * d, -0.05, sin(a) * d), rock, rr.randf_range(0, TAU), 6, "under_rock")
+			"boulder":
+				var sz := rr.randf_range(1.0, 1.4)
+				place(BrushShapes.Shape.PYRAMID, Vector3(sz, sz * 0.7, sz), c - Vector3(0, 0.05, 0), rock, rr.randf_range(0, TAU), 6, "under_rock")
+			"ferns":
+				for k in 4:
+					var a := rr.randf_range(0, TAU)
+					var d := rr.randf_range(0.0, 0.7)
+					var hh := rr.randf_range(0.5, 0.9)
+					place(BrushShapes.Shape.PYRAMID, Vector3(hh * 1.1, hh, hh * 1.1), c + Vector3(cos(a) * d, 0, sin(a) * d), fern, rr.randf_range(0, TAU), 5, "under_fern", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A well head over a shaft's hole (`r`, plan; deck `y`): a stone kerb on the east, west and south
+## sides (the north open - the ladder's top, got onto from behind it), posts and a windlass with
+## its rope and bucket, a little shingle roof.
+func _well_head(r: Array, y: float) -> void:
+	var stone := look("rock/stone_wall_stacked", 0.4, 0.05)
+	var cap := look("rock/stone_blocks_granite", 0.15, 0.0, 0.0, Color(1.12, 1.1, 1.04))
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.6, 0.46, 0.34))
+	var shingle := look("roof/red_shingles_1", 0.2, 0.0, 0.0, Color(0.9, 0.95, 0.85))
+	var x0 := float(r[0])
+	var z0 := float(r[1])
+	var x1 := float(r[2])
+	var z1 := float(r[3])
+	var t := 0.3
+	var hgt := 0.6
+	_ubox("well", x0 - t, y, z0, x0, y + hgt, z1 + t, stone)
+	_ubox("well", x1, y, z0, x1 + t, y + hgt, z1 + t, stone)
+	_ubox("well", x0, y, z1, x1, y + hgt, z1 + t, stone)
+	_ubox("well", x0 - t - 0.04, y + hgt, z0 - 0.04, x0 + 0.04, y + hgt + 0.1, z1 + t + 0.04, cap)
+	_ubox("well", x1 - 0.04, y + hgt, z0 - 0.04, x1 + t + 0.04, y + hgt + 0.1, z1 + t + 0.04, cap)
+	_ubox("well", x0, y + hgt, z1 - 0.04, x1, y + hgt + 0.1, z1 + t + 0.04, cap)
+	# posts on the side kerbs, the windlass across, a rope and bucket over the shaft's south half
+	var zm := (z0 + z1) * 0.5 + 0.3
+	for px in [x0 - t * 0.5, x1 + t * 0.5]:
+		_ubox("well", px - 0.07, y + hgt + 0.1, zm - 0.07, px + 0.07, y + 2.2, zm + 0.07, wood)
+	_ubox("well", x0 - t * 0.5, y + 1.75, zm - 0.06, x1 + t * 0.5, y + 1.87, zm + 0.06, wood, LevelBrush.BakeMode.VISUAL_ONLY)
+	var xm := (x0 + x1) * 0.5 + 0.35
+	_ubox("well", xm - 0.02, y + 1.0, zm - 0.02, xm + 0.02, y + 1.75, zm + 0.02, look("", 0, 0, 0, Color(0.8, 0.74, 0.6)), LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.36, 0.34, 0.36), pt(xm, zm, y + 0.66), look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.8, 0.62, 0.45)), 0.0, 8, "well", LevelBrush.BakeMode.VISUAL_ONLY)
+	var w := x1 - x0 + t * 2.0 + 0.3
+	place(BrushShapes.Shape.RAMP, Vector3(w, 0.45, 0.8), pt((x0 + x1) * 0.5, zm + 0.4, y + 2.2), shingle, 0.0, 1, "well", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.RAMP, Vector3(w, 0.45, 0.8), pt((x0 + x1) * 0.5, zm - 0.4, y + 2.2), shingle, PI, 1, "well", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A windmill standing at `c` (level space, its foot's middle): a limewashed tower of `h` in three
+## tapering drums on a stone plinth, a door to the south, a shingled cap; four lattice sails of
+## `sails` metres on a hub facing south (the camera), turning (a Rotor prop: each sail part is
+## built tilted so the room draws it as its own mesh, and the rotor turns them).
+func _windmill(c: Vector3, r: float, h: float, sails: float) -> void:
+	# (pale masonry, as the stone houses: the plaster's travertine reads brown in the forest at any tint)
+	var wash := look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(1.12, 1.1, 1.06))
+	wash.grime = 0.6
+	var stone := _forest_stone()
+	var trim := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.36, 0.26))
+	var shingle := look("roof/red_shingles_1", 0.2, 0.0, 0.0, Color(0.95, 0.9, 0.85))
+	shingle.contrast = 1.0
+	var dark := look("", 0.0, 0.0, 0.0, Color(0.07, 0.05, 0.05))
+	var leaf := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.6, 0.4, 0.28))
+	place(BrushShapes.Shape.CYLINDER, Vector3(r * 2.0 + 0.5, 0.4, r * 2.0 + 0.5), c, stone, 0.0, 10, "windmill")
+	var y := 0.4
+	var drum := (h - 0.4) / 3.0
+	for k in 3:
+		# (an octagonal smock tower: two square drums, one turned an eighth - flat faces the room
+		# lights as walls; round drums came out dark all over)
+		var wk := r * 2.0 * (1.0 - 0.1 * k) * 0.92
+		for turn in [0.0, PI * 0.25]:
+			place(BrushShapes.Shape.BLOCK, Vector3(wk, drum, wk), c + Vector3(0, y, 0), wash, turn, 1, "windmill")
+			if k < 2:
+				place(BrushShapes.Shape.BLOCK, Vector3(wk + 0.12, 0.14, wk + 0.12), c + Vector3(0, y + drum - 0.07, 0), trim, turn, 1, "windmill", LevelBrush.BakeMode.VISUAL_ONLY)
+		y += drum
+	var rt := r * (1.0 - 0.2)  # (the top drum's radius)
+	# the cap: a shingled cone, a little wider than the top
+	place(BrushShapes.Shape.PYRAMID, Vector3(rt * 2.0 + 0.6, 1.8, rt * 2.0 + 0.6), c + Vector3(0, h, 0), shingle, 0.0, 10, "windmill_cap")
+	# the door and a window on the south face
+	box("windmill", c + Vector3(-0.45, 0.4, r - 0.2), c + Vector3(0.45, 2.2, r + 0.03), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	box("windmill", c + Vector3(-0.4, 0.4, r - 0.18), c + Vector3(0.4, 2.1, r + 0.05), leaf, LevelBrush.BakeMode.VISUAL_ONLY)
+	box("windmill", c + Vector3(-0.55, 2.2, r - 0.1), c + Vector3(0.55, 2.34, r + 0.12), trim, LevelBrush.BakeMode.VISUAL_ONLY)
+	var rw := r * 0.9
+	box("windmill", c + Vector3(-0.25, 0.4 + drum * 1.45, rw - 0.2), c + Vector3(0.25, 0.4 + drum * 1.45 + 0.6, rw + 0.03), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	# the axle out of the cap's front and the hub
+	var hub := c + Vector3(0, h - 0.35, rt + 0.55)
+	box("windmill", c + Vector3(-0.12, h - 0.47, rt - 0.3), c + Vector3(0.12, h - 0.23, rt + 0.45), trim, LevelBrush.BakeMode.VISUAL_ONLY)
+	var along_z := Basis(Vector3(1, 0, 0), PI * 0.5)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.55, 0.4, 0.55), Transform3D(along_z, hub), trim, 8, "windmill_sail")
+	# four sails: a spar out from the hub, a cloth lattice on its trailing side, two cross slats
+	var cloth := look("", 0.0, 0.0, 0.0, Color(0.93, 0.88, 0.76))
+	var spar := look("", 0.0, 0.0, 0.0, Color(0.46, 0.34, 0.25))
+	for k in 4:
+		var a := PI * 0.25 + PI * 0.5 * k
+		var b := Basis(Vector3(0, 0, 1), a)
+		var d := b.x
+		var side := b.y
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(sails, 0.13, 0.12), Transform3D(b, hub + d * (sails * 0.5 + 0.15) + Vector3(0, 0, 0.12)), spar, 1, "windmill_sail")
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(sails * 0.74, 0.95, 0.04), Transform3D(b, hub + d * (sails * 0.6 + 0.15) + side * 0.56 + Vector3(0, 0, 0.08)), cloth, 1, "windmill_sail")
+		for f in [0.42, 0.78]:
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.07, 1.1, 0.08), Transform3D(b, hub + d * (sails * f + 0.15) + side * 0.52 + Vector3(0, 0, 0.13)), spar, 1, "windmill_sail")
+	prop(PropSpec.Kind.ROTOR, hub, {radius = sails + 0.6, rpm = 5.0, steps = 12.0})
+
+
+## A side-on map's depth held (the plan camera's "bounds": [back z, front z]): unseen walls across
+## the whole map and its margin, from under the underground up high - the player keeps to the
+## lane between the back row and the foreground, off the forest behind and the ground in front.
+func _bounds() -> void:
+	var cam: Dictionary = plan.get("camera", {})
+	if not cam.has("bounds"):
+		return
+	var bz: Array = cam["bounds"]
+	# (in metre bands, 8 m long, from just under the lane up: one sheet through the ground lost its
+	# big faces to the bake's buried-face cull - nothing collided)
+	var hw := _size().x * 0.5
+	for z in bz:
+		var x := -hw
+		while x < hw - 0.01:
+			for k in 16:
+				_ubox("bounds", x, -0.5 + k, float(z) - 0.1, minf(x + 8.0, hw), 0.5 + k, float(z) + 0.1, look(""), LevelBrush.BakeMode.COLLISION_ONLY)
+			x += 8.0
