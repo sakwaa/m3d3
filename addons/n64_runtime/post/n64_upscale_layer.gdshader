@@ -19,10 +19,6 @@ uniform vec2 pixel_offset = vec2(0.0);
 // under it by the camera's remainder while it holds its whole-pixel place on screen.
 uniform float held_code = -1.0;
 uniform vec2 held_offset = vec2(0.0);
-// The part of the picture shown (render px; modes 3 / 4): from `inset`, `shown_size` across
-// (0: all of it) - the perspective warp's overscan leaves a margin round it.
-uniform vec2 inset = vec2(0.0);
-uniform vec2 shown_size = vec2(0.0);
 // Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
 // pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
 // blocks under it, quadratic window (t3ssel8r's sharp filter) - whole-number scales sharp,
@@ -262,8 +258,8 @@ void fragment() {
 		// (the edge upscale's rule), the two surfaces' colours blended across it.
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 off = round(pixel_offset * factor) / max(factor, 1e-3);
-		vec2 win = floor(UV * (shown_size.x > 0.0 ? shown_size : src_size) * factor) + 0.5;
-		vec2 pos = win / max(factor, 1e-3) + off + inset;  // (render px)
+		vec2 win = floor(UV * src_size * factor) + 0.5;
+		vec2 pos = win / max(factor, 1e-3) + off;  // (render px)
 		ivec2 sp = clampi(ivec2(floor(pos)));
 		vec2 bp = pos / block;
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
@@ -434,13 +430,13 @@ void fragment() {
 		// colours as it glides; at several window pixels per block the steps look smooth.
 		vec2 bsz = max(floor(src_size / block), vec2(1.0));
 		vec2 off = round(pixel_offset * factor) / max(factor, 1e-3);  // (render px, on the window grid)
-		vec2 win = floor(UV * (shown_size.x > 0.0 ? shown_size : src_size) * factor) + 0.5;  // (this window pixel's centre, window px)
-		vec2 bp = (win / max(factor, 1e-3) + off + inset) / block;
+		vec2 win = floor(UV * src_size * factor) + 0.5;  // (this window pixel's centre, window px)
+		vec2 bp = (win / max(factor, 1e-3) + off) / block;
 		ivec2 q = clamp(ivec2(floor(bp)), ivec2(0), ivec2(bsz) - 1);
 		vec3 col = texelFetch(TEXTURE, q * int(block), 0).rgb;
 		{
 			// (a detail decal - code 125: its render pixel, not its block's)
-			ivec2 spd = clampi(ivec2(floor(win / max(factor, 1e-3) + off + inset)));
+			ivec2 spd = clampi(ivec2(floor(win / max(factor, 1e-3) + off)));
 			// (the pixel stage marks a detail pixel's alpha -1: orthographic, no screen lines)
 			vec4 dp = texelFetch(TEXTURE, spd, 0);
 			if (dp.a < -0.5) {
@@ -455,11 +451,11 @@ void fragment() {
 			// the place it held in the picture, not where the world has glided to - the world's
 			// nearest block of something else fills in, at most a block's sliver)
 			vec2 offh = round(held_offset * factor) / max(factor, 1e-3);
-			vec2 bph = (win / max(factor, 1e-3) + offh + inset) / block;
+			vec2 bph = (win / max(factor, 1e-3) + offh) / block;
 			ivec2 qh = clamp(ivec2(floor(bph)), ivec2(0), ivec2(bsz) - 1);
 			if (same(block_code(qh, bsz), held_code)) {
 				col = block_col(TEXTURE, qh, bsz);
-				vec4 dh = texelFetch(TEXTURE, clampi(ivec2(floor(win / max(factor, 1e-3) + offh + inset))), 0);
+				vec4 dh = texelFetch(TEXTURE, clampi(ivec2(floor(win / max(factor, 1e-3) + offh))), 0);
 				if (dh.a < -0.5) {
 					col = dh.rgb;  // (its detail decal, held with it)
 				}

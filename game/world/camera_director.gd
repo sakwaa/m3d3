@@ -576,9 +576,7 @@ func _pixel_camera(delta: float) -> void:
 	var b := Basis.from_euler(Vector3(-tilt, _px_yaw, 0.0))
 	# (pixel-art pixels: render rows / the coverage-majority resolve factor)
 	var rows := maxf(roundf(float(get_window().size.y) * get_viewport().scaling_3d_scale) / float(RenderScale.pixel_resolve()), 1.0)
-	# (the perspective warp's overscan: a bigger orthographic view, the same pixel size)
-	var ov := RenderScale.warp_overscan()
-	var px := height * ov / rows
+	var px := height / rows
 	# The player drawn on the pixel grid (whole pixels, like a sprite: no shimmer, no wobble
 	# against the world); the camera follows that snapped point, eased over follow_time.
 	var p_true := _ip(player) + Vector3.UP * (_player_size() + _zone_look_up())
@@ -661,7 +659,7 @@ func _pixel_camera(delta: float) -> void:
 	_bend_cull(bend_zone, tp * tp / bend if bend > 0.0 else 0.0)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_layers_ref", Vector4(snapped.x, snapped.y, snapped.z, bend))
 	view.projection = Camera3D.PROJECTION_ORTHOGONAL
-	view.size = height * ov
+	view.size = height
 	view.near = -back
 	view.global_transform = Transform3D(b, snapped)
 	RenderingServer.global_shader_parameter_set(&"n64_pixel_metres", px)
