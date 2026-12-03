@@ -75,14 +75,10 @@ func _ready() -> void:
 	# shore or the meadow, is above ground)
 	var plan_boxes: Array[AABB] = []
 	var wt: float = float(ug["wall_top"]) + Y0
-	for ch in ug["chambers"]:
-		for f in ch["floors"]:
-			var fy := float(f[4]) + Y0
-			plan_boxes.append(AABB(Vector3(f[0], fy - 1.0, f[1]), Vector3(float(f[2]) - float(f[0]), wt - fy + 1.0, float(f[3]) - float(f[1]))))
-		for pl in ch.get("pools", []):
-			var pr: Array = pl["rect"]
-			var by := float(pl["bottom"]) + Y0
-			plan_boxes.append(AABB(Vector3(pr[0], by - 0.5, pr[1]), Vector3(float(pr[2]) - float(pr[0]), wt - by + 0.5, float(pr[3]) - float(pr[1]))))
+	for f in _under_floors():
+		var fr: Array = f["rect"]
+		var fy: float = (float(f["bottom"]) - 0.5 if f["pool"] else float(f["y"]) - 1.0) + Y0
+		plan_boxes.append(AABB(Vector3(fr[0], fy, fr[1]), Vector3(float(fr[2]) - float(fr[0]), wt - fy, float(fr[3]) - float(fr[1]))))
 	for c in plan["connectors"]:
 		if c["kind"] == "ladder_shaft":
 			var hr: Array = c["rect"]
@@ -178,8 +174,9 @@ func box(tag: String, a: Vector3, b: Vector3, s: PixelSurface, mode := LevelBrus
 ## a big face needs them to curve with the ground round it (the outskirts' 4 m cells' reason).
 ## Only smooth looks (no rough, no chip): PixelRoom already splits rough and chipped brushes
 ## finely (_roughen, ~3000 triangles a brush) - cut up, each piece took that budget again.
+## With the bend off (n64/pixel_art/bend_scale 0, the default) nothing curves: one box.
 func cells(tag: String, a: Vector3, b: Vector3, s: PixelSurface, mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION, cell := 2.0) -> void:
-	if s.rough > 0.0 or s.chip > 0.0:
+	if s.rough > 0.0 or s.chip > 0.0 or float(ProjectSettings.get_setting("n64/pixel_art/bend_scale", 0.0)) == 0.0:
 		box(tag, a, b, s, mode)
 		return
 	var lo := a.min(b)
@@ -261,43 +258,25 @@ func _terrain() -> void:
 	water.color = Color(0.2, 0.38, 0.78)
 	looks[WA] = water
 	tt.looks = looks
-	var kinds := {"sand": SA, "grass": G, "flagstone": P, "stone": ST}
-	var tiers: Array = plan["tiers"]
-	var w1: Dictionary = _thing("water", "W1")
-	var s1: Dictionary = _thing("connectors", "S1")
-	var r1: Dictionary = _thing("connectors", "R1")
-	var holes: Array = []
-	for c in plan["connectors"]:
-		if c["kind"] == "ladder_shaft":
-			holes.append(c["rect"])
+	# (the plan's ground: the map editor's grid - rects of y and look, the last holding a tile's
+	# middle winning; "hole" tiles open straight down to the underworks)
+	var kinds := {"sand": SA, "grass": G, "flagstone": P, "stone": ST, "dirt": DI, "water": WA}
 	for j in D:
 		for i in W:
 			var x := X0 + i + 0.5
 			var z := Z0 + j + 0.5
-			var h := 0
-			var k := SA
-			for t in tiers:
-				if Geometry2D.is_point_in_polygon(Vector2(x, z), _pts(t["poly"])):
-					h = _steps(float(t["y"]))
-					k = kinds.get(t["look"], G)
-			for hd in plan["hidden"]:
-				var inside := Geometry2D.is_point_in_polygon(Vector2(x, z), _pts(hd["poly"])) if hd.has("poly") else _in_rect(hd["rect"], x, z)
-				if inside:
-					h = _steps(float(hd["y"]))
-					k = DI
-			if _in_rect(w1["rect"], x, z):
-				h = _steps(float(w1["y"])) - 1  # (a Water tile's surface is a step over its floor)
-				k = WA
-			if _in_rect(s1["rect"], x, z):
-				h = _steps(0.0)  # (the notch the stairs climb in, at the shore's level)
-				k = SA
-			if _in_rect(r1["rect"], x, z):
-				h = _steps(2.0)  # (the channel: the meadow's level, the ramp brush in it)
-				k = G
-			if holes.any(func(hr): return _in_rect(hr, x, z)):
-				h = 0
-				k = TileTerrain.HOLE  # (the shaft: no column - straight down to the undercroft)
-			tt.set_tile(Vector2i(i, j), h, k)
+			var y := -0.5
+			var lk := "sand"
+			for g in plan["ground"]:
+				if _in_rect(g["rect"], x, z):
+					y = float(g["y"])
+					lk = String(g["look"])
+			if lk == "hole":
+				tt.set_tile(Vector2i(i, j), 0, TileTerrain.HOLE)
+			elif lk == "water":
+				tt.set_tile(Vector2i(i, j), _steps(y) - 1, WA)  # (a Water tile's surface is a step over its floor)
+			else:
+				tt.set_tile(Vector2i(i, j), _steps(y), kinds.get(lk, G))
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"
 	var s := PixelSurface.new()
@@ -383,17 +362,19 @@ func _underworks() -> void:
 	var water := PixelSurface.new()
 	water.water = true
 	water.color = Color(0.14, 0.3, 0.46)
+	# (the editor's looks as the chambers' styles)
+	styles["grass"] = styles["moss"]
+	styles["stone"] = styles["temple"]
 	var floors: Array = []  # ([rect, y]: the lips along the camera's edges follow them)
-	for ch in ug["chambers"]:
-		var s: PixelSurface = styles.get(ch.get("style", "rock"), cave)
-		for f in ch["floors"]:
-			cells("under_floor", Vector3(f[0], bottom, f[1]), Vector3(f[2], f[4], f[3]), s)
-			floors.append([[float(f[0]), float(f[1]), float(f[2]), float(f[3])], float(f[4])])
-		for pl in ch.get("pools", []):
-			var r: Array = pl["rect"]
-			cells("under_floor", Vector3(r[0], bottom, r[1]), Vector3(r[2], pl["bottom"], r[3]), cave)
-			cells("under_pool", Vector3(r[0], float(pl["surface"]) - 0.25, r[1]), Vector3(r[2], pl["surface"], r[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
-			floors.append([[float(r[0]), float(r[1]), float(r[2]), float(r[3])], float(pl["surface"]) + 0.3])
+	for f in _under_floors():
+		var r: Array = f["rect"]
+		if f["pool"]:
+			cells("under_floor", Vector3(r[0], bottom, r[1]), Vector3(r[2], f["bottom"], r[3]), cave)
+			cells("under_pool", Vector3(r[0], float(f["surface"]) - 0.25, r[1]), Vector3(r[2], f["surface"], r[3]), water, LevelBrush.BakeMode.VISUAL_ONLY)
+			floors.append([r, float(f["surface"]) + 0.3])
+		else:
+			cells("under_floor", Vector3(r[0], bottom, r[1]), Vector3(r[2], f["y"], r[3]), styles.get(f["look"], cave))
+			floors.append([r, float(f["y"])])
 	# the far sides: full height; the camera's: a lip a little over each floor along it
 	cells("under_wall", Vector3(w - t, bottom, n - t), Vector3(e + t, top, n), wall)
 	cells("under_wall", Vector3(w - t, bottom, n), Vector3(w, top, so + t), wall)
@@ -439,17 +420,29 @@ func _underworks() -> void:
 	_under_features(ug)
 
 
+## The underworks' floors: every underground layer's ground rects (the map editor's grid) as
+## {rect, y, look, pool, bottom, surface} - a "pool" tile is water 0.15 under its tile's height
+## over a bed 0.8 under it.
+func _under_floors() -> Array:
+	var out := []
+	for L in plan.get("layers", []):
+		if String(L.get("kind", "underground")) != "underground":
+			continue
+		for g in L["ground"]:
+			var r: Array = [float(g["rect"][0]), float(g["rect"][1]), float(g["rect"][2]), float(g["rect"][3])]
+			var y := float(g["y"])
+			var pool := String(g["look"]) == "pool"
+			out.append({rect = r, y = y, look = String(g["look"]), pool = pool, bottom = y - 0.8, surface = y - 0.15})
+	return out
+
+
 ## The height (plan) of the underworks' floor under a plan point (the highest floor rect holding it).
 func _under_y(x: float, z: float) -> float:
 	var best := -INF
-	for ch in plan["underground"]["chambers"]:
-		for f in ch["floors"]:
-			if x >= float(f[0]) and x <= float(f[2]) and z >= float(f[1]) and z <= float(f[3]):
-				best = maxf(best, float(f[4]))
-		for pl in ch.get("pools", []):
-			var r: Array = pl["rect"]
-			if x >= float(r[0]) and x <= float(r[2]) and z >= float(r[1]) and z <= float(r[3]):
-				best = maxf(best, float(pl["bottom"]))
+	for f in _under_floors():
+		var r: Array = f["rect"]
+		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3]:
+			best = maxf(best, float(f["bottom"]) if f["pool"] else float(f["y"]))
 	return best if best > -INF else float(plan["underground"]["floor_y"])
 
 

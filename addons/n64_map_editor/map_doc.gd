@@ -12,6 +12,8 @@ var id := ""
 var path := ""
 var plan: Dictionary = {}
 var size := Vector2i.ZERO
+## The grid's north-west corner in plan metres: the plan's "origin", else the map centred on 0.
+var origin := Vector2.ZERO
 ## [{name, kind, heights: PackedFloat32Array, looks: PackedStringArray, holes: PackedByteArray}]
 var layers: Array[Dictionary] = []
 var dirty := false
@@ -46,6 +48,8 @@ static func open(map_id: String, map_path: String) -> RefCounted:
 	d.path = map_path
 	d.plan = JSON.parse_string(FileAccess.get_file_as_string(map_path))
 	d.size = Vector2i(int(d.plan["size"][0]), int(d.plan["size"][1]))
+	var o: Array = d.plan.get("origin", [-d.size.x * 0.5, -d.size.y * 0.5])
+	d.origin = Vector2(float(o[0]), float(o[1]))
 	d.layers.append(d._grids(d.plan["ground"], d.plan.get("steps", []), "surface", "surface"))
 	for l in d.plan.get("layers", []):
 		d.layers.append(d._grids(l.get("ground", []), l.get("steps", []), String(l.get("name", "layer")), String(l.get("kind", "underground"))))
@@ -68,8 +72,8 @@ func _grids(ground: Array, steps: Array, name: String, kind: String) -> Dictiona
 	holes.resize(n)
 	for j in size.y:
 		for i in size.x:
-			var x := -size.x * 0.5 + i + 0.5
-			var z := -size.y * 0.5 + j + 0.5
+			var x := origin.x + i + 0.5
+			var z := origin.y + j + 0.5
 			var y := 0.0
 			var lk := "grass" if kind == "surface" else ""
 			for g in ground:
@@ -96,11 +100,11 @@ func has(c: Vector2i) -> bool:
 
 ## A tile's middle in plan metres.
 func centre(c: Vector2i) -> Vector2:
-	return Vector2(-size.x * 0.5 + c.x + 0.5, -size.y * 0.5 + c.y + 0.5)
+	return Vector2(origin.x + c.x + 0.5, origin.y + c.y + 0.5)
 
 
 func tile_at(p: Vector2) -> Vector2i:
-	return Vector2i(floori(p.x + size.x * 0.5), floori(p.y + size.y * 0.5))
+	return Vector2i(floori(p.x - origin.x), floori(p.y - origin.y))
 
 
 func height(layer: int, c: Vector2i) -> float:
@@ -143,11 +147,15 @@ func restore(snap: Array) -> void:
 	dirty = true
 
 
-## A layer's tiles as ground row runs (same height and look merged along x; holes left out).
+## A layer's tiles as ground rects: runs of the same height and look along x, stacked down z
+## while the next row has the same run. The surface's holes written as "hole" (it has ground
+## everywhere else); other layers leave theirs out.
 func rows(layer: int) -> Array:
 	var out := []
+	var open := {}  # "x0,x1,y,look" -> its rect (still growing down z)
 	for j in size.y:
-		var z0 := -size.y * 0.5 + j
+		var z0 := origin.y + j
+		var now := {}
 		var i := 0
 		while i < size.x:
 			var c := Vector2i(i, j)
@@ -156,9 +164,19 @@ func rows(layer: int) -> Array:
 			var e := i + 1
 			while e < size.x and look(layer, Vector2i(e, j)) == lk and is_equal_approx(height(layer, Vector2i(e, j)), h):
 				e += 1
+			if lk == "" and layer == 0:
+				lk = "hole"
 			if lk != "":
-				out.append({rect = [_num(-size.x * 0.5 + i), _num(z0), _num(-size.x * 0.5 + e), _num(z0 + 1)], y = _num(h), look = lk})
+				var key := "%d,%d,%s,%s" % [i, e, h, lk]
+				if open.has(key):
+					open[key]["rect"][3] = _num(z0 + 1)
+					now[key] = open[key]
+				else:
+					var g := {rect = [_num(origin.x + i), _num(z0), _num(origin.x + e), _num(z0 + 1)], y = _num(h), look = lk}
+					out.append(g)
+					now[key] = g
 			i = e
+		open = now
 	return out
 
 

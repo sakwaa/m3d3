@@ -949,238 +949,43 @@
    {
     "id": "U1",
     "name": "undercroft",
-    "style": "cobble",
-    "floors": [
-     [
-      -11,
-      -13,
-      5,
-      1,
-      -10
-     ]
-    ]
+    "style": "cobble"
    },
    {
     "id": "U2",
     "name": "crystal grotto",
     "style": "rock",
-    "note": "u2: a raised dead-end grotto, one step up from the undercroft; glowing crystals rising from a still pool",
-    "floors": [
-     [
-      -17,
-      -13,
-      -11,
-      -12,
-      -9
-     ],
-     [
-      -17,
-      -12,
-      -16,
-      -2,
-      -9
-     ],
-     [
-      -13,
-      -12,
-      -11,
-      -2,
-      -9
-     ],
-     [
-      -16,
-      -9,
-      -13,
-      -2,
-      -9
-     ]
-    ],
-    "pools": [
-     {
-      "rect": [
-       -16,
-       -12,
-       -13,
-       -9
-      ],
-      "bottom": -9.7,
-      "surface": -9.15
-     }
-    ]
+    "note": "u2: a raised dead-end grotto, one step up from the undercroft; glowing crystals rising from a still pool"
    },
    {
     "id": "U3",
     "name": "workshop",
     "style": "cobble",
-    "note": "u9: the old diggers' workshop off the undercroft (open between them): a timber lean-to on the north wall, benches, a round table, barrels, crates, rugs, a hearth",
-    "floors": [
-     [
-      5,
-      -13,
-      16,
-      1,
-      -10
-     ]
-    ]
+    "note": "u9: the old diggers' workshop off the undercroft (open between them): a timber lean-to on the north wall, benches, a round table, barrels, crates, rugs, a hearth"
    },
    {
     "id": "U4",
     "name": "moss grotto",
     "style": "moss",
-    "note": "u3 / u6: lush moss under a crack of daylight; a pond with a mossy island and a little tree; one step up from the falls",
-    "floors": [
-     [
-      -17,
-      -2,
-      -11,
-      2,
-      -13
-     ],
-     [
-      -11,
-      1,
-      -5,
-      2,
-      -13
-     ],
-     [
-      -17,
-      2,
-      -15,
-      8,
-      -13
-     ],
-     [
-      -10,
-      2,
-      -5,
-      8,
-      -13
-     ],
-     [
-      -15,
-      6,
-      -10,
-      8,
-      -13
-     ],
-     [
-      -13.5,
-      3,
-      -11.5,
-      5,
-      -13
-     ]
-    ],
-    "pools": [
-     {
-      "rect": [
-       -15,
-       2,
-       -10,
-       6
-      ],
-      "bottom": -13.8,
-      "surface": -13.15
-     }
-    ]
+    "note": "u3 / u6: lush moss under a crack of daylight; a pond with a mossy island and a little tree; one step up from the falls"
    },
    {
     "id": "U5",
     "name": "falls cavern",
     "style": "rock",
-    "note": "u1 / u2: the pond's water falls ten metres from the roof into a pool; stairs carved down from the undercroft; a vine wall down from the workshop",
-    "floors": [
-     [
-      -5,
-      1,
-      7,
-      8,
-      -14
-     ],
-     [
-      7,
-      1,
-      16,
-      2,
-      -14
-     ],
-     [
-      7,
-      7,
-      16,
-      8,
-      -14
-     ],
-     [
-      14,
-      2,
-      16,
-      7,
-      -14
-     ]
-    ],
-    "pools": [
-     {
-      "rect": [
-       7,
-       2,
-       14,
-       7
-      ],
-      "bottom": -14.8,
-      "surface": -14.2
-     }
-    ]
+    "note": "u1 / u2: the pond's water falls ten metres from the roof into a pool; stairs carved down from the undercroft; a vine wall down from the workshop"
    },
    {
     "id": "U6",
     "name": "temple court",
     "style": "temple",
-    "note": "u4 / u5 / u8: the deepest court - a mosaic floor, two guardian statues, torches, a temple front cut into the falls' cliff with a sealed glowing door (the way on, later); broad stairs up to the falls; a flooded corner",
-    "floors": [
-     [
-      -8,
-      8,
-      11,
-      14,
-      -18
-     ],
-     [
-      11,
-      8,
-      16,
-      9,
-      -18
-     ]
-    ],
-    "pools": [
-     {
-      "rect": [
-       11,
-       9,
-       16,
-       14
-      ],
-      "bottom": -19,
-      "surface": -18.35
-     }
-    ]
+    "note": "u4 / u5 / u8: the deepest court - a mosaic floor, two guardian statues, torches, a temple front cut into the falls' cliff with a sealed glowing door (the way on, later); broad stairs up to the falls; a flooded corner"
    },
    {
     "id": "U7",
     "name": "root cave",
     "style": "dirt",
-    "note": "u7: roots hanging down the far walls, a step up from the court; the well's ladder (L3) climbs out to the meadow",
-    "floors": [
-     [
-      -17,
-      8,
-      -8,
-      14,
-      -17
-     ]
-    ]
+    "note": "u7: roots hanging down the far walls, a step up from the court; the well's ladder (L3) climbs out to the meadow"
    }
   ],
   "links": [
@@ -1639,5 +1444,824 @@
    }
   ],
   "boxes_note": "underground boxes: each floor's rect from under its floor to wall_top, and each ladder shaft's column up to switch_y"
- }
+ },
+ "size": [
+  42,
+  36
+ ],
+ "origin": [
+  -21,
+  -17
+ ],
+ "ground": [
+  {
+   "rect": [
+    -21,
+    -17,
+    21,
+    -14
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    -14,
+    -18,
+    11
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -18,
+    -14,
+    16,
+    -12
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    16,
+    -14,
+    21,
+    -12
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -18,
+    -12,
+    -14,
+    -5
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -14,
+    -12,
+    -12,
+    -2
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -12,
+    -12,
+    -4,
+    -9
+   ],
+   "y": 6,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -4,
+    -12,
+    12,
+    -9
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    12,
+    -12,
+    14,
+    -9
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    14,
+    -12,
+    17,
+    -8
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    17,
+    -12,
+    21,
+    -8
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -12,
+    -9,
+    4,
+    -7
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    4,
+    -9,
+    14,
+    -7
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    14,
+    -8,
+    18,
+    6
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    18,
+    -8,
+    21,
+    12
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -12,
+    -7,
+    -5,
+    -5
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -5,
+    -7,
+    -3,
+    -5
+   ],
+   "y": 0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -3,
+    -7,
+    12,
+    -5
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    12,
+    -7,
+    14,
+    -4
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -18,
+    -5,
+    -16,
+    -3
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -16,
+    -5,
+    -14,
+    -3
+   ],
+   "y": 1,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -12,
+    -5,
+    12,
+    -4
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -12,
+    -4,
+    4,
+    -2
+   ],
+   "y": 4,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    4,
+    -4,
+    14,
+    -3
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -18,
+    -3,
+    -15,
+    9
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -15,
+    -3,
+    -14,
+    9
+   ],
+   "y": 1,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    4,
+    -3,
+    5,
+    -2
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    5,
+    -3,
+    11,
+    1
+   ],
+   "y": 1.5,
+   "look": "water"
+  },
+  {
+   "rect": [
+    11,
+    -3,
+    14,
+    1
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14,
+    -2,
+    5,
+    1
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14,
+    1,
+    14,
+    2
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14,
+    2,
+    8,
+    6
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    8,
+    2,
+    10,
+    6
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    10,
+    2,
+    14,
+    6
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14,
+    6,
+    2,
+    8
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    2,
+    6,
+    18,
+    10
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -14,
+    8,
+    -11,
+    10
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -11,
+    8,
+    -9,
+    10
+   ],
+   "y": 0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -9,
+    8,
+    2,
+    10
+   ],
+   "y": 2,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -18,
+    9,
+    -14,
+    10
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -18,
+    10,
+    18,
+    11
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    11,
+    -17,
+    12
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -17,
+    11,
+    18,
+    12
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    12,
+    -16,
+    14
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -16,
+    12,
+    17,
+    13
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    17,
+    12,
+    21,
+    13
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -16,
+    13,
+    16,
+    14
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    16,
+    13,
+    21,
+    14
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    14,
+    -15,
+    15
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -15,
+    14,
+    14,
+    15
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    14,
+    14,
+    21,
+    15
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    15,
+    -14,
+    16
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -14,
+    15,
+    13,
+    16
+   ],
+   "y": 0,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    13,
+    15,
+    21,
+    16
+   ],
+   "y": -0.5,
+   "look": "sand"
+  },
+  {
+   "rect": [
+    -21,
+    16,
+    21,
+    19
+   ],
+   "y": -0.5,
+   "look": "sand"
+  }
+ ],
+ "layers": [
+  {
+   "name": "underworks",
+   "kind": "underground",
+   "ground": [
+    {
+     "rect": [
+      -17,
+      -13,
+      -11,
+      -12
+     ],
+     "y": -9,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -11,
+      -13,
+      16,
+      1
+     ],
+     "y": -10,
+     "look": "cobble"
+    },
+    {
+     "rect": [
+      -17,
+      -12,
+      -16,
+      -9
+     ],
+     "y": -9,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -16,
+      -12,
+      -13,
+      -9
+     ],
+     "y": -9,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -13,
+      -12,
+      -11,
+      -9
+     ],
+     "y": -9,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -17,
+      -9,
+      -11,
+      -2
+     ],
+     "y": -9,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -17,
+      -2,
+      -11,
+      1
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -17,
+      1,
+      -5,
+      2
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -5,
+      1,
+      16,
+      2
+     ],
+     "y": -14,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -17,
+      2,
+      -15,
+      6
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -15,
+      2,
+      -10,
+      3
+     ],
+     "y": -13,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -10,
+      2,
+      -5,
+      6
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -5,
+      2,
+      7,
+      7
+     ],
+     "y": -14,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      7,
+      2,
+      14,
+      7
+     ],
+     "y": -14,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      14,
+      2,
+      16,
+      7
+     ],
+     "y": -14,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -15,
+      3,
+      -14,
+      5
+     ],
+     "y": -13,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -14,
+      3,
+      -12,
+      5
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -12,
+      3,
+      -10,
+      5
+     ],
+     "y": -13,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -15,
+      5,
+      -10,
+      6
+     ],
+     "y": -13,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -17,
+      6,
+      -5,
+      8
+     ],
+     "y": -13,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -5,
+      7,
+      16,
+      8
+     ],
+     "y": -14,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -17,
+      8,
+      -8,
+      14
+     ],
+     "y": -17,
+     "look": "dirt"
+    },
+    {
+     "rect": [
+      -8,
+      8,
+      16,
+      9
+     ],
+     "y": -18,
+     "look": "stone"
+    },
+    {
+     "rect": [
+      -8,
+      9,
+      11,
+      14
+     ],
+     "y": -18,
+     "look": "stone"
+    },
+    {
+     "rect": [
+      11,
+      9,
+      16,
+      14
+     ],
+     "y": -18,
+     "look": "pool"
+    }
+   ]
+  }
+ ],
+ "ground_note": "the ground is the map editor's grid: 'ground' the surface, 'layers' the underworks (looks: cobble, rock, grass = moss, stone = temple, dirt; pool = water sunk 0.15 under its tile). The tiers' / hidden ledge's / pond's outlines are notes now - edit the ground in the Map tab."
 }

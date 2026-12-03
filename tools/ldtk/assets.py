@@ -134,6 +134,11 @@ def icon_rect(name, names=None):
     return {"x": (i % COLS) * ICON, "y": (i // COLS) * ICON, "w": ICON, "h": ICON}
 
 
+# (maps only the Godot map editor opens - not LDtk's: their own builders, own plan formats beside
+# the grid; id: (set, plan under references/zones, centre - far from the world's maps))
+EDITOR_MAPS = {"tiers": ("tiers", "tiers_test.json", (0, 1000))}
+
+
 def build():
     os.makedirs(C.ASSETS, exist_ok=True)
     ground_png().save(os.path.join(C.ASSETS, "ground.png"))
@@ -144,7 +149,7 @@ def build():
     looks = [{"name": l[0], "tile": i, "colour": list(swatch(l).resize((1, 1), Image.BOX).getpixel((0, 0)))} for i, l in enumerate(C.LOOKS)]
     json.dump({"looks": looks, "tile": T, "cols": COLS, "water": sorted(C.WATER_LOOKS), "props": C.PROP_KINDS,
                "features": C.FEATURE_NAMES, "icons": names, "icon": ICON,
-               "maps": [{"id": m, "set": v[0], "path": "res://references/zones/" + v[1], "centre": list(v[2])} for m, v in C.MAPS.items()]}, open(os.path.join(C.ASSETS, "catalog.json"), "w"), indent=1)
+               "maps": [{"id": m, "set": v[0], "path": "res://references/zones/" + v[1], "centre": list(v[2])} for m, v in list(C.MAPS.items()) + list(EDITOR_MAPS.items())]}, open(os.path.join(C.ASSETS, "catalog.json"), "w"), indent=1)
     return names
 
 

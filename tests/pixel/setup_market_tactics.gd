@@ -473,6 +473,10 @@ func _terrain() -> void:
 				for s in src.get("steps", []):
 					if _in(s["rect"], lx, lz):
 						h = float(s["from_y"])
+				# (the map editor's Hole tool: no ground - open to what's under)
+				for g in src["ground"]:
+					if String(g["look"]) == "hole" and _in(g["rect"], lx, lz):
+						k = TileTerrain.HOLE
 			tt.set_tile(Vector2i(i, j), roundi((h + Y0) / STEP), k)
 	var b := LevelBrush.new()
 	b.tag = &"tile_terrain"

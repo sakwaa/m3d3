@@ -14,8 +14,8 @@ func _ready() -> void:
 			v._map_pick.select(i)
 			v._open(i)
 	if OS.get_environment("LAYER") != "":
-		v.layer = int(OS.get_environment("LAYER"))
-		v._redraw()
+		v._layer_pick.select(int(OS.get_environment("LAYER")))
+		v._layer_selected(int(OS.get_environment("LAYER")))
 	if OS.get_environment("ZOOM") != "":
 		v._zoom = float(OS.get_environment("ZOOM"))
 		v._place_camera()

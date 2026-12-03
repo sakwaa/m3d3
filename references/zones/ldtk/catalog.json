@@ -587,6 +587,15 @@
     130,
     -38
    ]
+  },
+  {
+   "id": "tiers",
+   "set": "tiers",
+   "path": "res://references/zones/tiers_test.json",
+   "centre": [
+    0,
+    1000
+   ]
   }
  ]
 }

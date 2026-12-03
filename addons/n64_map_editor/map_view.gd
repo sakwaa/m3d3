@@ -15,7 +15,10 @@ const GROUND_PNG := "res://references/zones/ldtk/ground.png"
 const PITCH := 30.0
 const STOREY := 2.2
 const ZONE_DIRS := {"town": "res://zones/market_tactics", "desert": "res://zones/desert_tactics", "bay": "res://zones/bay_tactics",
-	"snow": "res://zones/snow_tactics", "forest": "res://zones/forest_tactics"}
+	"snow": "res://zones/snow_tactics", "forest": "res://zones/forest_tactics", "tiers": "res://zones/tiers"}
+## Maps with their own builder (scene, the line it prints when built); the rest are
+## setup_market_tactics MAP=<id> ("market tactics <id>: OK").
+const BUILDERS := {"tiers": ["tests/pixel/setup_tiers.tscn", "tiers level: OK"]}
 
 enum Tool { RAISE, LOWER, FLATTEN, PAINT, HOLE, PICK, STAMP }
 const TOOL_NAMES := ["Raise", "Lower", "Flatten", "Paint", "Hole", "Pick", "Stamp"]
@@ -28,6 +31,7 @@ var look_name := "grass"
 var flat_height := 0.0
 
 var _maps: Array = []
+var _build_ok := ""
 var _looks: Array = []  # [{name, colour: Color}]
 var _look_colour := {}
 var _water := []
@@ -220,6 +224,7 @@ func _layer_selected(i: int) -> void:
 	layer = i
 	_redraw()
 	_draw_neighbours()
+	_fit()
 
 
 func _brush_set(v: float) -> void:
@@ -356,9 +361,24 @@ func _turn(deg: float) -> void:
 func _fit() -> void:
 	if doc == null:
 		return
-	_target = Vector3(0, 1, 0)
+	_target = _middle()
 	_zoom = maxf(doc.size.x, doc.size.y) * 1.15
 	_place_camera()
+
+
+## The active layer's middle: the grid's centre (the origin may not be centred) at its tiles' mean
+## height (an underground layer sits far below the surface).
+func _middle() -> Vector3:
+	var hs: PackedFloat32Array = doc.layers[layer]["heights"]
+	var holes: PackedByteArray = doc.layers[layer]["holes"]
+	var sum := 0.0
+	var n := 0
+	for k in hs.size():
+		if holes[k] == 0:
+			sum += hs[k]
+			n += 1
+	var c: Vector2 = doc.origin + Vector2(doc.size) * 0.5
+	return Vector3(c.x, (sum / n if n > 0 else 0.0) + 1.0, c.y)
 
 
 func _open(i: int) -> void:
@@ -372,7 +392,7 @@ func _open(i: int) -> void:
 	_layer_pick.clear()
 	for L in doc.layers:
 		_layer_pick.add_item("%s (%s)" % [L["name"], L["kind"]])
-	_target = Vector3(0, 1, 0)
+	_target = _middle()
 	_zoom = maxf(doc.size.x, doc.size.y) * 1.15
 	_place_camera()
 	_redraw()
@@ -464,8 +484,8 @@ func _draw_layer(st: SurfaceTool, li: int, active: bool, md: RefCounted = null, 
 			if (i + j) % 2 == 1:
 				c = c.darkened(0.07)
 			c.a = 1.0
-			var x0: float = -sz.x * 0.5 + i + off.x
-			var z0: float = -sz.y * 0.5 + j + off.z
+			var x0: float = md.origin.x + i + off.x
+			var z0: float = md.origin.y + j + off.z
 			_quad(st, Vector3(x0, h, z0), Vector3(x0 + 1, h, z0), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), c, uv)
 			# the sides down to each lower neighbour (or the layer's floor at its edge / over a hole)
 			for dd in [[Vector2i(1, 0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, 0, z0)], [Vector2i(-1, 0), Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1)],
@@ -564,14 +584,26 @@ func _draw_objects() -> void:
 			if String(h["roof"]) not in ["flat", "none", "terrace"]:
 				_box(st, Vector3(float(r[0]) - 0.15, top, float(r[1]) - 0.15), Vector3(float(r[2]) + 0.15, top + 0.5, float(r[3]) + 0.15), Color(0.66, 0.33, 0.24))
 			any = true
-		for w in plan.get("walls", []):
+		var walls: Variant = plan.get("walls", [])
+		if walls is Dictionary:
+			# (the Tiers plan: named wall runs [[x, z], [x, z]] standing on the terrace)
+			var wd: Dictionary = walls
+			var t := float(wd.get("thickness", 0.5)) * 0.5
+			for k in wd:
+				if wd[k] is Array:
+					var a: Array = wd[k][0]
+					var b: Array = wd[k][1]
+					_box(st, Vector3(minf(a[0], b[0]) - t, 4.0, minf(a[1], b[1]) - t), Vector3(maxf(a[0], b[0]) + t, 4.0 + float(wd.get("height", 3.0)), maxf(a[1], b[1]) + t), Color(0.62, 0.62, 0.64))
+			walls = []
+		for w in walls:
 			var r: Array = w["rect"]
 			var y0 := float(w.get("y0", 0.0))
 			_box(st, Vector3(r[0], y0, r[1]), Vector3(r[2], y0 + float(w["h"]), r[3]), Color(0.55, 0.42, 0.3) if w.get("look") == "fence" else Color(0.62, 0.62, 0.64))
 			any = true
 		for p in plan.get("props", []):
 			var at: Array = p["at"] if p.has("at") else [(float(p["rect"][0]) + float(p["rect"][2])) * 0.5, (float(p["rect"][1]) + float(p["rect"][3])) * 0.5]
-			var y := float(p.get("y", 0.0))
+			var pc: Vector2i = doc.tile_at(Vector2(float(at[0]), float(at[1])))
+			var y := float(p.get("y", doc.height(0, pc) if doc.has(pc) else 0.0))
 			var k := String(p["kind"])
 			if k in ["tree", "willow", "pine", "palm", "deadtree"]:
 				_box(st, Vector3(float(at[0]) - 0.15, y, float(at[1]) - 0.15), Vector3(float(at[0]) + 0.15, y + 1.6, float(at[1]) + 0.15), Color(0.4, 0.28, 0.18))
@@ -598,7 +630,7 @@ func _draw_objects() -> void:
 			var y: float = doc.height(0, c) if doc.has(c) else 0.0
 			_box(st, Vector3(float(at[0]) - 0.5, y, float(at[1]) - 0.5), Vector3(float(at[0]) + 0.5, y + 0.3, float(at[1]) + 0.5), Color(0.95, 0.35, 0.25))
 			any = true
-		var sp: Array = plan["spawn"]
+		var sp: Array = plan.get("spawn", [0, 0])
 		var sc: Vector2i = doc.tile_at(Vector2(float(sp[0]), float(sp[1])))
 		var sy: float = doc.height(0, sc) if doc.has(sc) else 0.0
 		_box(st, Vector3(float(sp[0]) - 0.3, sy, float(sp[1]) - 0.3), Vector3(float(sp[0]) + 0.3, sy + 1.6, float(sp[1]) + 0.3), Color(0.95, 0.95, 0.95))
@@ -624,8 +656,8 @@ func _draw_cursor() -> void:
 			var c := _hover + Vector2i(di, dj)
 			if not doc.has(c):
 				continue
-			var x0: float = -doc.size.x * 0.5 + c.x
-			var z0: float = -doc.size.y * 0.5 + c.y
+			var x0: float = doc.origin.x + c.x
+			var z0: float = doc.origin.y + c.y
 			var h: float = doc.height(layer, c) + 0.03
 			_quad(st, Vector3(x0, h, z0), Vector3(x0 + 1, h, z0), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), Color(1, 1, 1))
 	_cursor.mesh = st.commit()
@@ -830,7 +862,9 @@ func _build() -> void:
 	var root := ProjectSettings.globalize_path("res://")
 	_build_log = ProjectSettings.globalize_path("user://map_build_%s.log" % doc.id)
 	_build_map = doc.id
-	var cmd := "cd '%s' && MAP=%s TIMEOUT=600 tools/godot_run.sh --headless --path . tests/pixel/setup_market_tactics.tscn > '%s' 2>&1" % [root, doc.id, _build_log]
+	var builder: Array = BUILDERS.get(doc.id, ["tests/pixel/setup_market_tactics.tscn", "market tactics %s: OK" % doc.id])
+	_build_ok = builder[1]
+	var cmd := "cd '%s' && MAP=%s TIMEOUT=600 tools/godot_run.sh --headless --path . %s > '%s' 2>&1" % [root, doc.id, builder[0], _build_log]
 	_build_pid = OS.create_process("/bin/zsh", ["-c", cmd])
 	_status.text = "building %s..." % doc.id
 
@@ -839,7 +873,7 @@ func _process(_delta: float) -> void:
 	if _build_pid > 0 and not OS.is_process_running(_build_pid):
 		_build_pid = -1
 		var log := FileAccess.get_file_as_string(_build_log)
-		var ok := log.contains("market tactics %s: OK" % _build_map)
+		var ok := log.contains(_build_ok)
 		_status.text = ("built %s - Play to see it (its light bakes as it loads)" % _build_map) if ok else ("build failed - see %s" % _build_log)
 		if ok:
 			EditorInterface.get_resource_filesystem().scan()
