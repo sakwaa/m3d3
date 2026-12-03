@@ -51,6 +51,11 @@ func _ready() -> void:
 	if rs:
 		rs.call(&"_apply")  # (worked out at start-up, before these settings)
 	var zone: Node = (load(OS.get_environment("ZONE")) as PackedScene).instantiate()
+	if OS.get_environment("ZONE_SET") != "":
+		# ZONE_SET="pixel_fov=0.0;pixel_pitch=30.0": the zone's own settings, this run only
+		for kv in OS.get_environment("ZONE_SET").split(";", false):
+			var two := kv.split("=")
+			zone.set(StringName(two[0]), str_to_var(two[1]))
 	if OS.get_environment("VIEW_HEIGHT") != "":
 		zone.set(&"pixel_view_height", float(OS.get_environment("VIEW_HEIGHT")))
 	var lo := OS.get_environment("LEVEL_OVERRIDE")
