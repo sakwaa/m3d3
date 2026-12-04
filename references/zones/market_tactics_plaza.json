@@ -2,24 +2,85 @@
  "name": "market_tactics_plaza",
  "title": "Market Plaza (tactics)",
  "size": [
-  24,
-  20
+  72,
+  60
  ],
  "spawn": [
-  -10,
-  1
+  -30,
+  3
  ],
  "notes": [
   "Tactics scale (2026-11-23, user): the market square split into small maps, real-time play, 1 m tiles, 0.5 m height steps, small 1-2 storey houses (2.2 m a storey, steep roofs), props on the grid. Layout from the market's own plan (references/zones/market_square_green.json), compressed - nothing from other games.",
   "The market's east plaza: a cobbled square round a well, stalls in two rows, a raised east terrace (1 m) with the town gate, houses packed along north and south.",
-  "Exits: west to the Green, north lane to Mill Row, east the town gate to the Hillside."
+  "Exits: west to the Green, north lane to Mill Row, east the town gate to the Hillside.",
+  "Spread x3 across (user 2026-12-03, '3x across' + 'spread + auto-dress'): tools/zone_plan/spread_town.py - the space between things scaled, houses / props kept their size; the builder auto-dresses the new room."
  ],
  "ground": [
   {
    "rect": [
+    -36,
+    -30,
+    36,
+    -27
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    -27,
+    36,
+    -24
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    -24,
+    36,
+    -21
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    -21,
+    36,
+    -18
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    -18,
+    36,
+    -15
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    -15,
+    36,
+    -12
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
     -12,
-    -10,
-    12,
+    21,
     -9
    ],
    "y": 0,
@@ -27,29 +88,19 @@
   },
   {
    "rect": [
+    21,
     -12,
+    36,
+    -9
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
     -9,
-    12,
-    -8
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    -8,
-    12,
-    -7
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    -7,
-    12,
+    -9,
     -6
    ],
    "y": 0,
@@ -57,29 +108,39 @@
   },
   {
    "rect": [
-    -12,
+    -9,
+    -9,
+    9,
+    -6
+   ],
+   "y": 0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    9,
+    -9,
+    21,
+    -6
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    -9,
+    36,
+    -6
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
     -6,
-    12,
-    -5
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    -5,
-    12,
-    -4
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    -4,
-    7,
+    -9,
     -3
    ],
    "y": 0,
@@ -87,9 +148,29 @@
   },
   {
    "rect": [
-    7,
-    -4,
-    12,
+    -9,
+    -6,
+    9,
+    -3
+   ],
+   "y": 0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    9,
+    -6,
+    21,
+    -3
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    -6,
+    36,
     -3
    ],
    "y": 1,
@@ -97,89 +178,9 @@
   },
   {
    "rect": [
-    -12,
+    -36,
     -3,
-    -3,
-    -2
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -3,
-    -3,
-    3,
-    -2
-   ],
-   "y": 0,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    3,
-    -3,
-    7,
-    -2
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    -3,
-    12,
-    -2
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    -2,
-    -3,
-    -1
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -3,
-    -2,
-    3,
-    -1
-   ],
-   "y": 0,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    3,
-    -2,
-    7,
-    -1
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    -2,
-    12,
-    -1
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    -1,
-    -3,
+    -9,
     0
    ],
    "y": 0,
@@ -187,9 +188,9 @@
   },
   {
    "rect": [
+    -9,
     -3,
-    -1,
-    3,
+    9,
     0
    ],
    "y": 0,
@@ -197,9 +198,9 @@
   },
   {
    "rect": [
-    3,
-    -1,
-    7,
+    9,
+    -3,
+    21,
     0
    ],
    "y": 0,
@@ -207,9 +208,9 @@
   },
   {
    "rect": [
-    7,
-    -1,
-    12,
+    21,
+    -3,
+    36,
     0
    ],
    "y": 1,
@@ -217,89 +218,9 @@
   },
   {
    "rect": [
-    -12,
+    -36,
     0,
-    -3,
-    1
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -3,
-    0,
-    3,
-    1
-   ],
-   "y": 0,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    3,
-    0,
-    7,
-    1
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    0,
-    12,
-    1
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    1,
-    -3,
-    2
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -3,
-    1,
-    3,
-    2
-   ],
-   "y": 0,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    3,
-    1,
-    7,
-    2
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    1,
-    12,
-    2
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    2,
-    -3,
+    -9,
     3
    ],
    "y": 0,
@@ -307,9 +228,9 @@
   },
   {
    "rect": [
-    -3,
-    2,
-    3,
+    -9,
+    0,
+    9,
     3
    ],
    "y": 0,
@@ -317,9 +238,9 @@
   },
   {
    "rect": [
-    3,
-    2,
-    7,
+    9,
+    0,
+    21,
     3
    ],
    "y": 0,
@@ -327,9 +248,9 @@
   },
   {
    "rect": [
-    7,
-    2,
-    12,
+    21,
+    0,
+    36,
     3
    ],
    "y": 1,
@@ -337,49 +258,9 @@
   },
   {
    "rect": [
-    -12,
+    -36,
     3,
-    7,
-    4
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    3,
-    12,
-    4
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    4,
-    7,
-    5
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    7,
-    4,
-    12,
-    5
-   ],
-   "y": 1,
-   "look": "flagstone"
-  },
-  {
-   "rect": [
-    -12,
-    5,
-    7,
+    -9,
     6
    ],
    "y": 0,
@@ -387,9 +268,29 @@
   },
   {
    "rect": [
-    7,
-    5,
-    12,
+    -9,
+    3,
+    9,
+    6
+   ],
+   "y": 0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    9,
+    3,
+    21,
+    6
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    3,
+    36,
     6
    ],
    "y": 1,
@@ -397,29 +298,9 @@
   },
   {
    "rect": [
-    -12,
+    -36,
     6,
-    12,
-    7
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    7,
-    12,
-    8
-   ],
-   "y": 0,
-   "look": "cobble"
-  },
-  {
-   "rect": [
-    -12,
-    8,
-    12,
+    -9,
     9
    ],
    "y": 0,
@@ -427,10 +308,130 @@
   },
   {
    "rect": [
-    -12,
+    -9,
+    6,
     9,
+    9
+   ],
+   "y": 0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    9,
+    6,
+    21,
+    9
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    6,
+    36,
+    9
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
+    9,
+    21,
+    12
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    9,
+    36,
+    12
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
     12,
-    10
+    21,
+    15
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    12,
+    36,
+    15
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
+    15,
+    21,
+    18
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    21,
+    15,
+    36,
+    18
+   ],
+   "y": 1,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    -36,
+    18,
+    36,
+    21
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    21,
+    36,
+    24
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    24,
+    36,
+    27
+   ],
+   "y": 0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -36,
+    27,
+    36,
+    30
    ],
    "y": 0,
    "look": "cobble"
@@ -439,10 +440,10 @@
  "steps": [
   {
    "rect": [
-    5.0,
+    19.0,
     0.0,
-    7.0,
-    3.0
+    21.0,
+    9.0
    ],
    "from_y": 0,
    "to_y": 1,
@@ -452,136 +453,102 @@
  "houses": [
   {
    "rect": [
+    -36.0,
+    -30.0,
+    -31.0,
+    -26.0
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    -33.5,
+    -26.0,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    -14.0,
+    -30.0,
+    -10.0,
+    -27.0
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
     -12.0,
-    -10.0,
-    -7.0,
-    -6.0
+    -27.0,
+    "s"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    11.0,
+    -30.0,
+    16.0,
+    -26.0
    ],
    "base_y": 0,
    "storeys": 2,
    "roof": "gable_ew",
    "door": [
-    -9.5,
-    -6.0,
+    13.5,
+    -26.0,
     "s"
    ],
    "look": "plaster"
   },
   {
    "rect": [
-    -6.0,
-    -10.0,
-    -2.0,
-    -7.0
+    32.0,
+    -30.0,
+    36.0,
+    -26.0
    ],
    "base_y": 0,
    "storeys": 1,
    "roof": "gable_ns",
    "door": [
-    -4,
-    -7.0,
+    34.0,
+    -26.0,
     "s"
    ],
    "look": "plaster"
   },
   {
    "rect": [
-    2.0,
-    -10.0,
-    7.0,
-    -6.0
-   ],
-   "base_y": 0,
-   "storeys": 2,
-   "roof": "gable_ew",
-   "door": [
-    4.5,
-    -6.0,
-    "s"
-   ],
-   "look": "plaster"
-  },
-  {
-   "rect": [
-    8.0,
-    -10.0,
-    12.0,
-    -6.0
-   ],
-   "base_y": 0,
-   "storeys": 1,
-   "roof": "gable_ns",
-   "door": [
-    10,
-    -6.0,
-    "s"
-   ],
-   "look": "plaster"
-  },
-  {
-   "rect": [
-    -12.0,
-    6.0,
-    -8.0,
-    10.0
+    -36.0,
+    26.0,
+    -32.0,
+    30.0
    ],
    "base_y": 0,
    "storeys": 2,
    "roof": "gable_ns",
    "door": [
-    -10,
-    6.0,
+    -34.0,
+    26.0,
     "n"
    ],
    "look": "plaster"
   },
   {
    "rect": [
-    -7.0,
-    7.0,
-    -3.0,
-    10.0
+    -17.0,
+    27.0,
+    -13.0,
+    30.0
    ],
    "base_y": 0,
    "storeys": 1,
    "roof": "gable_ew",
    "door": [
-    -5,
-    7.0,
-    "n"
-   ],
-   "look": "plaster"
-  },
-  {
-   "rect": [
-    1.0,
-    7.0,
-    6.0,
-    10.0
-   ],
-   "base_y": 0,
-   "storeys": 2,
-   "roof": "gable_ew",
-   "door": [
-    3.5,
-    7.0,
-    "n"
-   ],
-   "look": "plaster"
-  },
-  {
-   "rect": [
-    7.0,
-    7.0,
-    12.0,
-    10.0
-   ],
-   "base_y": 0,
-   "storeys": 1,
-   "roof": "gable_ns",
-   "door": [
-    9,
-    7.0,
+    -15.0,
+    27.0,
     "n"
    ],
    "look": "plaster"
@@ -589,16 +556,50 @@
   {
    "rect": [
     8.0,
-    -4.0,
-    12.0,
-    -1.0
+    27.0,
+    13.0,
+    30.0
+   ],
+   "base_y": 0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "door": [
+    10.5,
+    27.0,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    31.0,
+    27.0,
+    36.0,
+    30.0
+   ],
+   "base_y": 0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "door": [
+    33.0,
+    27.0,
+    "n"
+   ],
+   "look": "plaster"
+  },
+  {
+   "rect": [
+    32.0,
+    -9.0,
+    36.0,
+    -6.0
    ],
    "base_y": 1,
    "storeys": 1,
    "roof": "flat",
    "door": [
-    8.0,
-    -2.5,
+    32.0,
+    -7.5,
     "w"
    ],
    "look": "plaster"
@@ -607,10 +608,10 @@
  "walls": [
   {
    "rect": [
-    11.6,
-    2.5,
-    12.0,
-    6.0
+    35.6,
+    7.5,
+    36.0,
+    18.0
    ],
    "y0": 1,
    "h": 2,
@@ -618,10 +619,10 @@
   },
   {
    "rect": [
-    6.8,
-    3.0,
-    7.2,
-    6.0
+    20.8,
+    9.0,
+    21.2,
+    18.0
    ],
    "y0": 0,
    "h": 1.4,
@@ -629,9 +630,9 @@
   },
   {
    "rect": [
-    6.8,
-    -4.0,
-    7.2,
+    20.8,
+    -12.0,
+    21.2,
     0.0
    ],
    "y0": 0,
@@ -643,172 +644,172 @@
   {
    "kind": "well",
    "at": [
-    0,
-    0
+    0.0,
+    0.0
    ],
    "y": 0
   },
   {
    "kind": "stall",
    "rect": [
-    -7.0,
-    -4.0,
-    -4.0,
-    -3.0
+    -18.0,
+    -11.0,
+    -15.0,
+    -10.0
    ],
    "y": 0
   },
   {
    "kind": "stall",
    "rect": [
-    -7.0,
-    3.0,
-    -4.0,
-    4.0
+    -18.0,
+    10.0,
+    -15.0,
+    11.0
    ],
    "y": 0
   },
   {
    "kind": "stall",
    "rect": [
-    1.0,
-    -5.0,
-    4.0,
-    -4.0
+    10.0,
+    -25.0,
+    13.0,
+    -24.0
    ],
    "y": 0
   },
   {
    "kind": "stall",
    "rect": [
-    8.0,
-    3.0,
-    11.0,
-    4.0
+    27.0,
+    10.0,
+    30.0,
+    11.0
    ],
    "y": 1
   },
   {
    "kind": "crate",
    "at": [
-    -11.5,
-    -5.5
+    -35.5,
+    -25.5
    ],
    "y": 0
   },
   {
    "kind": "crate",
    "at": [
-    -10.5,
-    -5.5
+    -34.5,
+    -25.5
    ],
    "y": 0
   },
   {
    "kind": "crate",
    "at": [
-    -11.5,
-    -4.5
+    -35.5,
+    -24.5
    ],
    "y": 0
   },
   {
    "kind": "barrel",
    "at": [
-    -1.5,
-    -6.5
+    -9.5,
+    -26.5
    ],
    "y": 0
   },
   {
    "kind": "barrel",
    "at": [
-    -1.5,
-    -5.5
+    -9.5,
+    -25.5
    ],
    "y": 0
   },
   {
    "kind": "sack",
    "at": [
-    1.5,
-    6.5
+    8.5,
+    26.5
    ],
    "y": 0
   },
   {
    "kind": "sack",
    "at": [
-    0.5,
-    6.5
+    7.5,
+    26.5
    ],
    "y": 0
   },
   {
    "kind": "barrel",
    "at": [
-    6.5,
-    -6.5
+    15.5,
+    -26.5
    ],
    "y": 0
   },
   {
    "kind": "cart",
    "rect": [
-    -2.0,
-    4.0,
-    0.0,
-    6.0
+    -12.0,
+    24.0,
+    -10.0,
+    26.0
    ],
    "y": 0
   },
   {
    "kind": "lamp",
    "at": [
-    -3.5,
-    0
+    -10.5,
+    0.0
    ],
    "y": 0
   },
   {
    "kind": "lamp",
    "at": [
-    3.5,
-    0
+    10.5,
+    0.0
    ],
    "y": 0
   },
   {
    "kind": "lamp",
    "at": [
-    9.5,
-    5.5
+    33.5,
+    25.5
    ],
    "y": 1
   },
   {
    "kind": "bench",
    "rect": [
-    -3.0,
-    -2.0,
-    -2.0,
-    0.0
+    -8.0,
+    -4.0,
+    -7.0,
+    -2.0
    ],
    "y": 0
   },
   {
    "kind": "crate",
    "at": [
-    11.5,
-    0.5
+    35.5,
+    -4.5
    ],
    "y": 1
   },
   {
    "kind": "barrel",
    "at": [
-    11.5,
-    -0.5
+    35.5,
+    -5.5
    ],
    "y": 1
   }
@@ -818,8 +819,8 @@
    "kind": "monument",
    "design": "great_wheel",
    "at": [
-    -3,
-    -27
+    -9,
+    -47.0
    ],
    "y": 0,
    "r": 7.0,
@@ -830,24 +831,25 @@
  "exits": [
   {
    "at": [
-    -12,
-    1
+    -36,
+    3
    ],
    "to": "Green"
   },
   {
    "at": [
     0,
-    -10
+    -30
    ],
    "to": "Mill Row"
   },
   {
    "at": [
-    12,
-    1
+    36,
+    3
    ],
    "to": "Hillside"
   }
- ]
+ ],
+ "spread": 3
 }

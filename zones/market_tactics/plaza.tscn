@@ -32,41 +32,41 @@ script = ExtResource("3_p5ggp")
 data = ExtResource("4_jijjx")
 
 [node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.000000, 1.000000, -1.000000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.000000, 1.000000, -3.000000)
 script = ExtResource("5_qk6jr")
 
 [node name="ToGreen" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 12.000000, 1.000000, -1.000000)
+transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 36.000000, 1.000000, -3.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/green.tscn"
 target_spawn = &"from_plaza"
 spawn_id = &"from_green"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45
 
 [node name="ToMill" type="Node3D" parent="."]
-transform = Transform3D(-1.000000, 0.000000, -0.000000, 0.000000, 1.000000, -0.000000, 0.000000, 0.000000, -1.000000, -0.000000, 1.000000, 10.000000)
+transform = Transform3D(-1.000000, 0.000000, -0.000000, 0.000000, 1.000000, -0.000000, 0.000000, 0.000000, -1.000000, -0.000000, 1.000000, 30.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/mill.tscn"
 target_spawn = &"from_plaza"
 spawn_id = &"from_mill"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45
 
 [node name="ToHillside" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -12.000000, 2.000000, -1.000000)
+transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -36.000000, 2.000000, -3.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/hillside.tscn"
 target_spawn = &"from_plaza"
 spawn_id = &"from_hillside"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45

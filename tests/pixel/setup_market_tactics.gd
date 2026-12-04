@@ -66,19 +66,22 @@ const WATER_LEVEL := 2  # (steps: plan y < 0 floods - the surface at plan y -0.2
 const MARGIN := 14  # (tiles round the map: the town goes on past its edge - walls, the lanes out, the next map's near part)
 ## The loading lanes between maps (m: edge to edge) - the Passage's trigger at their middle.
 const GAP := 4.0
-const CORRIDOR := GAP
+## ...between two maps of the town set (spread x3: the lanes tripled with the places).
+const TOWN_GAP := 12.0
 const LANE_W := 3.0
 ## The town's layout: each map's centre (plan x east, z south) - the lanes west, the green in
 ## the middle, the plaza east (its west exit, z 1, meets the green's east one, z 0).
 ## Outside: Riverside west of the lanes, the Hillside east of the plaza, Mill Row north of the
 ## green and the plaza, Kiln Street south of the green - each a lane (GAP) from its town map, the
-## wall across the lane's middle.
-const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(27, -1), "lanes": Vector2(-25, 0),
-	"riverside": Vector2(-51, -2), "hillside": Vector2(57, -3), "mill": Vector2(14, -25), "kiln": Vector2(0, 25),
-	"edge": Vector2(0, 54), "oasis": Vector2(0, 89), "mesas": Vector2(38, 89),
-	"causeway": Vector2(-83, -8), "yard": Vector2(-119, 5), "shrine": Vector2(-122, 44),
-	"steps": Vector2(-83, -45), "field": Vector2(-83, -81), "headworks": Vector2(-45, -81),
-	"gorge": Vector2(92, -2), "hamlet": Vector2(92, -38), "gate": Vector2(130, -38),
+## wall across the lane's middle. Spread x3 (2026-12-03, tools/zone_plan/spread_town.py): the
+## town set's places tripled - TOWN_GAP lanes between them; the outer sets moved as blocks
+## (their lane to the town kept at GAP).
+const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(81, -3), "lanes": Vector2(-75, 0),
+	"riverside": Vector2(-153, -6), "hillside": Vector2(171, -9), "mill": Vector2(42, -75), "kiln": Vector2(0, 75),
+	"edge": Vector2(0, 124), "oasis": Vector2(0, 159), "mesas": Vector2(38, 159),
+	"causeway": Vector2(-209, -12), "yard": Vector2(-245, 1), "shrine": Vector2(-248, 40),
+	"steps": Vector2(-209, -49), "field": Vector2(-209, -85), "headworks": Vector2(-171, -85),
+	"gorge": Vector2(234, -2), "hamlet": Vector2(234, -38), "gate": Vector2(272, -38),
 	"vale": Vector2(400, -400)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0
@@ -102,6 +105,8 @@ var rng := RandomNumberGenerator.new()
 var _house_n := 0
 var _out_area := 0.0  # (the outskirts' area and area-weighted height sum: Zone.horizon_ground)
 var _out_y := 0.0
+var _out_lo := INF  # (the outskirts' lowest cell and a ground look: the backing under them)
+var _out_look: PixelSurface
 
 
 func _ready() -> void:
@@ -125,6 +130,10 @@ func _ready() -> void:
 
 ## A map's place in the world (LAYOUT); off on its own far away for one that isn't there (the
 ## icon catalog).
+static func _gap(a: String, b: String) -> float:
+	return TOWN_GAP if a != "" and b != "" and _set_of(a) == "town" and _set_of(b) == "town" else GAP
+
+
 static func _lay(m: String) -> Vector2:
 	return LAYOUT.get(m, Vector2(4000, 4000))
 
@@ -155,6 +164,9 @@ func _build(m: String, given := {}) -> void:
 		plans[k] = JSON.parse_string(FileAccess.get_file_as_string(plan_path(k)))
 	if not given.is_empty():
 		plans[m] = given
+	for k in plans:
+		if plans[k] is Dictionary and plans[k].get("spread", 0):
+			_auto_dress(plans[k], k)
 	plan = plans[m]
 	me = m
 	data = LevelData.new()
@@ -162,6 +174,8 @@ func _build(m: String, given := {}) -> void:
 	_house_n = 0
 	_out_area = 0.0
 	_out_y = 0.0
+	_out_lo = INF
+	_out_look = null
 	_terrain()
 	_steps_all()
 	_walls_all()
@@ -173,6 +187,7 @@ func _build(m: String, given := {}) -> void:
 	_exits_floor()
 	_town_walls()
 	_outskirts()
+	_outskirts_backing()
 	_previews()
 	_clear_south()
 	print("market tactics %s z-fighting cleaned: %s" % [me, ZClean.run(data)])
@@ -512,7 +527,7 @@ func _lane_at(x: float, z: float) -> Array:
 		var out: Vector3 = info[1]
 		var along := (x - c.x) * out.x + (z - c.z) * out.z
 		var across := absf((x - c.x) * out.z - (z - c.z) * out.x)
-		if along > 0.0 and along < GAP + 0.5 and across < LANE_W * 0.5:
+		if along > 0.0 and along < _gap(me, _exit_target(e)) + 0.5 and across < LANE_W * 0.5:
 			return [c.y - Y0]
 	return []
 
@@ -1136,6 +1151,193 @@ func _mon_strider(c: Vector3, f: Dictionary) -> void:
 		place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.6, 0.4, 1.6), Transform3D(Basis.IDENTITY, knee + Vector3(0, 0.95, 0)), snow, 10, "monument")
 
 
+## Auto-dressing for a spread plan (spread_town.py; user 2026-12-03 "spread + auto-dress"): the
+## room the spread opened up gets rule-based props, added to the plan's own list (so the map and
+## its neighbours' previews of it agree - one seed per map):
+##  - lamps along the roads' edges (cobble / flags / dirt beside something else), 9 m apart;
+##  - a flower bed beside each house (east or west), pots by some doors, yard clutter (crates,
+##    barrels, sacks) at a front corner of about half of them;
+##  - benches in the open squares, 12 m apart;
+##  - trees only in a band along the north and the side edges (front-on: nothing tall in front);
+##  - flower beds scattered over open grass.
+## Kept clear: houses (and their fronts), walls, stairs, props, features, the ways in from each
+## exit, the spawn, water, terrace edges.
+const ROADS := ["cobble", "flagstone", "dirt"]
+
+
+func _auto_dress(p: Dictionary, m: String) -> void:
+	if p.get("_dressed", false):
+		return
+	p["_dressed"] = true
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(m + "dress")
+	var w := int(p["size"][0])
+	var h := int(p["size"][1])
+	var hx := w * 0.5
+	var hz := h * 0.5
+	var looks := {}
+	var ys := {}
+	for gr in p["ground"]:
+		if gr.get("beyond", false):
+			continue
+		var r: Array = gr["rect"]
+		for x in range(int(floor(r[0])), int(ceil(r[2]))):
+			for z in range(int(floor(r[1])), int(ceil(r[3]))):
+				looks[Vector2i(x, z)] = String(gr["look"])
+				ys[Vector2i(x, z)] = float(gr["y"])
+	var busy := {}
+	var block := func(r: Rect2) -> void:
+		for x in range(int(floor(r.position.x)), int(ceil(r.end.x))):
+			for z in range(int(floor(r.position.y)), int(ceil(r.end.y))):
+				busy[Vector2i(x, z)] = true
+	var rect_of := func(a: Array) -> Rect2:
+		return Rect2(float(a[0]), float(a[1]), float(a[2]) - float(a[0]), float(a[3]) - float(a[1]))
+	for hs in p["houses"]:
+		var r: Rect2 = rect_of.call(hs["rect"])
+		block.call(r.grow(1.2))
+		block.call(Rect2(r.position.x, r.end.y, r.size.x, 3.0))  # (its front)
+	for wl in p["walls"]:
+		block.call((rect_of.call(wl["rect"]) as Rect2).grow(0.8))
+	for st in p["steps"]:
+		block.call((rect_of.call(st["rect"]) as Rect2).grow(1.5))
+	var lamps: Array[Vector2] = []
+	for pr in p["props"]:
+		var at := Vector2.ZERO
+		if pr.has("rect"):
+			var r: Rect2 = rect_of.call(pr["rect"])
+			block.call(r.grow(1.0))
+			at = r.get_center()
+		else:
+			at = Vector2(float(pr["at"][0]), float(pr["at"][1]))
+			block.call(Rect2(at - Vector2(1.2, 1.2), Vector2(2.4, 2.4)))
+		if String(pr["kind"]) == "lamp":
+			lamps.append(at)
+	for f in p["features"]:
+		if f.has("rect"):
+			block.call((rect_of.call(f["rect"]) as Rect2).grow(1.5))
+		if f.has("at"):
+			var rad := float(f.get("r", 3.0)) + 2.0
+			if f.has("radii"):
+				rad = float((f["radii"] as Array).max()) + 2.0
+			var at := Vector2(float(f["at"][0]), float(f["at"][1]))
+			block.call(Rect2(at - Vector2(rad, rad), Vector2(rad, rad) * 2.0))
+	for e in p["exits"]:
+		var at := Vector2(float(e["at"][0]), float(e["at"][1]))
+		var inward := -Vector2(signf(at.x), 0.0) if absf(at.x) >= hx - 0.5 else -Vector2(0.0, signf(at.y))
+		for k in 12:
+			var c := at + inward * float(k)
+			block.call(Rect2(c - Vector2(2.5, 2.5), Vector2(5, 5)))
+	var sp := Vector2(float(p["spawn"][0]), float(p["spawn"][1]))
+	block.call(Rect2(sp - Vector2(2, 2), Vector2(4, 4)))
+	var ok := func(c: Vector2i, need: int) -> bool:
+		# (free, on the map, its look known, not water, the same height all round - no terrace edge)
+		if not looks.has(c) or looks[c] == "water" or absf(c.x + 0.5) > hx - 1.0 or absf(c.y + 0.5) > hz - 1.0:
+			return false
+		for dx in range(-need, need + 1):
+			for dz in range(-need, need + 1):
+				var q := c + Vector2i(dx, dz)
+				if busy.has(q) or not ys.has(q) or ys[q] != ys[c] or looks[q] == "water":
+					return false
+		return true
+	var add := func(kind: String, c: Vector2, extra: Dictionary) -> void:
+		var pr := {"kind": kind, "y": ys.get(Vector2i(floori(c.x), floori(c.y)), 0.0), "auto": true}
+		if extra.has("rect"):
+			pr["rect"] = extra["rect"]
+		else:
+			pr["at"] = [snappedf(c.x, 0.1), snappedf(c.y, 0.1)]
+		(p["props"] as Array).append(pr)
+		block.call(Rect2(c - Vector2(1.0, 1.0), Vector2(2.0, 2.0)))
+	var cells := looks.keys()
+	cells.sort()
+	var n := {lamp = 0, bench = 0, tree = 0, bed = 0, clutter = 0}
+	# (caps by area - the triangle budget: a flower bed is ~190 triangles)
+	var area := float(w * h)
+	var cap_lamp := int(area / 360.0)
+	var cap_bench := int(area / 700.0)
+	var cap_tree := int(area / 260.0)
+	var cap_bed := int(area / 500.0)
+	# lamps: road cells at a road's edge, 9 m from any other lamp
+	for c: Vector2i in cells:
+		if not String(looks[c]) in ROADS or not ok.call(c, 0):
+			continue
+		var edge := false
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if looks.has(c + d) and not String(looks[c + d]) in ROADS:
+				edge = true
+		var at := Vector2(c) + Vector2(0.5, 0.5)
+		var far := true
+		for l in lamps:
+			if l.distance_to(at) < 9.0:
+				far = false
+				break
+		# (an all-paved square has no edges: a lamp now and then out in the open)
+		if far and n.lamp < cap_lamp and ((edge and g.randf() < 0.6) or (not edge and ok.call(c, 1) and g.randf() < 0.04)):
+			add.call("lamp", at, {})
+			lamps.append(at)
+			n.lamp += 1
+	# by each house: a flower bed at one side, pots by the door, yard clutter at a corner
+	for hs in p["houses"]:
+		var r: Rect2 = rect_of.call(hs["rect"])
+		var side := 1.0 if g.randf() < 0.5 else -1.0
+		var bed := Vector2(r.end.x + 1.4 if side > 0 else r.position.x - 1.4, r.end.y - 1.0)
+		var bc := Vector2i(floori(bed.x), floori(bed.y))
+		busy.erase(bc)
+		if n.bed < cap_bed and looks.has(bc) and looks[bc] != "water" and ys.get(bc, -99.0) == float(hs.get("base_y", 0)):
+			add.call("bed", bed, {})
+			n.bed += 1
+		if g.randf() < 0.5:
+			var corner := Vector2(r.position.x - 1.3 if side > 0 else r.end.x + 1.3, r.end.y + 0.4)
+			var cc := Vector2i(floori(corner.x), floori(corner.y))
+			if looks.has(cc) and looks[cc] != "water" and ys.get(cc, -99.0) == float(hs.get("base_y", 0)):
+				var kinds := ["crate", "barrel", "sack"]
+				for k in g.randi_range(2, 3):
+					add.call(kinds[g.randi() % 3], corner + Vector2(g.randf_range(-0.6, 0.6), float(k) * 0.8 - 0.8), {})
+				n.clutter += 1
+	# benches in the open (3 m clear all round), 12 m apart; trees along the north / side edges;
+	# flower beds over open grass
+	var benches: Array[Vector2] = []
+	var trees: Array[Vector2] = []
+	var beds: Array[Vector2] = []
+	for c: Vector2i in cells:
+		var at := Vector2(c) + Vector2(0.5, 0.5)
+		var lk := String(looks[c])
+		var band := at.y < -hz + 6.0 or absf(at.x) > hx - 6.0
+		if band and lk == "grass" and ok.call(c, 1):
+			var clear := true
+			for t in trees:
+				if t.distance_to(at) < 6.0:
+					clear = false
+					break
+			if clear and n.tree < cap_tree and g.randf() < 0.3:
+				add.call("tree", at, {})
+				trees.append(at)
+				n.tree += 1
+				continue
+		if lk in ["cobble", "flagstone"] and ok.call(c, 3):
+			var clear := true
+			for b in benches:
+				if b.distance_to(at) < 16.0:
+					clear = false
+					break
+			if clear and n.bench < cap_bench and g.randf() < 0.3:
+				add.call("bench", at, {rect = [at.x - 1.0, at.y - 0.3, at.x + 1.0, at.y + 0.3]})
+				benches.append(at)
+				n.bench += 1
+				continue
+		if lk == "grass" and not band and ok.call(c, 3):
+			var clear := true
+			for b in beds:
+				if b.distance_to(at) < 14.0:
+					clear = false
+					break
+			if clear and n.bed < cap_bed and g.randf() < 0.25:
+				add.call("bed", at, {})
+				beds.append(at)
+				n.bed += 1
+	if m == me or me == "":
+		print("market tactics %s auto-dressed: %s" % [m, n])
+
+
 ## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
 ## each a step higher (`radii`: the rings' edges, m); a stone wall behind the stage with its
 ## door, a patched awning off it over a bedroll, crates and a pot.
@@ -1446,7 +1648,7 @@ func _exits_floor() -> void:
 		var h := 1.1
 		for sd: float in [-1.0, 1.0]:
 			var a := c + side * sd * (LANE_W * 0.5) + Vector3(0, -0.5, 0)
-			var b := a + side * sd * 0.5 + out * GAP + Vector3(0, h + 0.5, 0)
+			var b := a + side * sd * 0.5 + out * _gap(me, nb) + Vector3(0, h + 0.5, 0)
 			box("lane_wall", a.min(b), a.max(b), stone)
 			box("lane_wall", a.min(b) - Vector3(0.05, 0, 0.05) + Vector3(0, h + 0.5 - 0.12, 0), a.max(b) + Vector3(0.05, 0.0, 0.05), coping)
 
@@ -1460,7 +1662,8 @@ func _neighbour_for(e: Dictionary) -> String:
 	var info := _exit_frame(e)
 	var c: Vector3 = info[0]
 	var out: Vector3 = info[1]
-	var p: Vector2 = Vector2(c.x + out.x * GAP, c.z + out.z * GAP) + _lay(me) - _lay(to)
+	var g := _gap(me, to)
+	var p: Vector2 = Vector2(c.x + out.x * g, c.z + out.z * g) + _lay(me) - _lay(to)
 	var s2 := Vector2(plans[to]["size"][0], plans[to]["size"][1]) * 0.5
 	return to if absf(p.x) <= s2.x + 0.6 and absf(p.y) <= s2.y + 0.6 else ""
 
@@ -1484,7 +1687,7 @@ func _wall_lanes() -> Array:
 			var c: Vector3 = info[0]
 			var o: Vector3 = info[1]
 			var lc: Vector2 = Vector2(c.x, c.z) + _lay(m)
-			var reach := GAP if nb != "" else 60.0
+			var reach := _gap(m, nb) if nb != "" else 60.0
 			if o.z != 0:
 				lanes.append([true, lc.x, lc.y, lc.y + o.z * reach, c.y])
 			else:
@@ -1504,7 +1707,7 @@ func _town() -> Rect2:
 		var mr := Rect2(_lay(m) - sz * 0.5, sz)
 		r = mr if first else r.merge(mr)
 		first = false
-	return r.grow(1.5)
+	return r.grow(TOWN_GAP * 0.5 - 0.45)  # (across the lanes' middle)
 
 
 ## The town wall: one crenellated ring round the whole town (_town), in this map's frame, the
@@ -1691,7 +1894,7 @@ func _previews() -> void:
 				c = br.transform * (acc / br.vertices.size())
 			# (how far past our own edge, towards it)
 			var past := maxf(absf(c.x) - sz.x * 0.5, absf(c.z) - sz.y * 0.5)
-			if past > GAP + (PREVIEW if (me in TOWN) == (m2 in TOWN) else PREVIEW_WALL):
+			if past > _gap(me, m2) + (PREVIEW if (me in TOWN) == (m2 in TOWN) else PREVIEW_WALL):
 				continue
 			# (inside this map: a neighbour's piece reaching in over the play space)
 			if past < 0.5:
@@ -1801,7 +2004,7 @@ func _write_scene(m: String) -> void:
 		var bx := Vector3.UP.cross(bz).normalized()
 		var by := Vector3.UP
 		nodes += "\n[node name=\"To%s\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f)\nscript = ExtResource(\"9_pass\")\ntarget_zone = \"%s/%s.tscn\"\ntarget_spawn = &\"from_%s\"\nspawn_id = &\"from_%s\"\nwidth = %s\nheight = 3.0\ndepth = %f\nfade_enabled = false\ntrigger_start = 0.45\n" % [
-			to.capitalize(), bx.x, by.x, bz.x, bx.y, by.y, bz.y, bx.z, by.z, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, CORRIDOR]
+			to.capitalize(), bx.x, by.x, bz.x, bx.y, by.y, bz.y, bx.z, by.z, bz.z, c.x, c.y, c.z, dir_of(to), to, m, to, LANE_W, _gap(m, to)]
 	if m in SNOW:
 		# (the aurora behind the bent horizon)
 		text = text.replace("[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"",
@@ -2858,6 +3061,24 @@ func _beyond_at(p: Vector2) -> Array:
 
 
 
+## One block under the whole outskirts ring, a little below its lowest cell: the ring's cells
+## are flat quads at stepped heights, so where a higher one stands behind a lower one the step
+## between them had no face - the view saw through it to the empty background. Now ground.
+func _outskirts_backing() -> void:
+	if _out_look == null or _out_lo == INF:
+		return
+	# (a ring of four blocks round the map: nothing under the map itself - its underground)
+	var sz := _size()
+	var hx := sz.x * 0.5 + MARGIN
+	var hz := sz.y * 0.5 + MARGIN
+	var f := 20.0
+	var y0 := _out_lo - 1.4
+	var y1 := _out_lo - 0.9
+	for r in [Rect2(-hx - f, -hz - f, (hx + f) * 2.0, f), Rect2(-hx - f, hz, (hx + f) * 2.0, f),
+			Rect2(-hx - f, -hz, f, hz * 2.0), Rect2(hx, -hz, f, hz * 2.0)]:
+		box("outskirts_backing", Vector3(r.position.x, y0, r.position.y), Vector3(r.end.x, y1, r.end.y), _out_look, LevelBrush.BakeMode.VISUAL_ONLY)
+
+
 ## The ground past the terrain (every map): 4 m cells (one quad each) in a ring out to 20 m -
 ## the horizon bend (Zone.horizon_bend) moves vertices, and a big slab's far corners would swing
 ## it through the scene; past 20 m the ground has curved out of sight. This map's frame.
@@ -2885,6 +3106,10 @@ func _flat(tag: String, r: Rect2, y: float, s: PixelSurface) -> LevelBrush:
 	if tag == "outskirts":
 		_out_area += r.get_area()
 		_out_y += r.get_area() * y
+		if not s.water:
+			_out_lo = minf(_out_lo, y)
+			if _out_look == null:
+				_out_look = s
 	return place(BrushShapes.Shape.GRID, Vector3(r.size.x, 0.0, r.size.y), c, s, 0.0, 1, tag, LevelBrush.BakeMode.VISUAL_ONLY)
 
 
@@ -3502,7 +3727,7 @@ const REGION_LOOK := {
 func _mcquarrie_look() -> void:
 	var lk: Array = REGION_LOOK.get(_set_of(me), REGION_LOOK["town"])
 	# (the level is turned 180 after this: the plan's north edge, -z here, ends at world +z)
-	data.pixel_haze = Vector4(2.0, 24.0, 0.75, _size().y * 0.5)
+	data.pixel_haze = Vector4(6.0, 30.0, 0.75, _size().y * 0.5)
 	data.pixel_haze_dir = Vector3(0, 0, 1)
 	data.pixel_haze_color = lk[0]
 	data.pixel_harmony = Vector2(float(lk[3]), float(lk[4]))

@@ -31,29 +31,29 @@ script = ExtResource("3_p5ggp")
 data = ExtResource("4_jijjx")
 
 [node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.000000, 1.000000, -8.000000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.000000, 1.000000, -24.000000)
 script = ExtResource("5_qk6jr")
 
 [node name="ToGreen" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 14.000000, 1.000000, -10.000000)
+transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 42.000000, 1.000000, -30.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/green.tscn"
 target_spawn = &"from_mill"
 spawn_id = &"from_green"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45
 
 [node name="ToPlaza" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -13.000000, 1.000000, -10.000000)
+transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -39.000000, 1.000000, -30.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/plaza.tscn"
 target_spawn = &"from_mill"
 spawn_id = &"from_plaza"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45

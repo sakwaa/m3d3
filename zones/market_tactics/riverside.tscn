@@ -31,23 +31,23 @@ script = ExtResource("3_p5ggp")
 data = ExtResource("4_jijjx")
 
 [node name="Spawn_default" type="Marker3D" parent="." unique_id=1595191074]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.000000, 2.500000, -0.000000)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30.000000, 2.500000, -0.000000)
 script = ExtResource("5_qk6jr")
 
 [node name="ToLanes" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -12.000000, 2.500000, -0.000000)
+transform = Transform3D(0.000000, 0.000000, 1.000000, 0.000000, 1.000000, -0.000000, -1.000000, 0.000000, -0.000000, -36.000000, 2.500000, -0.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/market_tactics/lanes.tscn"
 target_spawn = &"from_riverside"
 spawn_id = &"from_lanes"
 width = 3.0
 height = 3.0
-depth = 4.000000
+depth = 12.000000
 fade_enabled = false
 trigger_start = 0.45
 
 [node name="ToCauseway" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 12.000000, 1.500000, -0.000000)
+transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 36.000000, 1.500000, -0.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/bay_tactics/causeway.tscn"
 target_spawn = &"from_riverside"
