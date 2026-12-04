@@ -277,7 +277,8 @@ func _ready() -> void:
 		var y: float = hit.position.y if not hit.is_empty() else 0.0
 		p.teleport(Transform3D(Basis.IDENTITY, Vector3(v[0], y + 0.3, v[1])))
 		if OS.get_environment("NPCS") != "":
-			# NPCS="dx,dz,character;...": townspeople standing round the player (offsets)
+			# NPCS="dx,dz,character[,style];...": townspeople standing round the player (offsets; a style
+			# from char_styles - "townsfolk:sumo" - faces them to the camera)
 			for n in get_tree().get_nodes_in_group(&"pixel_shot_npc"):
 				n.queue_free()
 			for e in OS.get_environment("NPCS").split(";", false):
@@ -290,11 +291,23 @@ func _ready() -> void:
 				var at := Vector3(v[0] + float(f[0]), y + 0.05, v[1] + float(f[1]))
 				npc.position = (host as Node3D).global_transform.affine_inverse() * at if host is Node3D else at
 				npc.rotation.y = float(k + e.length()) * 1.3
+				if f.size() > 3:
+					# (a 4th field: a char_styles style - "townsfolk:sumo" - facing the camera)
+					npc.set_meta(&"shot_style", f[3])
+					npc.rotation.y = 0.0
+					npc.goal_facing = Vector3(0, 0, -1)
 				p.get_parent().add_child(npc)
 		var d: CameraDirector = p.director
 		if v.size() > 2:
 			d.pixel_turn(int(v[2]) - d._px_step)
 		for i in 90:
+			await get_tree().process_frame
+		for n in get_tree().get_nodes_in_group(&"pixel_shot_npc"):
+			if n.has_meta(&"shot_style") and not n.has_meta(&"shot_styled"):
+				load("res://tests/pixel/char_styles.gd").apply(n, String(n.get_meta(&"shot_style")))
+				n.set_meta(&"shot_styled", true)
+				n.set(&"facing", Vector3(0, 0, -1))  # (toward the held camera, south of everything)
+		for i in 6:
 			await get_tree().process_frame
 		if OS.get_environment("CHAR") != "":
 			# CHAR="scale,head,limbs,skin,trousers,hair": the player's proportions (overall,

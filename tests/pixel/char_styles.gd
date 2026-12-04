@@ -15,13 +15,22 @@ static func apply(actor: Node, style: String) -> void:
 	if parts[0] == "paper":
 		_paper(actor)
 		return
+	if parts[0] == "townsfolk":
+		# (a preset's build: height, head and legs over the wanderer's own)
+		var pre: Dictionary = TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"])
+		var bd := WANDERER_BUILD.duplicate()
+		bd[0] = float(WANDERER_BUILD[0]) * float(pre.get("height", 1.0))
+		bd[1] = float(pre.get("head", 1.0))
+		bd[4] = float(pre.get("legs", 1.0))
+		bd[2] = float(WANDERER_BUILD[2]) * float(pre.get("limbs", 1.0))  # (heavy bodies: thicker limbs)
+		actor.set_meta(&"pixel_build", bd)
 	if parts[0] == "wanderer":
 		# (its own build: the room's default - made for the stock model - deepened the limbs 1.3x
 		# front to back and lengthened the thighs 6%: side-on the shins read chunky and stretched)
 		actor.set_meta(&"pixel_build", WANDERER_BUILD)
 	for sk in actor.find_children("*", "Skeleton3D", true, false):
 		style_skeleton(sk as Skeleton3D, style)
-		if parts[0] == "wanderer":
+		if parts[0] in ["wanderer", "townsfolk"]:
 			for rv in actor.get_tree().root.find_children("*", "", true, false):
 				if rv.has_method(&"_apply_proportions"):
 					rv.call(&"_apply_proportions", actor, sk)
@@ -54,6 +63,9 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 					# ("wanderer:bare": the body alone - no poncho, no hood)
 					# ("wanderer:down": the hood down, bunched up behind the head, hair showing)
 					mesh = _wanderer(m.skin, skel, parts.size() > 1 and parts[1] == "bare", parts.size() > 1 and parts[1] == "down")
+				"townsfolk":
+					# ("townsfolk:<preset>": the wanderer's bare body reshaped and dressed - TOWNSFOLK)
+					mesh = _townsfolk(m.skin, skel, TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"]))
 				"copy":
 					var cb := Builder.new()
 					var t := 0
@@ -69,7 +81,7 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 				_:
 					return
 			var mat := m.get_active_material(0)
-			if parts[0] == "wanderer" and mat is ShaderMaterial:
+			if parts[0] in ["wanderer", "townsfolk"] and mat is ShaderMaterial:
 				m.set_surface_override_material(0, null)
 				# (lit from the screen's upper left, as a sprite is drawn - the sun's often
 				# overhead, leaving a cloak's upright sides all one tone)
@@ -95,7 +107,7 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 		if parts[0] == "wanderer" and not (parts.size() > 1 and parts[1] == "bare"):
 			_wanderer_eyes(skel)
 		# (the stock face's eye blocks: the puppet draws its own)
-		if parts[0] == "puppet" or parts[0] == "cloak" or parts[0] == "hero" or parts[0] == "sculpt" or parts[0] == "wanderer":
+		if parts[0] in ["puppet", "cloak", "hero", "sculpt", "wanderer", "townsfolk"]:
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
 
@@ -1084,3 +1096,134 @@ static func _paper(actor: Node) -> void:
 			att.add_child(card)
 			list.append(card)
 		doll.set("parts", list)
+
+
+# ---- townsfolk: the wanderer's bare body, reshaped and dressed -----------------------------
+
+## Body types after the user's shape sheet (2026-12-03: circle / triangle / square bodies).
+## height, head, legs: the pixel build (times the wanderer's); chest (shoulders), belly (waist,
+## and `gut` forward), hips, arms, thighs: the body pieces' widths; hair: none / short / bun /
+## long / tuft; top, bottom, skin, hair colours.
+const TOWNSFOLK := {
+	"brute": {limbs = 1.35, height = 1.12, head = 0.82, legs = 1.0, chest = 1.75, belly = 1.5, gut = 1.2, hips = 1.15, arms = 1.7, thighs = 1.3,
+		hair = "none", top = Color("6b4a3a"), bottom = Color("3b3530"), skin = Color("b07a5a"), hair_col = Color("2a2220")},
+	"lanky": {height = 1.14, head = 0.95, legs = 1.14, chest = 0.82, belly = 0.72, gut = 0.9, hips = 0.8, arms = 0.78, thighs = 0.8,
+		hair = "short", top = Color("4f6a5a"), bottom = Color("3a3d4a"), skin = Color("d8a882"), hair_col = Color("4a3020")},
+	"round": {limbs = 1.25, height = 0.82, head = 1.15, legs = 1.0, chest = 1.2, belly = 1.75, gut = 1.7, hips = 1.45, arms = 1.1, thighs = 1.25,
+		hair = "bun", top = Color("8a5a7a"), bottom = Color("4a3a40"), skin = Color("e0b090"), hair_col = Color("6a6060")},
+	"curvy": {limbs = 1.05, height = 1.0, head = 1.0, legs = 1.08, chest = 1.0, belly = 0.72, gut = 0.9, hips = 1.5, arms = 0.82, thighs = 1.15,
+		hair = "long", top = Color("a84a3a"), bottom = Color("2e3a52"), skin = Color("c99572"), hair_col = Color("3a2418")},
+	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
+		hair = "short", top = Color("c8b48a"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c")},
+	"hero": {limbs = 1.3, height = 1.24, head = 0.84, legs = 1.02, chest = 1.75, belly = 1.2, gut = 1.05, hips = 1.1, arms = 1.6, thighs = 1.4,
+		hair = "short", top = Color("3a4a6a"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20")},
+	"kid": {height = 0.68, head = 1.35, legs = 1.0, chest = 0.9, belly = 0.95, gut = 1.0, hips = 0.9, arms = 0.85, thighs = 0.9,
+		hair = "tuft", top = Color("d0a040"), bottom = Color("3a5a7a"), skin = Color("e8b898"), hair_col = Color("8a5a30")},
+	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
+		hair = "bun", top = Color("6a8a9a"), bottom = Color("5a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14")},
+	"sumo": {limbs = 1.5, height = 1.06, head = 0.88, legs = 1.0, chest = 1.55, belly = 2.1, gut = 2.0, hips = 1.65, arms = 1.45, thighs = 1.55,
+		hair = "bun", top = Color("7a6a50"), bottom = Color("5a4a3a"), skin = Color("c89070"), hair_col = Color("1f1a1c")},
+}
+
+
+static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh:
+	var bind := {}
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		bind[nm] = [bi, skin.get_bind_pose(bi).affine_inverse()]
+	var b := Builder.new()
+	b.smooth_tilt = 0.3
+	var org := func(bone: String) -> Vector3:
+		return (bind[bone][1] as Transform3D).origin
+	var bi_of := func(bone: String) -> int:
+		return int(bind[bone][0])
+	var top: Color = P.top
+	var bottom: Color = P.bottom
+	var skin_c: Color = P.skin
+	var hair_c: Color = P.hair_col
+	# (exaggerated: at this pixel size a 1.5x waist barely read - the shapes pushed further)
+	var amp := func(v: float, e: float) -> float:
+		return pow(maxf(v, 0.01), e)
+	var chest: float = amp.call(float(P.chest), 1.3)
+	var belly: float = amp.call(float(P.belly), 1.25)
+	var gut: float = amp.call(float(P.gut), 1.3)
+	var hips: float = amp.call(float(P.hips), 1.0)
+	var arms: float = amp.call(float(P.arms), 1.5)
+	var thighs: float = amp.call(float(P.thighs), 1.6)
+	var tq := PI * 0.25
+	# (rings [t, half width, half depth]: widths x `w`, depths x `d`; square section - x 1.414)
+	var sq := func(rings: Array, w: float, d: float) -> Array:
+		var out := []
+		for r in rings:
+			out.append([r[0], float(r[1]) * 1.414 * w, float(r[2]) * 1.414 * d])
+		return out
+	# torso: the hips (trousers), the waist / belly, the chest and shoulders (the top)
+	# Torso pieces that MEET: the hips swell and close to the waist, the belly bulges from the
+	# waist to the chest's foot, the chest starts there (each scaled alone, a big belly's lower
+	# ring stuck out over narrower hips - a tutu). Rings [t, half width, half depth], x 1.414.
+	var hs := 8 if hips > 1.3 else 4
+	var bs := 8 if belly > 1.3 else 4
+	var waist_w := 0.108 * belly
+	var waist_d := 0.074 * gut
+	var hd := lerpf(1.0, hips, 0.6)
+	b.loft(Vector3(0, 0.71, 0), Vector3.UP, sq.call([[0.0, 0.035 * hips, 0.028 * hd], [0.05, 0.1 * hips, 0.068 * hd], [0.12, 0.138 * hips, 0.082 * hd],
+		[0.2, 0.136 * lerpf(hips, belly, 0.35), 0.08 * lerpf(hd, gut, 0.35)], [0.26, waist_w, waist_d]], 1.0, 1.0), bottom, bi_of.call("hips"), hs, tq, tq + TAU, true, true)
+	var round := 1.0 + 0.18 * maxf(belly - 1.0, 0.0)  # (a big belly rounds out at its middle)
+	var chest_w := 0.122 * chest
+	var chest_d := 0.08 * lerpf(1.0, chest, 0.5)
+	var bo := Vector3(0, 0.97, -0.02 * (gut - 1.0))
+	b.loft(bo, Vector3.UP, sq.call([[0.0, waist_w, waist_d], [0.05, lerpf(waist_w, 0.104 * belly * round, 0.8), lerpf(waist_d, 0.076 * gut * round, 0.8)],
+		[0.09, 0.104 * belly * round, 0.076 * gut * round], [0.13, lerpf(0.104 * belly * round, chest_w, 0.5), lerpf(0.076 * gut * round, chest_d, 0.5)],
+		[0.15, maxf(chest_w, 0.104 * belly * 0.9), maxf(chest_d, 0.07 * gut * 0.9)]], 1.0, 1.0), top, bi_of.call("spine"), bs, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.09, 0), Vector3.UP, sq.call([[0.0, 0.122, 0.08], [0.1, 0.165, 0.092], [0.18, 0.2, 0.095], [0.225, 0.18, 0.08], [0.26, 0.1, 0.06], [0.29, 0.05, 0.042]], chest, lerpf(1.0, chest, 0.5)), top, bi_of.call("chest"), 4, tq, tq + TAU, true, true)
+	b.loft(Vector3(0, 1.3, 0), Vector3.UP, [[0.0, 0.055 * lerpf(1.0, chest, 0.4), 0.05 * lerpf(1.0, chest, 0.4)], [0.12, 0.05, 0.05]], skin_c, bi_of.call("neck"), 6)
+	var sw := 0.05 * (chest - 1.0)  # (the shoulders out with the chest)
+	for sd in ["L", "R"]:
+		var sx := -1.0 if sd == "L" else 1.0
+		var ua: Vector3 = org.call("upper_arm_" + sd) + Vector3(sx * sw, 0, 0) * (1.0 if org.call("upper_arm_" + sd).x * sx > 0.0 else -1.0)
+		var fa: Vector3 = org.call("forearm_" + sd)
+		var ha: Vector3 = org.call("hand_" + sd)
+		var q1 := PI * 0.25
+		var ul := ua.distance_to(fa)
+		var fl := fa.distance_to(ha)
+		b.loft(ua, fa - ua, [[0.0, 0.045 * arms, 0.045 * arms], [0.04, 0.066 * arms, 0.064 * arms], [ul * 0.6, 0.06 * arms, 0.058 * arms], [ul + 0.02, 0.05 * arms, 0.048 * arms]], top, bi_of.call("upper_arm_" + sd), 4, q1, q1 + TAU, true, true)
+		var fa_w := lerpf(1.0, arms, 0.8)
+		b.loft(fa, ha - fa, [[-0.02, 0.05 * fa_w, 0.048 * fa_w], [fl * 0.6, 0.043 * fa_w, 0.041 * fa_w], [fl + 0.01, 0.038 * fa_w, 0.036 * fa_w]], skin_c, bi_of.call("forearm_" + sd), 4, q1, q1 + TAU, true, true)
+		var hw := lerpf(1.0, arms, 0.6)
+		b.loft(ha, ha - fa, [[-0.01, 0.038 * hw, 0.036 * hw], [0.05, 0.034 * hw, 0.032 * hw], [0.08, 0.024 * hw, 0.022 * hw], [0.095, 0.01, 0.01]], skin_c, bi_of.call("hand_" + sd), 4, q1, q1 + TAU, true, true)
+		# (the legs set out with the hips, the thigh's top as wide as the hip over it - the hips
+		# flow into the legs instead of a flare over two thin stalks)
+		var th: Vector3 = org.call("thigh_" + sd) + Vector3(sx * 0.1 * maxf(hips - 1.0, 0.0), 0, 0) * (1.0 if org.call("thigh_" + sd).x * sx > 0.0 else -1.0)
+		var sh: Vector3 = org.call("shin_" + sd)
+		var ft: Vector3 = org.call("foot_" + sd)
+		var tlen := th.distance_to(sh)
+		var sl := sh.distance_to(ft)
+		var q0 := PI * 0.25
+		var t := thighs
+		var s := lerpf(1.0, thighs, 0.7)
+		var tt := maxf(t, lerpf(1.0, hips, 0.9))  # (the thigh's top: at least the hip's swell)
+		b.loft(th, sh - th, [[-0.05, 0.075 * tt, 0.07 * tt], [0.02, 0.11 * tt, 0.1 * tt], [tlen * 0.55, 0.092 * lerpf(t, tt, 0.5), 0.085 * lerpf(t, tt, 0.5)], [tlen + 0.02, 0.062 * s, 0.058 * s]], bottom, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
+		b.loft(sh, ft - sh, [[-0.02, 0.058 * s, 0.054 * s], [sl * 0.5, 0.048 * s, 0.045 * s], [sl, 0.04 * s, 0.037 * s], [sl + 0.04, 0.038, 0.035], [sl + 0.065, 0.026, 0.024], [sl + 0.075, 0.01, 0.01]], bottom.darkened(0.15), bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
+	# the head and eyes (dark: townsfolk, not the wanderer's glow)
+	var hb: int = bi_of.call("head")
+	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], skin_c, hb, 10, 0.0, TAU, true, true)
+	for sx in [-1.0, 1.0]:
+		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), Color("1a1418"), hb)
+	match String(P.hair):
+		"short", "bun", "long", "tuft":
+			# a cap tipped back over the crown, and the back of the head down to the nape
+			b.loft(Vector3(0, 1.56, 0.0), Vector3(0, 1, 0.35), [[-0.03, 0.137, 0.142], [0.04, 0.138, 0.143], [0.1, 0.12, 0.125], [0.14, 0.08, 0.085], [0.165, 0.03, 0.03]], hair_c, hb, 10, 0.0, TAU, true, true)
+			b.loft(Vector3(0, 1.43, 0.015), Vector3.UP, [[0.0, 0.1, 0.115], [0.08, 0.128, 0.137], [0.15, 0.132, 0.14]], hair_c, hb, 10, PI * 0.5 - 1.35, PI * 0.5 + 1.35, false, true)
+	match String(P.hair):
+		"bun":
+			b.loft(Vector3(0, 1.69, 0.04), Vector3.UP, [[0.0, 0.03, 0.03], [0.02, 0.06, 0.06], [0.07, 0.065, 0.065], [0.12, 0.035, 0.035], [0.13, 0.01, 0.01]], hair_c, hb, 8, 0.0, TAU, true, true)
+		"long":
+			# hair falling down the back to the shoulder blades
+			b.loft(Vector3(0, 1.5, 0.06), Vector3.DOWN, [[0.0, 0.13, 0.08], [0.12, 0.14, 0.07], [0.26, 0.12, 0.05], [0.3, 0.06, 0.03]], hair_c, hb, 8, PI * 0.5 - 1.4, PI * 0.5 + 1.4, true, true)
+		"tuft":
+			# a spiky crest over the brow (the kid's)
+			for k in 3:
+				var o := Vector3((k - 1) * 0.05, 1.66, -0.03 + k * 0.03)
+				b.loft(o, Vector3(0.0, 1.0, -0.3), [[0.0, 0.045, 0.045], [0.06, 0.02, 0.02], [0.08, 0.004, 0.004]], hair_c, hb, 5, 0.0, TAU, true, true)
+	return b.mesh()
