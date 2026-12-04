@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_3m5u1"]
+[ext_resource type="Resource" path="res://assets/fish_rack/fish_rack.res" id="2_64641"]
+
+[node name="FishRack" type="Node3D" unique_id=1937178167]
+
+[node name="Level" type="Node3D" parent="." unique_id=391999911]
+script = ExtResource("1_3m5u1")
+data = ExtResource("2_64641")

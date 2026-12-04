@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_kmgkr"]
+[ext_resource type="Resource" path="res://assets/bollard/bollard.res" id="2_7vu7p"]
+
+[node name="Bollard" type="Node3D" unique_id=1110170508]
+
+[node name="Level" type="Node3D" parent="." unique_id=375541376]
+script = ExtResource("1_kmgkr")
+data = ExtResource("2_7vu7p")

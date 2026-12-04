@@ -776,6 +776,31 @@ func _shed(lo: Vector3, hi: Vector3, side: String, door: Array) -> void:
 # --- Props -----------------------------------------------------------------------------------
 
 func _props_all() -> void:
+	for p in plan.get("props", []):
+		var kind := String(p["kind"])
+		var y := float(p.get("y", 0.0)) + float(p.get("on", 0.0))  # (`on`: standing on something - a deck)
+		var at := Vector2.ZERO
+		var r: Array = []
+		if p.has("rect"):
+			r = p["rect"]
+			at = Vector2((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5)
+		else:
+			at = Vector2(float(p["at"][0]), float(p["at"][1]))
+		var c := pt(at.x, at.y, y)
+		# (fixed-shape pieces are shared model assets - AssetSync: made once from their code here,
+		# then edited as assets; every placement follows)
+		var akey := _asset_key(kind, p, r)
+		if akey != "":
+			var path := _asset(akey, Callable(self, "_prop_one").bind(p, kind, Vector3.ZERO, [], 0.0, Vector2.ZERO))
+			var yaw := rng.randf_range(-0.25, 0.25) if kind in ["crate", "barrel", "sack"] else deg_to_rad(float(p.get("yaw", 0.0)))
+			var mk := prop(PropSpec.Kind.ASSET, c, {asset = path}, yaw)
+			mk.tag = AssetSync.new_tag(data, akey)
+			continue
+		_prop_one(p, kind, c, r, y, at)
+
+
+## One plan prop's brushes at `c` (`r` its rect, when it has one).
+func _prop_one(p: Dictionary, kind: String, c: Vector3, r: Array, y: float, at: Vector2) -> void:
 	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.95, 0.8, 0.62))
 	var band := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.55, 0.42, 0.32))
 	var barrel := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.8, 0.62, 0.45))
@@ -789,151 +814,140 @@ func _props_all() -> void:
 	var lamp_glass := look("", 0.0, 0.0, 0.0, Color(1.0, 0.82, 0.45))
 	var flowers := look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.9, 1.05, 0.7))
 	var bloom := [look("", 0, 0, 0, Color(0.95, 0.35, 0.3)), look("", 0, 0, 0, Color(0.98, 0.85, 0.35)), look("", 0, 0, 0, Color(0.85, 0.5, 0.85))]
-	for p in plan.get("props", []):
-		var kind := String(p["kind"])
-		var y := float(p.get("y", 0.0)) + float(p.get("on", 0.0))  # (`on`: standing on something - a deck)
-		var at := Vector2.ZERO
-		var r: Array = []
-		if p.has("rect"):
-			r = p["rect"]
-			at = Vector2((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5)
-		else:
-			at = Vector2(float(p["at"][0]), float(p["at"][1]))
-		var c := pt(at.x, at.y, y)
-		match kind:
-			"crate":
-				var s := rng.randf_range(0.62, 0.78)
-				var yaw := rng.randf_range(-0.25, 0.25)
-				place(BrushShapes.Shape.BLOCK, Vector3(s, s, s), c, crate, yaw, 1, "crate")
-				place(BrushShapes.Shape.BLOCK, Vector3(s + 0.03, 0.08, s + 0.03), c + Vector3(0, s * 0.45, 0), band, yaw, 1, "crate", LevelBrush.BakeMode.VISUAL_ONLY)
-			"barrel":
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.56, 0.82, 0.56), c, barrel, 0.0, 8, "barrel")
-				for hy in [0.15, 0.62]:
-					place(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.06, 0.6), c + Vector3(0, hy, 0), iron, 0.0, 8, "barrel", LevelBrush.BakeMode.VISUAL_ONLY)
-			"sack":
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.5, 0.5, 0.42), c, sack, rng.randf_range(0, TAU), 6, "sack")
-				place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.22, 0.3), c + Vector3(0, 0.5, 0), sack, 0.0, 6, "sack", LevelBrush.BakeMode.VISUAL_ONLY)
-			"stall":
-				var w := absf(float(r[2]) - float(r[0]))
-				var d := absf(float(r[3]) - float(r[1]))
-				var long_x := w >= d
-				prop(PropSpec.Kind.STALL, c, {size = Vector2(maxf(w, d), minf(w, d) + 0.4), goods_seed = rng.randi_range(1, 99),
-					cloth_color = [Color(0.25, 0.32, 0.6), Color(0.62, 0.22, 0.18), Color(0.3, 0.5, 0.3), Color(0.7, 0.55, 0.2)][rng.randi_range(0, 3)]},
-					0.0 if long_x else PI * 0.5)
-			"well":
-				place(BrushShapes.Shape.CYLINDER, Vector3(1.5, 0.75, 1.5), c, stone, 0.0, 10, "well")
-				place(BrushShapes.Shape.CYLINDER, Vector3(1.62, 0.1, 1.62), c + Vector3(0, 0.75, 0), cap, 0.0, 10, "well")
-				place(BrushShapes.Shape.CYLINDER, Vector3(1.05, 0.05, 1.05), c + Vector3(0, 0.62, 0), water, 0.0, 10, "well", LevelBrush.BakeMode.VISUAL_ONLY)
-				for sx in [-0.62, 0.52]:
-					box("well", c + Vector3(sx, 0.75, -0.06), c + Vector3(sx + 0.1, 2.1, 0.06), wood)
-				box("well", c + Vector3(-0.65, 1.75, -0.04), c + Vector3(0.65, 1.83, 0.04), wood, LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, 0.3), shingle, 0.0, 1, "well")
-				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, -0.3), shingle, PI, 1, "well")
-			"lamp":
-				# a shared asset (AssetSync): the street lamp's brushes live in
-				# res://assets/street_lamp/ - edit that (Blender too) and every lamp follows
-				var lamp := _asset("street_lamp", _street_lamp)
-				var mk := prop(PropSpec.Kind.ASSET, c, {asset = lamp})
-				mk.tag = AssetSync.new_tag(data, "street_lamp")
-			"cart":
-				var w := absf(float(r[2]) - float(r[0]))
-				var d := absf(float(r[3]) - float(r[1]))
-				var long_x := w >= d
-				var lx := maxf(w, d) - 0.3
-				var lz := minf(w, d) - 0.3
-				var yaw := 0.0 if long_x else PI * 0.5
-				place(BrushShapes.Shape.BLOCK, Vector3(lx, 0.35, lz), c + Vector3(0, 0.45, 0), wood, yaw, 1, "cart")
-				var fender := look("", 0.0, 0.0, 0.0, Color("e2d6b8"))
-				var hub := look("", 0.0, 0.0, 0.0, Color("c8a050"))
-				for sd: float in [-1.0, 1.0]:
-					var off := Vector3(0, 0, sd * (lz * 0.5 + 0.05)).rotated(Vector3.UP, yaw)
-					_disc(c + off + Vector3(0, 0.4, 0), 0.4, 0.1, Vector3(1, 0, 0).rotated(Vector3.UP, yaw), wood)
-					# (retro-futurist: a rounded fender arched over each wheel, a brass hubcap)
-					var wfwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
-					for k in 5:
-						var a := lerpf(0.25, PI - 0.25, k / 4.0)
-						var fp := c + off * 1.08 + wfwd * cos(a) * 0.5 + Vector3(0, 0.4 + sin(a) * 0.5, 0)
-						place(BrushShapes.Shape.BLOCK, Vector3(0.2, 0.05, 0.16), fp, fender, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
-					_disc(c + off * 1.12 + Vector3(0, 0.4, 0), 0.12, 0.04, wfwd, hub)
-				# shafts
-				var fwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
-				for sd in [-0.3, 0.3]:
-					var o := Vector3(0, 0, sd).rotated(Vector3.UP, yaw)
-					place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.06, 0.06), c + fwd * (lx * 0.5 + 0.45) + o + Vector3(0, 0.45, 0), wood, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
-				if String(p.get("load", "")) == "sacks":
-					for i in 3:
-						var sp := c + Vector3((i - 1) * 0.45, 0.62, (i % 2) * 0.12).rotated(Vector3.UP, yaw)
-						place(BrushShapes.Shape.CYLINDER, Vector3(0.44, 0.42, 0.38), sp, sack, rng.randf_range(0, TAU), 6, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
-				else:
-					place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.4, 0.5), c + Vector3(0, 0.8, 0), crate, yaw + 0.2, 1, "cart")
-			"bench":
-				if r.is_empty():
-					r = [at.x - 0.8, at.y - 0.25, at.x + 0.8, at.y + 0.25]  # (a bench placed as a point: 1.6 m along x)
-				var w := absf(float(r[2]) - float(r[0]))
-				var d := absf(float(r[3]) - float(r[1]))
-				var yaw := 0.0 if w >= d else PI * 0.5
-				var lx := maxf(w, d) - 0.2
-				place(BrushShapes.Shape.BLOCK, Vector3(lx, 0.08, 0.42), c + Vector3(0, 0.42, 0), wood, yaw, 1, "bench")
-				for sd in [-0.4, 0.4]:
-					place(BrushShapes.Shape.BLOCK, Vector3(0.1, 0.42, 0.38), c + Vector3(sd * lx, 0, 0).rotated(Vector3.UP, yaw), stone, yaw, 1, "bench")
-			"tree":
-				var ts := PixelSurface.new()
-				ts.tree = true
-				var hgt := 4.6 if y == 0.0 else 3.6
-				place(BrushShapes.Shape.CYLINDER, Vector3(hgt * 0.7, hgt, hgt * 0.7), c, ts, 0.0, 8, "pixel_tree")
-			"bed":
-				place(BrushShapes.Shape.CYLINDER, Vector3(2.0, 0.3, 2.0), c, stone, 0.0, 10, "bed")
-				place(BrushShapes.Shape.CYLINDER, Vector3(1.75, 0.12, 1.75), c + Vector3(0, 0.3, 0), flowers, 0.0, 10, "bed", LevelBrush.BakeMode.VISUAL_ONLY)
-				for i in 9:
-					var a := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
-					var rr := rng.randf_range(0.2, 0.72)
-					var fp := c + Vector3(cos(a) * rr, 0.42, sin(a) * rr)
-					box("bed", fp - Vector3(0.09, 0, 0.09), fp + Vector3(0.09, 0.14, 0.09), bloom[i % 3], LevelBrush.BakeMode.VISUAL_ONLY)
-			"pot":
-				_pot(c)
-			"postbox":
-				var red := look("", 0, 0, 0, Color(0.78, 0.16, 0.12))
-				box("postbox", c + Vector3(-0.06, 0, -0.06), c + Vector3(0.06, 1.0, 0.06), iron)
-				box("postbox", c + Vector3(-0.22, 1.0, -0.16), c + Vector3(0.22, 1.55, 0.16), red)
-				box("postbox", c + Vector3(-0.26, 1.55, -0.2), c + Vector3(0.26, 1.63, 0.2), iron, LevelBrush.BakeMode.VISUAL_ONLY)
-				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
-			"line":
-				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
-			"speaker", "screen", "kiosk", "collector_sign", "clock", "console", "radio":
-				# the collectors' broadcast (made_and_living.md), facing the street to the south
-				# (not yet gated by the story: a world-state flag later - none at the festival)
-				prop(PropSpec.Kind.BROADCAST, c, {style = "sign" if kind == "collector_sign" else kind}, deg_to_rad(float(p.get("yaw", 180.0))))
-			"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
-					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
-				_setpiece_prop(kind, p, c, r, y)
-			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
-				if kind == "boulder" and String(plan["name"]).begins_with("snow"):
-					_snow_prop(kind, c)
-				elif kind == "boulder" and me in FOREST:
-					_forest_prop(kind, c)
-				else:
-					_desert_prop(kind, c)
-			"pine", "crystal", "stone":
+	match kind:
+		"crate":
+			var s := rng.randf_range(0.62, 0.78)
+			var yaw := rng.randf_range(-0.25, 0.25)
+			place(BrushShapes.Shape.BLOCK, Vector3(s, s, s), c, crate, yaw, 1, "crate")
+			place(BrushShapes.Shape.BLOCK, Vector3(s + 0.03, 0.08, s + 0.03), c + Vector3(0, s * 0.45, 0), band, yaw, 1, "crate", LevelBrush.BakeMode.VISUAL_ONLY)
+		"barrel":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.56, 0.82, 0.56), c, barrel, 0.0, 8, "barrel")
+			for hy in [0.15, 0.62]:
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.06, 0.6), c + Vector3(0, hy, 0), iron, 0.0, 8, "barrel", LevelBrush.BakeMode.VISUAL_ONLY)
+		"sack":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.5, 0.5, 0.42), c, sack, rng.randf_range(0, TAU), 6, "sack")
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.22, 0.3), c + Vector3(0, 0.5, 0), sack, 0.0, 6, "sack", LevelBrush.BakeMode.VISUAL_ONLY)
+		"stall":
+			var w := absf(float(r[2]) - float(r[0]))
+			var d := absf(float(r[3]) - float(r[1]))
+			var long_x := w >= d
+			prop(PropSpec.Kind.STALL, c, {size = Vector2(maxf(w, d), minf(w, d) + 0.4), goods_seed = rng.randi_range(1, 99),
+				cloth_color = [Color(0.25, 0.32, 0.6), Color(0.62, 0.22, 0.18), Color(0.3, 0.5, 0.3), Color(0.7, 0.55, 0.2)][rng.randi_range(0, 3)]},
+				0.0 if long_x else PI * 0.5)
+		"well":
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.5, 0.75, 1.5), c, stone, 0.0, 10, "well")
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.62, 0.1, 1.62), c + Vector3(0, 0.75, 0), cap, 0.0, 10, "well")
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.05, 0.05, 1.05), c + Vector3(0, 0.62, 0), water, 0.0, 10, "well", LevelBrush.BakeMode.VISUAL_ONLY)
+			for sx in [-0.62, 0.52]:
+				box("well", c + Vector3(sx, 0.75, -0.06), c + Vector3(sx + 0.1, 2.1, 0.06), wood)
+			box("well", c + Vector3(-0.65, 1.75, -0.04), c + Vector3(0.65, 1.83, 0.04), wood, LevelBrush.BakeMode.VISUAL_ONLY)
+			place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, 0.3), shingle, 0.0, 1, "well")
+			place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, -0.3), shingle, PI, 1, "well")
+		"lamp":
+			# a shared asset (AssetSync): the street lamp's brushes live in
+			# res://assets/street_lamp/ - edit that (Blender too) and every lamp follows
+			var lamp := _asset("street_lamp", _street_lamp)
+			var mk := prop(PropSpec.Kind.ASSET, c, {asset = lamp})
+			mk.tag = AssetSync.new_tag(data, "street_lamp")
+		"cart":
+			var w := absf(float(r[2]) - float(r[0]))
+			var d := absf(float(r[3]) - float(r[1]))
+			var long_x := w >= d
+			var lx := maxf(w, d) - 0.3
+			var lz := minf(w, d) - 0.3
+			var yaw := 0.0 if long_x else PI * 0.5
+			place(BrushShapes.Shape.BLOCK, Vector3(lx, 0.35, lz), c + Vector3(0, 0.45, 0), wood, yaw, 1, "cart")
+			var fender := look("", 0.0, 0.0, 0.0, Color("e2d6b8"))
+			var hub := look("", 0.0, 0.0, 0.0, Color("c8a050"))
+			for sd: float in [-1.0, 1.0]:
+				var off := Vector3(0, 0, sd * (lz * 0.5 + 0.05)).rotated(Vector3.UP, yaw)
+				_disc(c + off + Vector3(0, 0.4, 0), 0.4, 0.1, Vector3(1, 0, 0).rotated(Vector3.UP, yaw), wood)
+				# (retro-futurist: a rounded fender arched over each wheel, a brass hubcap)
+				var wfwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
+				for k in 5:
+					var a := lerpf(0.25, PI - 0.25, k / 4.0)
+					var fp := c + off * 1.08 + wfwd * cos(a) * 0.5 + Vector3(0, 0.4 + sin(a) * 0.5, 0)
+					place(BrushShapes.Shape.BLOCK, Vector3(0.2, 0.05, 0.16), fp, fender, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
+				_disc(c + off * 1.12 + Vector3(0, 0.4, 0), 0.12, 0.04, wfwd, hub)
+			# shafts
+			var fwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
+			for sd in [-0.3, 0.3]:
+				var o := Vector3(0, 0, sd).rotated(Vector3.UP, yaw)
+				place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.06, 0.06), c + fwd * (lx * 0.5 + 0.45) + o + Vector3(0, 0.45, 0), wood, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
+			if String(p.get("load", "")) == "sacks":
+				for i in 3:
+					var sp := c + Vector3((i - 1) * 0.45, 0.62, (i % 2) * 0.12).rotated(Vector3.UP, yaw)
+					place(BrushShapes.Shape.CYLINDER, Vector3(0.44, 0.42, 0.38), sp, sack, rng.randf_range(0, TAU), 6, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
+			else:
+				place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.4, 0.5), c + Vector3(0, 0.8, 0), crate, yaw + 0.2, 1, "cart")
+		"bench":
+			if r.is_empty():
+				r = [at.x - 0.8, at.y - 0.25, at.x + 0.8, at.y + 0.25]  # (a bench placed as a point: 1.6 m along x)
+			var w := absf(float(r[2]) - float(r[0]))
+			var d := absf(float(r[3]) - float(r[1]))
+			var yaw := 0.0 if w >= d else PI * 0.5
+			var lx := maxf(w, d) - 0.2
+			place(BrushShapes.Shape.BLOCK, Vector3(lx, 0.08, 0.42), c + Vector3(0, 0.42, 0), wood, yaw, 1, "bench")
+			for sd in [-0.4, 0.4]:
+				place(BrushShapes.Shape.BLOCK, Vector3(0.1, 0.42, 0.38), c + Vector3(sd * lx, 0, 0).rotated(Vector3.UP, yaw), stone, yaw, 1, "bench")
+		"tree":
+			var ts := PixelSurface.new()
+			ts.tree = true
+			var hgt := 4.6 if y == 0.0 else 3.6
+			place(BrushShapes.Shape.CYLINDER, Vector3(hgt * 0.7, hgt, hgt * 0.7), c, ts, 0.0, 8, "pixel_tree")
+		"bed":
+			place(BrushShapes.Shape.CYLINDER, Vector3(2.0, 0.3, 2.0), c, stone, 0.0, 10, "bed")
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.75, 0.12, 1.75), c + Vector3(0, 0.3, 0), flowers, 0.0, 10, "bed", LevelBrush.BakeMode.VISUAL_ONLY)
+			for i in 9:
+				var a := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+				var rr := rng.randf_range(0.2, 0.72)
+				var fp := c + Vector3(cos(a) * rr, 0.42, sin(a) * rr)
+				box("bed", fp - Vector3(0.09, 0, 0.09), fp + Vector3(0.09, 0.14, 0.09), bloom[i % 3], LevelBrush.BakeMode.VISUAL_ONLY)
+		"pot":
+			_pot(c)
+		"postbox":
+			var red := look("", 0, 0, 0, Color(0.78, 0.16, 0.12))
+			box("postbox", c + Vector3(-0.06, 0, -0.06), c + Vector3(0.06, 1.0, 0.06), iron)
+			box("postbox", c + Vector3(-0.22, 1.0, -0.16), c + Vector3(0.22, 1.55, 0.16), red)
+			box("postbox", c + Vector3(-0.26, 1.55, -0.2), c + Vector3(0.26, 1.63, 0.2), iron, LevelBrush.BakeMode.VISUAL_ONLY)
+			box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
+		"line":
+			_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
+		"speaker", "screen", "kiosk", "collector_sign", "clock", "console", "radio":
+			# the collectors' broadcast (made_and_living.md), facing the street to the south
+			# (not yet gated by the story: a world-state flag later - none at the festival)
+			prop(PropSpec.Kind.BROADCAST, c, {style = "sign" if kind == "collector_sign" else kind}, deg_to_rad(float(p.get("yaw", 180.0))))
+		"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
+				"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
+			_setpiece_prop(kind, p, c, r, y)
+		"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
+			if kind == "boulder" and String(plan["name"]).begins_with("snow"):
 				_snow_prop(kind, c)
-			"fern", "log", "stump":
+			elif kind == "boulder" and me in FOREST:
 				_forest_prop(kind, c)
-			"lantern", "willow", "stepstone", "lily", "chest", "anchor", "chain", "plates", "anvil":
-				_bay_prop(kind, c)
-			"rack" when r.is_empty():
-				_bay_prop("fishrack", c)
-			"rack":
-				# (drying racks: end posts, three shelves, pots on them)
-				var a := pt(float(r[0]), float(r[1]), y)
-				var b := pt(float(r[2]), float(r[3]), y)
-				for e: Vector3 in [a, b]:
-					box("rack", e - Vector3(0.06, 0, 0.06) + (b - a).normalized() * 0.06, e + Vector3(0.06, 1.6, 0.06) + (b - a).normalized() * 0.06, wood)
-				for sy in [0.35, 0.85, 1.35]:
-					box("rack", a.min(b) + Vector3(0, sy, 0), a.max(b) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.45).abs(), wood)
-					var n := int(a.distance_to(b) / 0.7)
-					for i in n:
-						var pp := a.lerp(b, (i + 0.5) / n) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.22).abs()
-						if rng.randf() < 0.75:
-							place(BrushShapes.Shape.CYLINDER, Vector3(0.26, 0.3, 0.26), pp, look("", 0, 0, 0, Color(0.82, 0.55, 0.4) * rng.randf_range(0.9, 1.1)), 0.0, 6, "rack", LevelBrush.BakeMode.VISUAL_ONLY)
+			else:
+				_desert_prop(kind, c)
+		"pine", "crystal", "stone":
+			_snow_prop(kind, c)
+		"fern", "log", "stump":
+			_forest_prop(kind, c)
+		"lantern", "willow", "stepstone", "lily", "chest", "anchor", "chain", "plates", "anvil":
+			_bay_prop(kind, c)
+		"rack" when r.is_empty():
+			_bay_prop("fishrack", c)
+		"rack":
+			# (drying racks: end posts, three shelves, pots on them)
+			var a := pt(float(r[0]), float(r[1]), y)
+			var b := pt(float(r[2]), float(r[3]), y)
+			for e: Vector3 in [a, b]:
+				box("rack", e - Vector3(0.06, 0, 0.06) + (b - a).normalized() * 0.06, e + Vector3(0.06, 1.6, 0.06) + (b - a).normalized() * 0.06, wood)
+			for sy in [0.35, 0.85, 1.35]:
+				box("rack", a.min(b) + Vector3(0, sy, 0), a.max(b) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.45).abs(), wood)
+				var n := int(a.distance_to(b) / 0.7)
+				for i in n:
+					var pp := a.lerp(b, (i + 0.5) / n) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.22).abs()
+					if rng.randf() < 0.75:
+						place(BrushShapes.Shape.CYLINDER, Vector3(0.26, 0.3, 0.26), pp, look("", 0, 0, 0, Color(0.82, 0.55, 0.4) * rng.randf_range(0.9, 1.1)), 0.0, 6, "rack", LevelBrush.BakeMode.VISUAL_ONLY)
 
 
 ## The set pieces' own small props (_expand_setpieces): `c` the spot (level space), `r` the
@@ -1101,6 +1115,30 @@ func _setpiece_prop(kind: String, p: Dictionary, c: Vector3, r: Array, y: float)
 				var sp := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
 				place(BrushShapes.Shape.BLOCK, Vector3(rng.randf_range(0.12, 0.24), 0.06, rng.randf_range(0.1, 0.2)), sp, clay, rng.randf_range(0, TAU), 1, "shards", vis)
 			place(BrushShapes.Shape.PYRAMID, Vector3(0.9, 0.3, 0.8), c, clay, 0.3, 6, "shards", vis)
+
+
+## Plan prop kinds made as shared assets (fixed shapes, placed by a point): the asset's name for
+## this prop (variants by setting), or "" - rect-sized pieces and natural ones (each one varied)
+## stay built in code.
+const ASSET_KINDS := ["crate", "barrel", "sack", "well", "bed", "pot", "postbox",
+	"crop", "butt", "scarecrow", "hen", "block", "bollard", "basket", "fruit_tree", "windfall",
+	"lean_ladder", "millstone", "wheel", "shards", "scrap", "vials",
+	"jar", "lantern", "chest", "anchor", "chain", "plates", "anvil", "rack"]
+
+
+func _asset_key(kind: String, p: Dictionary, r: Array) -> String:
+	if not kind in ASSET_KINDS or not r.is_empty():
+		return ""
+	match kind:
+		"crop":
+			return "crop_" + String(p.get("crop", "cabbage"))
+		"basket":
+			return "basket_" + String(p.get("fruit", "apples"))
+		"millstone":
+			return "millstone_upright" if p.get("upright", false) else "millstone"
+		"rack":
+			return "fish_rack"
+	return kind
 
 
 ## The street lamp's brushes at the origin (the asset's first make: _asset).

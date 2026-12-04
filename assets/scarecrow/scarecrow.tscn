@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_o53pc"]
+[ext_resource type="Resource" path="res://assets/scarecrow/scarecrow.res" id="2_u8fi3"]
+
+[node name="Scarecrow" type="Node3D" unique_id=2039221907]
+
+[node name="Level" type="Node3D" parent="." unique_id=1094510601]
+script = ExtResource("1_o53pc")
+data = ExtResource("2_u8fi3")

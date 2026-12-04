@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_8c8qa"]
+[ext_resource type="Resource" path="res://assets/barrel/barrel.res" id="2_uormk"]
+
+[node name="Barrel" type="Node3D" unique_id=1539828104]
+
+[node name="Level" type="Node3D" parent="." unique_id=61899724]
+script = ExtResource("1_8c8qa")
+data = ExtResource("2_uormk")

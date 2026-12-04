@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_5lfxk"]
+[ext_resource type="Resource" path="res://assets/vials/vials.res" id="2_5lfkk"]
+
+[node name="Vials" type="Node3D" unique_id=1210626935]
+
+[node name="Level" type="Node3D" parent="." unique_id=1061660708]
+script = ExtResource("1_5lfxk")
+data = ExtResource("2_5lfkk")

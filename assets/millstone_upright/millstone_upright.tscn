@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_bc2x2"]
+[ext_resource type="Resource" path="res://assets/millstone_upright/millstone_upright.res" id="2_wdxd4"]
+
+[node name="MillstoneUpright" type="Node3D" unique_id=1240655894]
+
+[node name="Level" type="Node3D" parent="." unique_id=1392863446]
+script = ExtResource("1_bc2x2")
+data = ExtResource("2_wdxd4")

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_sdvxx"]
+[ext_resource type="Resource" path="res://assets/windfall/windfall.res" id="2_k5yp7"]
+
+[node name="Windfall" type="Node3D" unique_id=1271701269]
+
+[node name="Level" type="Node3D" parent="." unique_id=542616565]
+script = ExtResource("1_sdvxx")
+data = ExtResource("2_k5yp7")

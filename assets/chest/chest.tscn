@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_atpml"]
+[ext_resource type="Resource" path="res://assets/chest/chest.res" id="2_oky7w"]
+
+[node name="Chest" type="Node3D" unique_id=600719915]
+
+[node name="Level" type="Node3D" parent="." unique_id=188900505]
+script = ExtResource("1_atpml")
+data = ExtResource("2_oky7w")

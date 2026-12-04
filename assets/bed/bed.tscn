@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_y400x"]
+[ext_resource type="Resource" path="res://assets/bed/bed.res" id="2_d386r"]
+
+[node name="Bed" type="Node3D" unique_id=352626246]
+
+[node name="Level" type="Node3D" parent="." unique_id=153995357]
+script = ExtResource("1_y400x")
+data = ExtResource("2_d386r")

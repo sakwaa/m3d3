@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_q63sl"]
+[ext_resource type="Resource" path="res://assets/wheel/wheel.res" id="2_3ydb7"]
+
+[node name="Wheel" type="Node3D" unique_id=548406992]
+
+[node name="Level" type="Node3D" parent="." unique_id=970125327]
+script = ExtResource("1_q63sl")
+data = ExtResource("2_3ydb7")

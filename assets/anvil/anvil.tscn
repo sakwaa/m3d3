@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_qyfns"]
+[ext_resource type="Resource" path="res://assets/anvil/anvil.res" id="2_w0civ"]
+
+[node name="Anvil" type="Node3D" unique_id=1759562244]
+
+[node name="Level" type="Node3D" parent="." unique_id=1288560822]
+script = ExtResource("1_qyfns")
+data = ExtResource("2_w0civ")

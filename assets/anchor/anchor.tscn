@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_4lhis"]
+[ext_resource type="Resource" path="res://assets/anchor/anchor.res" id="2_lpbfr"]
+
+[node name="Anchor" type="Node3D" unique_id=1006007112]
+
+[node name="Level" type="Node3D" parent="." unique_id=1072049998]
+script = ExtResource("1_4lhis")
+data = ExtResource("2_lpbfr")

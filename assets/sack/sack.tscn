@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_jeevw"]
+[ext_resource type="Resource" path="res://assets/sack/sack.res" id="2_xdbfu"]
+
+[node name="Sack" type="Node3D" unique_id=129845370]
+
+[node name="Level" type="Node3D" parent="." unique_id=1857685746]
+script = ExtResource("1_jeevw")
+data = ExtResource("2_xdbfu")

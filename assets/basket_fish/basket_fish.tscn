@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_tu4np"]
+[ext_resource type="Resource" path="res://assets/basket_fish/basket_fish.res" id="2_mcq4x"]
+
+[node name="BasketFish" type="Node3D" unique_id=979863432]
+
+[node name="Level" type="Node3D" parent="." unique_id=1502489358]
+script = ExtResource("1_tu4np")
+data = ExtResource("2_mcq4x")

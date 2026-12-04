@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_cpido"]
+[ext_resource type="Resource" path="res://assets/hen/hen.res" id="2_6em5s"]
+
+[node name="Hen" type="Node3D" unique_id=524134454]
+
+[node name="Level" type="Node3D" parent="." unique_id=978793220]
+script = ExtResource("1_cpido")
+data = ExtResource("2_6em5s")

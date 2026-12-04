@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_3uhff"]
+[ext_resource type="Resource" path="res://assets/lean_ladder/lean_ladder.res" id="2_lvxi0"]
+
+[node name="LeanLadder" type="Node3D" unique_id=1574850715]
+
+[node name="Level" type="Node3D" parent="." unique_id=1685868483]
+script = ExtResource("1_3uhff")
+data = ExtResource("2_lvxi0")

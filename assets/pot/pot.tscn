@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_y7hsc"]
+[ext_resource type="Resource" path="res://assets/pot/pot.res" id="2_57t0c"]
+
+[node name="Pot" type="Node3D" unique_id=1662998836]
+
+[node name="Level" type="Node3D" parent="." unique_id=296001129]
+script = ExtResource("1_y7hsc")
+data = ExtResource("2_57t0c")

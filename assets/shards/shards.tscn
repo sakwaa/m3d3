@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_wwvug"]
+[ext_resource type="Resource" path="res://assets/shards/shards.res" id="2_yqfqo"]
+
+[node name="Shards" type="Node3D" unique_id=603952832]
+
+[node name="Level" type="Node3D" parent="." unique_id=626287870]
+script = ExtResource("1_wwvug")
+data = ExtResource("2_yqfqo")

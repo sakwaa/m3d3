@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_trvs5"]
+[ext_resource type="Resource" path="res://assets/crate/crate.res" id="2_pgyp2"]
+
+[node name="Crate" type="Node3D" unique_id=1411110098]
+
+[node name="Level" type="Node3D" parent="." unique_id=1674004405]
+script = ExtResource("1_trvs5")
+data = ExtResource("2_pgyp2")

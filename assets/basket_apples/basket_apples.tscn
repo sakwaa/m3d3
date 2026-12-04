@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_1k2v7"]
+[ext_resource type="Resource" path="res://assets/basket_apples/basket_apples.res" id="2_1xeym"]
+
+[node name="BasketApples" type="Node3D" unique_id=2144142347]
+
+[node name="Level" type="Node3D" parent="." unique_id=1064795250]
+script = ExtResource("1_1k2v7")
+data = ExtResource("2_1xeym")

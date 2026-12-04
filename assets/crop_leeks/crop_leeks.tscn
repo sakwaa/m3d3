@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_pli76"]
+[ext_resource type="Resource" path="res://assets/crop_leeks/crop_leeks.res" id="2_jaobr"]
+
+[node name="CropLeeks" type="Node3D" unique_id=931674665]
+
+[node name="Level" type="Node3D" parent="." unique_id=28255076]
+script = ExtResource("1_pli76")
+data = ExtResource("2_jaobr")

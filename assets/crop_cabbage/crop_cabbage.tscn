@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_7vted"]
+[ext_resource type="Resource" path="res://assets/crop_cabbage/crop_cabbage.res" id="2_jm2nb"]
+
+[node name="CropCabbage" type="Node3D" unique_id=716543043]
+
+[node name="Level" type="Node3D" parent="." unique_id=139957419]
+script = ExtResource("1_7vted")
+data = ExtResource("2_jm2nb")

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_e4gtl"]
+[ext_resource type="Resource" path="res://assets/scrap/scrap.res" id="2_hpl0m"]
+
+[node name="Scrap" type="Node3D" unique_id=2114021165]
+
+[node name="Level" type="Node3D" parent="." unique_id=673506329]
+script = ExtResource("1_e4gtl")
+data = ExtResource("2_hpl0m")

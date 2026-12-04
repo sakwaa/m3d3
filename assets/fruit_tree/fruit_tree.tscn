@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_rwpwx"]
+[ext_resource type="Resource" path="res://assets/fruit_tree/fruit_tree.res" id="2_m8r1d"]
+
+[node name="FruitTree" type="Node3D" unique_id=1891472536]
+
+[node name="Level" type="Node3D" parent="." unique_id=896384717]
+script = ExtResource("1_rwpwx")
+data = ExtResource("2_m8r1d")

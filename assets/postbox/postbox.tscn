@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_ywqyx"]
+[ext_resource type="Resource" path="res://assets/postbox/postbox.res" id="2_d7jyg"]
+
+[node name="Postbox" type="Node3D" unique_id=1822032492]
+
+[node name="Level" type="Node3D" parent="." unique_id=414961174]
+script = ExtResource("1_ywqyx")
+data = ExtResource("2_d7jyg")
