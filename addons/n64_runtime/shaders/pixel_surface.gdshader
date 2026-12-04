@@ -117,12 +117,14 @@ const float NIGHT_DIRECT = 0.3;  // (how much of the night dimming the direct li
 const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
 // Wet ground in rain: a shade darker. (Lamp reflections were tried and removed, 2026-12-04.)
 const float WET_DARK = 0.22;
-// Puddles in rain: the ground broken into cells PUDDLE_CELL m across (Worley); PUDDLE_SHARE of
-// them hold water (each its own size). A pool keeps the ground's own light and shade - darker
-// in a shadow, lit where the sun or a lamp reaches - with the sky's pale sheen laid over it in
-// the same measure, a dithered edge, and white rings where the drops land.
-const float PUDDLE_CELL = 2.6;
-const float PUDDLE_SHARE = 0.4;
+// Puddles in rain: where the ground lies low - a soft noise field (PUDDLE_SCALE m) with a
+// broader one deciding which stretches are wet at all, deeper at the feet of walls and in
+// corners (the floor's baked occlusion), so pools cluster and come in every size: a sheet
+// along a wall, a few small ones round it, dry stretches between. The water fills the joints
+// first and the stone tops break its surface at the shallow edge (the texture's own light
+// and dark as the height). PUDDLE_COVER: about how much of the ground holds water.
+const float PUDDLE_SCALE = 1.6;
+const float PUDDLE_COVER = 0.27;
 
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
 // x1, z1). The faces get a foam line where they meet the water.
@@ -148,36 +150,17 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
-// (rain's puddles here: x 1 inside a pool, y how far in from its edge (m), z which side of
-// the pool (toward the camera -1, away +1 - the rim's light and shade))
-vec3 puddle_at(vec2 xz, float tx, vec2 to_cam) {
-	vec2 sp = floor(xz / tx) * tx + tx * 0.5;
-	vec2 p = sp / PUDDLE_CELL;
-	p += (vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 7.1)) - 0.5) * 0.3;  // (ragged, not round)
-	vec2 ic = floor(p);
-	vec2 fc = fract(p);
-	float f1 = 8.0;
-	vec2 best = ic;
-	vec2 rel = vec2(0.0);
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 o = vec2(float(x), float(y));
-			vec2 r = o + vec2(hash(ic + o), hash(ic + o + 17.3)) - fc;
-			float d = dot(r, r);
-			if (d < f1) {
-				f1 = d;
-				best = ic + o;
-				rel = r;
-			}
-		}
-	}
-	f1 = sqrt(f1);
-	if (hash(best + 5.1) >= PUDDLE_SHARE) {
-		return vec3(0.0, -100.0, 0.0);  // (a dry cell: far outside any pool)
-	}
-	float rad = mix(0.3, 0.52, hash(best + 9.7));
-	float inside = (rad - f1) * PUDDLE_CELL;
-	return vec3(step(0.0, inside), inside, dot(normalize(-rel + 1e-4), to_cam) > 0.0 ? -1.0 : 1.0);
+// (rain's puddles here: how deep (0 at the waterline, about 0.1 a deep pool; below 0 dry).
+// `stone`: the texture's brightness here (high = a stone's top), `occ`: 1 - baked occlusion)
+float puddle_at(vec2 xz, float tx, float stone, float occ) {
+	vec2 p = (floor(xz / tx) + 0.5) * tx;
+	vec2 q = p / PUDDLE_SCALE;
+	// (warped a little: long, bent, ragged shapes rather than round blobs)
+	q += vec2(vnoise(q * 0.5 + 3.7), vnoise(q * 0.5 + 9.2)) * 1.3;
+	float low = vnoise(q) * 0.55 + vnoise(q * 2.3 + 5.1) * 0.3 + vnoise(q * 5.7 + 1.9) * 0.15;
+	float region = vnoise(p / (PUDDLE_SCALE * 5.0) + 21.0);  // (wet and dry stretches)
+	float depth = low - (1.0 - PUDDLE_COVER) + (region - 0.5) * 0.35 + occ * 0.6;
+	return depth - (stone - 0.5) * 0.09;  // (the joints fill first, the stone tops last)
 }
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
@@ -958,10 +941,12 @@ void fragment() {
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
 		c *= 1.0 - n64_pixel_rain * WET_DARK;
 #ifdef PX_GROUND
-		vec3 pd = under_layer ? vec3(0.0) : puddle_at(wp.xz, texel, vec2(0.0, 1.0));
-		// (edge: two texels dithered in, so the pool fades into the wet ground)
-		float pm = step(bayer(tx), clamp(pd.y / (texel * 2.5) + 0.5, 0.0, 1.0)) * step(0.0, pd.y + texel * 1.25);
-		pm *= smoothstep(0.15, 0.6, n64_pixel_rain);
+		float stone = dot(col, vec3(0.299, 0.587, 0.114)) / max(dot(base, vec3(0.299, 0.587, 0.114)), 0.05) * 0.5;
+		float pdep = under_layer ? -1.0 : puddle_at(wp.xz, texel, clamp(stone, 0.0, 1.0), clamp(1.0 - ao, 0.0, 1.0));
+		// (more rain, more water: the waterline rises with it)
+		pdep += (n64_pixel_rain - 1.0) * 0.08;
+		// (edge: a thin dithered band, so the pool fades into the wet ground)
+		float pm = step(bayer(tx), clamp(pdep / 0.012 + 0.5, 0.0, 1.0));
 		if (pm > 0.0) {
 			// the light this texel gets, in its own colour (the same sky and direct light the
 			// ground took: shadow, occlusion, a lamp's warmth, night) - the sheen is that light
@@ -975,7 +960,7 @@ void fragment() {
 			vec2 dc = floor(gq / 6.0) * 6.0 + 3.0;
 			float ring = abs(length(gq - dc) - fract(u2) * 3.0);
 			float rg = step(ring, 0.5) * step(fract(u2), 0.6) * step(0.5, hash(floor(gq / 6.0) + floor(u2)));
-			pool = mix(pool, max(pool, vec3(0.92, 0.95, 1.0) * (0.25 + light * 0.6)), rg * step(texel * 1.5, pd.y));
+			pool = mix(pool, max(pool, vec3(0.92, 0.95, 1.0) * (0.25 + light * 0.6)), rg * step(0.03, pdep));
 			c = mix(c, pool, pm);
 		}
 #endif
