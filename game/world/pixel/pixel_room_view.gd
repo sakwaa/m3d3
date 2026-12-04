@@ -399,14 +399,15 @@ func _update_actor_light(player) -> void:
 		RenderingServer.global_shader_parameter_set(StringName("n64_actor_lamp_col%d" % k), c)
 
 
-## Characters' animations stepped at the project's n64/pixel_art/anim_fps (24) - hand-drawn
-## frames, not smooth motion: their AnimationPlayers on manual, advanced here in whole frames.
+## Characters' animations stepped at the project's n64/pixel_art/anim_fps - hand-drawn frames,
+## their AnimationPlayers on manual, advanced here in whole frames. OFF (0) since 2026-11-30: 24
+## fps steps held unevenly on the display (the player vibrated / doubled) - see game/smooth_settings.gd.
 var _stepped: Array[AnimationPlayer] = []
 var _anim_acc := 0.0
 
 
 func _step_animation(actor: Node) -> void:
-	var fps := float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 24.0))
+	var fps := float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 0.0))
 	if fps <= 0.0:
 		return
 	for ap in actor.find_children("*", "AnimationPlayer", true, false):
@@ -429,7 +430,7 @@ func _notification(what: int) -> void:
 func _advance_animations(delta: float) -> void:
 	if _stepped.is_empty():
 		return
-	var step := 1.0 / maxf(float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 24.0)), 1.0)
+	var step := 1.0 / maxf(float(ProjectSettings.get_setting("n64/pixel_art/anim_fps", 0.0)), 1.0)
 	_anim_acc += delta
 	if _anim_acc < step:
 		return

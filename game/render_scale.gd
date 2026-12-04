@@ -70,6 +70,7 @@ func _ready() -> void:
 	# camera sets it in its _process) - a frame late, the picture jumped back and forth a
 	# pixel every time the snapped camera stepped.
 	process_priority = 1000
+	_check_smooth()
 	# (characters in a pixel room's underground: how far underground, and the nearest lamps -
 	# PixelRoomView._update_actor_light)
 	if not ProjectSettings.has_setting("shader_globals/n64_actor_under"):
@@ -538,3 +539,9 @@ func _show_upscale() -> void:
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true
+
+
+## The player's smooth motion settings (SmoothSettings): a loud error at start if they drifted.
+func _check_smooth() -> void:
+	for p in SmoothSettings.problems():
+		push_error("Player will vibrate / double: " + p + " - see game/smooth_settings.gd")
