@@ -66,22 +66,22 @@ const WATER_LEVEL := 2  # (steps: plan y < 0 floods - the surface at plan y -0.2
 const MARGIN := 14  # (tiles round the map: the town goes on past its edge - walls, the lanes out, the next map's near part)
 ## The loading lanes between maps (m: edge to edge) - the Passage's trigger at their middle.
 const GAP := 4.0
-## ...between two maps of the town set (spread x3: the lanes tripled with the places).
-const TOWN_GAP := 12.0
+## ...between two maps of the town set (spread x2: the lanes doubled with the places).
+const TOWN_GAP := 8.0
 const LANE_W := 3.0
 ## The town's layout: each map's centre (plan x east, z south) - the lanes west, the green in
 ## the middle, the plaza east (its west exit, z 1, meets the green's east one, z 0).
 ## Outside: Riverside west of the lanes, the Hillside east of the plaza, Mill Row north of the
 ## green and the plaza, Kiln Street south of the green - each a lane (GAP) from its town map, the
-## wall across the lane's middle. Spread x3 (2026-12-03, tools/zone_plan/spread_town.py): the
-## town set's places tripled - TOWN_GAP lanes between them; the outer sets moved as blocks
+## wall across the lane's middle. Spread x2 (2026-12-04, tools/zone_plan/spread_town.py; x3 was
+## too empty): the town set's places doubled - TOWN_GAP lanes between them; the outer sets moved as blocks
 ## (their lane to the town kept at GAP).
-const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(81, -3), "lanes": Vector2(-75, 0),
-	"riverside": Vector2(-153, -6), "hillside": Vector2(171, -9), "mill": Vector2(42, -75), "kiln": Vector2(0, 75),
-	"edge": Vector2(0, 124), "oasis": Vector2(0, 159), "mesas": Vector2(38, 159),
-	"causeway": Vector2(-209, -12), "yard": Vector2(-245, 1), "shrine": Vector2(-248, 40),
-	"steps": Vector2(-209, -49), "field": Vector2(-209, -85), "headworks": Vector2(-171, -85),
-	"gorge": Vector2(234, -2), "hamlet": Vector2(234, -38), "gate": Vector2(272, -38),
+const LAYOUT := {"green": Vector2(0, 0), "plaza": Vector2(54, -2), "lanes": Vector2(-50, 0),
+	"riverside": Vector2(-102, -4), "hillside": Vector2(114, -6), "mill": Vector2(28, -50), "kiln": Vector2(0, 50),
+	"edge": Vector2(0, 89), "oasis": Vector2(0, 124), "mesas": Vector2(38, 124),
+	"causeway": Vector2(-146, -10), "yard": Vector2(-182, 3), "shrine": Vector2(-185, 42),
+	"steps": Vector2(-146, -47), "field": Vector2(-146, -83), "headworks": Vector2(-108, -83),
+	"gorge": Vector2(163, -2), "hamlet": Vector2(163, -38), "gate": Vector2(201, -38),
 	"vale": Vector2(400, -400)}
 ## How far past the edge the next map is shown (m): its near part, drawn only (no collision).
 const PREVIEW := 8.0

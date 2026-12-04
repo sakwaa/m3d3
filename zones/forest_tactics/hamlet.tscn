@@ -16,7 +16,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"forest_hamlet"
 display_name = "Mossbridge"
 pixel_view_height = 15.625
-horizon_ground = 3.76
+horizon_ground = 3.96
 vista_time = 4.5
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]

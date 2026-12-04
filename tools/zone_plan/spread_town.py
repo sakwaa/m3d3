@@ -18,7 +18,8 @@ about their centres, the space between things growing while the things keep thei
 - the monument keeps its distance past the north edge.
 
 Writes the plans in place and stamps them "spread": K (it refuses to spread twice).
-    python3 tools/zone_plan/spread_town.py
+    python3 tools/zone_plan/spread_town.py [--k 2] [map ...]
+(3x was tried first and came out too empty and heavy - 30-50k triangles a map; 2x is in use.)
 """
 import json
 import os
@@ -26,7 +27,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MAPS = ["plaza", "green", "lanes", "riverside", "hillside", "mill", "kiln"]
-K = 3
+K = 2
 THIN = 1.0
 ATTACH = 2.0
 
@@ -187,12 +188,17 @@ def spread(m):
         e["at"] = [sc(e["at"][0]), sc(e["at"][1])]
     d["spread"] = K
     d.setdefault("notes", []).append(
-        "Spread x%d across (user 2026-12-03, '3x across' + 'spread + auto-dress'): tools/zone_plan/spread_town.py - "
+        "Spread x%d across (user 2026-12-03 'spread + auto-dress'; 2x after 3x proved too empty, 2026-12-04): tools/zone_plan/spread_town.py - "
         "the space between things scaled, houses / props kept their size; the builder auto-dresses the new room." % K)
     json.dump(d, open(path(m), "w"), indent=1)
     print("%s: spread to %s" % (m, d["size"]))
 
 
 if __name__ == "__main__":
-    for m in (sys.argv[1:] or MAPS):
+    args = sys.argv[1:]
+    if "--k" in args:
+        i = args.index("--k")
+        K = int(args[i + 1])
+        del args[i:i + 2]
+    for m in (args or MAPS):
         spread(m)

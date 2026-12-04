@@ -17,7 +17,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"snow_headworks"
 display_name = "The Headworks"
 pixel_view_height = 15.625
-horizon_ground = 3.09
+horizon_ground = 3.56
 horizon_bend = -1.0
 vista_time = 4.5
 

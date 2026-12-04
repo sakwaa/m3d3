@@ -16,7 +16,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"forest_gorge"
 display_name = "The Gorge"
 pixel_view_height = 15.625
-horizon_ground = 3.43
+horizon_ground = 3.46
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")
