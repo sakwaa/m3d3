@@ -1218,6 +1218,15 @@
     7.0
    ],
    "y": 0
+  },
+  {
+   "kind": "clock",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "y": 0,
+   "note": "the town clock: the kept week's hours and days"
   }
  ],
  "features": [

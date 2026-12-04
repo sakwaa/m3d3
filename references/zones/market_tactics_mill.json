@@ -1026,6 +1026,15 @@
     -6.5
    ],
    "y": 0
+  },
+  {
+   "kind": "console",
+   "at": [
+    -12.0,
+    -10.0
+   ],
+   "y": 0,
+   "note": "the mill's control desk (a dead machine's)"
   }
  ],
  "features": [

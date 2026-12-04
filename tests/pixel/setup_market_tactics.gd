@@ -829,10 +829,24 @@ func _props_all() -> void:
 				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, 0.3), shingle, 0.0, 1, "well")
 				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, -0.3), shingle, PI, 1, "well")
 			"lamp":
-				box("lamp", c + Vector3(-0.06, 0, -0.06), c + Vector3(0.06, 2.2, 0.06), iron)
-				box("lamp", c + Vector3(-0.08, 0, -0.08), c + Vector3(0.08, 0.3, 0.08), iron)
-				box("lamp", c + Vector3(-0.16, 2.2, -0.16), c + Vector3(0.16, 2.55, 0.16), lamp_glass, LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.PYRAMID, Vector3(0.42, 0.22, 0.42), c + Vector3(0, 2.55, 0), iron, 0.0, 4, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				# retro-futurist (references/style/retro_futurism.md): a slim post on a round foot, a
+				# brass collar, a ball finial; a swan neck out to a glass capsule hung under a brass
+				# cap - the light (_lamp_lights) at the capsule
+				var brass := look("", 0.0, 0.0, 0.0, Color("c8a050"))
+				var post := look("", 0.0, 0.0, 0.0, Color("34343a"))
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.34, 0.14, 0.34), c, post, 0.0, 8, "lamp")
+				box("lamp", c + Vector3(-0.045, 0, -0.045), c + Vector3(0.045, 2.6, 0.045), post)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.13, 0.08, 0.13), c + Vector3(0, 1.0, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.14, 0.12, 0.14), c + Vector3(0, 2.6, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				for k in 4:
+					var t := (k + 0.5) / 4.0
+					var nx := t * LAMP_REACH
+					var ny := 2.5 + sin(t * PI) * 0.1 - t * 0.06
+					box("lamp", c + Vector3(nx - 0.07, ny - 0.03, -0.03), c + Vector3(nx + 0.07, ny + 0.03, 0.03), post, LevelBrush.BakeMode.VISUAL_ONLY)
+				var head := c + Vector3(LAMP_REACH, 0, 0)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.06, 0.3), head + Vector3(0, 2.42, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 0.28, 0.22), head + Vector3(0, 2.14, 0), lamp_glass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.12, 0.05, 0.12), head + Vector3(0, 2.09, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
 			"cart":
 				var w := absf(float(r[2]) - float(r[0]))
 				var d := absf(float(r[3]) - float(r[1]))
@@ -841,9 +855,18 @@ func _props_all() -> void:
 				var lz := minf(w, d) - 0.3
 				var yaw := 0.0 if long_x else PI * 0.5
 				place(BrushShapes.Shape.BLOCK, Vector3(lx, 0.35, lz), c + Vector3(0, 0.45, 0), wood, yaw, 1, "cart")
+				var fender := look("", 0.0, 0.0, 0.0, Color("e2d6b8"))
+				var hub := look("", 0.0, 0.0, 0.0, Color("c8a050"))
 				for sd: float in [-1.0, 1.0]:
 					var off := Vector3(0, 0, sd * (lz * 0.5 + 0.05)).rotated(Vector3.UP, yaw)
 					_disc(c + off + Vector3(0, 0.4, 0), 0.4, 0.1, Vector3(1, 0, 0).rotated(Vector3.UP, yaw), wood)
+					# (retro-futurist: a rounded fender arched over each wheel, a brass hubcap)
+					var wfwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
+					for k in 5:
+						var a := lerpf(0.25, PI - 0.25, k / 4.0)
+						var fp := c + off * 1.08 + wfwd * cos(a) * 0.5 + Vector3(0, 0.4 + sin(a) * 0.5, 0)
+						place(BrushShapes.Shape.BLOCK, Vector3(0.2, 0.05, 0.16), fp, fender, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
+					_disc(c + off * 1.12 + Vector3(0, 0.4, 0), 0.12, 0.04, wfwd, hub)
 				# shafts
 				var fwd := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
 				for sd in [-0.3, 0.3]:
@@ -888,10 +911,10 @@ func _props_all() -> void:
 				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
-			"speaker", "screen", "kiosk":
+			"speaker", "screen", "kiosk", "collector_sign", "clock", "console", "radio":
 				# the collectors' broadcast (made_and_living.md), facing the street to the south
 				# (not yet gated by the story: a world-state flag later - none at the festival)
-				prop(PropSpec.Kind.BROADCAST, c, {style = kind}, deg_to_rad(float(p.get("yaw", 180.0))))
+				prop(PropSpec.Kind.BROADCAST, c, {style = "sign" if kind == "collector_sign" else kind}, deg_to_rad(float(p.get("yaw", 180.0))))
 			"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
 					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
 				_setpiece_prop(kind, p, c, r, y)
@@ -2052,6 +2075,10 @@ func _disc(c: Vector3, radius: float, thick: float, fwd: Vector3, s: PixelSurfac
 	data.brushes.append(br)
 
 
+## The street lamp's swan neck: its glass capsule this far out from the post (+x).
+const LAMP_REACH := 0.5
+
+
 ## The lamps' light at night (the room's lamp lights).
 func _lamp_lights() -> void:
 	var lamps := PackedVector4Array()
@@ -2059,7 +2086,7 @@ func _lamp_lights() -> void:
 	for p in plan.get("props", []):
 		if not String(p["kind"]) in ["lamp", "lantern"]:
 			continue
-		var c := pt(float(p["at"][0]), float(p["at"][1]), float(p.get("y", 0.0))) + Vector3(0, 2.35, 0)
+		var c := pt(float(p["at"][0]), float(p["at"][1]), float(p.get("y", 0.0))) + (Vector3(LAMP_REACH, 2.28, 0) if String(p["kind"]) == "lamp" else Vector3(0, 2.35, 0))
 		lamps.append(Vector4(-c.x, c.y, -c.z, 5.5))  # (turned with the level)
 		cols.append(Color(1.0, 0.72, 0.38, 0.9))
 	for f in plan.get("features", []):

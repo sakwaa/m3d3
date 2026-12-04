@@ -878,6 +878,15 @@
    ],
    "y": 0,
    "phase": "collectors"
+  },
+  {
+   "kind": "collector_sign",
+   "at": [
+    5.0,
+    -8.0
+   ],
+   "y": 0,
+   "phase": "collectors"
   }
  ],
  "features": [
