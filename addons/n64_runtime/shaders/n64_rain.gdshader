@@ -46,13 +46,13 @@ void vertex() {
 	// World-anchored, wrapped into the box.
 	vec3 top = lo + mod(CUSTOM0.xyz * box + vel * TIME - lo, box);
 	float cover = n64_cover_height(top.xz);
-	vec3 bottom = top + dir * streak_length * (n64_pixel_metres > 0.0 ? 1.4 : 1.0);  // (pixel art: longer, to read as rain)
+	vec3 bottom = top + dir * streak_length;
 	bottom.y = max(bottom.y, cover);
 	vec3 p = mix(top, bottom, UV.y);
 	float d = distance(p, cam);
 	vec3 to_eye = n64_pixel_metres > 0.0 ? INV_VIEW_MATRIX[2].xyz : normalize(cam - p);  // (orthographic: the view's axis)
 	vec3 side = normalize(cross(dir, to_eye));
-	float width = n64_pixel_metres > 0.0 ? n64_pixel_metres * 0.7 : max(streak_width, d * pixel_angle);  // (pixel art: just over half a pixel - the 0.3 of the eaves drips' width mostly dissolved in the resolve, user 2026-12-03: hard to see)
+	float width = n64_pixel_metres > 0.0 ? n64_pixel_metres * 0.3 : max(streak_width, d * pixel_angle);  // (pixel art: about the eaves drips' width - a thin line)
 	p += side * width * (UV.x * 2.0 - 1.0);
 	bool shown = CUSTOM0.w < n64_rain.x && top.y > cover;
 	alpha = shown ? (1.0 - smoothstep(box.x * fade_from, box.x * 0.5, d)) * smoothstep(0.4, 1.5, d) : 0.0;
@@ -72,6 +72,6 @@ void fragment() {
 	drop = mix(drop, fill * 0.75, smoothstep(10.0, 20.0, dist));
 	// Soft across, like the drips' streams.
 	float thin = 1.0 - smoothstep(0.3, 0.5, abs(UV.x - 0.5));
-	ALBEDO = rain_color.rgb * lit.rgb * (n64_pixel_metres > 0.0 ? 1.35 : 1.0);  // (pixel art: brighter against the overcast ground)
-	ALPHA = n64_pixel_metres > 0.0 ? min(0.95 * lit.w * alpha * drop, 0.85) : rain_color.a * lit.w * alpha * drop * thin;  // (pixel art: solid streaks)
+	ALBEDO = rain_color.rgb * lit.rgb;
+	ALPHA = n64_pixel_metres > 0.0 ? min(rain_color.a * lit.w * alpha * drop, 0.7) : rain_color.a * lit.w * alpha * drop * thin;  // (pixel art: solid streaks)
 }
