@@ -1108,35 +1108,44 @@ static func _paper(actor: Node) -> void:
 ## height, head, legs: the pixel build (times the wanderer's); chest (shoulders), belly (waist,
 ## and `gut` forward), hips, arms, thighs: the body pieces' widths; hair: none / short / bun /
 ## long / tuft; top, bottom, skin, hair colours.
+## Dressed after the concept-art study's figure principles (references/style/mcquarrie_study.md
+## section 6, 2026-12-04): a head silhouette of its own each (hats, wraps, hoods, a salvaged
+## dome), humble layered cloth in earth tones with one accent, faces half hidden, and parts
+## scavenged from the dead machines (verdigris bronze, lenses) - people living round them.
 const TOWNSFOLK := {
 	"brute": {limbs = 1.35, height = 1.12, head = 0.82, legs = 1.0, chest = 1.75, belly = 1.5, gut = 1.2, hips = 1.15, arms = 1.7, thighs = 1.3,
-		hair = "none", top = Color("6b4a3a"), bottom = Color("3b3530"), skin = Color("b07a5a"), hair_col = Color("2a2220"),
-		wear = ["shawl", "sash"], cloth = Color("6a4a3a"), stripe = Color("c8a878"), border = Color("3a2820"), glow = Color(1.0, 0.7, 0.4)},
+		hair = "none", top = Color("5a4636"), bottom = Color("3b3530"), skin = Color("b07a5a"), hair_col = Color("2a2220"),
+		wear = ["dome_helm", "mask", "pauldron", "sash"], cloth = Color("5a4636"), stripe = Color("b89a6a"), border = Color("2e241c"), glow = Color(1.0, 0.7, 0.4)},
 	"lanky": {height = 1.14, head = 0.95, legs = 1.14, chest = 0.82, belly = 0.72, gut = 0.9, hips = 0.8, arms = 0.78, thighs = 0.8,
-		hair = "short", top = Color("4f6a5a"), bottom = Color("3a3d4a"), skin = Color("d8a882"), hair_col = Color("4a3020"),
-		wear = ["long_tunic", "scarf"], cloth = Color("4f6a5a"), stripe = Color("d8c89c"), border = Color("26362e"), glow = Color(0.7, 1.0, 0.6)},
+		hair = "short", top = Color("646a52"), bottom = Color("3a3d40"), skin = Color("d8a882"), hair_col = Color("4a3020"),
+		wear = ["cone_hat", "long_tunic", "mask"], cloth = Color("646a52"), stripe = Color("c8b88e"), border = Color("2a3026"), glow = Color(0.7, 1.0, 0.6)},
 	"round": {limbs = 1.25, height = 0.82, head = 1.15, legs = 1.0, chest = 1.2, belly = 1.75, gut = 1.7, hips = 1.45, arms = 1.1, thighs = 1.25,
-		hair = "bun", top = Color("8a5a7a"), bottom = Color("4a3a40"), skin = Color("e0b090"), hair_col = Color("6a6060"),
-		wear = ["apron", "scarf"], cloth = Color("8a5a7a"), stripe = Color("e8d8b0"), border = Color("4a2a3e"), glow = Color(1.0, 0.85, 0.6)},
+		hair = "none", top = Color("7a5a50"), bottom = Color("4a3a36"), skin = Color("e0b090"), hair_col = Color("6a6060"),
+		wear = ["wrap", "apron", "scarf"], cloth = Color("7a5a50"), stripe = Color("d8c8a0"), border = Color("3e2a26"), glow = Color(1.0, 0.85, 0.6)},
 	"curvy": {limbs = 1.05, height = 1.0, head = 1.0, legs = 1.08, chest = 1.0, belly = 0.72, gut = 0.9, hips = 1.5, arms = 0.82, thighs = 1.15,
-		hair = "long", top = Color("a84a3a"), bottom = Color("2e3a52"), skin = Color("c99572"), hair_col = Color("3a2418"),
-		wear = ["skirt", "shawl"], cloth = Color("a84a3a"), stripe = Color("e0c090"), border = Color("5a2018"), glow = Color(1.0, 0.75, 0.85)},
+		hair = "long", top = Color("8e5440"), bottom = Color("3a3a44"), skin = Color("c99572"), hair_col = Color("3a2418"),
+		wear = ["wrap", "robe", "lens"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85)},
 	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
-		hair = "short", top = Color("c8b48a"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
-		wear = ["tunic", "sash"], cloth = Color("c8b48a"), stripe = Color("8a3a2a"), border = Color("5a4a32"), glow = Color(1.0, 0.8, 0.45)},
+		hair = "short", top = Color("a8966e"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
+		wear = ["goggles", "tunic", "belt", "pauldron"], cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45)},
 	"hero": {limbs = 1.3, height = 1.24, head = 0.84, legs = 1.02, chest = 1.75, belly = 1.2, gut = 1.05, hips = 1.1, arms = 1.6, thighs = 1.4,
-		hair = "short", top = Color("3a4a6a"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20"),
-		wear = ["tunic", "sash"], cloth = Color("3a4a6a"), stripe = Color("d8b98c"), border = Color("1e2638"), glow = Color(0.7, 0.85, 1.0)},
+		hair = "none", top = Color("44505e"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20"),
+		wear = ["robe", "hood_deep", "mask", "pauldron", "sash"], cloth = Color("44505e"), stripe = Color("c8a87c"), border = Color("1e2430"), glow = Color(0.7, 0.85, 1.0)},
 	"kid": {height = 0.68, head = 1.35, legs = 1.0, chest = 0.9, belly = 0.95, gut = 1.0, hips = 0.9, arms = 0.85, thighs = 0.9,
-		hair = "short", top = Color("d0a040"), bottom = Color("3a5a7a"), skin = Color("e8b898"), hair_col = Color("8a5a30"),
-		wear = ["tunic", "hood"], cloth = Color("d0a040"), stripe = Color("f0e0b0"), border = Color("7a5418"), glow = Color(1.0, 0.95, 0.7)},
+		hair = "short", top = Color("b08e48"), bottom = Color("3a4a5a"), skin = Color("e8b898"), hair_col = Color("8a5a30"),
+		wear = ["tunic", "hood", "goggles"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7)},
 	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
-		hair = "bun", top = Color("6a8a9a"), bottom = Color("5a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
-		wear = ["skirt", "scarf"], cloth = Color("6a8a9a"), stripe = Color("e0d0a8"), border = Color("2e4450"), glow = Color(0.75, 1.0, 0.95)},
+		hair = "none", top = Color("5e7276"), bottom = Color("4a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
+		wear = ["robe", "hood_deep", "lens"], cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(0.75, 1.0, 0.95)},
 	"sumo": {limbs = 1.5, height = 1.06, head = 0.88, legs = 1.0, chest = 1.55, belly = 2.1, gut = 2.0, hips = 1.65, arms = 1.45, thighs = 1.55,
-		hair = "bun", top = Color("7a6a50"), bottom = Color("5a4a3a"), skin = Color("c89070"), hair_col = Color("1f1a1c"),
-		wear = ["sash", "apron"], cloth = Color("7a6a50"), stripe = Color("c89a58"), border = Color("3a3024"), glow = Color(1.0, 0.65, 0.35)},
+		hair = "bun", top = Color("6e624c"), bottom = Color("504436"), skin = Color("c89070"), hair_col = Color("1f1a1c"),
+		wear = ["cone_hat", "pack", "sash", "apron"], hat = 1.3, cloth = Color("6e624c"), stripe = Color("c0965a"), border = Color("3a3024"), glow = Color(1.0, 0.65, 0.35)},
 }
+## Salvage from the dead machines (the sentinel's verdigris bronze), lens glass.
+const BRONZE := Color("8a6e40")
+const VERDIGRIS := Color("5e8a74")
+const LENS := Color("2a4a52")
+const STRAW := Color("c8a860")
 
 
 static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh:
@@ -1223,7 +1232,8 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], skin_c, hb, 10, 0.0, TAU, true, true)
 	for sx in [-1.0, 1.0]:
 		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), (P.get("glow", Color(1.0, 0.85, 0.5)) as Color).darkened(0.75), hb)
-	match String(P.hair):
+	var covered: bool = (P.get("wear", []) as Array).any(func(w): return String(w) in ["wrap", "hood_deep", "dome_helm"])
+	match String(P.hair) if not covered else "none":
 		"short", "bun", "long", "tuft":
 			# a cap tipped back over the crown, and the back of the head down to the nape
 			b.loft(Vector3(0, 1.56, 0.0), Vector3(0, 1, 0.35), [[-0.03, 0.137, 0.142], [0.04, 0.138, 0.143], [0.1, 0.12, 0.125], [0.14, 0.08, 0.085], [0.165, 0.03, 0.03]], hair_c, hb, 10, 0.0, TAU, true, true)
@@ -1260,9 +1270,10 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 		b.loft(o + Vector3.DOWN * 0.04, Vector3.DOWN, [[0.0, rx + flare * 0.3, rz + flare * 0.3], [0.06, rx + flare * 0.7, rz + flare * 0.7]], border, bone, 10, a0, a1, false)
 	for w in wear:
 		match String(w):
-			"tunic", "long_tunic":
-				# chest to the hips (the chest's), then a skirt to mid-thigh or the knee (the hips')
-				var hem_y := 0.52 if String(w) == "long_tunic" else 0.66
+			"tunic", "long_tunic", "robe":
+				# chest to the hips (the chest's), then a skirt to mid-thigh, the knee, or the shin
+				# (the robe: a monk's length over the trousers)
+				var hem_y: float = {"tunic": 0.66, "long_tunic": 0.52, "robe": 0.3}[String(w)]
 				b.loft(Vector3(0, 1.3, 0), Vector3.DOWN, [[0.0, cw * 0.55, cd * 0.6], [0.06, cw, cd], [0.22, cw * 0.98, cd], [0.33, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9)]], cloth, cb, 10, 0.0, TAU, false)
 				var top_y := 0.97
 				var sk := maxf(maxf(hw, ww), cw * 0.8)
@@ -1298,4 +1309,56 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 				# the wanderer's hood, small: round the head, open at the face
 				var open := deg_to_rad(52.0)
 				b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.145], [0.1, 0.17, 0.165], [0.2, 0.175, 0.17], [0.29, 0.155, 0.152], [0.35, 0.1, 0.1], [0.39, 0.03, 0.038]], cloth, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
+			"hood_deep":
+				# a deep pointed hood drawn forward: the face in its shadow, the eyes still showing
+				var open2 := deg_to_rad(44.0)
+				b.loft(Vector3(0, 1.36, 0.03), Vector3(0, 1, 0.12), [[0.0, 0.16, 0.16], [0.1, 0.185, 0.185], [0.22, 0.18, 0.18], [0.32, 0.13, 0.135], [0.42, 0.06, 0.07], [0.5, 0.012, 0.015]], cloth, hb, 14, -PI * 0.5 + open2, PI * 1.5 - open2, false, true)
+				b.loft(Vector3(0, 1.36, 0.03), Vector3(0, 1, 0.12), [[0.0, 0.165, 0.165], [0.05, 0.172, 0.172]], border, hb, 14, -PI * 0.5 + open2, PI * 1.5 - open2, false)
+			"wrap":
+				# a cloth wound round the head above the eyes, its tail hanging down the back
+				b.loft(Vector3(0, 1.535, 0.0), Vector3.UP, [[0.0, 0.14, 0.145], [0.05, 0.152, 0.157], [0.12, 0.15, 0.155], [0.18, 0.12, 0.125], [0.22, 0.06, 0.065], [0.23, 0.01, 0.01]], cloth, hb, 10, 0.0, TAU, true, true)
+				b.loft(Vector3(0, 1.585, 0.0), Vector3.UP, [[0.0, 0.156, 0.161], [0.025, 0.156, 0.161]], stripe, hb, 10, 0.0, TAU, false)
+				b.box(Transform3D.IDENTITY, Vector3(0.0, 1.45, 0.15), Vector3(0.04, 0.11, 0.012), cloth, hb)
+			"cone_hat":
+				# a wide woven hat, a shallow cone: the outline from above and the front both
+				var k := float(P.get("hat", 1.0))
+				b.loft(Vector3(0, 1.62, 0.0), Vector3.UP, [[0.0, 0.3 * k, 0.3 * k], [0.025, 0.29 * k, 0.29 * k], [0.12, 0.13 * k, 0.13 * k], [0.17, 0.04 * k, 0.04 * k], [0.18, 0.008, 0.008]], STRAW, hb, 12, 0.0, TAU, true)
+				b.loft(Vector3(0, 1.62, 0.0), Vector3.UP, [[0.0, 0.305 * k, 0.305 * k], [0.012, 0.305 * k, 0.305 * k]], STRAW.darkened(0.35), hb, 12, 0.0, TAU, false)
+			"dome_helm":
+				# a salvaged machine dome worn as a helmet: bronze gone green, a rivet band, a small
+				# lens set in its brow
+				b.loft(Vector3(0, 1.5, 0.0), Vector3.UP, [[0.0, 0.155, 0.16], [0.06, 0.16, 0.165], [0.13, 0.14, 0.145], [0.19, 0.08, 0.085], [0.215, 0.01, 0.01]], VERDIGRIS, hb, 10, 0.0, TAU, true, true)
+				b.loft(Vector3(0, 1.5, 0.0), Vector3.UP, [[0.0, 0.162, 0.167], [0.03, 0.162, 0.167]], BRONZE, hb, 10, 0.0, TAU, false)
+				b.box(Transform3D.IDENTITY, Vector3(0.0, 1.61, -0.15), Vector3(0.03, 0.025, 0.012), LENS, hb)
+			"goggles":
+				# goggles pushed up on the brow: a dark strap, two bronze-rimmed lenses
+				b.loft(Vector3(0, 1.58, 0.0), Vector3.UP, [[0.0, 0.14, 0.145], [0.025, 0.14, 0.145]], Color("2a2420"), hb, 10, 0.0, TAU, false)
+				for gx in [-0.055, 0.055]:
+					b.box(Transform3D.IDENTITY, Vector3(gx, 1.595, -0.14), Vector3(0.038, 0.03, 0.015), BRONZE, hb)
+					b.box(Transform3D.IDENTITY, Vector3(gx, 1.595, -0.152), Vector3(0.026, 0.02, 0.006), LENS, hb)
+			"mask":
+				# a cloth pulled up over the mouth and nose, under the eyes
+				b.loft(Vector3(0, 1.38, 0.0), Vector3.UP, [[0.0, 0.1, 0.105], [0.05, 0.13, 0.136], [0.105, 0.132, 0.138]], border.lerp(cloth, 0.4), hb, 10, 0.0, TAU, false)
+			"pauldron":
+				# one shoulder plate of salvaged bronze (the left), its edge a verdigris band
+				var sp2: Vector3 = org.call("upper_arm_L")
+				var so := Vector3(sp2.x * 1.08, sp2.y + 0.02, sp2.z)
+				b.loft(so + Vector3(0, -0.04, 0), Vector3.UP, [[0.0, 0.1 * maxf(arms, 1.0), 0.09], [0.05, 0.095 * maxf(arms, 1.0), 0.085], [0.1, 0.06, 0.055], [0.12, 0.012, 0.012]], BRONZE, cb, 8, 0.0, TAU, true)
+				b.loft(so + Vector3(0, -0.04, 0), Vector3.UP, [[0.0, 0.104 * maxf(arms, 1.0), 0.094], [0.02, 0.104 * maxf(arms, 1.0), 0.094]], VERDIGRIS, cb, 8, 0.0, TAU, false)
+			"pack":
+				# a carrying frame on the back: two rails, a bundle, a bronze canister
+				var bz := cd + 0.08
+				for fx in [-0.11, 0.11]:
+					b.box(Transform3D.IDENTITY, Vector3(fx, 1.12, bz), Vector3(0.018, 0.26, 0.018), Color("4a3a2a"), cb)
+				b.box(Transform3D.IDENTITY, Vector3(0, 1.12, bz + 0.07), Vector3(0.15, 0.13, 0.07), STRAW.darkened(0.2), cb)
+				b.loft(Vector3(0, 1.28, bz + 0.07), Vector3.UP, [[0.0, 0.06, 0.06], [0.16, 0.06, 0.06]], BRONZE, cb, 8, 0.0, TAU, true)
+				b.loft(Vector3(0, 1.32, bz + 0.07), Vector3.UP, [[0.0, 0.064, 0.064], [0.02, 0.064, 0.064]], VERDIGRIS, cb, 8, 0.0, TAU, false)
+			"lens":
+				# a lens from a dead machine worn on a cord: bronze rim, dark glass
+				b.box(Transform3D.IDENTITY, Vector3(0, 1.2, -cd - 0.02), Vector3(0.035, 0.035, 0.012), BRONZE, cb)
+				b.box(Transform3D.IDENTITY, Vector3(0, 1.2, -cd - 0.033), Vector3(0.022, 0.022, 0.004), LENS, cb)
+			"belt":
+				# a leather belt, a pouch on the hip
+				b.loft(Vector3(0, 0.99, 0), Vector3.DOWN, [[0.0, ww * 1.07, wd * 1.09], [0.05, ww * 1.07, wd * 1.09]], Color("3a2a1e"), spb, 10, 0.0, TAU, false)
+				b.box(Transform3D.IDENTITY, Vector3(ww * 0.8, 0.9, -wd * 0.5), Vector3(0.05, 0.06, 0.04), Color("5a4028"), hpb)
 	return b.mesh()

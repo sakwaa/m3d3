@@ -132,6 +132,24 @@ belts, verdigris bronze + iron + one pale stripe, moss on top, our own shapes.
 
 Not built yet: monuments for the remaining maps (one per region so far).
 
+## 6. Figures: the townsfolk (2026-12-04)
+
+The user felt the townsfolk looked out of place. Principles from his figure work (no designs
+taken), as built in `tests/pixel/char_styles.gd` (TOWNSFOLK presets):
+
+| Principle | In the townsfolk |
+|---|---|
+| Silhouette first, above all the head | each body its own headgear: wide woven cone hat, head wrap, deep pointed hood, a salvaged machine dome, goggles on the brow |
+| Humble, monk-like layered cloth | robes to the shin, long tunics, cloth pulled over the lower face; hems in a stripe and a dark border |
+| Old-world dress mixed with industrial gear (a used future) | parts scavenged from the dead machines: a verdigris-bronze shoulder plate, a lens worn on a cord, a pack frame with a bronze canister |
+| Limited, world-specific palette | cloth muted to earth (umber, moss, clay, rust, slate, ochre), one accent each |
+| Faces half hidden | hoods, wraps and masks round the dark eyes - the wanderer's mystery, quieter |
+
+Sources: [Wikipedia](https://en.wikipedia.org/wiki/Ralph_McQuarrie),
+[SlashFilm on the helmet brief](https://www.slashfilm.com/850333/darth-vaders-helmet-design-solved-a-practical-problem-in-the-star-wars-script),
+[StarWars.com, early character concepts](https://starwars.com/news/5-early-star-wars-character-concepts),
+[V&A, costumes](https://www.vam.ac.uk/mused/films-shows/ranked-the-10-most-iconic-costumes-in-star-wars/).
+
 ## Sources
 - [Ralph McQuarrie — Wikipedia](https://en.wikipedia.org/wiki/Ralph_McQuarrie)
 - [Lucas Museum — artwork records (medium)](https://lucasmuseum.org/art-and-artists/artworks/7)
