@@ -9,7 +9,7 @@ extends Resource
 ## from it at the brush (in the editor and in game, never saved with the scene; written out
 ## on export), like Door nodes from door brushes.
 
-enum Kind { SIGN, STALL, RAIN_DRIP, BIRD_FLOCK, NPC_SPOT, NPC_PATH, TREE, LADDER, ROOM, PUSH_BLOCK, BALANCE, VINES, CAPSTAN, SCREW_GATE, MACHINE_WATER, NORIA, MACHINE_DOOR, WATERFALL, LIGHT_SHAFT, AMBIENCE, FLOOR_SWITCH, HOOK_TARGET, TOWN_PROP, NO_CLIMB, UNDERGROUND, KIT, SAND_FLOW, ROTOR }
+enum Kind { SIGN, STALL, RAIN_DRIP, BIRD_FLOCK, NPC_SPOT, NPC_PATH, TREE, LADDER, ROOM, PUSH_BLOCK, BALANCE, VINES, CAPSTAN, SCREW_GATE, MACHINE_WATER, NORIA, MACHINE_DOOR, WATERFALL, LIGHT_SHAFT, AMBIENCE, FLOOR_SWITCH, HOOK_TARGET, TOWN_PROP, NO_CLIMB, UNDERGROUND, KIT, SAND_FLOW, ROTOR, FAUNA }
 
 const SCRIPTS := {
 	Kind.SIGN: "res://game/world/props/signpost.gd",
@@ -40,10 +40,11 @@ const SCRIPTS := {
 	Kind.KIT: "res://game/world/kit_piece.gd",
 	Kind.SAND_FLOW: "res://game/world/sand_flow.gd",
 	Kind.ROTOR: "res://game/world/props/rotor.gd",
+	Kind.FAUNA: "res://game/world/animals/fauna.gd",
 }
 const NAMES := {Kind.SIGN: "Sign", Kind.STALL: "Stall", Kind.RAIN_DRIP: "RainDrip", Kind.BIRD_FLOCK: "Birds",
 	Kind.NPC_SPOT: "Spot", Kind.NPC_PATH: "Path", Kind.TREE: "Tree", Kind.LADDER: "Ladder", Kind.ROOM: "Room",
-	Kind.PUSH_BLOCK: "PushBlock", Kind.BALANCE: "Balance", Kind.VINES: "Vines", Kind.CAPSTAN: "Capstan", Kind.SCREW_GATE: "ScrewGate", Kind.MACHINE_WATER: "Water", Kind.NORIA: "Noria", Kind.MACHINE_DOOR: "MachineDoor", Kind.WATERFALL: "Waterfall", Kind.LIGHT_SHAFT: "LightShaft", Kind.AMBIENCE: "Ambience", Kind.FLOOR_SWITCH: "FloorSwitch", Kind.HOOK_TARGET: "HookTarget", Kind.TOWN_PROP: "TownProp", Kind.NO_CLIMB: "NoClimb", Kind.UNDERGROUND: "Underground", Kind.KIT: "Kit", Kind.SAND_FLOW: "SandFlow", Kind.ROTOR: "Rotor"}
+	Kind.PUSH_BLOCK: "PushBlock", Kind.BALANCE: "Balance", Kind.VINES: "Vines", Kind.CAPSTAN: "Capstan", Kind.SCREW_GATE: "ScrewGate", Kind.MACHINE_WATER: "Water", Kind.NORIA: "Noria", Kind.MACHINE_DOOR: "MachineDoor", Kind.WATERFALL: "Waterfall", Kind.LIGHT_SHAFT: "LightShaft", Kind.AMBIENCE: "Ambience", Kind.FLOOR_SWITCH: "FloorSwitch", Kind.HOOK_TARGET: "HookTarget", Kind.TOWN_PROP: "TownProp", Kind.NO_CLIMB: "NoClimb", Kind.UNDERGROUND: "Underground", Kind.KIT: "Kit", Kind.SAND_FLOW: "SandFlow", Kind.ROTOR: "Rotor", Kind.FAUNA: "Fauna"}
 
 ## What the prop is. Changing it starts the new kind from its defaults.
 @export var kind := Kind.SIGN:
@@ -68,7 +69,7 @@ var _template: Node
 
 
 ## Kinds that move or change while playing (and trees: their own LOD cards): not batched.
-const UNBATCHED := [Kind.RAIN_DRIP, Kind.BIRD_FLOCK, Kind.NPC_SPOT, Kind.NPC_PATH, Kind.TREE, Kind.ROOM, Kind.PUSH_BLOCK, Kind.BALANCE, Kind.VINES, Kind.CAPSTAN, Kind.SCREW_GATE, Kind.MACHINE_WATER, Kind.NORIA, Kind.MACHINE_DOOR, Kind.WATERFALL, Kind.LIGHT_SHAFT, Kind.AMBIENCE, Kind.FLOOR_SWITCH, Kind.HOOK_TARGET, Kind.NO_CLIMB, Kind.UNDERGROUND, Kind.KIT, Kind.SAND_FLOW, Kind.ROTOR]
+const UNBATCHED := [Kind.RAIN_DRIP, Kind.BIRD_FLOCK, Kind.NPC_SPOT, Kind.NPC_PATH, Kind.TREE, Kind.ROOM, Kind.PUSH_BLOCK, Kind.BALANCE, Kind.VINES, Kind.CAPSTAN, Kind.SCREW_GATE, Kind.MACHINE_WATER, Kind.NORIA, Kind.MACHINE_DOOR, Kind.WATERFALL, Kind.LIGHT_SHAFT, Kind.AMBIENCE, Kind.FLOOR_SWITCH, Kind.HOOK_TARGET, Kind.NO_CLIMB, Kind.UNDERGROUND, Kind.KIT, Kind.SAND_FLOW, Kind.ROTOR, Kind.FAUNA]
 
 
 ## The node for this prop, set up from the settings (not in the tree). Static kinds join

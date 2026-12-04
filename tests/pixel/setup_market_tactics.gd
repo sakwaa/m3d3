@@ -184,6 +184,7 @@ func _build(m: String, given := {}) -> void:
 	_houses_all()
 	_props_all()
 	_features_all()
+	_fauna()
 	_underground()
 	_bounds()
 	_exits_floor()
@@ -1342,6 +1343,94 @@ func _mon_strider(c: Vector3, f: Dictionary) -> void:
 ## Kept clear: houses (and their fronts), walls, stairs, props, features, the ways in from each
 ## exit, the spawn, water, terrace edges.
 const ROADS := ["cobble", "flagstone", "dirt"]
+
+
+# --- Animals ---------------------------------------------------------------------------------
+
+## Each map's ambient animals (Fauna props; biomechanical - made_and_living.md), by region, each
+## group round spots that suit it, read off the plan: the water's edge (frogs, dragonflies), rocks
+## (lizards), sand (crabs, scarabs), flower beds and crops (butterflies), lamps (moths), open
+## ground (birds landing, beetles, hares). User, 2026-12-04: "each zone its own animals that
+## make sense in its ecosystem".
+const WATER_LOOKS := ["water", "shallows", "melt", "stream", "channel", "pool", "reeds"]
+const SAND_LOOKS := ["sand", "deadsand", "hardpan", "clay"]
+const ROCK_LOOKS := ["rock", "rockgrey", "stone"]
+## Region -> [species, groups, count, spot kind]
+const FAUNA := {
+	"town": [["butterfly", 2, 3, "beds"], ["moth", 1, 4, "lamps"], ["sparrow", 1, 4, "open"], ["beetle", 1, 3, "grass"]],
+	"forest": [["frog", 2, 3, "shore"], ["dragonfly", 2, 2, "shore"], ["firefly", 2, 8, "grass"], ["butterfly", 1, 3, "grass"], ["sparrow", 1, 3, "open"]],
+	"desert": [["lizard", 3, 2, "rocks"], ["scarab", 2, 2, "sand"], ["buzzard", 1, 2, "open"]],
+	"bay": [["crab", 3, 3, "sand"], ["gull", 1, 4, "open"], ["dragonfly", 1, 2, "shore"]],
+	"snow": [["hare", 2, 2, "open"], ["raven", 1, 3, "open"], ["moth", 1, 3, "lamps"]],
+}
+
+
+func _fauna() -> void:
+	var region := "desert" if me in DESERT else ("bay" if me in BAY else ("snow" if me in SNOW else ("forest" if me in FOREST else "town")))
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(me + "fauna")
+	var hx := float(plan["size"][0]) * 0.5
+	var hz := float(plan["size"][1]) * 0.5
+	var looks := {}
+	var ys := {}
+	for gr in plan["ground"]:
+		if gr.get("beyond", false):
+			continue
+		var r: Array = gr["rect"]
+		for x in range(int(floor(r[0])), int(ceil(r[2]))):
+			for z in range(int(floor(r[1])), int(ceil(r[3]))):
+				if absf(x + 0.5) < hx - 0.5 and absf(z + 0.5) < hz - 0.5:
+					looks[Vector2i(x, z)] = String(gr["look"])
+					ys[Vector2i(x, z)] = float(gr["y"])
+	var pools := {"beds": [], "lamps": [], "open": [], "grass": [], "shore": [], "rocks": [], "sand": []}
+	var cell_pt := func(c: Vector2i) -> Vector3:
+		return pt(c.x + 0.5, c.y + 0.5, float(ys[c]))
+	for c: Vector2i in looks:
+		var lk: String = looks[c]
+		if lk in WATER_LOOKS or lk in ["hole", "shiftsand"]:
+			continue
+		pools.open.append(cell_pt.call(c))
+		if lk == "grass" or lk == "snow":
+			pools.grass.append(cell_pt.call(c))
+		if lk in SAND_LOOKS:
+			pools.sand.append(cell_pt.call(c))
+		if lk in ROCK_LOOKS:
+			pools.rocks.append(cell_pt.call(c))
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if looks.get(c + d, "") in WATER_LOOKS:
+				pools.shore.append(cell_pt.call(c))
+				break
+	for pr in plan.get("props", []):
+		var a: Array = pr["at"] if pr.has("at") else [(float(pr["rect"][0]) + float(pr["rect"][2])) * 0.5, (float(pr["rect"][1]) + float(pr["rect"][3])) * 0.5]
+		var at := pt(float(a[0]), float(a[1]), float(pr.get("y", 0.0)))
+		match String(pr["kind"]):
+			"bed", "crop", "fruit_tree":
+				pools.beds.append(at + Vector3.UP * 0.3)
+			"lamp", "lantern":
+				pools.lamps.append(at)
+			"boulder", "stone", "crystal":
+				pools.rocks.append(at + Vector3.UP * 0.6)
+	var placed := {}
+	for e: Array in FAUNA[region]:
+		var pool: Array = pools[e[3]]
+		if pool.is_empty():
+			pool = pools.grass if e[3] == "beds" and not pools.grass.is_empty() else (pools.open if e[3] in ["rocks", "sand"] else [])
+		if pool.is_empty():
+			continue
+		for k in int(e[1]):
+			var anchor: Vector3 = pool[g.randi_range(0, pool.size() - 1)]
+			var near: Array = []
+			for p in pool:
+				if Vector2((p as Vector3).x - anchor.x, (p as Vector3).z - anchor.z).length() < 7.0:
+					near.append(p)
+			var local := PackedVector3Array()
+			for i in mini(near.size(), 24):
+				local.append(near[g.randi_range(0, near.size() - 1)] - anchor)
+			prop(PropSpec.Kind.FAUNA, anchor, {species = e[0], count = int(e[2]), spots = local})
+			placed[e[0]] = placed.get(e[0], 0) + 1
+			if OS.get_environment("FAUNA_AT") != "" and k == 0:
+				print("FAUNA_AT %s %s %.1f,%.1f" % [me, e[0], -anchor.x, -anchor.z])  # (world: the level turned)
+	print("market tactics %s fauna (%s): %s" % [me, region, placed])
 
 
 # --- Set pieces (designed spots: plan features {kind: setpiece, design, rect, y}) ----------------
