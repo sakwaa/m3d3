@@ -75,6 +75,9 @@ uniform sampler2D wear_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float wall_blend = 0.0;
 // Grime streaks on upright faces (PixelSurface.grime).
 uniform float grime = 0.0;
+// Lit at night (PixelSurface night_glow): once the lamps are on, the face glows this colour,
+// drawn as light (FX_CODE: no palette or hour's tint, as the lamps' glass). Alpha 0: never.
+uniform vec4 night_glow = vec4(0.0);
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
 uniform vec3 cap_tint = vec3(1.0);  // (the room's grass colour, on the lip too)
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
@@ -1005,6 +1008,14 @@ void fragment() {
 			c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
 		}
 	}
+	// (a lit window or sign: its glow once the lamps are on - above ground; down in the
+	// underworks the lamps are always on, so these would be too)
+	bool night_lit = night_glow.a > 0.0 && !under_layer && lamp_gain.a > 0.5;
+	if (night_lit) {
+		// (a little of the face's own pattern kept: panes and glazing bars, not a flat card)
+		float pat = dot(col, vec3(0.299, 0.587, 0.114)) / max(dot(base, vec3(0.299, 0.587, 0.114)), 0.05);
+		c = night_glow.rgb * mix(1.0, clamp(pat, 0.6, 1.15), 0.5) * night_glow.a;
+	}
 	if (debug_view == 1) {
 		c = vec3(sh);
 	} else if (debug_view == 2) {
@@ -1024,6 +1035,8 @@ void fragment() {
 		// (deep in the haze: HAZE_CODE - no outlines or creases of its own, as distance in a
 		// painting; what stands in front still outlines against it)
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
+	} else if (night_lit) {
+		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 55.0);  // (FX_CODE: a lit window keeps its glow)
 	} else if (edgeless) {
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
 	} else {

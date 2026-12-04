@@ -16,12 +16,12 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform float stream_spacing = 0.28;
 uniform float stream_jitter = 0.07;
 // Stream thickness, metres (drawn at least ~a pixel wide, fainter when that's wider).
-uniform float stream_width = 0.02;
+uniform float stream_width = 0.06;
 uniform float fall_speed = 5.5;
 // Tint on the light the water catches (n64_rain_light.gdshaderinc), and its opacity when lit.
-uniform vec4 water_color : source_color = vec4(0.95, 0.97, 1.0, 0.5);
+uniform vec4 water_color : source_color = vec4(0.95, 0.97, 1.0, 0.9);
 // How far the eave keeps the sky's light off the streams (0..1).
-uniform float shelter = 0.6;
+uniform float shelter = 0.25;
 
 varying vec3 world;
 
@@ -69,6 +69,8 @@ void fragment() {
 	}
 	// Lit where it is (only the drawn pixels pay for it): dim under the eave, bright by a lamp.
 	vec4 lit = n64_rain_lit(world, CAMERA_POSITION_WORLD, h, COLOR.g < 0.5 ? shelter : 0.0);
-	ALBEDO = water_color.rgb * lit.rgb;
-	ALPHA = water_color.a * lit.w * a;
+	// (never quite lost against the dark under the eave: the strings catch the window light
+	// and the sky's last glow, as the rain sheets do)
+	ALBEDO = max(water_color.rgb * lit.rgb, vec3(0.42, 0.46, 0.52));
+	ALPHA = water_color.a * max(lit.w, 0.55) * a;
 }

@@ -707,7 +707,7 @@ func _facade(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, 
 	for wv in wins:
 		var wx: float = wv[0]
 		var wy: float = wv[1]
-		on_face.call("window", wx - 0.25, wx + 0.25, wy, wy + 0.6, 0.12, 0.01, dark)
+		on_face.call("window", wx - 0.25, wx + 0.25, wy, wy + 0.6, 0.12, 0.01, _lit_pane(dark, Vector3(wx, wy, face)))
 		on_face.call("window", wx - 0.55, wx - 0.27, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx + 0.27, wx + 0.55, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx - 0.32, wx + 0.32, wy - 0.08, wy, 0.0, 0.1, trim)  # (sill)
@@ -716,6 +716,20 @@ func _facade(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, 
 		for gx in [wx - 0.22, wx + 0.18]:
 			var gl := rng.randf_range(0.25, 0.55)
 			on_face.call("window", gx, gx + 0.05, wy - 0.08 - gl, wy - 0.08, -0.002, 0.012, grime)
+
+
+## A window's pane: most are lit at night (warm, a few dimmer behind curtains or deeper in the
+## room), some stay dark - someone's out, or asleep. `dark`: the pane by day.
+## (`at`: the window's place - its own fixed pick, without touching the builder's rng)
+func _lit_pane(dark: PixelSurface, at: Vector3) -> PixelSurface:
+	var h := absi(hash(Vector3i(at * 20.0)))
+	if h % 100 < 35:
+		return dark
+	var p := dark.duplicate() as PixelSurface
+	var warm: Color = [Color(1.0, 0.76, 0.42), Color(1.0, 0.68, 0.36), Color(0.95, 0.8, 0.55), Color(0.86, 0.56, 0.3)][(h / 100) % 4]
+	warm.a = 0.75 + 0.25 * float((h / 400) % 8) / 7.0
+	p.night_glow = warm
+	return p
 
 
 ## A gable roof over lo..hi (eaves at hi.y): ridge along z (`ridge_z`) or x, overhanging by
@@ -751,11 +765,27 @@ func _roof(lo: Vector3, hi: Vector3, ridge_z: bool, rise: float, over: float, ti
 			var half := (hi.z - lo.z) * 0.5 * (1.0 - t1)
 			for xe in [lo.x, hi.x - 0.3]:
 				box("gable", Vector3(xe, y0 + rise * t0, cz - half), Vector3(xe + 0.3, y0 + rise * t1, cz + half), wall)
+	# rain running off both eaves (a RainDrip curtain each: only shows while it rains)
+	var ey := y - 0.02
+	var fall := ey - lo.y
+	if ridge_z:
+		for sd in [-1.0, 1.0]:
+			_drip(Vector3(cx + sd * across * 0.5, ey, cz), along, fall, sd * PI * 0.5)
+	else:
+		for sd in [-1.0, 1.0]:
+			_drip(Vector3(cx, ey, cz + sd * across * 0.5), along, fall, 0.0 if sd > 0.0 else PI)
 	var cap := look("wood/wood_weathered_grey", 0.0, 0.0, 0.0, Color(0.7, 0.62, 0.58))
 	if ridge_z:
 		box("roof", Vector3(cx - 0.12, y0 + rise - 0.02, lo.z - over), Vector3(cx + 0.12, y0 + rise + 0.14, hi.z + over), cap)
 	else:
 		box("roof", Vector3(lo.x - over, y0 + rise - 0.02, cz - 0.12), Vector3(hi.x + over, y0 + rise + 0.14, cz + 0.12), cap)
+
+
+## Rain off an edge: a RainDrip curtain `width` long centred at `at` (the edge, its height),
+## falling `fall` metres; `yaw` turns its outside (+Z) away from the building.
+func _drip(at: Vector3, width: float, fall: float, yaw: float) -> void:
+	if fall > 0.3:
+		prop(PropSpec.Kind.RAIN_DRIP, at, {width = width, drop = fall}, yaw)
 
 
 ## A plank shed under a flat roof with a lip (the plan's "flat").
@@ -2706,6 +2736,11 @@ func _adobe_facade(lo: Vector3, hi: Vector3, side: String, door: Array, trim: Pi
 			box("awning", Vector3(a, lo.y + 2.1, face), Vector3(a + 0.5, lo.y + 2.18, face + out * 1.1), cloth[i % 2], LevelBrush.BakeMode.VISUAL_ONLY)
 		else:
 			box("awning", Vector3(face, lo.y + 2.1, a), Vector3(face + out * 1.1, lo.y + 2.18, a + 0.5), cloth[i % 2], LevelBrush.BakeMode.VISUAL_ONLY)
+	# (rain off the awning's front edge)
+	if ns:
+		_drip(Vector3(dpos, lo.y + 2.1, face + out * 1.1), 2.0, 2.1, 0.0 if out > 0.0 else PI)
+	else:
+		_drip(Vector3(face + out * 1.1, lo.y + 2.1, dpos), 2.0, 2.1, PI * 0.5 if out > 0.0 else -PI * 0.5)
 	for sd in [-1.0, 1.0]:
 		var pa: float = dpos + sd * 0.95
 		var pf := face + out * 1.05
@@ -2715,7 +2750,7 @@ func _adobe_facade(lo: Vector3, hi: Vector3, side: String, door: Array, trim: Pi
 			box("awning", Vector3(pf - 0.04, lo.y, pa - 0.04), Vector3(pf + 0.04, lo.y + 2.1, pa + 0.04), trim)
 	for wx in [a0 + 0.6, a1 - 0.6]:
 		if absf(wx - dpos) > 1.3:
-			on_face.call(wx - 0.18, wx + 0.18, lo.y + 1.1, lo.y + 1.6, 0.2, 0.01, dark)
+			on_face.call(wx - 0.18, wx + 0.18, lo.y + 1.1, lo.y + 1.6, 0.2, 0.01, _lit_pane(dark, Vector3(wx, lo.y, face)))
 			on_face.call(wx - 0.24, wx + 0.24, lo.y + 1.04, lo.y + 1.1, 0.0, 0.06, blue)
 
 
@@ -4188,7 +4223,7 @@ func _windmill(c: Vector3, r: float, h: float, sails: float) -> void:
 	box("windmill", c + Vector3(-0.4, 0.4, r - 0.18), c + Vector3(0.4, 2.1, r + 0.05), leaf, LevelBrush.BakeMode.VISUAL_ONLY)
 	box("windmill", c + Vector3(-0.55, 2.2, r - 0.1), c + Vector3(0.55, 2.34, r + 0.12), trim, LevelBrush.BakeMode.VISUAL_ONLY)
 	var rw := r * 0.9
-	box("windmill", c + Vector3(-0.25, 0.4 + drum * 1.45, rw - 0.2), c + Vector3(0.25, 0.4 + drum * 1.45 + 0.6, rw + 0.03), dark, LevelBrush.BakeMode.VISUAL_ONLY)
+	box("windmill", c + Vector3(-0.25, 0.4 + drum * 1.45, rw - 0.2), c + Vector3(0.25, 0.4 + drum * 1.45 + 0.6, rw + 0.03), _lit_pane(dark, c), LevelBrush.BakeMode.VISUAL_ONLY)
 	# the axle out of the cap's front and the hub
 	var hub := c + Vector3(0, h - 0.35, rt + 0.55)
 	box("windmill", c + Vector3(-0.12, h - 0.47, rt - 0.3), c + Vector3(0.12, h - 0.23, rt + 0.45), trim, LevelBrush.BakeMode.VISUAL_ONLY)

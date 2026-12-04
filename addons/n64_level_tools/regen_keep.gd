@@ -15,6 +15,9 @@ extends RefCounted
 
 const KEY := &"regen_key"
 const PRINT := &"regen_print"
+## PixelSurface properties added after levels were stamped: left out of a fingerprint while at
+## their default, so adding one doesn't make every brush read as edited (append new ones here).
+const LATE := {&"night_glow": Color(1.0, 0.75, 0.4, 0.0)}
 const KEYS := &"regen_keys"
 
 
@@ -87,6 +90,8 @@ static func fingerprint(b: LevelBrush) -> String:
 		var look := []
 		for p in b.pixel.get_property_list():
 			if p.usage & PROPERTY_USAGE_STORAGE and not p.name in ["resource_path", "resource_name", "resource_local_to_scene", "script", "terrain"]:
+				if LATE.has(StringName(p.name)) and b.pixel.get(p.name) == LATE[StringName(p.name)]:
+					continue
 				look.append(b.pixel.get(p.name))
 		parts.append(look)
 		if b.pixel.terrain:
