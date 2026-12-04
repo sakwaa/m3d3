@@ -112,7 +112,8 @@ uniform vec4 lamp_cols[24];
 // how far the lamps are on (0 by day, 1 at night) - set by PixelRoomView each frame.
 uniform vec4 lamp_gain = vec4(1.0, 1.0, 1.0, 0.0);
 const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
-const float NIGHT_DIM = 0.55;
+const float NIGHT_DIM = 0.6;
+const float NIGHT_DIRECT = 0.3;  // (how much of the night dimming the direct light takes)
 const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
 // Wet ground in rain (pr1): the view's way to the camera across the ground (xy) and how far a
 // light's mirror image lands from its foot per metre of height (z: the pitch's cotangent) -
@@ -876,8 +877,10 @@ void fragment() {
 	// (at night above ground the streets go dark between the lamps - the scene is drawn at noon
 	// and only tinted after, so without this a pool barely showed against the lit rest)
 	float night_dim = under_layer ? 1.0 : 1.0 - NIGHT_DIM * lamp_gain.a;
+	// (the open sky's light dimmed most; the direct light - moonlight by now - less, so the baked
+	// shadows keep their shapes: the night stays atmospheric, the pools sit inside it)
 	sky *= night_dim;
-	direct *= night_dim;
+	direct *= mix(1.0, night_dim, NIGHT_DIRECT);
 	if (lamp_on > 0.001) {
 		for (int i = 0; i < 24; i++) {
 			if (lamps[i].w <= 0.0) {
