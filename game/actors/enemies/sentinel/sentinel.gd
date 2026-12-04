@@ -9,6 +9,16 @@ extends Enemy
 ## notices, circles, strikes, guards) - the strike a lunge with the front arm's pincer, then it
 ## sinks for a moment, open. Strike points: the big lens weak, the dome and drum armoured, the
 ## arms open. Built in code (no skeleton): the parts are nodes moved here.
+##
+## A family (`kind`), after the McQuarrie study (references/style/mcquarrie_study.md): primary
+## volumes, one glowing lens or slit the only bright accent, detail in belts, verdigris bronze and
+## iron, worn - moss on top surfaces, rust streaks under joints.
+##   watcher - the above: mid-weight, the pincer lunge
+##   lantern - a tall slender hovering cylinder, a hemispherical cap, one horizontal visor slit,
+##             three stabiliser fins; keeps its distance, darts in with a flare of its visor
+##   bulwark - a squat heavy barrel on two thick digitigrade legs, a shield plate on one arm, a
+##             small lens peeking over it; slow, guards often, bashes with the shield
+##   mote    - a small sphere with a spinning equatorial ring and one lens; fast, skittish, weak
 
 const BODY_HEIGHT := 2.1
 const HOVER := 1.05  # (the drum's underside above the ground)
@@ -18,6 +28,10 @@ const IRON := Color(0.24, 0.22, 0.21)
 const STRIPE := Color(0.82, 0.72, 0.52)
 const GLASS := Color(0.06, 0.07, 0.1)
 const GLOW := Color(0.85, 0.55, 1.0)
+const MOSS := Color(0.32, 0.5, 0.26)
+const RUST := Color(0.45, 0.24, 0.14)
+
+@export_enum("watcher", "lantern", "bulwark", "mote") var kind := "watcher"
 
 var _model: Node3D
 var _head: Node3D
@@ -31,17 +45,29 @@ var _reach := 0.0  # (0..1: the front arm's strike)
 var _guard := 0.0
 var _dead := false
 var _fall := 0.0
+var _hover := HOVER
+var _fins: Array[Node3D] = []
+var _legs: Array[Node3D] = []
+var _shield: Node3D
+var _ring: Node3D
+var _stride := 0.0
+
+
+## Size per kind: [capsule radius, capsule height, hover].
+const SIZES := {"watcher": [0.5, 2.1, 1.05], "lantern": [0.4, 2.6, 0.9], "bulwark": [0.6, 1.9, 0.0], "mote": [0.3, 1.5, 1.0]}
 
 
 func build() -> void:
-	radius = 0.5
+	var sz: Array = SIZES.get(kind, SIZES["watcher"])
+	radius = sz[0]
+	_hover = sz[2]
 	floor_snap_length = 0.3
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = radius
-	capsule.height = BODY_HEIGHT
+	capsule.height = sz[1]
 	var shape := CollisionShape3D.new()
 	shape.shape = capsule
-	shape.position.y = BODY_HEIGHT * 0.5
+	shape.position.y = float(sz[1]) * 0.5
 	add_child(shape)
 	body = Node3D.new()
 	body.name = "Body"
@@ -49,8 +75,16 @@ func build() -> void:
 	_model = Node3D.new()
 	_model.name = "Sentinel"
 	body.add_child(_model)
-	_build_model()
-	mass = 0.6
+	match kind:
+		"lantern":
+			_build_lantern()
+		"bulwark":
+			_build_bulwark()
+		"mote":
+			_build_mote()
+		_:
+			_build_model()
+	mass = {"bulwark": 2.0, "mote": 0.3}.get(kind, 0.6)
 	add_child(ProjectedShadow.new())
 	add_machine(WolfosBrain.build())
 	add_machine(_locomotion())
@@ -70,9 +104,31 @@ func _ready() -> void:
 		profile.attack_range = 1.9
 		profile.walk_speed = 1.8
 		profile.run_speed = 4.2
+		match kind:
+			"lantern":
+				profile.circle_distance = 4.5
+				profile.attack_range = 2.2
+				profile.max_health = 5
+				profile.aggression = Vector3(0.4, 0.3, 0.2)
+			"bulwark":
+				profile.max_health = 12
+				profile.walk_speed = 1.2
+				profile.run_speed = 2.4
+				profile.circle_distance = 2.6
+				profile.attack_range = 1.7
+				profile.guard_chance = Vector3(0.8, 0.9, 0.95)
+				profile.sight_angle = 140.0
+			"mote":
+				profile.max_health = 2
+				profile.walk_speed = 2.8
+				profile.run_speed = 6.5
+				profile.circle_distance = 2.4
+				profile.attack_range = 1.4
+				profile.aggression = Vector3(0.8, 0.6, 0.4)
+				profile.guard_chance = Vector3(0.1, 0.1, 0.1)
 	super._ready()
 	if targetable:
-		targetable.position.y = HOVER + 0.6
+		targetable.position.y = _hover + {"lantern": 1.1, "bulwark": 1.2, "mote": 0.3}.get(kind, 0.6)
 
 
 # --- The model ---------------------------------------------------------------------------
@@ -154,6 +210,10 @@ func _build_model() -> void:
 	_part(_head, _cyl(0.45, 0.44, 0.05, 12), BRONZE_DARK, Vector3(0, 0.12, 0))
 	for sx in [-0.12, 0.14]:
 		_part(_head, _box(Vector3(0.025, 0.22, 0.025)), IRON, Vector3(sx, 0.68, 0.05))
+	_moss(_head, Vector3(0, 0.61, 0.06), 0.18)
+	for k: int in [0, 2, 4]:
+		var a := TAU * k / 6.0 + 0.3
+		_rust(_model, Vector3(sin(a) * 0.55, y0 + 0.07, cos(a) * 0.55), 0.22)
 	# lenses: one big to the front (-Z), two small at the sides
 	_lens(_head, Vector3(0, 0.33, -0.37), Vector3(0, 0, -1), 0.16)
 	for sd in [-1.0, 1.0]:
@@ -195,6 +255,118 @@ func _build_model() -> void:
 		_elbows[k].add_child(StrikePoint.new(StrikePoint.Kind.OPEN, &"", Vector3(0, -0.15, 0), Vector3.ZERO, 0.14, 1.0, "arm%d" % k))
 
 
+## Wear: moss settled on a top surface (a flat disc a hair over it), rust streaks running down
+## under a joint (thin dark boxes on a side face).
+func _moss(parent: Node3D, at: Vector3, r: float) -> void:
+	_part(parent, _cyl(r, r * 1.05, 0.03, 8), MOSS, at)
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.7
+		_part(parent, _box(Vector3(0.06, 0.04, 0.05)), MOSS.lightened(0.15), at + Vector3(cos(a) * r * 0.8, 0.02, sin(a) * r * 0.8))
+
+
+func _rust(parent: Node3D, at: Vector3, length: float) -> void:
+	_part(parent, _box(Vector3(0.025, length, 0.012)), RUST, at - Vector3(0, length * 0.5, 0))
+
+
+## Lantern: a tall slender hovering cylinder - a lighthouse - capped with a hemisphere, one
+## horizontal visor slit the face, a vent ring, three stabiliser fins at its foot.
+func _build_lantern() -> void:
+	var y0 := _hover
+	_head = Node3D.new()
+	_head.name = "Head"
+	_head.position = Vector3(0, y0, 0)
+	_model.add_child(_head)
+	_part(_head, _cyl(0.3, 0.24, 1.2, 10), BRONZE, Vector3(0, 0.6, 0))
+	_part(_head, _cyl(0.32, 0.32, 0.08, 10), IRON, Vector3(0, 0.35, 0))
+	_part(_head, _cyl(0.33, 0.33, 0.05, 10), STRIPE, Vector3(0, 0.95, 0))
+	_part(_head, _ball(0.3, 0.36), BRONZE_DARK, Vector3(0, 1.2, 0))
+	_moss(_head, Vector3(0, 1.36, 0), 0.14)
+	# the visor: a dark slit round the front, a glowing pixel in it
+	var visor := Node3D.new()
+	visor.position = Vector3(0, 1.05, 0)
+	_head.add_child(visor)
+	_part(visor, _box(Vector3(0.34, 0.07, 0.06)), GLASS, Vector3(0, 0, -0.29))
+	_part(visor, _box(Vector3(0.06, 0.04, 0.01)), GLOW, Vector3(0.04, 0, -0.325), Vector3.ZERO, true)
+	# vents round the waist, rust streaking down from them
+	for k in 8:
+		var a := TAU * k / 8.0
+		_part(_head, _box(Vector3(0.06, 0.12, 0.03)), BRONZE_DARK, Vector3(sin(a) * 0.29, 0.62, cos(a) * 0.29), Vector3(0, a, 0))
+		if k % 3 == 0:
+			_rust(_head, Vector3(sin(a) * 0.3, 0.55, cos(a) * 0.3), 0.2)
+	# fins: three short blades at the foot, splayed
+	for k in 3:
+		var a := TAU * k / 3.0 + PI / 3.0
+		var fin := Node3D.new()
+		fin.position = Vector3(-sin(a) * 0.2, 0.05, -cos(a) * 0.2)
+		fin.rotation.y = a
+		_head.add_child(fin)
+		_part(fin, _box(Vector3(0.04, 0.4, 0.22)), IRON, Vector3(0, -0.15, -0.08), Vector3(-0.35, 0, 0))
+		_fins.append(fin)
+	_head.add_child(StrikePoint.new(StrikePoint.Kind.OPEN, &"", Vector3(0, 1.05, -0.3), Vector3(0, 0, -1), 0.14, 1.5, "visor"))
+	_head.add_child(StrikePoint.new(StrikePoint.Kind.ARMOR, &"", Vector3(0, 0.7, 0), Vector3.ZERO, 0.4, 1.0, "body"))
+
+
+## Bulwark: a squat heavy barrel on two thick bird-legged legs, a shield plate on its left arm,
+## a small lens peeking over the rim.
+func _build_bulwark() -> void:
+	_head = Node3D.new()
+	_head.name = "Head"
+	_head.position = Vector3(0, 0.85, 0)
+	_model.add_child(_head)
+	_part(_head, _cyl(0.5, 0.56, 0.75, 12), IRON, Vector3(0, 0.38, 0))
+	_part(_head, _cyl(0.58, 0.58, 0.07, 12), STRIPE, Vector3(0, 0.2, 0))
+	_part(_head, _cyl(0.52, 0.5, 0.1, 12), BRONZE_DARK, Vector3(0, 0.78, 0))
+	_part(_head, _ball(0.42, 0.34), BRONZE, Vector3(0, 0.85, 0))
+	_moss(_head, Vector3(0, 1.0, 0), 0.3)
+	for k in 6:
+		var a := TAU * k / 6.0
+		_part(_head, _box(Vector3(0.1, 0.08, 0.05)), BRONZE, Vector3(sin(a) * 0.55, 0.5, cos(a) * 0.55), Vector3(0, a, 0))
+		if k % 2 == 0:
+			_rust(_head, Vector3(sin(a) * 0.57, 0.45, cos(a) * 0.57), 0.25)
+	_lens(_head, Vector3(0.15, 0.62, -0.5), Vector3(0, 0, -1), 0.08)
+	# legs: hip, thigh back-down, reversed knee, shin forward-down to a broad foot
+	for sd in [-1.0, 1.0]:
+		var hip := Node3D.new()
+		hip.position = Vector3(sd * 0.3, 0.85, 0.05)
+		_model.add_child(hip)
+		_part(hip, _ball(0.13), BRONZE_DARK, Vector3.ZERO)
+		_part(hip, _box(Vector3(0.16, 0.45, 0.16)), BRONZE, Vector3(0, -0.2, 0.1), Vector3(0.45, 0, 0))
+		_part(hip, _box(Vector3(0.13, 0.5, 0.13)), IRON, Vector3(0, -0.6, 0.05), Vector3(-0.35, 0, 0))
+		_part(hip, _box(Vector3(0.26, 0.08, 0.36)), BRONZE_DARK, Vector3(0, -0.83, -0.05))
+		_legs.append(hip)
+	# the shield: a tall slab on the left arm, out in front
+	_shield = Node3D.new()
+	_shield.position = Vector3(-0.55, 1.35, -0.25)
+	_model.add_child(_shield)
+	_part(_shield, _box(Vector3(0.12, 0.18, 0.12)), BRONZE_DARK, Vector3(0.1, 0.05, 0.1))
+	_part(_shield, _box(Vector3(0.5, 0.9, 0.08)), BRONZE, Vector3(0.05, -0.2, -0.15), Vector3(0, 0.35, 0))
+	_part(_shield, _box(Vector3(0.52, 0.06, 0.09)), STRIPE, Vector3(0.05, 0.05, -0.15), Vector3(0, 0.35, 0))
+	_rust(_shield, Vector3(-0.1, -0.3, -0.2), 0.3)
+	_head.add_child(StrikePoint.new(StrikePoint.Kind.OPEN, &"", Vector3(0.15, 0.62, -0.52), Vector3(0, 0, -1), 0.12, 1.5, "lens"))
+	_head.add_child(StrikePoint.new(StrikePoint.Kind.ARMOR, &"", Vector3(0, 0.4, 0), Vector3.ZERO, 0.55, 1.0, "barrel"))
+	_shield.add_child(StrikePoint.new(StrikePoint.Kind.GUARD, &"", Vector3(0.05, -0.2, -0.2), Vector3(0, 0, -1), 0.45, 0.0, "shield"))
+
+
+## Mote: a small sphere with a spinning equatorial ring and one lens.
+func _build_mote() -> void:
+	_head = Node3D.new()
+	_head.name = "Head"
+	_head.position = Vector3(0, _hover, 0)
+	_model.add_child(_head)
+	_part(_head, _ball(0.24), BRONZE, Vector3(0, 0.24, 0))
+	_moss(_head, Vector3(0, 0.46, 0), 0.08)
+	_ring = Node3D.new()
+	_ring.position = Vector3(0, 0.24, 0)
+	_head.add_child(_ring)
+	_part(_ring, _cyl(0.36, 0.36, 0.05, 12), IRON, Vector3.ZERO)
+	_part(_ring, _cyl(0.37, 0.37, 0.02, 12), STRIPE, Vector3(0, 0.02, 0))
+	for k in 4:
+		var a := TAU * k / 4.0
+		_part(_ring, _box(Vector3(0.08, 0.08, 0.08)), BRONZE_DARK, Vector3(sin(a) * 0.36, 0, cos(a) * 0.36))
+	_lens(_head, Vector3(0, 0.27, -0.22), Vector3(0, 0, -1), 0.08)
+	_head.add_child(StrikePoint.new(StrikePoint.Kind.OPEN, &"", Vector3(0, 0.24, 0), Vector3.ZERO, 0.3, 1.0, "sphere"))
+
+
 # --- Moving it -----------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -213,15 +385,33 @@ func _process(delta: float) -> void:
 	_sink = move_toward(_sink, 0.3 if aname == "Rest" else 0.0, delta * 1.5)
 	if _dead:
 		_fall = minf(_fall + delta * 1.8, 1.0)
-	# hover and bob; after death, down to the ground, tipped over
-	var bob := sin(_t * 1.7) * 0.06
-	_model.position.y = lerpf(bob - _sink, -HOVER + 0.15, _fall * _fall)
-	_model.rotation.z = _fall * 0.5
+	# hover and bob (the walker: none); after death, down to the ground, tipped over
+	var bob := sin(_t * (1.7 if kind != "mote" else 3.1)) * (0.06 if kind != "bulwark" else 0.0)
+	_model.position.y = lerpf(bob - _sink, -_hover + 0.15 if _hover > 0.0 else -0.3, _fall * _fall)
+	_model.rotation.z = _fall * (0.5 if kind != "bulwark" else 1.2)
+	var v := global_basis.inverse() * velocity
+	match kind:
+		"lantern":
+			# leans into its movement; the strike a forward dart, the visor flared
+			_model.rotation.x = lerpf(_model.rotation.x, clampf(v.z * 0.06, -0.3, 0.3) - 0.35 * _reach, clampf(delta * 4.0, 0.0, 1.0))
+			for k in _fins.size():
+				_fins[k].rotation.x = sin(_t * 2.2 + k * 2.0) * 0.12 - 0.2 * _reach
+		"bulwark":
+			# walks: legs swing with its pace, the shield raised to guard, swung in the bash
+			var spd := Vector2(v.x, v.z).length()
+			_stride += delta * spd * 3.2
+			for k in _legs.size():
+				_legs[k].rotation.x = sin(_stride + k * PI) * clampf(spd * 0.25, 0.0, 0.5)
+			_head.position.y = 0.85 + absf(sin(_stride)) * clampf(spd * 0.03, 0.0, 0.05) - _sink * 0.5
+			_shield.rotation = Vector3(-0.3 * _guard, 0.9 * _reach - 0.5 * _guard, 0.0)
+			_shield.position = Vector3(-0.55 + 0.35 * _guard + 0.3 * _reach, 1.35 + 0.1 * _guard, -0.25 - 0.3 * _reach)
+		"mote":
+			_ring.rotation.y += delta * (3.0 + 9.0 * _reach)
+			_model.rotation.x = lerpf(_model.rotation.x, -0.5 * _reach, clampf(delta * 6.0, 0.0, 1.0))
 	# the head scans while unaware, looks ahead while fighting
 	var fighting := target != null and since_seen < 1.0
 	_head.rotation.y = lerpf(_head.rotation.y, 0.0 if fighting else sin(_t * 0.45) * 0.7, clampf(delta * 3.0, 0.0, 1.0))
 	# the arms trail its movement (body space), swing gently, the front one strikes
-	var v := global_basis.inverse() * velocity
 	_swing = _swing.lerp(Vector3(v.x, 0, v.z) * 0.12, clampf(delta * 4.0, 0.0, 1.0))
 	for k in _arms.size():
 		var sh := _arms[k]

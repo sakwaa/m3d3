@@ -1,5 +1,5 @@
 extends Node
-## Two Sentinels spawned by the player on Mossbridge's lane; logs their brain / action states and
+## Sentinels (KINDS=watcher,lantern,... - default two watchers) spawned by the player on Mossbridge's lane; logs their brain / action states and
 ## the player's health, frames to OUT. Run through play_override:
 ##   OUT=dir ZONE=res://zones/forest_tactics/hamlet.tscn STYLE=wanderer INJECT=res://tests/combat/sentinel_test.gd tools/godot_run.sh --path . tests/pixel/play_override.tscn
 var sents := []
@@ -11,9 +11,18 @@ func _ready() -> void:
 	p = ZoneManager.player
 	p.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 5.2, 4.6)))
 	await get_tree().create_timer(0.5).timeout
-	for o in [Vector3(-5, 0, 1.5), Vector3(4.5, 0, -1.0)]:
+	var kinds := (OS.get_environment("KINDS") if OS.get_environment("KINDS") != "" else "watcher,watcher").split(",")
+	var offs := [Vector3(-5, 0, 1.5), Vector3(4.5, 0, -1.0), Vector3(-3, 0, -1.5), Vector3(3, 0, 0.8), Vector3(-1.5, 0, 1.5)]
+	for i in kinds.size():
+		var o: Vector3 = offs[i % offs.size()]
 		var s := Sentinel.new()
-		s.position = p.global_position + o + Vector3.UP * 0.5
+		s.kind = kinds[i]
+		# (on the ground under the spot - a spawn over a gap fell for ever)
+		var at: Vector3 = p.global_position + o
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at - Vector3.UP * 10.0)
+		q.exclude = [p.get_rid()]
+		var hit: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(q)
+		s.position = (hit.position if not hit.is_empty() else at) + Vector3.UP * 0.1
 		p.get_parent().add_child(s)
 		sents.append(s)
 	set_process(true)
