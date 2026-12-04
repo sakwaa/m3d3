@@ -8,10 +8,10 @@ extends Actor
 ## zones.
 
 ## Body size and camera pivot; the editor's reference character reads these too.
-## The player's size (Actor.size): 0.8 of the model as built - model, capsule, camera height,
+## The player's size (Actor.size): 0.91 of the model as built (5 ft 10 in drawn, user 2026-12-04; was 0.8, 5 ft 1 in) - model, capsule, camera height,
 ## reaches, catch heights, speeds (x size) and jump height (x size: launch x sqrt(size)) all
 ## scaled; the level's pieces (ladders, ledges, push blocks) keep their sizes.
-const PLAYER_SIZE := 0.8
+const PLAYER_SIZE := 0.91
 const BODY_RADIUS := 0.35
 const BODY_HEIGHT := 1.6
 const CAMERA_HEIGHT := 1.4

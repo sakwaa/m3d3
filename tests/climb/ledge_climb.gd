@@ -1,7 +1,7 @@
 extends Node
 ## OoT ledge climbs from the ground (LocoGround._try_ledge_climb): the player walks into blocks
-## of each height (Aspect: 1.28 m tall - hop to 0.93 m, climb up to 1.34 / 1.82, jump up to hang
-## to 2.53; one inside a NoClimbZone, one with its wall painted No ledge grab) and
+## of each height (Aspect, size 0.91: 1.46 m body - hop to 1.06 m, climb up to 1.52 / 2.07, jump up
+## to hang to 2.88; one inside a NoClimbZone, one with its wall painted No ledge grab) and
 ## should end on top of those in reach - by a hop, a climb up or a jump up to hang then pulling
 ## up - and stay at the foot of the rest. Prints each case's states and LEDGE PASS / FAIL.
 ##   tools/godot_run.sh --headless --path . tests/climb/ledge_climb.tscn   (CASE=name: one)
@@ -14,7 +14,7 @@ const CASES := [
 	["low 1.2", 1.2, true, false, 0, 3.0],
 	["high 1.7", 1.7, true, false, 0, 3.0],
 	["grab 2.3", 2.3, true, false, 0, 4.5],
-	["too high 2.8", 2.8, false, false, 0, 3.0],
+	["too high 3.2", 3.2, false, false, 0, 3.0],
 	["zone 1.2", 1.2, false, true, 0, 2.5],
 	["painted 1.2", 1.2, false, false, Surface.NO_LEDGE, 2.5],
 ]

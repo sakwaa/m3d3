@@ -181,7 +181,9 @@ func _try_ledge_climb(delta: float) -> bool:
 	if top_band <= 0.0:
 		return false
 	var feet := actor.global_position
-	var ledge := pull.find_ledge(feet, -wall, Actor.STEP_MAX * k + 0.02, top_band * tall)
+	# (from just under the step-up's top: the two overlap - a 2 cm gap between them left a 0.3 m
+	# step neither stepped nor hopped once the player grew to 0.91)
+	var ledge := pull.find_ledge(feet, -wall, Actor.STEP_MAX * k - 0.01, top_band * tall)
 	if ledge.is_empty() or NoClimbZone.blocks(get_tree(), ledge.edge):
 		return false
 	var h: float = ledge.top.y - feet.y

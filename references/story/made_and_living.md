@@ -107,6 +107,26 @@ glowing animals Aspect hunts (wildlife design) may be the last truly living ones
   lens eye), a slightly stiff idle, a wind-down state. They can't be hunted; they can be mended.
 - Living animals keep the soft, organic motion and the glow.
 
+## 4. The broadcast (user, 2026-12-04)
+**In the novel.** A cheerful TV and radio show runs almost round the clock, one beaming host
+joking with guests; it turns out the host is a made being and the show sets out to unmask
+people's shared faith as a fake. Alongside it, a TV-like box people hold to share one figure's
+suffering. Broadcast as the voice of the made: constant, cheerful, eating away at real feeling.
+
+**Our version.** The collectors' own broadcast: a cheerful voice that never stops, carried through
+town from horn speakers and screen-boxes grown from dead-machine lenses. Always on, always
+friendly, always offering safekeeping. It spreads as the collectors recruit: none at the
+festival, a speaker in the square after it, more each week. Restored places fall quiet.
+
+**For the game.**
+- Props: a horn speaker on a post or a wall bracket (verdigris bronze, a lens glowing green when
+  live); a screen-box in a window or on a stall, its lens flickering with the broadcast.
+- Sound: a muffled, cheerful voice loop with no words you can make out (the in-game script
+  never ships English), the same patter on the same beat each day of the kept week.
+- World state: how many speakers are live = how far recruitment has got; silencing or mending
+  them is part of freeing a place.
+- Townsfolk idles: the heavily remade stop and face the nearest speaker when it swells.
+
 ## Open questions
 1. ~~Are the collectors made by the keeping god, or townspeople it hollowed out?~~ Decided:
    townspeople remade with biomechanical parts (see above), for the reasons, costs and
