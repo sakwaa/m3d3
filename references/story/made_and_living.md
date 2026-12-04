@@ -36,7 +36,40 @@ Now it has a reason.
 - A "who's made?" side thread across the kept week: someone in town might secretly be a made copy
   standing in for a person who handed themselves over.
 
-## 2. Junk creeps back: neglect made physical
+### Where androids come from in the novel (background)
+Built first as soldiers for the war that emptied Earth, then adapted into servants for the Mars
+colonies: every emigrant gets one, a reward for leaving. A big manufacturer makes them, each model
+harder to tell from a person. They are organic (grown, not metal); only a bone-marrow test or an
+empathy test shows what they are. Some kill their owners and flee to Earth, where bounty hunters
+are paid to track them down. Made on purpose: a war product turned labour product turned perk.
+
+### Our collectors: pseudo-organic, people remade (user, 2026-12-04)
+Not built from nothing: **townspeople whose living parts have been replaced, piece by piece,
+with biomechanical ones** (cyborg in principle; no designs taken from any reference). The new
+parts are grown and fitted, not bolted on: half flesh, half mechanism.
+
+- **The injections.** A body rejects the new parts unless it takes regular injections that let
+  it synthesise them as its own. The injections **change the bone marrow**: that is what a
+  marrow test would find, and the one sure proof that someone has been remade.
+- This answers open question 1: the collectors were people, remade (not hollowed out, not built
+  from scratch).
+
+Suggestions to decide (mine, not yet the user's):
+- **Why people agree.** It's the keeping god's offer of safekeeping applied to the body: parts
+  that won't age, tire or fail, so *you* won't change. The protagonist's lie ("if nothing
+  changes, nothing can be taken from me"), in flesh. Fits the bible's recruitment by visions.
+- **What it costs.** The more that's replaced, the less they feel for others. Empathy goes with
+  the living parts, so a lightly remade person can still be reached and a heavily remade one
+  can't. That gives a scale, not a switch, and makes them people who can be helped back.
+- **Dependency.** The injections come only from the collectors (the keeping god's storehouse
+  under the square). Miss them and the parts start to reject: a reason they keep gathering, and
+  a clock on anyone Aspect tries to free.
+- **The parts themselves.** Grown from the dead machines' materials: verdigris bronze under the
+  skin at joints, a lens for an eye, a too-smooth patch of skin. It ties them to the Permivors
+  and the townsfolk's scavenged bronze, and gives the art small visual tells.
+- **The marrow in play.** The healer (or the former collector) can read it. A late story beat
+  could have a friend tested, or Aspect.
+
 **Our version.** Untended places fill up with clutter and dust *on their own*: broken pots
 multiply, a doorway silts up, gardens choke, rubbish drifts into corners. Tending pushes it back.
 This is the story's answer (home is work and care) as something you can see on screen, and the
@@ -75,7 +108,9 @@ glowing animals Aspect hunts (wildlife design) may be the last truly living ones
 - Living animals keep the soft, organic motion and the glow.
 
 ## Open questions
-1. Are the collectors made by the keeping god, or are they townspeople it hollowed out?
+1. ~~Are the collectors made by the keeping god, or townspeople it hollowed out?~~ Decided:
+   townspeople remade with biomechanical parts (see above). Still open: why they agree, what
+   it costs them, and whether it can be undone.
 2. The glowing animals: hunt, spare, or both (a choice)?
 3. Does junk spread through the kept week only, or across the real calendar too?
 4. Does Aspect (dark face, glowing eyes, never says much) ever wonder if they are made?
