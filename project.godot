@@ -13,7 +13,7 @@ config_version=5
 config/name="m3d3"
 run/main_scene="res://zones/overworld/overworld.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
-run/max_fps=60
+run/max_fps=0
 
 [autoload]
 
@@ -59,7 +59,7 @@ pixel_art/pitch=30.0
 pixel_art/yaw_steps=4
 pixel_art/turns=false
 pixel_art/start_yaw=180.0
-pixel_art/anim_fps=24.0
+pixel_art/anim_fps=0.0
 pixel_art/back=30.0
 pixel_art/see_through=0.0
 pixel_art/flat_texture=1.0
