@@ -123,8 +123,8 @@ const float WET_DARK = 0.22;
 // Puddles in rain: the ground broken into cells PUDDLE_CELL m across (Worley); PUDDLE_SHARE of
 // them hold water (each its own size), and the divots between cells fill too - there the
 // ground goes dark and mirrors (the sky's sheen, the lamps), as on a wet street.
-const float PUDDLE_CELL = 1.3;
-const float PUDDLE_SHARE = 0.3;
+const float PUDDLE_CELL = 2.6;
+const float PUDDLE_SHARE = 0.4;
 
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
 // x1, z1). The faces get a foam line where they meet the water.
@@ -150,35 +150,37 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
-// (rain's puddles here, 0..1: cells holding water and the divots between them)
-float puddle_at(vec2 xz, float tx) {
-	vec2 p = floor(xz / tx) * tx / PUDDLE_CELL;
-	p += (vec2(vnoise(p * 2.3), vnoise(p * 2.3 + 7.1)) - 0.5) * 0.35;  // (ragged edges)
+// (rain's puddles here: x 1 inside a pool, y how far in from its edge (m), z which side of
+// the pool (toward the camera -1, away +1 - the rim's light and shade))
+vec3 puddle_at(vec2 xz, float tx, vec2 to_cam) {
+	vec2 sp = floor(xz / tx) * tx + tx * 0.5;
+	vec2 p = sp / PUDDLE_CELL;
+	p += (vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 7.1)) - 0.5) * 0.3;  // (ragged, not round)
 	vec2 ic = floor(p);
 	vec2 fc = fract(p);
 	float f1 = 8.0;
-	float f2 = 8.0;
 	vec2 best = ic;
+	vec2 rel = vec2(0.0);
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
 			vec2 r = o + vec2(hash(ic + o), hash(ic + o + 17.3)) - fc;
 			float d = dot(r, r);
 			if (d < f1) {
-				f2 = f1;
 				f1 = d;
 				best = ic + o;
-			} else if (d < f2) {
-				f2 = d;
+				rel = r;
 			}
 		}
 	}
 	f1 = sqrt(f1);
-	f2 = sqrt(f2);
-	float pool = hash(best + 5.1) < PUDDLE_SHARE ? step(f1, mix(0.22, 0.5, hash(best + 9.7))) : 0.0;
-	float divot = step(f2 - f1, 0.03) * step(hash(best + 3.3), 0.3);
-	return max(pool, divot * 0.75);
-}  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
+	if (hash(best + 5.1) >= PUDDLE_SHARE) {
+		return vec3(0.0);
+	}
+	float rad = mix(0.3, 0.52, hash(best + 9.7));
+	float inside = (rad - f1) * PUDDLE_CELL;
+	return vec3(step(0.0, inside), inside, dot(normalize(-rel + 1e-4), to_cam) > 0.0 ? -1.0 : 1.0);
+}
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -959,21 +961,25 @@ void fragment() {
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
 		c *= 1.0 - n64_pixel_rain * WET_DARK;
 #ifdef PX_GROUND
-		float pm = under_layer ? 0.0 : puddle_at(wp.xz, texel) * smoothstep(0.15, 0.6, n64_pixel_rain);
+		vec3 pd = under_layer ? vec3(0.0) : puddle_at(wp.xz, texel, wet_view.xy);
 #else
-		float pm = 0.0;
+		vec3 pd = vec3(0.0);
 #endif
+		float pm = pd.x * smoothstep(0.15, 0.6, n64_pixel_rain);
 		if (pm > 0.0) {
-			// a puddle: dark, the sky's cool sheen on it
-			// (cool and dark: it reads through the palette as standing water)
-			vec3 sheen = vec3(0.32, 0.42, 0.55) * sky_tint * ambient * mix(1.0, 0.45, lamp_gain.a);
-			c = mix(c, c * 0.12 + sheen * 0.22, pm);
-			// the sky caught on the water: short level glints, shimmering (how pixel art reads a
-			// puddle - light on dark)
-			vec2 gt2 = floor(wp.xz / texel);
-			float shimmer = floor(n64_time * 1.5);
-			float g = step(0.9, hash(vec2(floor(gt2.x / 3.0) + shimmer * 7.0, gt2.y)));
-			c = mix(c, sheen * 3.5 + vec3(0.12, 0.14, 0.18), g * step(0.99, pm));
+			// a pool: the sky mirrored (cool, lighter than the wet stone by day, deep at night),
+			// a one-pixel rim - light on its far side, shade on its near - and rings where the
+			// drops land
+			vec3 sky_m = vec3(0.62, 0.72, 0.86) * sky_tint * (ambient * 1.5 + 0.25) * mix(1.0, 0.35, lamp_gain.a);
+			vec3 pool = mix(c * 0.55, sky_m, 0.7);
+			float rim = step(pd.y, texel * 1.01);
+			pool = mix(pool, pd.z > 0.0 ? sky_m * 1.35 + 0.03 : c * 0.45, rim);
+			vec2 gq = floor(wp.xz / texel);
+			float u2 = n64_time / 0.9 + hash(floor(gq / 6.0));
+			vec2 dc = floor(gq / 6.0) * 6.0 + 3.0;
+			float ring = abs(length(gq - dc) - fract(u2) * 3.0);
+			pool = mix(pool, sky_m * 1.5 + 0.04, step(ring, 0.5) * step(fract(u2), 0.6) * step(0.5, hash(floor(gq / 6.0) + floor(u2))) * (1.0 - rim));
+			c = mix(c, pool, pm);
 		}
 		if (!under_layer && lamp_gain.a > 0.001) {
 			// the lit lamps mirrored in the wet ground: a streak from below each toward the
