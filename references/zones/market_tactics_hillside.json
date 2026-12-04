@@ -13,7 +13,8 @@
   "Tactics scale (2026-11-23, user): the market's outside districts beyond the town wall, same kit as the market maps (1 m tiles, 0.5 m steps, small houses). Layout from the town plan (maps/town1/00-overview, 03-hillside, 05-riverside), compressed - nothing from other games.",
   "East of the plaza's gate, a step up (1 m) onto the hill: the old amphitheatre on its mound (2 m) - three tiers round a stage, a door in the stage wall, Aspect's ramshackle home under an awning; the fountain (the orphan's spot) on its flagstones; the friend's house; the herbalist's and basket weaver's rows by the gate; the shrine garden and its shed; the spring god's shrine in a walled yard behind a gateway; the road east to the Old Forest gate, the trees thick beyond it.",
   "Exits: west to the Plaza (through the town wall's east gate), east the Old Forest (outside).",
-  "Spread x2 across (user 2026-12-03 'spread + auto-dress'; 2x after 3x proved too empty, 2026-12-04): tools/zone_plan/spread_town.py - the space between things scaled, houses / props kept their size; the builder auto-dresses the new room."
+  "Spread x2 across (user 2026-12-03 'spread + auto-dress'; 2x after 3x proved too empty, 2026-12-04): tools/zone_plan/spread_town.py - the space between things scaled, houses / props kept their size; the builder auto-dresses the new room.",
+  "Set piece (user 2026-12-04, 'all seven'): orchard - the builder's _expand_setpieces makes it plan entries."
  ],
  "ground": [
   {
@@ -1494,6 +1495,17 @@
    ],
    "y": 1,
    "n": 24
+  },
+  {
+   "kind": "setpiece",
+   "design": "orchard",
+   "rect": [
+    14,
+    -20,
+    26,
+    -10
+   ],
+   "y": 2
   }
  ],
  "exits": [

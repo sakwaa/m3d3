@@ -165,6 +165,8 @@ func _build(m: String, given := {}) -> void:
 	if not given.is_empty():
 		plans[m] = given
 	for k in plans:
+		if plans[k] is Dictionary:
+			_expand_setpieces(plans[k], k)
 		if plans[k] is Dictionary and plans[k].get("spread", 0):
 			_auto_dress(plans[k], k)
 	plan = plans[m]
@@ -787,7 +789,7 @@ func _props_all() -> void:
 	var bloom := [look("", 0, 0, 0, Color(0.95, 0.35, 0.3)), look("", 0, 0, 0, Color(0.98, 0.85, 0.35)), look("", 0, 0, 0, Color(0.85, 0.5, 0.85))]
 	for p in plan.get("props", []):
 		var kind := String(p["kind"])
-		var y := float(p.get("y", 0.0))
+		var y := float(p.get("y", 0.0)) + float(p.get("on", 0.0))  # (`on`: standing on something - a deck)
 		var at := Vector2.ZERO
 		var r: Array = []
 		if p.has("rect"):
@@ -846,7 +848,12 @@ func _props_all() -> void:
 				for sd in [-0.3, 0.3]:
 					var o := Vector3(0, 0, sd).rotated(Vector3.UP, yaw)
 					place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.06, 0.06), c + fwd * (lx * 0.5 + 0.45) + o + Vector3(0, 0.45, 0), wood, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.4, 0.5), c + Vector3(0, 0.8, 0), crate, yaw + 0.2, 1, "cart")
+				if String(p.get("load", "")) == "sacks":
+					for i in 3:
+						var sp := c + Vector3((i - 1) * 0.45, 0.62, (i % 2) * 0.12).rotated(Vector3.UP, yaw)
+						place(BrushShapes.Shape.CYLINDER, Vector3(0.44, 0.42, 0.38), sp, sack, rng.randf_range(0, TAU), 6, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
+				else:
+					place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.4, 0.5), c + Vector3(0, 0.8, 0), crate, yaw + 0.2, 1, "cart")
 			"bench":
 				if r.is_empty():
 					r = [at.x - 0.8, at.y - 0.25, at.x + 0.8, at.y + 0.25]  # (a bench placed as a point: 1.6 m along x)
@@ -880,6 +887,9 @@ func _props_all() -> void:
 				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
+			"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
+					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards":
+				_setpiece_prop(kind, p, c, r, y)
 			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
 				if kind == "boulder" and String(plan["name"]).begins_with("snow"):
 					_snow_prop(kind, c)
@@ -908,6 +918,144 @@ func _props_all() -> void:
 						var pp := a.lerp(b, (i + 0.5) / n) + Vector3(0, sy + 0.05, 0) + ((b - a).normalized().cross(Vector3.UP) * 0.22).abs()
 						if rng.randf() < 0.75:
 							place(BrushShapes.Shape.CYLINDER, Vector3(0.26, 0.3, 0.26), pp, look("", 0, 0, 0, Color(0.82, 0.55, 0.4) * rng.randf_range(0.9, 1.1)), 0.0, 6, "rack", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## The set pieces' own small props (_expand_setpieces): `c` the spot (level space), `r` the
+## rect when there is one, `y` its plan height.
+func _setpiece_prop(kind: String, p: Dictionary, c: Vector3, r: Array, y: float) -> void:
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.7, 0.55, 0.4))
+	var dark_wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.38, 0.28))
+	var planks := look("wood/wood_planks_8", 0.0, 0.0, 0.0, Color(0.8, 0.68, 0.56))
+	var straw := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.95, 0.82, 0.45))
+	var clay := look("", 0, 0, 0, Color(0.72, 0.42, 0.3))
+	var lo := pt(float(r[0]), float(r[1]), y) if not r.is_empty() else c
+	var hi := pt(float(r[2]), float(r[3]), y) if not r.is_empty() else c
+	var vis := LevelBrush.BakeMode.VISUAL_ONLY
+	match kind:
+		"crop":
+			match String(p.get("crop", "cabbage")):
+				"cabbage":
+					var leaf := look("", 0, 0, 0, Color(0.45, 0.68, 0.32) * rng.randf_range(0.9, 1.1))
+					place(BrushShapes.Shape.CYLINDER, Vector3(0.42, 0.26, 0.42), c, leaf, rng.randf_range(0, TAU), 6, "crop", vis)
+				"canes":
+					var leaf := look("", 0, 0, 0, Color(0.36, 0.6, 0.3))
+					box("crop", c + Vector3(-0.03, 0, -0.03), c + Vector3(0.03, 1.2, 0.03), wood, vis)
+					box("crop", c + Vector3(-0.16, 0.3, -0.1), c + Vector3(0.16, 1.0, 0.1), leaf, vis)
+				_:
+					var leaf := look("", 0, 0, 0, Color(0.55, 0.75, 0.42))
+					box("crop", c + Vector3(-0.08, 0, -0.08), c + Vector3(0.08, 0.5, 0.08), leaf, vis)
+		"shed":
+			# a tool shed: plank walls, a sloping plank roof falling to the south, a dark door
+			var h := 2.0
+			box("shed", lo, Vector3(hi.x, lo.y + h, hi.z), planks)
+			place(BrushShapes.Shape.RAMP, Vector3(hi.x - lo.x + 0.3, 0.45, hi.z - lo.z + 0.3), Vector3((lo.x + hi.x) * 0.5, lo.y + h, (lo.z + hi.z) * 0.5),
+				look("wood/wood_planks_5", 0.2, 0.0, 0.0, Color(0.62, 0.5, 0.4)), PI, 1, "shed")
+			box("shed", Vector3((lo.x + hi.x) * 0.5 - 0.4, lo.y, hi.z), Vector3((lo.x + hi.x) * 0.5 + 0.4, lo.y + 1.6, hi.z + 0.04),
+				look("", 0, 0, 0, Color(0.08, 0.06, 0.05)), vis)
+			box("shed", Vector3(hi.x + 0.02, lo.y, lo.z + 0.3), Vector3(hi.x + 0.06, lo.y + 1.5, lo.z + 0.36), wood, vis)  # (a spade leaning)
+		"butt":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.7, 0.9, 0.7), c, look("wood/wood_planks_5", 0, 0, 0, Color(0.62, 0.48, 0.36)), 0.0, 8, "butt")
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.04, 0.6), c + Vector3(0, 0.84, 0), look("", 0, 0, 0, Color(0.2, 0.32, 0.5)), 0.0, 8, "butt", vis)
+		"scarecrow":
+			var cloth := look("fabric/parchment_1", 0, 0, 0, Color(0.55, 0.42, 0.62))
+			box("scarecrow", c + Vector3(-0.05, 0, -0.05), c + Vector3(0.05, 1.9, 0.05), dark_wood)
+			box("scarecrow", c + Vector3(-0.7, 1.35, -0.04), c + Vector3(0.7, 1.43, 0.04), dark_wood, vis)
+			box("scarecrow", c + Vector3(-0.28, 0.85, -0.12), c + Vector3(0.28, 1.5, 0.12), cloth, vis)
+			box("scarecrow", c + Vector3(-0.62, 1.3, -0.08), c + Vector3(-0.28, 1.46, 0.08), cloth, vis)
+			box("scarecrow", c + Vector3(0.28, 1.3, -0.08), c + Vector3(0.62, 1.46, 0.08), cloth, vis)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.32, 0.3, 0.32), c + Vector3(0, 1.5, 0), straw, 0.0, 6, "scarecrow", vis)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.05, 0.6), c + Vector3(0, 1.78, 0), straw, 0.0, 8, "scarecrow", vis)
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.3, 0.2, 0.3), c + Vector3(0, 1.82, 0), straw, 0.0, 6, "scarecrow", vis)
+		"woodpile":
+			# split logs stacked along the rect, ends showing, under a plank lean-to
+			var along_x := hi.x - lo.x >= hi.z - lo.z
+			var length := (hi.x - lo.x) if along_x else (hi.z - lo.z)
+			var depth := (hi.z - lo.z) if along_x else (hi.x - lo.x)
+			var log_look := look("wood/wood_2", 0, 0, 0, Color(0.78, 0.6, 0.42))
+			var rows := 3
+			var n := maxi(int(length / 0.28), 2)
+			for row in rows:
+				for i in n - row % 2:
+					var t := (i + 0.5 + (row % 2) * 0.5) / n
+					var pos := Vector3(lerpf(lo.x, hi.x, t), lo.y + 0.13 + row * 0.24, (lo.z + hi.z) * 0.5) if along_x \
+						else Vector3((lo.x + hi.x) * 0.5, lo.y + 0.13 + row * 0.24, lerpf(lo.z, hi.z, t))
+					# (each log lies across the pile, its cut end to the front)
+					var lie := Basis(Vector3(1, 0, 0), PI * 0.5) if along_x else Basis(Vector3(0, 0, 1), PI * 0.5)
+					place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.26, depth, 0.26), Transform3D(lie, pos),
+						log_look, 6, "woodpile", LevelBrush.BakeMode.VISUAL_ONLY if row > 0 else LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+		"coop":
+			# a hen coop: a raised plank box on legs, a sloping roof, a ramp down to the ground
+			box("coop", lo, Vector3(hi.x, lo.y + 0.45, hi.z), dark_wood, vis)
+			box("coop", Vector3(lo.x, lo.y + 0.45, lo.z), Vector3(hi.x, lo.y + 1.25, hi.z), planks)
+			place(BrushShapes.Shape.RAMP, Vector3(hi.x - lo.x + 0.2, 0.35, hi.z - lo.z + 0.2), Vector3((lo.x + hi.x) * 0.5, lo.y + 1.25, (lo.z + hi.z) * 0.5),
+				look("roof/red_shingles_1", 0.2, 0, 0, Color(0.9, 0.82, 0.78)), PI, 1, "coop")
+			box("coop", Vector3((lo.x + hi.x) * 0.5 - 0.15, lo.y + 0.6, hi.z), Vector3((lo.x + hi.x) * 0.5 + 0.15, lo.y + 0.95, hi.z + 0.03),
+				look("", 0, 0, 0, Color(0.06, 0.05, 0.04)), vis)
+			place(BrushShapes.Shape.RAMP, Vector3(0.3, 0.45, 0.7), Vector3((lo.x + hi.x) * 0.5, lo.y, hi.z + 0.35), wood, 0.0, 1, "coop", vis)
+		"hen":
+			var feathers := look("", 0, 0, 0, [Color(0.92, 0.88, 0.8), Color(0.62, 0.36, 0.2)][rng.randi_range(0, 1)])
+			var yaw := rng.randf_range(0, TAU)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.22, 0.2, 0.32), c, feathers, yaw, 1, "hen", vis)
+			place(BrushShapes.Shape.BLOCK, Vector3(0.12, 0.14, 0.12), c + Vector3(0, 0.2, 0.12).rotated(Vector3.UP, yaw), feathers, yaw, 1, "hen", vis)
+			box("hen", c + Vector3(0, 0.3, 0.12).rotated(Vector3.UP, yaw) - Vector3(0.02, 0, 0.02), c + Vector3(0, 0.36, 0.12).rotated(Vector3.UP, yaw) + Vector3(0.02, 0, 0.02),
+				look("", 0, 0, 0, Color(0.85, 0.15, 0.12)), vis)
+		"block":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.55, 0.45, 0.55), c, look("wood/wood_2", 0, 0, 0, Color(0.72, 0.56, 0.4)), 0.0, 8, "block")
+			box("block", c + Vector3(-0.03, 0.45, -0.25), c + Vector3(0.03, 0.75, 0.05), dark_wood, vis)  # (the axe, its haft up)
+		"bollard":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.7, 0.3), c, dark_wood, 0.0, 8, "bollard")
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.36, 0.08, 0.36), c + Vector3(0, 0.45, 0), look("", 0, 0, 0, Color(0.85, 0.8, 0.68)), 0.0, 8, "bollard", vis)
+		"basket":
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.55, 0.32, 0.55), c, straw, 0.0, 8, "basket")
+			var fruit := String(p.get("fruit", "apples"))
+			var col := Color(0.85, 0.2, 0.15) if fruit == "apples" else Color(0.7, 0.75, 0.8)
+			for i in 4:
+				var a := TAU * i / 4.0 + 0.4
+				var fp := c + Vector3(cos(a) * 0.12, 0.3, sin(a) * 0.12)
+				box("basket", fp - Vector3(0.07, 0, 0.07), fp + Vector3(0.07, 0.1, 0.07), look("", 0, 0, 0, col * rng.randf_range(0.9, 1.1)), vis)
+		"fruit_tree":
+			var ts := PixelSurface.new()
+			ts.tree = true
+			place(BrushShapes.Shape.CYLINDER, Vector3(2.4, 3.3, 2.4), c, ts, 0.0, 8, "pixel_tree")
+		"windfall":
+			box("windfall", c - Vector3(0.06, 0, 0.06), c + Vector3(0.06, 0.1, 0.06), look("", 0, 0, 0, Color(0.8, 0.22, 0.15)), vis)
+		"lean_ladder":
+			# a ladder leaning on a tree's crown from the south: two rails, rungs
+			var tilt := Basis(Vector3(1, 0, 0), -0.32)
+			var base := c
+			for sx in [-0.22, 0.22]:
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.06, 2.6, 0.06), Transform3D(tilt, base + tilt * Vector3(sx, 1.3, 0)), wood, 1, "ladder")
+			for i in 6:
+				place_xf(BrushShapes.Shape.BLOCK, Vector3(0.44, 0.05, 0.05), Transform3D(tilt, base + tilt * Vector3(0, 0.3 + i * 0.4, 0)), wood, 1, "ladder")
+		"deck":
+			var h := float(p.get("h", 0.3))
+			box("deck", lo, Vector3(hi.x, lo.y + h, hi.z), planks)
+			for e: Vector3 in [lo, Vector3(hi.x - 0.15, 0, lo.z), Vector3(lo.x, 0, hi.z - 0.15), Vector3(hi.x - 0.15, 0, hi.z - 0.15)]:
+				box("deck", Vector3(e.x, lo.y, e.z), Vector3(e.x + 0.15, lo.y + h + 0.02, e.z + 0.15), dark_wood, vis)
+		"millstone":
+			var grit := look("rock/stone_blocks_granite", 0.1, 0, 0, Color(0.9, 0.88, 0.84))
+			if p.get("upright", false):
+				_disc(c + Vector3(0, 0.62, 0), 0.62, 0.22, Vector3(1, 0, 0), grit)
+				box("millstone", c + Vector3(-0.12, 0, -0.5), c + Vector3(0.12, 0.6, 0.5), grit)  # (its footing: collision)
+			else:
+				place(BrushShapes.Shape.CYLINDER, Vector3(1.24, 0.24, 1.24), c, grit, 0.0, 10, "millstone")
+				place(BrushShapes.Shape.CYLINDER, Vector3(0.24, 0.02, 0.24), c + Vector3(0, 0.24, 0), look("", 0, 0, 0, Color(0.1, 0.09, 0.08)), 0.0, 6, "millstone", vis)
+		"clay":
+			# the clay pit: a wet clay floor, sunk a little, a spade in it
+			box("clay", lo + Vector3(0, -0.02, 0), Vector3(hi.x, lo.y + 0.06, hi.z), look("ground/brown_earth_2", 0, 0, 0, Color(0.85, 0.55, 0.42)), vis)
+			box("clay", Vector3(hi.x - 0.5, lo.y, lo.z + 0.4), Vector3(hi.x - 0.45, lo.y + 1.1, lo.z + 0.45), wood, vis)
+		"wheel":
+			box("wheel", c + Vector3(-0.3, 0, -0.3), c + Vector3(0.3, 0.55, 0.3), dark_wood)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.8, 0.08, 0.8), c + Vector3(0, 0.55, 0), wood, 0.0, 10, "wheel", vis)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.26, 0.3), c + Vector3(0, 0.63, 0), clay, 0.0, 8, "wheel", vis)
+			box("wheel", c + Vector3(-0.2, 0, 0.45), c + Vector3(0.2, 0.42, 0.75), dark_wood)  # (the potter's stool)
+		"shards":
+			for i in 9:
+				var a := rng.randf_range(0, TAU)
+				var rr := rng.randf_range(0.0, 0.55)
+				var sp := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
+				place(BrushShapes.Shape.BLOCK, Vector3(rng.randf_range(0.12, 0.24), 0.06, rng.randf_range(0.1, 0.2)), sp, clay, rng.randf_range(0, TAU), 1, "shards", vis)
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.9, 0.3, 0.8), c, clay, 0.3, 6, "shards", vis)
 
 
 ## A clay pot (jars, the potter's).
@@ -961,6 +1109,8 @@ func _features_all() -> void:
 			at = Vector2(float(f["at"][0]), float(f["at"][1]))
 		var c := pt(at.x, at.y, y)
 		match String(f["kind"]):
+			"setpiece":
+				pass  # (_expand_setpieces made it plan entries)
 			"amphitheatre":
 				_amphitheatre(c, f["radii"])
 			"fountain":
@@ -1163,6 +1313,171 @@ func _mon_strider(c: Vector3, f: Dictionary) -> void:
 ## Kept clear: houses (and their fronts), walls, stairs, props, features, the ways in from each
 ## exit, the spawn, water, terrace edges.
 const ROADS := ["cobble", "flagstone", "dirt"]
+
+
+# --- Set pieces (designed spots: plan features {kind: setpiece, design, rect, y}) ----------------
+
+## Each set piece becomes ordinary plan entries before anything is built (and before the
+## auto-dress, which then keeps clear of it): ground patches, fences and low walls, props and
+## features the builder already draws, plus a few small props of their own (crops, a shed, a
+## coop, a woodpile...). The loose props already standing in its rect (trees, beds, benches,
+## lamps, crates...) are dropped - the set piece replaces them. Designs (user, 2026-12-04, one
+## per town map): market (plaza), allotments (green), yards (lanes), landing (riverside),
+## orchard (hillside), grain_yard (mill), pottery (kiln). Rects in plan metres; the camera
+## looks from the south, so tall things go to the north side.
+const LOOSE := ["tree", "bed", "bench", "lamp", "crate", "barrel", "sack", "pot"]
+
+
+func _expand_setpieces(p: Dictionary, m: String) -> void:
+	if p.get("_setpieces", false):
+		return
+	p["_setpieces"] = true
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(m + "setpiece")
+	for f in p.get("features", []).duplicate():
+		if String(f.get("kind", "")) != "setpiece":
+			continue
+		var r: Array = f["rect"]
+		var x0 := float(r[0])
+		var z0 := float(r[1])
+		var x1 := float(r[2])
+		var z1 := float(r[3])
+		var y := float(f.get("y", 0.0))
+		p["props"] = p["props"].filter(func(pr):
+			if not String(pr["kind"]) in LOOSE:
+				return true
+			var a: Array = pr["at"] if pr.has("at") else [(float(pr["rect"][0]) + float(pr["rect"][2])) * 0.5, (float(pr["rect"][1]) + float(pr["rect"][3])) * 0.5]
+			return not (float(a[0]) >= x0 and float(a[0]) <= x1 and float(a[1]) >= z0 and float(a[1]) <= z1))
+		var props: Array = p["props"]
+		var feats: Array = p["features"]
+		var walls: Array = p["walls"]
+		var ground: Array = p["ground"]
+		var at := func(kind: String, x: float, z: float, extra: Dictionary) -> void:
+			var e := {"kind": kind, "at": [x, z], "y": y, "setpiece": true}
+			e.merge(extra)
+			props.append(e)
+		var rect := func(kind: String, a: Array, extra: Dictionary) -> void:
+			var e := {"kind": kind, "rect": a, "y": y, "setpiece": true}
+			e.merge(extra)
+			props.append(e)
+		var fence := func(a: Array, h: float, wall_look: String) -> void:
+			walls.append({"rect": a, "y0": y, "h": h, "look": wall_look})
+		var cx := (x0 + x1) * 0.5
+		var cz := (z0 + z1) * 0.5
+		match String(f["design"]):
+			"market":
+				# stalls in a horseshoe open to the south round a fountain; carts, crates, sacks
+				feats.append({"kind": "fountain", "at": [cx, cz + 0.8], "y": y, "r": 1.4})
+				for sx: float in [-4.6, -1.5, 1.6]:
+					rect.call("stall", [cx + sx, z0 + 0.4, cx + sx + 3.0, z0 + 1.8], {})
+				rect.call("stall", [x0 + 0.2, cz - 0.6, x0 + 1.6, cz + 2.4], {})
+				rect.call("stall", [x1 - 1.6, cz - 0.6, x1 - 0.2, cz + 2.4], {})
+				rect.call("cart", [x0 + 0.3, z1 - 1.6, x0 + 2.5, z1 - 0.3], {})
+				rect.call("cart", [x1 - 2.5, z1 - 1.6, x1 - 0.3, z1 - 0.3], {})
+				for e: Array in [["crate", x0 + 1.0, z0 + 2.7], ["crate", x0 + 1.7, z0 + 2.4], ["barrel", x1 - 1.0, z0 + 2.6],
+						["sack", cx - 2.6, z0 + 2.4], ["sack", cx + 2.9, z0 + 2.5], ["barrel", x0 + 0.9, z1 - 2.4], ["crate", x1 - 0.9, z1 - 2.3]]:
+					at.call(e[0], e[1], e[2], {})
+			"allotments":
+				# fenced vegetable beds (dirt strips, crops in rows), a tool shed and water butt in
+				# the north-east corner, a scarecrow on the middle path; gates south and east
+				var gate := cx
+				fence.call([x0, z0, x1, z0 + 0.1], 0.9, "fence")
+				fence.call([x0, z0, x0 + 0.1, z1], 0.9, "fence")
+				fence.call([x1 - 0.1, z0, x1, cz - 0.8], 0.9, "fence")
+				fence.call([x1 - 0.1, cz + 0.8, x1, z1], 0.9, "fence")
+				fence.call([x0, z1 - 0.1, gate - 0.9, z1], 0.9, "fence")
+				fence.call([gate + 0.9, z1 - 0.1, x1, z1], 0.9, "fence")
+				var crops := ["cabbage", "canes", "leeks"]
+				var beds := []
+				for bz in [z0 + 1.0, z0 + 4.0, z0 + 7.0]:
+					beds.append([x0 + 1.0, bz, gate - 1.0, bz + 2.0])
+					if bz > z0 + 1.5:
+						beds.append([gate + 1.0, bz, x1 - 1.0, bz + 2.0])
+				for i in beds.size():
+					var b: Array = beds[i]
+					ground.append({"rect": b, "y": y, "look": "dirt"})
+					var crop: String = crops[(i + g.randi_range(0, 2)) % crops.size()]
+					var n := int((float(b[2]) - float(b[0])) / 0.8)
+					for row in 2:
+						for k in n:
+							at.call("crop", float(b[0]) + 0.4 + k * 0.8, float(b[1]) + 0.55 + row * 0.9, {"crop": crop})
+				rect.call("shed", [x1 - 3.0, z0 + 0.6, x1 - 0.8, z0 + 2.4], {})
+				at.call("butt", x1 - 3.6, z0 + 1.2, {})
+				at.call("scarecrow", gate, z0 + 6.0, {})
+			"yard":
+				# a back yard: low stone walls north, west and east (a gap in the east one), a
+				# washing line, a woodpile against the north wall, a hen coop, a chopping block
+				fence.call([x0, z0, x1, z0 + 0.4], 1.1, "stone")
+				fence.call([x0, z0, x0 + 0.4, z1], 1.1, "stone")
+				fence.call([x1 - 0.4, z0, x1, cz - 0.6], 1.1, "stone")
+				rect.call("line", [x0 + 1.0, cz + 0.6, x1 - 1.6, cz + 0.6], {})
+				rect.call("woodpile", [x0 + 0.6, z0 + 0.5, x0 + 3.0, z0 + 1.3], {})
+				rect.call("coop", [x1 - 2.4, z0 + 0.6, x1 - 0.6, z0 + 2.0], {})
+				at.call("block", x0 + 3.6, z0 + 1.8, {})
+				at.call("barrel", x0 + 0.9, z1 - 1.0, {})
+				at.call("hen", x1 - 3.0, z0 + 2.6, {})
+				at.call("hen", x1 - 2.2, z0 + 3.1, {})
+			"landing":
+				# the river landing: a jetty out from the quay, two boats tied up, net racks drying,
+				# fish crates and barrels on the stones, a mooring post at the jetty's root
+				var root_x := float(f.get("bank", x1 - 6.0))
+				var jz := cz
+				feats.append({"kind": "jetty", "rect": [x0 + 1.0, jz - 0.8, root_x + 0.4, jz + 0.8], "y": y})
+				feats.append({"kind": "boat", "at": [x0 + 3.2, jz - 2.0], "dir": "ew"})
+				feats.append({"kind": "boat", "at": [x0 + 2.6, jz + 2.1], "dir": "ew"})
+				at.call("rack", root_x + 2.0, z0 + 1.2, {})
+				at.call("rack", root_x + 4.0, z0 + 1.2, {})
+				at.call("crate", root_x + 1.4, z1 - 1.2, {})
+				at.call("crate", root_x + 2.2, z1 - 0.9, {})
+				at.call("barrel", root_x + 3.6, z1 - 1.1, {})
+				at.call("bollard", root_x + 0.8, jz - 1.2, {})
+				at.call("bollard", root_x + 0.8, jz + 1.2, {})
+				at.call("basket", root_x + 1.6, jz + 2.0, {"fruit": "fish"})
+			"orchard":
+				# fruit trees in rows, ladders against two of them, baskets of apples at their feet,
+				# windfalls in the grass, a bench at the terrace edge looking out over the town
+				var cols := 3
+				var rows := 2
+				var k := 0
+				for row in rows:
+					for col in cols:
+						var tx := x0 + (x1 - x0) * (col + 0.5) / cols + g.randf_range(-0.3, 0.3)
+						var tz := z0 + 1.8 + row * 3.6 + g.randf_range(-0.3, 0.3)
+						at.call("fruit_tree", tx, tz, {})
+						if k in [1, 3]:
+							at.call("lean_ladder", tx + 0.9, tz + 0.2, {})
+						if k in [0, 1, 4]:
+							at.call("basket", tx - 0.9, tz + 1.0, {"fruit": "apples"})
+						for w in 2:
+							at.call("windfall", tx + g.randf_range(-1.4, 1.4), tz + g.randf_range(0.4, 1.6), {})
+						k += 1
+				rect.call("bench", [cx - 1.0, z1 - 1.0, cx + 1.0, z1 - 0.5], {})
+			"grain_yard":
+				# beside the mill: a plank loading deck stacked with sacks, a cart of sacks, a spare
+				# millstone leaning on the deck and one lying flat, barrels
+				rect.call("deck", [x0 + 0.5, z0 + 0.5, x0 + 4.5, z0 + 2.5], {"h": 0.3})
+				for i in 5:
+					at.call("sack", x0 + 1.0 + i * 0.75, z0 + 1.2 + (i % 2) * 0.6, {"on": 0.3})
+				at.call("sack", x0 + 1.4, z0 + 1.5, {"on": 0.75})
+				at.call("sack", x0 + 2.6, z0 + 1.5, {"on": 0.75})
+				rect.call("cart", [x1 - 3.0, z0 + 1.0, x1 - 0.6, z0 + 2.4], {"load": "sacks"})
+				at.call("millstone", x0 + 5.2, z0 + 1.0, {"upright": true})
+				at.call("millstone", x0 + 2.0, z1 - 1.6, {})
+				at.call("barrel", x1 - 1.0, z1 - 1.2, {})
+				at.call("barrel", x1 - 1.7, z1 - 0.8, {})
+				at.call("sack", x1 - 2.6, z1 - 1.0, {})
+			"pottery":
+				# the potter's yard: drying racks of pots, a clay pit, a wheel, a stacked woodpile
+				# for the kiln, pots in a row on the ground, a heap of broken shards
+				rect.call("rack", [x0 + 0.8, z0 + 0.8, x0 + 4.6, z0 + 0.8], {})
+				rect.call("rack", [x0 + 0.8, z0 + 2.8, x0 + 4.6, z0 + 2.8], {})
+				ground.append({"rect": [x1 - 3.0, z0 + 0.0, x1 - 0.0, z0 + 2.0], "y": y, "look": "dirt"})
+				rect.call("clay", [x1 - 2.8, z0 + 0.3, x1 - 0.4, z0 + 1.7], {})
+				at.call("wheel", x1 - 1.6, z0 + 3.4, {})
+				rect.call("woodpile", [x1 - 3.0, z1 - 1.2, x1 - 0.4, z1 - 0.4], {})
+				for i in 5:
+					at.call("pot", x0 + 1.0 + i * 0.7, z1 - 1.4, {})
+				at.call("shards", x0 + 5.6, z1 - 1.2, {})
 
 
 func _auto_dress(p: Dictionary, m: String) -> void:
