@@ -489,12 +489,10 @@ func _update_shafts() -> void:
 		RenderScale.splash_floor = pl.global_position.y
 	var sh := Vector4(RenderScale.splash_floor, RenderScale.splash_ground_lift, RenderScale.splash_rise.x, RenderScale.splash_rise.y)
 	var lg := _lamp_gain()
-	var wv := _wet_view()
 	for m in _materials:
 		m.set_shader_parameter(&"splash_lift", RenderScale.splash_lift)
 		m.set_shader_parameter(&"splash_height", sh)
 		m.set_shader_parameter(&"lamp_gain", lg)
-		m.set_shader_parameter(&"wet_view", wv)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
 
 
@@ -520,19 +518,6 @@ func _lamp_gain() -> Vector4:
 	var hue := Vector3(t.r, t.g, t.b) / m
 	var gain := Vector3.ONE.lerp(hue, 0.6) * lerpf(floor_v, 1.0, tl)
 	return Vector4(1.0 / maxf(gain.x, 0.05), 1.0 / maxf(gain.y, 0.05), 1.0 / maxf(gain.z, 0.05), on)
-
-
-## The wet ground's mirror (pixel_surface wet_view): which way across the ground is toward the
-## camera, and how far a light's reflection lands from its foot per metre of its height.
-func _wet_view() -> Vector4:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return Vector4(0, -1, 1.73, 0)
-	var d := -cam.global_basis.z  # (the view direction)
-	var flat := Vector2(d.x, d.z)
-	if flat.length() < 1e-3 or absf(d.y) < 1e-3:
-		return Vector4(0, -1, 1.73, 0)
-	return Vector4(-flat.normalized().x, -flat.normalized().y, flat.length() / absf(d.y), 0.0)
 
 
 func _exit_shafts() -> void:

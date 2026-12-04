@@ -115,16 +115,9 @@ const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
 const float NIGHT_DIM = 0.6;
 const float NIGHT_DIRECT = 0.3;  // (how much of the night dimming the direct light takes)
 const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
-// Wet ground in rain (pr1): the view's way to the camera across the ground (xy) and how far a
-// light's mirror image lands from its foot per metre of height (z: the pitch's cotangent) -
-// set by PixelRoomView each frame. A lit lamp leaves a broken streak there.
-uniform vec4 wet_view = vec4(0.0, -1.0, 1.73, 0.0);
+// (wet ground in rain: a shade darker. Puddles and lamp reflections were tried and removed,
+// 2026-12-04 - the user didn't like them)
 const float WET_DARK = 0.22;
-// Puddles in rain: the ground broken into cells PUDDLE_CELL m across (Worley); PUDDLE_SHARE of
-// them hold water (each its own size), and the divots between cells fill too - there the
-// ground goes dark and mirrors (the sky's sheen, the lamps), as on a wet street.
-const float PUDDLE_CELL = 2.6;
-const float PUDDLE_SHARE = 0.4;
 
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
 // x1, z1). The faces get a foam line where they meet the water.
@@ -150,37 +143,6 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
-// (rain's puddles here: x 1 inside a pool, y how far in from its edge (m), z which side of
-// the pool (toward the camera -1, away +1 - the rim's light and shade))
-vec3 puddle_at(vec2 xz, float tx, vec2 to_cam) {
-	vec2 sp = floor(xz / tx) * tx + tx * 0.5;
-	vec2 p = sp / PUDDLE_CELL;
-	p += (vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 7.1)) - 0.5) * 0.3;  // (ragged, not round)
-	vec2 ic = floor(p);
-	vec2 fc = fract(p);
-	float f1 = 8.0;
-	vec2 best = ic;
-	vec2 rel = vec2(0.0);
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 o = vec2(float(x), float(y));
-			vec2 r = o + vec2(hash(ic + o), hash(ic + o + 17.3)) - fc;
-			float d = dot(r, r);
-			if (d < f1) {
-				f1 = d;
-				best = ic + o;
-				rel = r;
-			}
-		}
-	}
-	f1 = sqrt(f1);
-	if (hash(best + 5.1) >= PUDDLE_SHARE) {
-		return vec3(0.0);
-	}
-	float rad = mix(0.3, 0.52, hash(best + 9.7));
-	float inside = (rad - f1) * PUDDLE_CELL;
-	return vec3(step(0.0, inside), inside, dot(normalize(-rel + 1e-4), to_cam) > 0.0 ? -1.0 : 1.0);
-}
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -955,64 +917,10 @@ void fragment() {
 		float fv = clamp((floor(wp.y / texel) * texel - fade.x) / (fade.y - fade.x), 0.0, 1.0);
 		c *= floor(fv * 5.0 + bayer(tx)) / 5.0;
 	}
-	float glint = 0.0;  // (the brightest lamp reflection here: drawn as light, below)
 	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
 		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
 		c *= 1.0 - n64_pixel_rain * WET_DARK;
-#ifdef PX_GROUND
-		vec3 pd = under_layer ? vec3(0.0) : puddle_at(wp.xz, texel, wet_view.xy);
-#else
-		vec3 pd = vec3(0.0);
-#endif
-		float pm = pd.x * smoothstep(0.15, 0.6, n64_pixel_rain);
-		if (pm > 0.0) {
-			// a pool: the sky mirrored (cool, lighter than the wet stone by day, deep at night),
-			// a one-pixel rim - light on its far side, shade on its near - and rings where the
-			// drops land
-			vec3 sky_m = vec3(0.62, 0.72, 0.86) * sky_tint * (ambient * 1.5 + 0.25) * mix(1.0, 0.35, lamp_gain.a);
-			vec3 pool = mix(c * 0.55, sky_m, 0.7);
-			float rim = step(pd.y, texel * 1.01);
-			pool = mix(pool, pd.z > 0.0 ? sky_m * 1.35 + 0.03 : c * 0.45, rim);
-			vec2 gq = floor(wp.xz / texel);
-			float u2 = n64_time / 0.9 + hash(floor(gq / 6.0));
-			vec2 dc = floor(gq / 6.0) * 6.0 + 3.0;
-			float ring = abs(length(gq - dc) - fract(u2) * 3.0);
-			pool = mix(pool, sky_m * 1.5 + 0.04, step(ring, 0.5) * step(fract(u2), 0.6) * step(0.5, hash(floor(gq / 6.0) + floor(u2))) * (1.0 - rim));
-			c = mix(c, pool, pm);
-		}
-		if (!under_layer && lamp_gain.a > 0.001) {
-			// the lit lamps mirrored in the wet ground: a streak from below each toward the
-			// camera, rippled across and broken into dashes along it
-			vec2 to_cam = wet_view.xy;
-			vec2 side = vec2(-to_cam.y, to_cam.x);
-			vec3 refl = vec3(0.0);
-			for (int i = 0; i < 24; i++) {
-				if (lamps[i].w <= 0.0) {
-					continue;
-				}
-				float h = lamps[i].y - wp.y;
-				if (h <= 0.3) {
-					continue;
-				}
-				vec2 o = wp.xz - (lamps[i].xz + to_cam * h * wet_view.z);
-				float along = dot(o, to_cam);
-				float len = h * wet_view.z * 0.95;  // (from the foot to as far past the mirror image)
-				if (abs(along) > len) {
-					continue;
-				}
-				float across = dot(o, side) + sin(along * 7.0 + n64_time * 2.6 + float(i) * 1.7) * 0.05;
-				float a = (1.0 - abs(along) / len) * mix(0.15, 1.4, pm);  // (mostly in the puddles)
-				float wid = 0.12 + 0.2 * a;
-				if (abs(across) > wid) {
-					continue;
-				}
-				float dash = step(0.38, hash(vec2(floor(along / texel + n64_time * 1.5), float(i))));
-				refl += lamp_cols[i].rgb * lamp_cols[i].a * a * dash;
-				glint = max(glint, a * dash * lamp_cols[i].a);
-			}
-			c += refl * n64_pixel_rain * lamp_gain.a * lamp_gain.rgb * LAMP_WARM * 3.0;
-		}
 		vec2 gt = floor(wp.xz / texel);
 		vec2 cs = vec2(floor(0.42 / texel));
 		vec2 cell = floor(gt / cs);
@@ -1063,21 +971,13 @@ void fragment() {
 	// normals the pixel stage's edges read)
 	// (foam where a face meets the water: the pixel stage draws it - n64_video_pixel - a
 	// one-pixel line on the water, following the edge)
-	// (a lamp's reflection bright enough: its amber as light - FX_CODE in the pixel stage keeps
-	// it as drawn, no palette or hour's tint, as the lamp's own glass)
-	bool glinting = glint * n64_pixel_rain * lamp_gain.a > 0.3;
-	if (glinting) {
-		c = vec3(1.0, 0.72, 0.36) * (0.55 + 0.45 * glint);
-	}
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
 #else
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	if (glinting) {
-		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 55.0);  // (FX_CODE: a reflected light)
-	} else if (hazed > HAZE_EDGELESS) {
+	if (hazed > HAZE_EDGELESS) {
 		// (deep in the haze: HAZE_CODE - no outlines or creases of its own, as distance in a
 		// painting; what stands in front still outlines against it)
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
