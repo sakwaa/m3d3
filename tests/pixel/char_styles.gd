@@ -111,9 +111,6 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 			var tp: Dictionary = TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"])
 			# (remade 1+: the right eye a grown lens, glowing the graft's green)
 			_wanderer_eyes(skel, tp.get("glow", Color(1.0, 0.85, 0.5)), GRAFT_GLOW if int(tp.get("remade", 0)) >= 1 else Color(0, 0, 0, 0))
-			# an umbrella, opened in the rain (pr1-style silhouettes: wider than the body)
-			if tp.has("umbrella"):
-				_umbrella(skel, tp.umbrella)
 		# (the stock face's eye blocks: the puppet draws its own)
 		if parts[0] in ["puppet", "cloak", "hero", "sculpt", "wanderer", "townsfolk"]:
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
@@ -1126,25 +1123,25 @@ const TOWNSFOLK := {
 		wear = ["dome_helm", "mask", "pauldron", "sash"], cloth = Color("5a4636"), stripe = Color("b89a6a"), border = Color("2e241c"), glow = Color(1.0, 0.7, 0.4)},
 	"lanky": {height = 1.14, head = 0.95, legs = 1.14, chest = 0.82, belly = 0.72, gut = 0.9, hips = 0.8, arms = 0.78, thighs = 0.8,
 		hair = "short", top = Color("646a52"), bottom = Color("3a3d40"), skin = Color("d8a882"), hair_col = Color("4a3020"),
-		wear = ["cone_hat", "long_tunic", "mask"], cloth = Color("646a52"), stripe = Color("c8b88e"), border = Color("2a3026"), glow = Color(0.7, 1.0, 0.6), umbrella = Color("2e3440")},
+		wear = ["cone_hat", "long_tunic", "mask"], cloth = Color("646a52"), stripe = Color("c8b88e"), border = Color("2a3026"), glow = Color(0.7, 1.0, 0.6)},
 	"round": {limbs = 1.25, height = 0.82, head = 1.15, legs = 1.0, chest = 1.2, belly = 1.75, gut = 1.7, hips = 1.45, arms = 1.1, thighs = 1.25,
 		hair = "none", top = Color("7a5a50"), bottom = Color("4a3a36"), skin = Color("e0b090"), hair_col = Color("6a6060"),
-		wear = ["wrap", "apron", "scarf"], cloth = Color("7a5a50"), stripe = Color("d8c8a0"), border = Color("3e2a26"), glow = Color(1.0, 0.85, 0.6), umbrella = Color("6a7a5a")},
+		wear = ["wrap", "apron", "scarf"], cloth = Color("7a5a50"), stripe = Color("d8c8a0"), border = Color("3e2a26"), glow = Color(1.0, 0.85, 0.6)},
 	"curvy": {limbs = 1.05, height = 1.0, head = 1.0, legs = 1.08, chest = 1.0, belly = 0.72, gut = 0.9, hips = 1.5, arms = 0.82, thighs = 1.15,
 		hair = "long", top = Color("8e5440"), bottom = Color("3a3a44"), skin = Color("c99572"), hair_col = Color("3a2418"),
-		wear = ["wrap", "robe", "lens"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85), umbrella = Color("c0392b")},
+		wear = ["wrap", "robe", "lens"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85)},
 	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
 		hair = "short", top = Color("a8966e"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
-		wear = ["goggles", "tunic", "belt", "pauldron"], remade = 2, cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45), umbrella = Color("3a4a5c")},
+		wear = ["goggles", "tunic", "belt", "pauldron"], remade = 2, cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45)},
 	"hero": {limbs = 1.3, height = 1.24, head = 0.84, legs = 1.02, chest = 1.75, belly = 1.2, gut = 1.05, hips = 1.1, arms = 1.6, thighs = 1.4,
 		hair = "none", top = Color("44505e"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20"),
 		wear = ["robe", "hood_deep", "mask", "pauldron", "sash"], cloth = Color("44505e"), stripe = Color("c8a87c"), border = Color("1e2430"), glow = Color(0.7, 0.85, 1.0)},
 	"kid": {height = 0.68, head = 1.35, legs = 1.0, chest = 0.9, belly = 0.95, gut = 1.0, hips = 0.9, arms = 0.85, thighs = 0.9,
 		hair = "short", top = Color("b08e48"), bottom = Color("3a4a5a"), skin = Color("e8b898"), hair_col = Color("8a5a30"),
-		wear = ["tunic", "hood", "goggles"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7), umbrella = Color("d8a030")},
+		wear = ["tunic", "hood", "goggles"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7)},
 	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
 		hair = "none", top = Color("5e7276"), bottom = Color("4a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
-		wear = ["robe", "hood_deep", "lens"], remade = 1, cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(1.0, 0.82, 0.62), umbrella = Color("2a5a5e")},
+		wear = ["robe", "hood_deep", "lens"], remade = 1, cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(1.0, 0.82, 0.62)},
 	"sumo": {limbs = 1.5, height = 1.06, head = 0.88, legs = 1.0, chest = 1.55, belly = 2.1, gut = 2.0, hips = 1.65, arms = 1.45, thighs = 1.55,
 		hair = "bun", top = Color("6e624c"), bottom = Color("504436"), skin = Color("c89070"), hair_col = Color("1f1a1c"),
 		wear = ["cone_hat", "pack", "sash", "apron"], hat = 1.3, cloth = Color("6e624c"), stripe = Color("c0965a"), border = Color("3a3024"), glow = Color(1.0, 0.65, 0.35)},
@@ -1153,7 +1150,7 @@ const TOWNSFOLK := {
 	# the graft's tells everywhere (remade 3)
 	"collector": {height = 1.06, head = 1.0, legs = 1.06, chest = 1.0, belly = 0.9, gut = 0.95, hips = 0.95, arms = 0.9, thighs = 0.95,
 		hair = "none", top = Color("c8c4b0"), bottom = Color("3e4240"), skin = Color("dcc0a8"), hair_col = Color("2a2420"),
-		wear = ["robe", "collar", "brim"], remade = 3, cloth = Color("c8c4b0"), stripe = Color("5e8a74"), border = Color("4a4c46"), glow = Color(0.75, 1.0, 0.85), umbrella = Color("d8d4c4")},
+		wear = ["robe", "collar", "brim"], remade = 3, cloth = Color("c8c4b0"), stripe = Color("5e8a74"), border = Color("4a4c46"), glow = Color(0.75, 1.0, 0.85)},
 }
 ## The graft (made_and_living.md): grown biomechanical parts, verdigris bronze showing at the
 ## joints, a lens eye glowing green. `remade` on a preset: 0 none; 1 a lens eye and a bronze
@@ -1183,22 +1180,6 @@ static func slim(P: Dictionary) -> Dictionary:
 		if P.has(k):
 			q[k] = (1.0 + (float(P[k]) - 1.0) * SLIM.widths) * (SLIM.narrow if k != "limbs" else 1.0)
 	return q
-
-
-## An umbrella on the chest bone, its canopy over the head - shown only in the rain (Umbrella).
-static func _umbrella(skel: Skeleton3D, col: Color) -> void:
-	var old := skel.get_node_or_null(^"Umbrella")
-	if old:
-		old.free()
-	if skel.find_bone("chest") < 0:
-		return
-	var att := BoneAttachment3D.new()
-	att.name = "Umbrella"
-	att.bone_name = "chest"
-	skel.add_child(att)
-	var u = load("res://game/actors/umbrella.gd").new()
-	u.colour = col
-	att.add_child(u)
 
 
 static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh:
