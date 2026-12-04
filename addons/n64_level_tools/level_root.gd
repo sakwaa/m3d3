@@ -103,6 +103,10 @@ func _ready() -> void:
 		elif data.bake_hash != compute_hash():
 			push_warning("LevelRoot '%s' (%s) was edited since its build: Build & Play here or Build All Zones." % [name,
 				owner.scene_file_path if owner else ""])
+	# (shared model assets: copies remade where the asset changed since - AssetSync)
+	if data:
+		AssetSync.refresh(data)
+		_watch_assets()
 	_sync_brushes()
 	_apply_bake()
 	_rebuild_scatter()
@@ -340,6 +344,9 @@ func _cached_pixel_room() -> Node3D:
 ## The cache key: everything the build reads that can change between runs.
 func _pixel_room_key() -> String:
 	var parts: Array = [data.resource_path, FileAccess.get_modified_time(data.resource_path) if data.resource_path != "" else data.get_instance_id()]
+	# (the shared assets it places: one edited and saved changes every room that uses it)
+	for a in AssetSync.used(data):
+		parts.append([a, FileAccess.get_modified_time(a)])
 	# (the runtime shaders too: the room stores generated copies of pixel_surface and its includes)
 	for dir in ["res://addons/n64_level_tools/pixel", "res://game/world/pixel", "res://addons/n64_runtime/shaders"]:
 		for f in DirAccess.get_files_at(dir):
@@ -1157,6 +1164,50 @@ func _sync_props() -> void:
 	if Engine.is_editor_hint() and data and not _kit_queued:
 		_kit_queued = true
 		_sync_kits.call_deferred()
+
+
+## Shared model assets (AssetSync): in the editor each asset this level places is watched -
+## edited (its own scene open, Blender pulling into it) or saved, the copies here follow.
+const AssetSync := preload("res://addons/n64_level_tools/assets/asset_sync.gd")
+var _asset_queued := false
+
+
+func _watch_assets() -> void:
+	if not Engine.is_editor_hint():
+		return
+	for path in AssetSync.used(data):
+		var a := ResourceLoader.load(path) as LevelData
+		if a == null:
+			continue
+		# (the asset's brush list replaced - a brush added, a Blender pull - and each brush
+		# edited: moved, reshaped, repainted)
+		if not a.brushes_changed.is_connected(_on_asset_list_changed):
+			a.brushes_changed.connect(_on_asset_list_changed)
+		if not a.changed.is_connected(_on_asset_changed):
+			a.changed.connect(_on_asset_changed)
+		for b in a.brushes:
+			if b and not b.changed.is_connected(_on_asset_changed):
+				b.changed.connect(_on_asset_changed)
+
+
+func _on_asset_list_changed() -> void:
+	_watch_assets()
+	_on_asset_changed()
+
+
+func _on_asset_changed() -> void:
+	if _asset_queued:
+		return
+	_asset_queued = true
+	_refresh_assets.call_deferred()
+
+
+func _refresh_assets() -> void:
+	_asset_queued = false
+	if data and AssetSync.refresh(data):
+		_sync_brushes()
+		_sync_props()
+		queue_pixel_room()
 
 
 ## Kit pieces (PropSpec KIT): each one's brushes made from its settings (TacticsKit), again

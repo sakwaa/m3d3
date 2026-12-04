@@ -19,6 +19,9 @@ func _ready() -> void:
 		for root: LevelRoot in roots:
 			root.data = ResourceLoader.load(OS.get_environment("LEVEL_IN"), "", ResourceLoader.CACHE_MODE_IGNORE)
 			break
+	# (shared assets' copies brought up to date in the stored level too - AssetSync)
+	for root: LevelRoot in roots:
+		preload("res://addons/n64_level_tools/assets/asset_sync.gd").refresh(root.data)
 	# The levels as saved (the build swaps in private copies): keys and hashes from them.
 	var edited := {}
 	for root: LevelRoot in roots:

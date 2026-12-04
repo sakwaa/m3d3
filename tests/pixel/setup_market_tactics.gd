@@ -197,6 +197,7 @@ func _build(m: String, given := {}) -> void:
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	for b in data.brushes:
 		b.transform = turn * b.transform
+	AssetSync.refresh(data)  # (the shared assets' copies, at their turned markers)
 	data.pixel_mode = true
 	data.pixel_cap_lift = 1.0
 	data.pixel_grass_density = 2.8
@@ -829,24 +830,11 @@ func _props_all() -> void:
 				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, 0.3), shingle, 0.0, 1, "well")
 				place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, -0.3), shingle, PI, 1, "well")
 			"lamp":
-				# retro-futurist (references/style/retro_futurism.md): a slim post on a round foot, a
-				# brass collar, a ball finial; a swan neck out to a glass capsule hung under a brass
-				# cap - the light (_lamp_lights) at the capsule
-				var brass := look("", 0.0, 0.0, 0.0, Color("c8a050"))
-				var post := look("", 0.0, 0.0, 0.0, Color("34343a"))
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.34, 0.14, 0.34), c, post, 0.0, 8, "lamp")
-				box("lamp", c + Vector3(-0.045, 0, -0.045), c + Vector3(0.045, 2.6, 0.045), post)
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.13, 0.08, 0.13), c + Vector3(0, 1.0, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.14, 0.12, 0.14), c + Vector3(0, 2.6, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
-				for k in 4:
-					var t := (k + 0.5) / 4.0
-					var nx := t * LAMP_REACH
-					var ny := 2.5 + sin(t * PI) * 0.1 - t * 0.06
-					box("lamp", c + Vector3(nx - 0.07, ny - 0.03, -0.03), c + Vector3(nx + 0.07, ny + 0.03, 0.03), post, LevelBrush.BakeMode.VISUAL_ONLY)
-				var head := c + Vector3(LAMP_REACH, 0, 0)
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.06, 0.3), head + Vector3(0, 2.42, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 0.28, 0.22), head + Vector3(0, 2.14, 0), lamp_glass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(0.12, 0.05, 0.12), head + Vector3(0, 2.09, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+				# a shared asset (AssetSync): the street lamp's brushes live in
+				# res://assets/street_lamp/ - edit that (Blender too) and every lamp follows
+				var lamp := _asset("street_lamp", _street_lamp)
+				var mk := prop(PropSpec.Kind.ASSET, c, {asset = lamp})
+				mk.tag = AssetSync.new_tag(data, "street_lamp")
 			"cart":
 				var w := absf(float(r[2]) - float(r[0]))
 				var d := absf(float(r[3]) - float(r[1]))
@@ -1113,6 +1101,63 @@ func _setpiece_prop(kind: String, p: Dictionary, c: Vector3, r: Array, y: float)
 				var sp := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
 				place(BrushShapes.Shape.BLOCK, Vector3(rng.randf_range(0.12, 0.24), 0.06, rng.randf_range(0.1, 0.2)), sp, clay, rng.randf_range(0, TAU), 1, "shards", vis)
 			place(BrushShapes.Shape.PYRAMID, Vector3(0.9, 0.3, 0.8), c, clay, 0.3, 6, "shards", vis)
+
+
+## The street lamp's brushes at the origin (the asset's first make: _asset).
+func _street_lamp() -> void:
+	var c := Vector3.ZERO
+	var lamp_glass := look("", 0.0, 0.0, 0.0, Color(1.0, 0.82, 0.45))
+	# retro-futurist (references/style/retro_futurism.md): a slim post on a round foot, a
+	# brass collar, a ball finial; a swan neck out to a glass capsule hung under a brass
+	# cap - the light (_lamp_lights) at the capsule
+	var brass := look("", 0.0, 0.0, 0.0, Color("c8a050"))
+	var post := look("", 0.0, 0.0, 0.0, Color("34343a"))
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.34, 0.14, 0.34), c, post, 0.0, 8, "lamp")
+	box("lamp", c + Vector3(-0.045, 0, -0.045), c + Vector3(0.045, 2.6, 0.045), post)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.13, 0.08, 0.13), c + Vector3(0, 1.0, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.14, 0.12, 0.14), c + Vector3(0, 2.6, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+	for k in 4:
+		var t := (k + 0.5) / 4.0
+		var nx := t * LAMP_REACH
+		var ny := 2.5 + sin(t * PI) * 0.1 - t * 0.06
+		box("lamp", c + Vector3(nx - 0.07, ny - 0.03, -0.03), c + Vector3(nx + 0.07, ny + 0.03, 0.03), post, LevelBrush.BakeMode.VISUAL_ONLY)
+	var head := c + Vector3(LAMP_REACH, 0, 0)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.06, 0.3), head + Vector3(0, 2.42, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 0.28, 0.22), head + Vector3(0, 2.14, 0), lamp_glass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.12, 0.05, 0.12), head + Vector3(0, 2.09, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A shared asset's .res (AssetSync): made by `make` (brushes at the origin, into a fresh level)
+## the first time only - after that it's the asset's own, edited in its scene or in Blender.
+const AssetSync := preload("res://addons/n64_level_tools/assets/asset_sync.gd")
+
+
+func _asset(asset_name: String, make: Callable) -> String:
+	var path := AssetSync.path_of(asset_name)
+	if ResourceLoader.exists(path):
+		return path
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var keep := data
+	data = LevelData.new()
+	data.pixel_mode = true
+	make.call()
+	var asset := data
+	data = keep
+	ResourceSaver.save(asset, path)
+	# its scene, to open and edit it like a level
+	var scene_root := Node3D.new()
+	scene_root.name = asset_name.to_pascal_case()
+	var lr := LevelRoot.new()
+	lr.name = "Level"
+	lr.data = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	scene_root.add_child(lr)
+	lr.owner = scene_root
+	var ps := PackedScene.new()
+	ps.pack(scene_root)
+	ResourceSaver.save(ps, path.get_basename() + ".tscn")
+	scene_root.free()
+	print("asset made: ", path)
+	return path
 
 
 ## A clay pot (jars, the potter's).

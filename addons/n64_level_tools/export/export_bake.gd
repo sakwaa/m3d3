@@ -40,6 +40,8 @@ static func bake_scene(scene: Node, holder: Node, scene_path: String, report := 
 			for b: LevelBrush in root.data.brushes:
 				own.append(b.duplicate() if b and b.resource_path.get_extension() != "" and not b.resource_path.contains("::") else b)
 			root.data.brushes = own
+			# (shared assets' copies brought up to date before the build)
+			preload("res://addons/n64_level_tools/assets/asset_sync.gd").refresh(root.data)
 	holder.add_child(scene)
 	# Door / passage trim is built by the nodes themselves; make sure it's current.
 	for node in scene.find_children("*", "Node3D", true, false):
