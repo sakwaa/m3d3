@@ -57,12 +57,15 @@ vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
 	if (!rain_streaks) {
 		return c;
 	}
-	float a = texelFetch(rain_tex, ivec2(floor(q)), 0).r;
+	vec2 ra = texelFetch(rain_tex, ivec2(floor(q)), 0).rg;
+	float a = ra.x;
 	if (a <= 0.0) {
 		return c;
 	}
 	vec3 pale = mix(c, vec3(0.7, 0.76, 0.94), 0.55) + 0.08;
-	return mix(c, pale, a);
+	// (a drop near a lit lamp catches its light: amber, brighter - pr1)
+	pale = mix(pale, vec3(1.0, 0.8, 0.45), ra.y);
+	return mix(c, pale, min(a * (1.0 + ra.y * 0.8), 1.0));
 }
 
 vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {

@@ -18,6 +18,10 @@ uniform vec3 rain_right = vec3(1.0, 0.0, 0.0);
 uniform vec3 rain_up = vec3(0.0, 1.0, 0.0);
 uniform vec3 rain_fwd = vec3(0.0, 0.0, -1.0);  // (the way the camera looks)
 uniform vec2 rain_proj = vec2(1.0, 0.0);       // projection z.z, w.z (orthographic depth -> distance)
+// The lit lamps nearest the camera (world xyz, w reach) and how far they're on: a drop near one
+// catches its light (pr1 reference) - out g, read by the screen layer to tint it amber.
+uniform vec4 rain_lamps[8];
+uniform float rain_lamp_on = 0.0;
 const int RAIN_SHEETS = 16;
 const float RAIN_SHEET = 1.5;     // (metres between sheets)
 const float RAIN_FRONT = 7.0;     // (the nearest sheet, metres in front of the player)
@@ -29,9 +33,25 @@ float shaft_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float rain_amount(vec2 q, vec2 bsz) {
+float lamp_lit(vec3 p) {
+	float lit = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (rain_lamps[i].w <= 0.0) {
+			continue;
+		}
+		// (across the view, not in depth: a drop passing in front of the lamp's glow catches it)
+		vec3 dd = p - rain_lamps[i].xyz;
+		dd -= rain_fwd * dot(dd, rain_fwd);
+		float f = max(1.0 - length(dd) / rain_lamps[i].w, 0.0);
+		lit = max(lit, f * f);
+	}
+	return clamp(lit * 2.2, 0.0, 1.0) * rain_lamp_on;
+}
+
+// x how strongly a drop lifts the colour (0 none), y how much a lamp lights it.
+vec2 rain_amount(vec2 q, vec2 bsz) {
 	if (rain.x <= 0.01 || under_amount > 0.5 || rain_cam.w <= 0.0) {
-		return 0.0;
+		return vec2(0.0);
 	}
 	float m = rain_cam.w;
 	float t = floor(rain.z * 24.0) / 24.0;  // (24 fps steps, like the characters)
@@ -58,20 +78,23 @@ float rain_amount(vec2 q, vec2 bsz) {
 			continue;  // (this sheet has no streak in this column)
 		}
 		float h2 = shaft_hash(vec2(u, k * 3.17 + 91.0));
-		float len = 14.0 + floor(h2 * 18.0);
+		float near = 1.0 - clamp((d + RAIN_FRONT) / (RAIN_FRONT + float(RAIN_SHEETS) * RAIN_SHEET), 0.0, 1.0);
+		// (layered: near streaks long and bright, far ones short and faint)
+		float len = mix(7.0, 20.0, near) + floor(h2 * mix(6.0, 24.0, near));
 		float fall = yw + t * RAIN_SPEED * (0.85 + 0.3 * h2) + h2 * RAIN_CYCLE * 13.0;
 		float kk = mod(fall, RAIN_CYCLE);  // (0 at a drop's falling end, rising up its length)
 		if (kk >= len) {
 			continue;
 		}
-		float near = 1.0 - clamp((d + RAIN_FRONT) / (RAIN_FRONT + float(RAIN_SHEETS) * RAIN_SHEET), 0.0, 1.0);
-		return mix(0.5, 0.15, kk / len) * mix(0.4, 1.0, near);
+		float a = mix(0.55, 0.15, kk / len) * mix(0.22, 1.0, near * near);
+		return vec2(a, lamp_lit(p + rain_up * (kk * m)));
 	}
-	return 0.0;
+	return vec2(0.0);
 }
 
 
 void fragment() {
 	vec2 bsz = 1.0 / SCREEN_PIXEL_SIZE;
-	COLOR = vec4(rain_amount(floor(FRAGCOORD.xy), bsz), 0.0, 0.0, 1.0);
+	vec2 r = rain_amount(floor(FRAGCOORD.xy), bsz);
+	COLOR = vec4(r.x, r.y, 0.0, 1.0);
 }

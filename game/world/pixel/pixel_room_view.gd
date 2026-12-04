@@ -466,6 +466,21 @@ func _update_shafts() -> void:
 	var shafts_w := float(gs.get(&"weather_now").get("light_shafts", 1.0)) if gs else 1.0
 	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * shafts_w * (1.0 - _cut), ang, t, 1.0))
 	rs.set(&"screen_rain", Vector4(rain * (1.0 - _cut), -0.18 - wind * 0.2, t, 0.0))  # (none underground)
+	# (the lamps nearest the camera, for the rain to catch their light)
+	var rcam := get_viewport().get_camera_3d()
+	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
+	var near: Array = []
+	for l in lamps:
+		var wl := Vector4(l.x + global_position.x, l.y + global_position.y, l.z + global_position.z, l.w * 0.6)
+		near.append(wl)
+	if rcam:
+		var cp := rcam.global_position
+		near.sort_custom(func(a, b): return Vector2(a.x - cp.x, a.z - cp.z).length_squared() < Vector2(b.x - cp.x, b.z - cp.z).length_squared())
+	var rl := PackedVector4Array()
+	for i in mini(8, near.size()):
+		rl.append(near[i])
+	rs.set(&"rain_lamps", rl)
+	rs.set(&"rain_lamp_on", lamps_on() * (1.0 - _cut))
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
 	var zm := get_tree().root.get_node_or_null(^"ZoneManager")

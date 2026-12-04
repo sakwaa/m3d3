@@ -46,6 +46,10 @@ static var splash_floor := 0.0
 var screen_shafts := Vector4.ZERO
 ## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
 var screen_rain := Vector4.ZERO
+## The lit lamps the rain passes (world xyz, w reach; up to 8) and how far they're on - set by
+## the pixel room (PixelRoomView): drops near one catch its light.
+var rain_lamps := PackedVector4Array()
+var rain_lamp_on := 0.0
 var hud_through_video := true:
 	set(v):
 		hud_through_video = v
@@ -588,6 +592,10 @@ func _update_rain_pass(px_on: bool) -> void:
 	_rain_mat.set_shader_parameter(&"block", blk)
 	_rain_mat.set_shader_parameter(&"under_amount", under_amount)
 	_rain_mat.set_shader_parameter(&"rain", screen_rain)
+	var rl := rain_lamps.duplicate()
+	rl.resize(8)
+	_rain_mat.set_shader_parameter(&"rain_lamps", rl)
+	_rain_mat.set_shader_parameter(&"rain_lamp_on", rain_lamp_on)
 	_rain_mat.set_shader_parameter(&"rain_cam", Vector4(rc.global_position.x, rc.global_position.y, rc.global_position.z, rc.size / float(art.y)))
 	_rain_mat.set_shader_parameter(&"rain_right", b.x)
 	_rain_mat.set_shader_parameter(&"rain_up", b.y)
