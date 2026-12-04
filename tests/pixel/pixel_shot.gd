@@ -289,13 +289,22 @@ func _ready() -> void:
 				# (placed before it enters: an NPC takes where it starts as its goal)
 				var host := p.get_parent()
 				var at := Vector3(v[0] + float(f[0]), y + 0.05, v[1] + float(f[1]))
+				# (each on the ground under its own spot - terraces differ)
+				var nq := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 6.0, at - Vector3.UP * 20.0)
+				nq.exclude = [p.get_rid()]
+				var nh := space.intersect_ray(nq)
+				if not nh.is_empty():
+					at.y = float(nh.position.y) + 0.05
 				npc.position = (host as Node3D).global_transform.affine_inverse() * at if host is Node3D else at
 				npc.rotation.y = float(k + e.length()) * 1.3
 				if f.size() > 3:
 					# (a 4th field: a char_styles style - "townsfolk:sumo" - facing the camera)
 					npc.set_meta(&"shot_style", f[3])
 					npc.rotation.y = 0.0
-					npc.goal_facing = Vector3(0, 0, -1)
+					# (a 5th field: facing, degrees round from the camera - 0 toward it)
+					var fa := deg_to_rad(float(f[4])) if f.size() > 4 else 0.0
+					npc.goal_facing = Vector3(0, 0, -1).rotated(Vector3.UP, fa)
+					npc.set_meta(&"shot_facing", npc.goal_facing)
 				p.get_parent().add_child(npc)
 		var d: CameraDirector = p.director
 		if v.size() > 2:
@@ -306,7 +315,7 @@ func _ready() -> void:
 			if n.has_meta(&"shot_style") and not n.has_meta(&"shot_styled"):
 				load("res://tests/pixel/char_styles.gd").apply(n, String(n.get_meta(&"shot_style")))
 				n.set_meta(&"shot_styled", true)
-				n.set(&"facing", Vector3(0, 0, -1))  # (toward the held camera, south of everything)
+				n.set(&"facing", n.get_meta(&"shot_facing", Vector3(0, 0, -1)))  # (toward the held camera unless told)
 		for i in 6:
 			await get_tree().process_frame
 		if OS.get_environment("CHAR") != "":
