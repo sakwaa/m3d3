@@ -133,6 +133,9 @@ layout(push_constant, std430) uniform Params {
 // pixel_haze): no edges, creases or bevel of their own - distance as flat shapes; a nearer
 // surface in front still takes its outline against them.
 #define HAZE_CODE 54.0
+// Surface code of rain's puddles (pixel_surface): the palette sets their lightness, but they
+// keep their own (blue-grey) hue - the room's palette has no water blue in it.
+#define PUDDLE_CODE 53.0
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
 #define GRAZING 0.17
@@ -908,7 +911,8 @@ void shade_block(ivec2 xy) {
 				continue;
 			}
 			vec3 q = px.v[12 + i].xyz;
-			vec3 dd = (q - lab) * vec3(2.0, 1.0, 1.0);
+			// (a puddle matches by lightness: its own hue isn't in the palette)
+			vec3 dd = (q - lab) * (code == PUDDLE_CODE ? vec3(2.0, 0.15, 0.15) : vec3(2.0, 1.0, 1.0));
 			float e = dot(dd, dd);
 			// (water: its own slots and the room's lightest preferred - glints and foam stay
 			// white - but any colour when it's far from those: a reflection keeps its darks,
@@ -921,7 +925,7 @@ void shade_block(ivec2 xy) {
 				pick = q;
 			}
 		}
-		lab = pick;
+		lab = code == PUDDLE_CODE ? vec3(pick.x, mix(pick.yz, lab.yz, 0.75)) : pick;
 	}
 	c = max(from_lab(lab), vec3(0.0));
 	// The hour's light as a palette shift: its hue, its darkness eased up to night_floor.
