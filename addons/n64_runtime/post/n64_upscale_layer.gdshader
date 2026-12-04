@@ -46,44 +46,45 @@ float shaft_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// Rain (pixel-art rooms, mode 3): x amount (0 off), y slant (pixels across per pixel down),
-// z time (s). Thin streaks a pixel wide falling at 24 fps steps, a splash where each lands.
+// Rain (pixel-art rooms): x amount (0 off), y slant (pixels across per pixel down), z time (s).
+// Drawn here, after the pixel stage, on the art-pixel grid (the user's rain_ref, 2026-12-03):
+// each streak one crisp pale pixel wide, long, brightest at its falling end - the 3D streaks
+// came out of the resolve as soft two-pixel smears with dark edges and are hidden in pixel art.
+// Pinned to the world: rain_origin is the camera's snapped place in art pixels (its right / up),
+// so lanes and drops stay put as the view scrolls. The splashes stay 3D (ground, water).
 uniform vec4 rain = vec4(0.0);
-// The streaks drawn over the picture (add_rain). Off: the 3D rain (Rain, vertical
-// drops in the scene) is the only rain - both showed at once, a white slanted layer over it.
-// rain.x still drives the ground splashes.
 uniform bool rain_streaks = false;
+uniform vec2 rain_origin = vec2(0.0);
+const float RAIN_SPACING = 5.0;   // (a lane every this many columns)
+const float RAIN_CYCLE = 120.0;    // (rows between drops in a lane)
+const float RAIN_SPEED = 300.0;   // (art pixels a second)
 
 vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
-	if (rain.x <= 0.01 || !rain_streaks) {
+	if (rain.x <= 0.01 || !rain_streaks || under_amount > 0.5) {
 		return c;
 	}
-	float t = floor(rain.z * 24.0) / 24.0;
-	// shear so slanted streaks stay in one column of their own space
-	float sx = q.x - q.y * rain.y;
-	float col = floor(sx / 2.0);  // (a streak lane every 2 pixels)
-	if (mod(sx, 2.0) >= 1.0) {
+	float t = floor(rain.z * 24.0) / 24.0;  // (24 fps steps, like the characters)
+	vec2 w = vec2(floor(q.x) - bsz.x * 0.5 + rain_origin.x, rain_origin.y + bsz.y * 0.5 - floor(q.y));  // (world art pixels, y up)
+	// (slanted: a streak moves rain.y columns over for each row down - one lane in sheared space)
+	float u = floor(w.x + w.y * rain.y * 0.3 + 0.5);  // (near vertical, as the ref: a third of the wind's slant)
+	if (mod(u, RAIN_SPACING) != 0.0) {
 		return c;
 	}
-	float h = shaft_hash(vec2(col, 17.0));
-	if (h > min(rain.x * 1.6, 0.95)) {
-		return c;  // (lanes in use: more as it rains harder)
+	float lane = floor(u / RAIN_SPACING);
+	float h = shaft_hash(vec2(lane, 17.0));
+	float h2 = shaft_hash(vec2(lane, 91.0));
+	// (drops in this lane: each RAIN_CYCLE rows apart, falling; more lanes as it rains harder)
+	if (h > min(rain.x * 1.3, 0.92)) {
+		return c;
 	}
-	float speed = 260.0 + 140.0 * h;   // pixels per second
-	float span = bsz.y + 60.0;
-	float head = mod(t * speed + h * span * 7.0, span) - 30.0;
-	float len = 6.0 + floor(h * 6.0);
-	float dy = head - q.y;
-	if (dy >= 0.0 && dy < len) {
-		return mix(c, vec3(0.86, 0.92, 1.0), 0.5 * (1.0 - dy / len) + 0.2);
+	float len = 14.0 + floor(h2 * 18.0);
+	float fall = w.y + t * RAIN_SPEED * (0.85 + 0.3 * h2) + h * RAIN_CYCLE * 13.0;
+	float k = mod(fall, RAIN_CYCLE);  // (0 at a drop's falling end, rising up its length)
+	if (k >= len) {
+		return c;
 	}
-	// a splash: a few frames where the streak's head would end (its lane's landing row)
-	float land = floor(bsz.y * (0.45 + 0.5 * shaft_hash(vec2(col, floor((t * speed + h * span * 7.0) / span)))));
-	float since = head - land;
-	if (since > 0.0 && since < speed / 12.0 && abs(q.y - land) < 0.5 && abs(sx - col * 3.0 - 0.5) < 2.0) {
-		return mix(c, vec3(0.9, 0.94, 1.0), 0.5);
-	}
-	return c;
+	float a = mix(0.7, 0.2, k / len);
+	return mix(c, vec3(0.84, 0.9, 1.0), a);
 }
 
 vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {

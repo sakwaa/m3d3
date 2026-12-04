@@ -46,6 +46,9 @@ static var splash_floor := 0.0
 var screen_shafts := Vector4.ZERO
 ## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
 var screen_rain := Vector4.ZERO
+## The pixel camera's snapped place in art pixels (its right / up): the screen layer's rain is
+## pinned to the world grid through it (CameraDirector sets it).
+var rain_origin := Vector2.ZERO
 var hud_through_video := true:
 	set(v):
 		hud_through_video = v
@@ -536,6 +539,8 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)
+		_up_mat.set_shader_parameter(&"rain_origin", rain_origin)
+		_up_mat.set_shader_parameter(&"rain_streaks", px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true

@@ -46,16 +46,18 @@ void vertex() {
 	// World-anchored, wrapped into the box.
 	vec3 top = lo + mod(CUSTOM0.xyz * box + vel * TIME - lo, box);
 	float cover = n64_cover_height(top.xz);
-	// (pixel art, the user's rain_ref: long thin lines - twice as long)
-	vec3 bottom = top + dir * streak_length * (n64_pixel_metres > 0.0 ? 2.2 : 1.0);
+	vec3 bottom = top + dir * streak_length;
 	bottom.y = max(bottom.y, cover);
 	vec3 p = mix(top, bottom, UV.y);
 	float d = distance(p, cam);
 	vec3 to_eye = n64_pixel_metres > 0.0 ? INV_VIEW_MATRIX[2].xyz : normalize(cam - p);  // (orthographic: the view's axis)
 	vec3 side = normalize(cross(dir, to_eye));
-	float width = n64_pixel_metres > 0.0 ? n64_pixel_metres * 0.5 : max(streak_width, d * pixel_angle);  // (pixel art: about the eaves drips' width - a thin line)
+	float width = n64_pixel_metres > 0.0 ? n64_pixel_metres * 0.3 : max(streak_width, d * pixel_angle);  // (pixel art: about the eaves drips' width - a thin line)
 	p += side * width * (UV.x * 2.0 - 1.0);
-	bool shown = CUSTOM0.w < n64_rain.x && top.y > cover;
+	// (pixel art: the screen layer draws the rain instead - one crisp pixel-wide line per streak,
+	// pinned to the world grid (n64_upscale_layer add_rain); these quads came out of the pixel
+	// stage's resolve as soft two-pixel smears with dark edges)
+	bool shown = CUSTOM0.w < n64_rain.x && top.y > cover && n64_pixel_metres <= 0.0;
 	alpha = shown ? (1.0 - smoothstep(box.x * fade_from, box.x * 0.5, d)) * smoothstep(0.4, 1.5, d) : 0.0;
 	seed = fract(CUSTOM0.x * 13.7 + CUSTOM0.z * 7.3);
 	dist = d;
@@ -73,13 +75,6 @@ void fragment() {
 	drop = mix(drop, fill * 0.75, smoothstep(10.0, 20.0, dist));
 	// Soft across, like the drips' streams.
 	float thin = 1.0 - smoothstep(0.3, 0.5, abs(UV.x - 0.5));
-	if (n64_pixel_metres > 0.0) {
-		// (pixel art, the user's rain_ref 2026-12-03: one crisp pale line a pixel wide, unbroken,
-		// brightest at its leading end and fading up its length - not a string of drops)
-		ALBEDO = mix(rain_color.rgb, vec3(1.0), 0.25) * mix(lit.rgb, vec3(1.0), 0.35);
-		ALPHA = clamp(lit.w * alpha * mix(0.35, 0.9, UV.y), 0.0, 0.9);
-	} else {
-		ALBEDO = rain_color.rgb * lit.rgb;
-		ALPHA = rain_color.a * lit.w * alpha * drop * thin;
-	}
+	ALBEDO = rain_color.rgb * lit.rgb;
+	ALPHA = n64_pixel_metres > 0.0 ? min(rain_color.a * lit.w * alpha * drop, 0.7) : rain_color.a * lit.w * alpha * drop * thin;  // (pixel art: solid streaks)
 }

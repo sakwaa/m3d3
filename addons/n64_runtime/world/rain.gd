@@ -12,7 +12,7 @@ const SPLASH_SHADER := preload("res://addons/n64_runtime/shaders/n64_splash.gdsh
 const SPLASHES := 520
 ## Streaks at full rain (n64_rain.x picks how many of them show), in a box that much smaller
 ## than the shader's default (same density close by; the sheet carries it further out).
-const STREAKS := 1100  # (was 800; pixel art draws them as long thin lines - the user's rain_ref)
+const STREAKS := 800
 const BOX := Vector3(32.0, 18.0, 32.0)
 const SHEET_SHADER := preload("res://addons/n64_runtime/shaders/n64_rain_sheet.gdshader")
 ## The far sheet: cards round the camera, at this radius and height.
