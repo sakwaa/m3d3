@@ -70,6 +70,7 @@ static func sample(preset: WeatherPreset, schedule: LightingSchedule, hour: floa
 		dust = preset.dust,
 		dust_far = preset.dust_far,
 		rain = preset.rain,
+		light_shafts = preset.light_shafts,
 		wind = preset.wind,
 		gusts = preset.gusts,
 	}

@@ -461,8 +461,10 @@ func _update_shafts() -> void:
 		var w: Dictionary = gs.get(&"weather_now")
 		rain = float(w.get("rain", 0.0))
 		wind = float(w.get("wind", 0.0))
-	# (no sun shafts through rain cloud)
-	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * (1.0 - clampf(rain * 1.5, 0.0, 1.0)) * (1.0 - _cut), ang, t, 1.0))  # (no sun shafts underground)
+	# (the weather's sun shafts and dust - WeatherPreset.light_shafts: a sunny day's, none in
+	# rain, mist or cloud; none underground)
+	var shafts_w := float(gs.get(&"weather_now").get("light_shafts", 1.0)) if gs else 1.0
+	rs.set(&"screen_shafts", Vector4(float(cfg.get("shafts", 0.0)) * shafts_w * (1.0 - _cut), ang, t, 1.0))
 	rs.set(&"screen_rain", Vector4(rain * (1.0 - _cut), -0.18 - wind * 0.2, t, 0.0))  # (none underground)
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)

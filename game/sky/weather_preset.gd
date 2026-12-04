@@ -58,6 +58,10 @@ extends Resource
 ## Screen look while this weather lasts outdoors (over the zone's; a room's wins).
 @export var screen_look: ScreenLook
 @export_group("Effects")
+## Pixel-art rooms' sun shafts and drifting dust (the screen bands): how much of the room's own
+## (LevelData.pixel_light_shafts) this weather shows - a sunny day's light, none in rain, mist
+## or under cloud (user, 2026-12-03: they looked wrong in the rain).
+@export_range(0.0, 1.0, 0.05) var light_shafts := 0.0
 @export var lightning := false
 ## Sandstorm (OoT's Haunted Wasteland layer; Sandstorm): 0 off, up to 1 full breathing
 ## storm. `sandstorm_haze`: MM's neutral white-over-grey version (sea murk, snow haze, wind).

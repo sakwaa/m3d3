@@ -42,6 +42,7 @@ cloud_speed = 0.006
 world_tint = Color(1, 0.98, 0.94, 1)
 fog_end = 180.0
 fog_amount = 0.5
+light_shafts = 1.0
 
 [sub_resource type="Resource" id="Resource_ruwyy"]
 script = ExtResource("2_wi7t7")
