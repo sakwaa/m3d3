@@ -38,7 +38,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.000000, 4.000000, -2.00000
 script = ExtResource("5_qk6jr")
 
 [node name="ToField" type="Node3D" parent="."]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, -0.000000, 1.000000, 0.000000, -0.000000, 17.000000, 4.000000, -2.000000)
+transform = Transform3D(0.000000, 0.000000, -1.000000, -0.000000, 1.000000, 0.000000, 1.000000, 0.000000, 0.000000, 17.000000, 4.000000, -2.000000)
 script = ExtResource("9_pass")
 target_zone = "res://zones/snow_tactics/field.tscn"
 target_spawn = &"from_headworks"

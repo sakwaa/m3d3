@@ -2544,8 +2544,11 @@ func _write_scene(m: String) -> void:
 		# passages, whose transposed basis is the opposite turn, but the north / south ones - a
 		# transpose of 0 or 180 degrees changes nothing - faced into their maps, the trigger in
 		# the road just inside the gate.)
-		var ob := Vector3(c.x, 0.0, c.z)
-		ob = Vector3(signf(ob.x), 0, 0) if absf(ob.x) > absf(ob.z) else Vector3(0, 0, signf(ob.z))
+		# (facing: the edge the exit is on - _exit_frame's out, turned with the level. It was
+		# guessed from where the exit sits, |x| against |z|: on the wide spread maps an exit far
+		# along its south edge - the mill's - came out facing east or west, its trigger beside the
+		# road, and going back through it did nothing)
+		var ob := o.normalized()
 		var bz := -ob
 		var bx := Vector3.UP.cross(bz).normalized()
 		var by := Vector3.UP
