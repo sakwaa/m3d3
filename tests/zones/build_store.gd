@@ -24,6 +24,9 @@ func _ready() -> void:
 	for root: LevelRoot in roots:
 		if root.data:
 			edited[root] = {data = root.data, key = BuildCache.level_key(root, path), hash = root.compute_hash()}
+	if OS.get_environment("STEPS") != "":
+		# STEPS=/abs/file: the build's steps with their times (BuildProgress), one a line
+		BuildProgress.to_file(OS.get_environment("STEPS"))
 	var t := Time.get_ticks_msec()
 	var out: Dictionary = ExportBake.bake_scene(scene, self, path, true)
 	print("built in %.1f s, failed: %s" % [(Time.get_ticks_msec() - t) / 1000.0, out.failed])
@@ -44,23 +47,27 @@ func _ready() -> void:
 		var tris := 0
 		for m in built.baked_meshes():
 			tris += m.get_faces().size() / 3
-		data.bake_summary = "build: %d tris in %d chunks" % [tris, maxi(built.baked_chunks.size(), 1)]
+		data.bake_summary = "build: %d tris in %d chunks%s" % [tris, maxi(built.baked_chunks.size(), 1),
+			" (hidden: the pixel room draws the level)" if data.pixel_mode else ""]
 		data.rain_cover_built()  # (else rebuilt on every load)
 		if data.pixel_mode:
 			# (a pixel-art room's light baked now, kept with the level: no bake at load)
 			var holder := LevelRoot.new()
 			holder.data = data
 			OS.set_environment("PIXEL_STORE_BAKE", "1")
+			var pt := Time.get_ticks_msec()
 			add_child(holder)
 			var room: Node = holder.get(&"_pixel_room")
 			if room == null:
 				room = load("res://addons/n64_level_tools/pixel/pixel_room.gd").attach(holder)
-			print("pixel bake stored: ", not (data.get(&"pixel_bake") as Dictionary).is_empty())
+			print("pixel bake stored: %s (%.1f s)" % [not (data.get(&"pixel_bake") as Dictionary).is_empty(), (Time.get_ticks_msec() - pt) / 1000.0])
 			remove_child(holder)
 			holder.free()
 		var file := copy_to if copy_to != "" else data.resource_path
 		var uid := ResourceLoader.get_resource_uid(data.resource_path)
+		var st := Time.get_ticks_msec()
 		var err := ResourceSaver.save(data, file, ResourceSaver.FLAG_COMPRESS)
+		print("saved in %.1f s" % ((Time.get_ticks_msec() - st) / 1000.0))
 		if file == data.resource_path and uid != ResourceUID.INVALID_ID:
 			ResourceSaver.set_uid(file, uid)
 		print("stored %s -> %s: %s, %s" % [root.name, file, error_string(err), data.bake_summary])

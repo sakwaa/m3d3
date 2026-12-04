@@ -63,7 +63,9 @@ static func bake_scene(scene: Node, holder: Node, scene_path: String, report := 
 			out.levels.append(BuildReport.level(root, scene, scene_path, edited[root], stats, Time.get_ticks_msec() - t))
 	BuildProgress.where = scene_path.get_file().get_basename()
 	BuildProgress.step("door and passage AO")
+	var dt := Time.get_ticks_msec()
 	_bake_dressing_ao(scene, roots, occluders)
+	print("[Build] door and passage AO: %d ms" % (Time.get_ticks_msec() - dt))
 	BuildProgress.where = ""
 	holder.remove_child(scene)
 	return out
@@ -94,9 +96,20 @@ static func _bake_level(root: LevelRoot, occluders: Array, lights: Array) -> Dic
 		if dissolved.has("error"):
 			push_warning("[Build] %s: %s (built without it)" % [root.name, dissolved.error])
 	times.dissolve = Time.get_ticks_msec() - t
+	# A pixel-art room draws the level itself, lit by its own light map (PixelRoom): the
+	# built meshes stay hidden under it, so their vertex lighting (the lighting grid, AO, the
+	# hours' keys - most of a big map's build time) is skipped. Collision and the rain light
+	# are still built.
+	var vertex_lit := not data.pixel_mode
+	if not vertex_lit:
+		for brush in data.brushes:
+			if brush:
+				brush.corner_lighting = PackedColorArray()
+				brush.corner_lighting_keys = [] as Array[PackedColorArray]
 	# The build's own Clean Up (before lighting: the new vertices get lit), on the copy.
+	t = Time.get_ticks_msec()
 	var grid := float(ProjectSettings.get_setting(LIGHT_GRID, 4.0))
-	if grid > 0.0 and not dissolved.has("after"):
+	if vertex_lit and grid > 0.0 and not dissolved.has("after"):
 		BuildProgress.step("lighting grid")
 		for brush in data.brushes:
 			if brush and brush.blend_file == "":
@@ -106,9 +119,10 @@ static func _bake_level(root: LevelRoot, occluders: Array, lights: Array) -> Dic
 					if not brush.get_face_lod(f) in [LevelBrush.LOD_FAR, LevelBrush.LOD_DETAIL_FAR]:
 						all.append(f)
 				BrushCleanup.clean_up(brush, all, grid, data.mask_density, false)
+	times.grid = Time.get_ticks_msec() - t
 	t = Time.get_ticks_msec()
 	# Vertex AO, if the level uses it (Bake AO).
-	if data.brushes.any(func(b): return b and not b.vertex_ao.is_empty()):
+	if vertex_lit and data.brushes.any(func(b): return b and not b.vertex_ao.is_empty()):
 		BuildProgress.step("vertex AO")
 		var samples := maxi(data.light_ao_samples, 16)
 		LevelLighting.ao_memo_on = true
@@ -140,7 +154,9 @@ static func _bake_level(root: LevelRoot, occluders: Array, lights: Array) -> Dic
 	var baked_lights := lights
 	if LevelData.mode_is_hybrid(mode):
 		baked_lights = lights.filter(func(l: Light3D): return l.light_bake_mode == Light3D.BAKE_STATIC)
-	if LevelData.mode_is_timed(mode):
+	if not vertex_lit:
+		pass
+	elif LevelData.mode_is_timed(mode):
 		var schedule := LightingSchedule.load_project()
 		if schedule:
 			var keyed := LevelLighting.bake_keys(root, occluders, baked_lights, schedule)
@@ -152,7 +168,9 @@ static func _bake_level(root: LevelRoot, occluders: Array, lights: Array) -> Dic
 		var lit := LevelLighting.bake(root, occluders, baked_lights)
 		for brush in lit:
 			brush.corner_lighting = lit[brush]
+	var rt := Time.get_ticks_msec()
 	LevelLighting.bake_rain_light(root, occluders, lights)
+	times.rain = Time.get_ticks_msec() - rt
 	times.lighting = Time.get_ticks_msec() - t
 	# The zone's Grade (n64_grade addon, if there): vertex layers into the colours and light
 	# keys, texture layers into graded texture copies, before the meshes are made.

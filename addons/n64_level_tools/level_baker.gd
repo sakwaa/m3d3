@@ -93,7 +93,9 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 		hidden_ground_faces = hidden.get("ground", 0), hidden_wall_faces = hidden.get("walls", 0),
 	}
 	# Only faces with paint get a mask chart (erased masks stay stored, all zero).
+	BuildProgress.step("paint atlas")
 	var atlas := PaintAtlas.layout(data.brushes, true)
+	BuildProgress.step("polygons")
 	var sources: Array[Dictionary] = []
 	var polys: Array[Dictionary] = []
 	for bi in data.brushes.size():
@@ -167,6 +169,7 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 			_add_source(sources, polys, r.verts, BrushOps.unpack_faces(r.indices, r.counts),
 				brush.transform, null, bi, false, true, stats, PackedColorArray(), false, false, false, 1.0, PackedInt32Array(), tread)
 
+	BuildProgress.step("cells")
 	var grid := _assign_cells(polys)
 	# Distance-swapped polygons (and below, the ground) go in the finer LOD grid, by their
 	# brush's origin: a house's near and far faces must share a cell to swap together.
@@ -174,10 +177,13 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 	for poly in polys:
 		if poly.get("lod", LevelBrush.LOD_ALWAYS) != LevelBrush.LOD_ALWAYS:
 			poly.cell = _cell_of(PackedVector3Array([sources[poly.src].xf.origin]), lgrid)
+	BuildProgress.step("coincident faces")
 	_cull_coincident(polys, "visual", stats)
 	_cull_coincident(polys, "collide", stats)
+	BuildProgress.step("merge coplanar")
 	if merge_coplanar:
 		polys = _merge_coplanar(sources, polys, stats)
+	BuildProgress.step("stair runs")
 
 	_assign_stair_runs(sources, polys, data.stair_textures())
 	# The ground goes near-only, cut along the cell lines; its flattened far stand-in is
@@ -305,6 +311,7 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 
 	# A layer with nothing painted on it gets no atlas (null: the shader reads unpainted),
 	# instead of a full-size image of zeros in the level, in memory and on the GPU.
+	BuildProgress.step("meshes")
 	var masks: Array[ImageTexture] = []
 	for i in data.mask_slot_count():
 		var img := PaintAtlas.build_layer(data.brushes, atlas, i)
@@ -371,13 +378,17 @@ static func bake(data: LevelData, merge_coplanar: bool, optimize := false) -> Di
 		pending.append([s, g, arrays, flags])
 	# Cracks: where one surface's vertex lies on another's edge (a T-junction, often between
 	# brushes or cells), the edge without it splits there, so no hairline opens.
-	BuildProgress.step("close cracks")
-	CrackClose.wall_zones = opening_zones(data)
-	var fixed := CrackClose.close(pending.map(func(e): return [e[2], e[1].range]))
-	CrackClose.wall_zones = []
-	stats.cracks_closed = fixed
+	# (a pixel-art room draws the level itself - PixelRoom - and hides these meshes: their
+	# cracks and never-seen triangles don't matter, and the two passes were most of a big
+	# map's build once its vertex lighting went)
+	var drawn := not data.pixel_mode
+	if drawn:
+		BuildProgress.step("close cracks")
+		CrackClose.wall_zones = opening_zones(data)
+		stats.cracks_closed = CrackClose.close(pending.map(func(e): return [e[2], e[1].range]))
+		CrackClose.wall_zones = []
 	# Triangles no one can see from the walkable ground, out (UnseenCull).
-	if unseen:
+	if unseen and drawn:
 		BuildProgress.step("never-seen cull")
 		var walk := PackedVector3Array()
 		for t in blocker_ground.size():
@@ -876,6 +887,9 @@ static func _merge_coplanar(sources: Array[Dictionary], polys: Array[Dictionary]
 		var group: Array = by_src[src]
 		var faces: Array[PackedInt32Array] = []
 		var compat := []
+		# (each shared compat set's first polygon: a merged face's template, found in one look -
+		# a scan of the group per merged face took 34 s on an 18k-face terrain)
+		var first := {}
 		for i in group.size():
 			var poly: Dictionary = group[i]
 			faces.append(poly.ids)
@@ -883,11 +897,13 @@ static func _merge_coplanar(sources: Array[Dictionary], polys: Array[Dictionary]
 			var unique: bool = poly.masked_face >= 0 or (poly.colored and tone.is_empty()) or not poly.get("exact_uvs", PackedVector2Array()).is_empty()
 			compat.append([poly.visual, poly.collide, poly.key, poly.uv_tweak, i if unique else -1, poly.cell, tone,
 				poly.surface if poly.collide else 0, poly.get("lod", 0), poly.uv_stretch])
+			if not unique and not first.has(compat[i]):
+				first[compat[i]] = i
 		var merged := BrushOps.merge_coplanar(sources[src].verts, faces, compat)
 		var visual_before := group.filter(func(p): return p.visual).size()
 		for f in merged.faces.size():
 			var flags: Array = merged.compat[f]
-			var template: Dictionary = group[flags[4]] if flags[4] >= 0 else _first_with(group, flags)
+			var template: Dictionary = group[flags[4]] if flags[4] >= 0 else group[first.get(flags, 0)]
 			var poly := template.duplicate()
 			poly.ids = merged.faces[f]
 			if flags[4] < 0 and template.colored:
@@ -908,16 +924,6 @@ static func _merge_coplanar(sources: Array[Dictionary], polys: Array[Dictionary]
 				visual_before -= 1
 		stats.merged_faces += visual_before
 	return out
-
-
-static func _first_with(group: Array, flags: Array) -> Dictionary:
-	for poly in group:
-		if poly.visual == flags[0] and poly.collide == flags[1] and poly.key == flags[2] and poly.uv_tweak == flags[3] \
-				and poly.cell == flags[5] and poly.masked_face < 0 and (poly.surface if poly.collide else 0) == flags[7] \
-				and poly.get("lod", 0) == flags[8] and poly.uv_stretch == flags[9] \
-				and ((not poly.colored and flags[6].is_empty()) or (poly.colored and _uniform_tone(poly) == flags[6])):
-			return poly
-	return group[0]
 
 
 ## A coloured polygon's single colour (every corner, every lighting key) as [rgba32...], or

@@ -694,7 +694,8 @@ func _store_build(root: LevelRoot, built: LevelData, key: int, bake_hash = null)
 	var tris := 0
 	for m in built.baked_meshes():
 		tris += m.get_faces().size() / 3
-	data.bake_summary = "build: %d tris in %d chunks" % [tris, maxi(built.baked_chunks.size(), 1)]
+	data.bake_summary = "build: %d tris in %d chunks%s" % [tris, maxi(built.baked_chunks.size(), 1),
+		" (hidden: the pixel room draws the level)" if data.pixel_mode else ""]
 	print("[N64 Level Tools] Build bake %s: %d tris, %d chunks" % [root.name, tris, maxi(built.baked_chunks.size(), 1)])
 
 
