@@ -1163,6 +1163,8 @@ func _street_lamp() -> void:
 	place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.06, 0.3), head + Vector3(0, 2.42, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
 	place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 0.28, 0.22), head + Vector3(0, 2.14, 0), lamp_glass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
 	place(BrushShapes.Shape.CYLINDER, Vector3(0.12, 0.05, 0.12), head + Vector3(0, 2.09, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
+	# (its light: the capsule glows amber at night - AssetPlace draws an asset's "glows")
+	data.set_meta(&"glows", [[head + Vector3(0, 2.28, 0.1), Vector3(0.26, 0.3, 0.1), Color(1.0, 0.78, 0.4)]])  # (in front of the glass on the camera's side: the stage paints an effect only where it covers a quarter of a pixel)
 
 
 ## A shared asset's .res (AssetSync): made by `make` (brushes at the origin, into a fresh level)

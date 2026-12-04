@@ -107,6 +107,13 @@ uniform bool under_layer = false;
 uniform bool edgeless = false;
 uniform vec4 lamps[24];  // (MAX_LAMPS in pixel_room_view.gd)
 uniform vec4 lamp_cols[24];
+// Street lamps above ground at night (pr1-style warm pools): rgb the gain that undoes the pixel
+// stage's hour tint (so a pool comes out warm amber, not darkened and cooled with the rest), a
+// how far the lamps are on (0 by day, 1 at night) - set by PixelRoomView each frame.
+uniform vec4 lamp_gain = vec4(1.0, 1.0, 1.0, 0.0);
+const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
+const float NIGHT_DIM = 0.55;
+const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -859,7 +866,14 @@ void fragment() {
 #endif
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
-	if (under_layer) {
+	float lamp_on = under_layer ? 1.0 : lamp_gain.a;
+	vec3 lamp_k = under_layer ? vec3(1.0) : lamp_gain.rgb * lamp_gain.a * LAMP_BOOST * LAMP_WARM;
+	// (at night above ground the streets go dark between the lamps - the scene is drawn at noon
+	// and only tinted after, so without this a pool barely showed against the lit rest)
+	float night_dim = under_layer ? 1.0 : 1.0 - NIGHT_DIM * lamp_gain.a;
+	sky *= night_dim;
+	direct *= night_dim;
+	if (lamp_on > 0.001) {
 		for (int i = 0; i < 24; i++) {
 			if (lamps[i].w <= 0.0) {
 				continue;
@@ -872,7 +886,7 @@ void fragment() {
 			float fall = 1.0 - dist / lamps[i].w;
 			fall = fall * fall;  // (smooth: the pixel stage bands it with the rest - banded and dithered here too, the two steppings broke the light into patches)
 			float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
-			direct += lamp_cols[i].rgb * lamp_cols[i].a * fall * facing;
+			direct += lamp_cols[i].rgb * lamp_cols[i].a * fall * facing * lamp_k;
 		}
 	}
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);

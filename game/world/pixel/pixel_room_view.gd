@@ -473,10 +473,36 @@ func _update_shafts() -> void:
 	if pl:
 		RenderScale.splash_floor = pl.global_position.y
 	var sh := Vector4(RenderScale.splash_floor, RenderScale.splash_ground_lift, RenderScale.splash_rise.x, RenderScale.splash_rise.y)
+	var lg := _lamp_gain()
 	for m in _materials:
 		m.set_shader_parameter(&"splash_lift", RenderScale.splash_lift)
 		m.set_shader_parameter(&"splash_height", sh)
+		m.set_shader_parameter(&"lamp_gain", lg)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
+
+
+## The street lamps' light above ground (pixel_surface lamp_gain): on as the hour darkens (the
+## pixel stage's time tint), its colour pre-divided by what that stage will multiply it by -
+## so a lamp's pool shows warm and full against the cooled, darkened night (pr1 reference).
+## How far the lamps are on (0 by day, 1 at night): from the pixel stage's hour tint.
+static func lamps_on() -> float:
+	var t := PixelArt.time_tint.srgb_to_linear()
+	var tl := clampf(t.r * 0.2126 + t.g * 0.7152 + t.b * 0.0722, 0.03, 1.0)
+	return clampf((0.9 - tl) / 0.45, 0.0, 1.0)
+
+
+func _lamp_gain() -> Vector4:
+	var t := PixelArt.time_tint.srgb_to_linear()
+	var tl := clampf(t.r * 0.2126 + t.g * 0.7152 + t.b * 0.0722, 0.03, 1.0)
+	var on := lamps_on()
+	if on <= 0.0:
+		return Vector4(1, 1, 1, 0)
+	var px = _pixel_art()
+	var floor_v: float = float(px.get(&"night_floor")) if px else 0.55
+	var m := maxf(maxf(t.r, t.g), maxf(t.b, 1e-3))
+	var hue := Vector3(t.r, t.g, t.b) / m
+	var gain := Vector3.ONE.lerp(hue, 0.6) * lerpf(floor_v, 1.0, tl)
+	return Vector4(1.0 / maxf(gain.x, 0.05), 1.0 / maxf(gain.y, 0.05), 1.0 / maxf(gain.z, 0.05), on)
 
 
 func _exit_shafts() -> void:

@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="1_mcifa"]
 [ext_resource type="Resource" path="res://assets/street_lamp/street_lamp.res" id="2_q1r02"]
 
-[node name="StreetLamp" type="Node3D" unique_id=749822240]
+[node name="StreetLamp" type="Node3D" unique_id=1828065696]
 
-[node name="Level" type="Node3D" parent="." unique_id=544967834]
+[node name="Level" type="Node3D" parent="." unique_id=1283806428]
 script = ExtResource("1_mcifa")
 data = ExtResource("2_q1r02")
