@@ -540,6 +540,19 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_up_mat.set_shader_parameter(&"rain", screen_rain)
 		_up_mat.set_shader_parameter(&"rain_origin", rain_origin)
+		var rc := get_viewport().get_camera_3d()
+		if rc and rc.projection == Camera3D.PROJECTION_ORTHOGONAL and screen_rain.x > 0.0:
+			# (the rain's sheets: the camera's place and axes, a pixel's size, depth -> distance)
+			var pj := rc.get_camera_projection()
+			var b := rc.global_basis
+			var rows := maxf(float(_up_tex.get_size().y) / float(pixel_resolve()), 1.0) if _up_tex else 360.0
+			_up_mat.set_shader_parameter(&"rain_cam", Vector4(rc.global_position.x, rc.global_position.y, rc.global_position.z, rc.size / rows))
+			_up_mat.set_shader_parameter(&"rain_right", b.x)
+			_up_mat.set_shader_parameter(&"rain_up", b.y)
+			_up_mat.set_shader_parameter(&"rain_fwd", -b.z)
+			_up_mat.set_shader_parameter(&"rain_proj", Vector2(pj.z.z, pj.w.z))
+		else:
+			_up_mat.set_shader_parameter(&"rain_cam", Vector4.ZERO)
 		_up_mat.set_shader_parameter(&"rain_streaks", px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)

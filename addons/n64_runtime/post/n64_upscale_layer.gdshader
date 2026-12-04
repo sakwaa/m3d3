@@ -47,44 +47,69 @@ float shaft_hash(vec2 p) {
 }
 
 // Rain (pixel-art rooms): x amount (0 off), y slant (pixels across per pixel down), z time (s).
-// Drawn here, after the pixel stage, on the art-pixel grid (the user's rain_ref, 2026-12-03):
-// each streak one crisp pale pixel wide, long, brightest at its falling end - the 3D streaks
-// came out of the resolve as soft two-pixel smears with dark edges and are hidden in pixel art.
-// Pinned to the world: rain_origin is the camera's snapped place in art pixels (its right / up),
-// so lanes and drops stay put as the view scrolls. The splashes stay 3D (ground, water).
+// Drawn here, after the pixel stage, on the art-pixel grid - crisp single-pixel lines (the user's
+// rain_ref, 2026-12-03; the 3D streaks came out of the resolve as soft two-pixel smears with dark
+// edges and are hidden in pixel art). Yet in the world: SHEETS planes square to the view, fixed
+// in the world RAIN_SHEET metres apart, from in front of the player to well behind; each pixel
+// takes the nearest sheet that has a drop there and lies in front of the scene's surface (its
+// depth) - so drops stop on roofs and the ground, pass behind houses and trees, fall in front of
+// the player; farther sheets fainter. A drop lifts the colour behind it towards a pale blue-grey
+// (the ref's: the scene's own colour, lightened - never a white overlay).
 uniform vec4 rain = vec4(0.0);
 uniform bool rain_streaks = false;
-uniform vec2 rain_origin = vec2(0.0);
-const float RAIN_SPACING = 5.0;   // (a lane every this many columns)
-const float RAIN_CYCLE = 120.0;    // (rows between drops in a lane)
+uniform vec2 rain_origin = vec2(0.0);   // (unused by the sheets; kept for the old overlay)
+uniform vec4 rain_cam = vec4(0.0);      // camera world place xyz, w metres per art pixel
+uniform vec3 rain_right = vec3(1.0, 0.0, 0.0);
+uniform vec3 rain_up = vec3(0.0, 1.0, 0.0);
+uniform vec3 rain_fwd = vec3(0.0, 0.0, -1.0);  // (the way the camera looks)
+uniform vec2 rain_proj = vec2(1.0, 0.0);       // projection z.z, w.z (orthographic depth -> distance)
+const int RAIN_SHEETS = 16;
+const float RAIN_SHEET = 1.5;     // (metres between sheets)
+const float RAIN_FRONT = 7.0;     // (the nearest sheet, metres in front of the player)
+const float RAIN_CYCLE = 150.0;   // (art pixels between drops in a lane)
 const float RAIN_SPEED = 300.0;   // (art pixels a second)
 
 vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
-	if (rain.x <= 0.01 || !rain_streaks || under_amount > 0.5) {
+	if (rain.x <= 0.01 || !rain_streaks || under_amount > 0.5 || rain_cam.w <= 0.0) {
 		return c;
 	}
+	float m = rain_cam.w;
 	float t = floor(rain.z * 24.0) / 24.0;  // (24 fps steps, like the characters)
-	vec2 w = vec2(floor(q.x) - bsz.x * 0.5 + rain_origin.x, rain_origin.y + bsz.y * 0.5 - floor(q.y));  // (world art pixels, y up)
-	// (slanted: a streak moves rain.y columns over for each row down - one lane in sheared space)
-	float u = floor(w.x + w.y * rain.y * 0.3 + 0.5);  // (near vertical, as the ref: a third of the wind's slant)
-	if (mod(u, RAIN_SPACING) != 0.0) {
-		return c;
+	// this pixel's ray (orthographic: along the view from its place on the camera's plane)
+	vec2 xy = vec2(floor(q.x) + 0.5 - bsz.x * 0.5, bsz.y * 0.5 - floor(q.y) - 0.5) * m;
+	vec3 p0 = rain_cam.xyz + rain_right * xy.x + rain_up * xy.y;
+	float raw = texelFetch(info_tex, ivec2(floor(q)) * int(block), 0).z;
+	float scene = raw <= 0.0 ? 1e6 : (rain_proj.y - raw) / rain_proj.x;  // (distance along the view)
+	float cf = dot(p0, rain_fwd);
+	float k0 = ceil((cf - RAIN_FRONT) / RAIN_SHEET);
+	// (the column in the world: the same for every sheet - right is square to the view)
+	float col = floor(dot(p0, rain_right) / m + 0.5);
+	for (int i = 0; i < RAIN_SHEETS; i++) {
+		float k = k0 + float(i);
+		float d = k * RAIN_SHEET - cf;  // (this sheet's distance along the view)
+		if (d > scene - 0.05) {
+			break;  // (behind the surface: this sheet and every farther one hidden)
+		}
+		vec3 p = p0 + rain_fwd * d;
+		float yw = p.y / m;  // (height, art pixels)
+		float u = col + floor(yw * rain.y * 0.3);  // (near vertical: a third of the wind's slant)
+		float h = shaft_hash(vec2(u, k * 7.31));
+		if (h > rain.x * 0.035) {
+			continue;  // (this sheet has no streak in this column)
+		}
+		float h2 = shaft_hash(vec2(u, k * 3.17 + 91.0));
+		float len = 14.0 + floor(h2 * 18.0);
+		float fall = yw + t * RAIN_SPEED * (0.85 + 0.3 * h2) + h2 * RAIN_CYCLE * 13.0;
+		float kk = mod(fall, RAIN_CYCLE);  // (0 at a drop's falling end, rising up its length)
+		if (kk >= len) {
+			continue;
+		}
+		float near = 1.0 - clamp((d + RAIN_FRONT) / (RAIN_FRONT + float(RAIN_SHEETS) * RAIN_SHEET), 0.0, 1.0);
+		float a = mix(0.5, 0.15, kk / len) * mix(0.4, 1.0, near);
+		vec3 pale = mix(c, vec3(0.7, 0.76, 0.94), 0.55) + 0.08;
+		return mix(c, pale, a);
 	}
-	float lane = floor(u / RAIN_SPACING);
-	float h = shaft_hash(vec2(lane, 17.0));
-	float h2 = shaft_hash(vec2(lane, 91.0));
-	// (drops in this lane: each RAIN_CYCLE rows apart, falling; more lanes as it rains harder)
-	if (h > min(rain.x * 1.3, 0.92)) {
-		return c;
-	}
-	float len = 14.0 + floor(h2 * 18.0);
-	float fall = w.y + t * RAIN_SPEED * (0.85 + 0.3 * h2) + h * RAIN_CYCLE * 13.0;
-	float k = mod(fall, RAIN_CYCLE);  // (0 at a drop's falling end, rising up its length)
-	if (k >= len) {
-		return c;
-	}
-	float a = mix(0.7, 0.2, k / len);
-	return mix(c, vec3(0.84, 0.9, 1.0), a);
+	return c;
 }
 
 vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
