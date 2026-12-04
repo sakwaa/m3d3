@@ -106,6 +106,10 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 			m.set_meta(&"pixel_recoloured", true)
 		if parts[0] == "wanderer" and not (parts.size() > 1 and parts[1] == "bare"):
 			_wanderer_eyes(skel)
+		if parts[0] == "townsfolk":
+			# (the wanderer's eyes - a dark block, one glowing pixel - each body its own colour)
+			var tp: Dictionary = TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"])
+			_wanderer_eyes(skel, tp.get("glow", Color(1.0, 0.85, 0.5)))
 		# (the stock face's eye blocks: the puppet draws its own)
 		if parts[0] in ["puppet", "cloak", "hero", "sculpt", "wanderer", "townsfolk"]:
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
@@ -117,7 +121,7 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 const WANDERER_GLOW := Color(0.55, 1.0, 1.0)
 
 
-static func _wanderer_eyes(skel: Skeleton3D) -> void:
+static func _wanderer_eyes(skel: Skeleton3D, glow := WANDERER_GLOW) -> void:
 	var old := skel.get_node_or_null(^"WandererEyes")
 	if old:
 		old.free()
@@ -143,7 +147,7 @@ static func _wanderer_eyes(skel: Skeleton3D) -> void:
 	skel.add_child(att)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://addons/n64_runtime/shaders/n64_actor.gdshader")
-	var col := WANDERER_GLOW
+	var col := glow
 	if OS.has_feature("editor") and OS.get_environment("EYE_GLOW") != "":
 		col = Color(OS.get_environment("EYE_GLOW"))  # (renders: try a colour)
 	mat.set_shader_parameter(&"albedo_color", col)
@@ -1106,23 +1110,32 @@ static func _paper(actor: Node) -> void:
 ## long / tuft; top, bottom, skin, hair colours.
 const TOWNSFOLK := {
 	"brute": {limbs = 1.35, height = 1.12, head = 0.82, legs = 1.0, chest = 1.75, belly = 1.5, gut = 1.2, hips = 1.15, arms = 1.7, thighs = 1.3,
-		hair = "none", top = Color("6b4a3a"), bottom = Color("3b3530"), skin = Color("b07a5a"), hair_col = Color("2a2220")},
+		hair = "none", top = Color("6b4a3a"), bottom = Color("3b3530"), skin = Color("b07a5a"), hair_col = Color("2a2220"),
+		wear = ["shawl", "sash"], cloth = Color("6a4a3a"), stripe = Color("c8a878"), border = Color("3a2820"), glow = Color(1.0, 0.7, 0.4)},
 	"lanky": {height = 1.14, head = 0.95, legs = 1.14, chest = 0.82, belly = 0.72, gut = 0.9, hips = 0.8, arms = 0.78, thighs = 0.8,
-		hair = "short", top = Color("4f6a5a"), bottom = Color("3a3d4a"), skin = Color("d8a882"), hair_col = Color("4a3020")},
+		hair = "short", top = Color("4f6a5a"), bottom = Color("3a3d4a"), skin = Color("d8a882"), hair_col = Color("4a3020"),
+		wear = ["long_tunic", "scarf"], cloth = Color("4f6a5a"), stripe = Color("d8c89c"), border = Color("26362e"), glow = Color(0.7, 1.0, 0.6)},
 	"round": {limbs = 1.25, height = 0.82, head = 1.15, legs = 1.0, chest = 1.2, belly = 1.75, gut = 1.7, hips = 1.45, arms = 1.1, thighs = 1.25,
-		hair = "bun", top = Color("8a5a7a"), bottom = Color("4a3a40"), skin = Color("e0b090"), hair_col = Color("6a6060")},
+		hair = "bun", top = Color("8a5a7a"), bottom = Color("4a3a40"), skin = Color("e0b090"), hair_col = Color("6a6060"),
+		wear = ["apron", "scarf"], cloth = Color("8a5a7a"), stripe = Color("e8d8b0"), border = Color("4a2a3e"), glow = Color(1.0, 0.85, 0.6)},
 	"curvy": {limbs = 1.05, height = 1.0, head = 1.0, legs = 1.08, chest = 1.0, belly = 0.72, gut = 0.9, hips = 1.5, arms = 0.82, thighs = 1.15,
-		hair = "long", top = Color("a84a3a"), bottom = Color("2e3a52"), skin = Color("c99572"), hair_col = Color("3a2418")},
+		hair = "long", top = Color("a84a3a"), bottom = Color("2e3a52"), skin = Color("c99572"), hair_col = Color("3a2418"),
+		wear = ["skirt", "shawl"], cloth = Color("a84a3a"), stripe = Color("e0c090"), border = Color("5a2018"), glow = Color(1.0, 0.75, 0.85)},
 	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
-		hair = "short", top = Color("c8b48a"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c")},
+		hair = "short", top = Color("c8b48a"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
+		wear = ["tunic", "sash"], cloth = Color("c8b48a"), stripe = Color("8a3a2a"), border = Color("5a4a32"), glow = Color(1.0, 0.8, 0.45)},
 	"hero": {limbs = 1.3, height = 1.24, head = 0.84, legs = 1.02, chest = 1.75, belly = 1.2, gut = 1.05, hips = 1.1, arms = 1.6, thighs = 1.4,
-		hair = "short", top = Color("3a4a6a"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20")},
+		hair = "short", top = Color("3a4a6a"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20"),
+		wear = ["tunic", "sash"], cloth = Color("3a4a6a"), stripe = Color("d8b98c"), border = Color("1e2638"), glow = Color(0.7, 0.85, 1.0)},
 	"kid": {height = 0.68, head = 1.35, legs = 1.0, chest = 0.9, belly = 0.95, gut = 1.0, hips = 0.9, arms = 0.85, thighs = 0.9,
-		hair = "tuft", top = Color("d0a040"), bottom = Color("3a5a7a"), skin = Color("e8b898"), hair_col = Color("8a5a30")},
+		hair = "short", top = Color("d0a040"), bottom = Color("3a5a7a"), skin = Color("e8b898"), hair_col = Color("8a5a30"),
+		wear = ["tunic", "hood"], cloth = Color("d0a040"), stripe = Color("f0e0b0"), border = Color("7a5418"), glow = Color(1.0, 0.95, 0.7)},
 	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
-		hair = "bun", top = Color("6a8a9a"), bottom = Color("5a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14")},
+		hair = "bun", top = Color("6a8a9a"), bottom = Color("5a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
+		wear = ["skirt", "scarf"], cloth = Color("6a8a9a"), stripe = Color("e0d0a8"), border = Color("2e4450"), glow = Color(0.75, 1.0, 0.95)},
 	"sumo": {limbs = 1.5, height = 1.06, head = 0.88, legs = 1.0, chest = 1.55, belly = 2.1, gut = 2.0, hips = 1.65, arms = 1.45, thighs = 1.55,
-		hair = "bun", top = Color("7a6a50"), bottom = Color("5a4a3a"), skin = Color("c89070"), hair_col = Color("1f1a1c")},
+		hair = "bun", top = Color("7a6a50"), bottom = Color("5a4a3a"), skin = Color("c89070"), hair_col = Color("1f1a1c"),
+		wear = ["sash", "apron"], cloth = Color("7a6a50"), stripe = Color("c89a58"), border = Color("3a3024"), glow = Color(1.0, 0.65, 0.35)},
 }
 
 
@@ -1209,7 +1222,7 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 	var hb: int = bi_of.call("head")
 	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], skin_c, hb, 10, 0.0, TAU, true, true)
 	for sx in [-1.0, 1.0]:
-		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), Color("1a1418"), hb)
+		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), (P.get("glow", Color(1.0, 0.85, 0.5)) as Color).darkened(0.75), hb)
 	match String(P.hair):
 		"short", "bun", "long", "tuft":
 			# a cap tipped back over the crown, and the back of the head down to the nape
@@ -1226,4 +1239,63 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 			for k in 3:
 				var o := Vector3((k - 1) * 0.05, 1.66, -0.03 + k * 0.03)
 				b.loft(o, Vector3(0.0, 1.0, -0.3), [[0.0, 0.045, 0.045], [0.06, 0.02, 0.02], [0.08, 0.004, 0.004]], hair_c, hb, 5, 0.0, TAU, true, true)
+	# -- clothes in the wanderer's cloth: each hem a light stripe, then a dark border ---------
+	var wear: Array = P.get("wear", [])
+	var cloth: Color = P.get("cloth", top)
+	var stripe: Color = P.get("stripe", Color("d8b98c"))
+	var border: Color = P.get("border", cloth.darkened(0.45))
+	var cb: int = bi_of.call("chest")
+	var spb: int = bi_of.call("spine")
+	var hpb: int = bi_of.call("hips")
+	var nkb: int = bi_of.call("neck")
+	var cw := chest_w * 1.414 * 1.12  # (the cloth's half widths: just over the body's)
+	var cd := chest_d * 1.414 * 1.15
+	var ww := maxf(waist_w, 0.104 * belly * round) * 1.414 * 1.12
+	var wd := maxf(waist_d, 0.076 * gut * round) * 1.414 * 1.15
+	var hw := 0.138 * hips * 1.414 * 1.12
+	var hdp := 0.082 * hd * 1.414 * 1.15
+	# (a hem: the stripe, then the border, continuing the cloth's last ring down)
+	var hem := func(o: Vector3, rx: float, rz: float, flare: float, bone: int, a0: float, a1: float) -> void:
+		b.loft(o, Vector3.DOWN, [[0.0, rx, rz], [0.04, rx + flare * 0.3, rz + flare * 0.3]], stripe, bone, 10, a0, a1, false)
+		b.loft(o + Vector3.DOWN * 0.04, Vector3.DOWN, [[0.0, rx + flare * 0.3, rz + flare * 0.3], [0.06, rx + flare * 0.7, rz + flare * 0.7]], border, bone, 10, a0, a1, false)
+	for w in wear:
+		match String(w):
+			"tunic", "long_tunic":
+				# chest to the hips (the chest's), then a skirt to mid-thigh or the knee (the hips')
+				var hem_y := 0.52 if String(w) == "long_tunic" else 0.66
+				b.loft(Vector3(0, 1.3, 0), Vector3.DOWN, [[0.0, cw * 0.55, cd * 0.6], [0.06, cw, cd], [0.22, cw * 0.98, cd], [0.33, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9)]], cloth, cb, 10, 0.0, TAU, false)
+				var top_y := 0.97
+				var sk := maxf(maxf(hw, ww), cw * 0.8)
+				b.loft(Vector3(0, top_y, 0), Vector3.DOWN, [[0.0, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9)], [0.12, sk, maxf(hdp, wd)], [top_y - hem_y - 0.05, sk * 1.12, maxf(hdp, wd) * 1.12]], cloth, hpb, 10, 0.0, TAU, false)
+				hem.call(Vector3(0, hem_y + 0.05, 0), sk * 1.12, maxf(hdp, wd) * 1.12, 0.03, hpb, 0.0, TAU)
+			"skirt":
+				# waist to the shin, flaring
+				var sk2 := maxf(hw, ww) * 1.05
+				b.loft(Vector3(0, 0.98, 0), Vector3.DOWN, [[0.0, ww, wd], [0.16, sk2, maxf(hdp, wd)], [0.62, sk2 * 1.35, maxf(hdp, wd) * 1.35]], cloth, hpb, 10, 0.0, TAU, false)
+				hem.call(Vector3(0, 0.36, 0), sk2 * 1.35, maxf(hdp, wd) * 1.35, 0.05, hpb, 0.0, TAU)
+			"apron":
+				# a front panel, waist to the knee (front = -Z: round the loft's 3/2 pi)
+				var fr := PI * 1.5
+				b.loft(Vector3(0, 0.98, -0.01), Vector3.DOWN, [[0.0, ww * 1.05, wd * 1.1], [0.2, maxf(hw, ww) * 1.08, maxf(hdp, wd) * 1.15], [0.43, maxf(hw, ww) * 1.12, maxf(hdp, wd) * 1.2]], stripe.lerp(cloth, 0.3), hpb, 8, fr - 0.9, fr + 0.9, false)
+				hem.call(Vector3(0, 0.55, -0.01), maxf(hw, ww) * 1.12, maxf(hdp, wd) * 1.2, 0.0, hpb, fr - 0.9, fr + 0.9)
+			"shawl":
+				# a short poncho: over the shoulders to the elbows (not a cape: it ends there)
+				# (draped: close over the shoulders, falling to the elbows - a brim stood out before)
+				var sw2 := cw * 1.08 + 0.025 * arms
+				b.loft(Vector3(0, 1.42, 0.01), Vector3.DOWN, [[0.0, 0.07, 0.07], [0.05, cw * 0.85, cd * 0.95], [0.1, sw2, cd * 1.1], [0.26, sw2 * 1.03, cd * 1.15]], cloth, cb, 12, 0.0, TAU, false)
+				hem.call(Vector3(0, 1.16, 0.01), sw2 * 1.03, cd * 1.15, 0.01, cb, 0.0, TAU)
+			"sash":
+				# a band round the waist in the stripe, its border edges
+				b.loft(Vector3(0, 1.0, 0), Vector3.DOWN, [[0.0, ww * 1.06, wd * 1.08], [0.02, ww * 1.06, wd * 1.08]], border, spb, 10, 0.0, TAU, false)
+				b.loft(Vector3(0, 0.98, 0), Vector3.DOWN, [[0.0, ww * 1.08, wd * 1.1], [0.07, ww * 1.08, wd * 1.1]], stripe, spb, 10, 0.0, TAU, false)
+				b.loft(Vector3(0, 0.91, 0), Vector3.DOWN, [[0.0, ww * 1.06, wd * 1.08], [0.02, ww * 1.06, wd * 1.08]], border, spb, 10, 0.0, TAU, false)
+			"scarf":
+				b.loft(Vector3(0, 1.37, 0), Vector3.DOWN, [[0.0, 0.075, 0.075], [0.08, 0.09, 0.09]], cloth, nkb, 8, 0.0, TAU, false)
+				# (its end hanging down the front)
+				b.box(Transform3D.IDENTITY, Vector3(0.05, 1.2, -cd - 0.01), Vector3(0.035, 0.1, 0.01), cloth, cb)
+				b.box(Transform3D.IDENTITY, Vector3(0.05, 1.09, -cd - 0.01), Vector3(0.035, 0.012, 0.011), stripe, cb)
+			"hood":
+				# the wanderer's hood, small: round the head, open at the face
+				var open := deg_to_rad(52.0)
+				b.loft(Vector3(0, 1.37, 0.025), Vector3.UP, [[0.0, 0.15, 0.145], [0.1, 0.17, 0.165], [0.2, 0.175, 0.17], [0.29, 0.155, 0.152], [0.35, 0.1, 0.1], [0.39, 0.03, 0.038]], cloth, hb, 14, -PI * 0.5 + open, PI * 1.5 - open, false, true)
 	return b.mesh()
