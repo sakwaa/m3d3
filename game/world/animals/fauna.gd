@@ -90,18 +90,21 @@ func _rebuild() -> void:
 	_spec = (SPECIES.get(species, SPECIES["butterfly"]) as Dictionary).duplicate()
 	_spec.size = float(_spec.size) * drawn_scale(_spec)
 	_rng.seed = hash(str(global_position.snapped(Vector3.ONE * 0.1)) + species) if is_inside_tree() else hash(species)
-	var mesh := _body_mesh()
+	var meshes := _body_mesh()
 	var wing := _wing_mesh()
-	var mat := _material()
+	var mats := {}
+	for col in meshes.keys() + wing.keys():
+		mats[col] = _material(false, col)
 	var glow_mat := _material(true)
 	for i in count:
 		var a := Animal.new()
 		a.node = Node3D.new()
-		var body := MeshInstance3D.new()
-		body.mesh = mesh
-		body.material_override = mat
-		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		a.node.add_child(body)
+		for col in meshes:
+			var body := MeshInstance3D.new()
+			body.mesh = meshes[col]
+			body.material_override = mats[col]
+			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			a.node.add_child(body)
 		_add_eye(a.node, glow_mat)
 		if _spec.get("glow", false):
 			var tail := MeshInstance3D.new()
@@ -111,16 +114,17 @@ func _rebuild() -> void:
 			tail.material_override = glow_mat
 			tail.position = Vector3(0, 0, _s(0.45))
 			a.node.add_child(tail)
-		if wing:
+		if not wing.is_empty():
 			for sd in [-1.0, 1.0]:
-				var w := MeshInstance3D.new()
-				w.mesh = wing
-				w.material_override = mat
-				w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var pivot := Node3D.new()
 				pivot.scale.x = sd
 				pivot.position = Vector3(0, _s(0.12), _s(-0.05))
-				pivot.add_child(w)
+				for col in wing:
+					var w := MeshInstance3D.new()
+					w.mesh = wing[col]
+					w.material_override = mats[col]
+					w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					pivot.add_child(w)
 				a.node.add_child(pivot)
 				a.wings.append(pivot)
 		a.home = _spot(i)
@@ -414,15 +418,13 @@ func _animate(a: Animal, frame: float) -> void:
 		w.rotation.z = beat
 
 
-func _material(glow := false) -> ShaderMaterial:
+func _material(glow := false, col := Color.WHITE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter(&"untextured", true)
+	m.set_shader_parameter(&"albedo_color", GLOW if glow else col)
 	if glow:
-		m.set_shader_parameter(&"albedo_color", GLOW)
 		m.set_shader_parameter(&"glow_part", true)
-	else:
-		m.set_shader_parameter(&"use_vertex_color", true)
 	return m
 
 
@@ -440,14 +442,13 @@ func _add_eye(n: Node3D, glow_mat: ShaderMaterial) -> void:
 
 
 ## A body of boxes in vertex colour: built per species. Faces -Z; feet at y 0.
-func _body_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _body_mesh() -> Dictionary:
+	var sts := {}
 	var body: Color = _spec.body
 	var acc: Color = _spec.accent
 	var s := float(_spec.size)
 	var bx := func(c: Vector3, h: Vector3, col: Color) -> void:
-		_box(st, c * s, h * s, col)
+		_add(sts, c * s, h * s, col)
 	match species:
 		"butterfly", "moth", "firefly":
 			bx.call(Vector3(0, 0.12, 0), Vector3(0.05, 0.05, 0.4), body)
@@ -494,34 +495,50 @@ func _body_mesh() -> ArrayMesh:
 			bx.call(Vector3(0, 0.2, -0.3), Vector3(0.08, 0.08, 0.08), body)
 			bx.call(Vector3(0, 0.18, -0.4), Vector3(0.03, 0.025, 0.05), acc)
 			bx.call(Vector3(0, 0.14, 0.36), Vector3(0.08, 0.02, 0.12), body.darkened(0.2))
-	st.generate_normals()
-	return st.commit()
+	return _commit(sts)
 
 
 ## One wing (the right; the pivot mirrors it for the left), hinged at the body's side.
-func _wing_mesh() -> ArrayMesh:
+func _wing_mesh() -> Dictionary:
 	var move := int(_spec.move)
 	if not move in [Move.FLUTTER, Move.DART, Move.GLIDE]:
-		return null
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		return {}
+	var sts := {}
 	var s := float(_spec.size)
 	var w: Color = _spec.wing
 	match species:
 		"butterfly", "moth":
-			_box(st, Vector3(0.38, 0, -0.12) * s, Vector3(0.34, 0.01, 0.3) * s, w)
-			_box(st, Vector3(0.3, 0, 0.26) * s, Vector3(0.24, 0.01, 0.2) * s, (_spec.accent as Color))
-			_box(st, Vector3(0.5, 0.012, -0.18) * s, Vector3(0.08, 0.01, 0.08) * s, BRONZE)  # (an eyespot of bronze)
+			_add(sts, Vector3(0.38, 0, -0.12) * s, Vector3(0.34, 0.01, 0.3) * s, w)
+			_add(sts, Vector3(0.3, 0, 0.26) * s, Vector3(0.24, 0.01, 0.2) * s, (_spec.accent as Color))
+			_add(sts, Vector3(0.5, 0.012, -0.18) * s, Vector3(0.08, 0.01, 0.08) * s, BRONZE)  # (an eyespot of bronze)
 		"firefly":
-			_box(st, Vector3(0.2, 0, 0) * s, Vector3(0.16, 0.01, 0.2) * s, w)
+			_add(sts, Vector3(0.2, 0, 0) * s, Vector3(0.16, 0.01, 0.2) * s, w)
 		"dragonfly":
-			_box(st, Vector3(0.42, 0, -0.12) * s, Vector3(0.38, 0.008, 0.06) * s, w)
-			_box(st, Vector3(0.38, 0, 0.04) * s, Vector3(0.34, 0.008, 0.06) * s, w.darkened(0.1))
+			_add(sts, Vector3(0.42, 0, -0.12) * s, Vector3(0.38, 0.008, 0.06) * s, w)
+			_add(sts, Vector3(0.38, 0, 0.04) * s, Vector3(0.34, 0.008, 0.06) * s, w.darkened(0.1))
 		_:
-			_box(st, Vector3(0.5, 0, 0) * s, Vector3(0.42, 0.015, 0.16) * s, w)
-			_box(st, Vector3(0.82, 0, 0.06) * s, Vector3(0.12, 0.015, 0.1) * s, (_spec.accent as Color))
-	st.generate_normals()
-	return st.commit()
+			_add(sts, Vector3(0.5, 0, 0) * s, Vector3(0.42, 0.015, 0.16) * s, w)
+			_add(sts, Vector3(0.82, 0, 0.06) * s, Vector3(0.12, 0.015, 0.1) * s, (_spec.accent as Color))
+	return _commit(sts)
+
+
+## Boxes by colour: each colour its own mesh (drawn with its albedo_color - vertex colour came
+## out washed near-white in the pixel room).
+static func _add(sts: Dictionary, c: Vector3, h: Vector3, col: Color) -> void:
+	if not sts.has(col):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		sts[col] = st
+	_box(sts[col], c, h, Color.WHITE)
+
+
+static func _commit(sts: Dictionary) -> Dictionary:
+	var out := {}
+	for col in sts:
+		var st: SurfaceTool = sts[col]
+		st.generate_normals()
+		out[col] = st.commit()
+	return out
 
 
 static func _box(st: SurfaceTool, c: Vector3, h: Vector3, col: Color) -> void:

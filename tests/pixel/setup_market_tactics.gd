@@ -888,6 +888,10 @@ func _props_all() -> void:
 				box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
+			"speaker", "screen":
+				# the collectors' broadcast (made_and_living.md), facing the street to the south
+				# (not yet gated by the story: a world-state flag later - none at the festival)
+				prop(PropSpec.Kind.BROADCAST, c, {style = kind}, deg_to_rad(float(p.get("yaw", 180.0))))
 			"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
 					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
 				_setpiece_prop(kind, p, c, r, y)
