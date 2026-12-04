@@ -101,8 +101,23 @@ belts, verdigris bronze + iron + one pale stripe, moss on top, our own shapes.
 4. **Mote**: a small sphere with an equatorial ring and one lens, fast and skittish; meant to come
    in threes.
 
-Not built yet (proposals): distance haze past the north edge, intro pans to the sky, landmark
-placement per zone, rust / moss wear on machines.
+## 5. Zone look (prototyped on Mossbridge, 2026-12-03)
+
+- **Atmospheric depth**: LevelData.pixel_haze (start / full / amount / the edge) + haze_dir +
+  haze_color - surfaces past the map's north edge fade lighter, cooler and flatter toward the
+  region's air (pixel_surface.gdshader). The play space stays crisp.
+- **Palette discipline**: LevelData.pixel_harmony (strength, saturation kept) + shadow / light
+  tints per region (setup_market_tactics REGION_LOOK: town lavender shadows / warm lights,
+  desert rose-violet / gold, bay teal, snow blue, forest blue-green / pale warm). Glow parts
+  untouched - light stays the accent.
+- **Monument**: plan feature "monument" (dead_machine) - Mossbridge's "Sleeper", a colossal dead
+  sentinel half sunk in the forest past the north edge: stepped bronze dome, a great dead lens
+  facing the camera, one arm arching into the earth, mossed over; hazed to a silhouette.
+- **Used-future wear**: grime streaks run down from window sills (every house); moss on the
+  machines' tops, rust under their joints.
+
+Not built yet: intro pans to the sky, monuments for the other zones (each needs its own idea),
+the outline staying on hazed distance (the pixel stage still draws it).
 
 ## Sources
 - [Ralph McQuarrie — Wikipedia](https://en.wikipedia.org/wiki/Ralph_McQuarrie)

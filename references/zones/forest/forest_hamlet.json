@@ -2049,6 +2049,17 @@
    ],
    "y": 3,
    "n": 8
+  },
+  {
+   "kind": "monument",
+   "at": [
+    2,
+    -23
+   ],
+   "y": 3,
+   "r": 7.0,
+   "tilt": 14,
+   "note": "the Sleeper: a colossal dead sentinel half sunk in the forest north of the hamlet (McQuarrie study: the monument past the north edge)"
   }
  ],
  "exits": [

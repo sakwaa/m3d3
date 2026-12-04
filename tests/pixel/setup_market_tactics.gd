@@ -234,6 +234,7 @@ func _build(m: String, given := {}) -> void:
 		data.pixel_grass_density = 3.4
 		data.pixel_wear_image = "grass/ground_cover_2"
 		data.pixel_backdrop = Color(0.03, 0.06, 0.04)
+	_mcquarrie_look()
 	if plan.get("camera", {}).has("sun"):
 		# (the plan's own sun, plan axes east / up / south - turned with the level)
 		var sv: Array = plan["camera"]["sun"]
@@ -691,6 +692,11 @@ func _facade(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, 
 		on_face.call("window", wx - 0.55, wx - 0.27, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx + 0.27, wx + 0.55, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx - 0.32, wx + 0.32, wy - 0.08, wy, 0.0, 0.1, trim)  # (sill)
+		# (used-future wear: a grime streak run down from the sill's ends, uneven)
+		var grime := look("", 0.0, 0.0, 0.0, Color(0.22, 0.2, 0.18))
+		for gx in [wx - 0.22, wx + 0.18]:
+			var gl := rng.randf_range(0.25, 0.55)
+			on_face.call("window", gx, gx + 0.05, wy - 0.08 - gl, wy - 0.08, -0.002, 0.012, grime)
 
 
 ## A gable roof over lo..hi (eaves at hi.y): ridge along z (`ridge_z`) or x, overhanging by
@@ -977,6 +983,8 @@ func _features_all() -> void:
 				_forest_feature(String(f["kind"]), f, c, y)
 			"well_shaft":
 				_well_head(f["rect"], y)
+			"monument":
+				_monument(c, f)
 			"windmill":
 				_windmill(c, float(f.get("r", 1.6)), float(f.get("h", 6.5)), float(f.get("sails", 4.0)))
 
@@ -3320,3 +3328,76 @@ func _clear_south() -> void:
 	data.brushes = keep
 	if dropped > 0:
 		print("market tactics %s: %d tall brushes cleared south of the map" % [me, dropped])
+
+
+
+# --- The McQuarrie study (references/style/mcquarrie_study.md) -------------------------------
+
+## Atmospheric depth and palette discipline per region: past the map's far (north) edge the
+## world fades lighter, cooler and flatter toward the region's air; the room's colours drawn
+## toward one temperature family (shadows one tint, lights another), a little less saturated.
+## Light (lamps, lenses, glow) stays the accent.
+const REGION_LOOK := {
+	# [haze colour, shadow tint, light tint, harmony strength, saturation kept]
+	"town": [Color(0.8, 0.8, 0.86), Color(0.86, 0.84, 0.96), Color(1.06, 1.0, 0.9), 0.45, 0.88],
+	"desert": [Color(0.94, 0.83, 0.72), Color(0.9, 0.78, 0.9), Color(1.08, 0.99, 0.84), 0.45, 0.85],
+	"bay": [Color(0.72, 0.86, 0.9), Color(0.76, 0.88, 0.96), Color(1.02, 1.02, 0.95), 0.45, 0.88],
+	"snow": [Color(0.86, 0.9, 0.98), Color(0.8, 0.86, 1.0), Color(1.03, 1.02, 1.0), 0.4, 0.9],
+	"forest": [Color(0.62, 0.76, 0.74), Color(0.74, 0.88, 0.94), Color(1.05, 1.03, 0.9), 0.5, 0.85],
+}
+
+
+func _mcquarrie_look() -> void:
+	var lk: Array = REGION_LOOK.get(_set_of(me), REGION_LOOK["town"])
+	# (the level is turned 180 after this: the plan's north edge, -z here, ends at world +z)
+	data.pixel_haze = Vector4(2.0, 24.0, 0.75, _size().y * 0.5)
+	data.pixel_haze_dir = Vector3(0, 0, 1)
+	data.pixel_haze_color = lk[0]
+	data.pixel_harmony = Vector2(float(lk[3]), float(lk[4]))
+	data.pixel_harmony_shadow = lk[1]
+	data.pixel_harmony_light = lk[2]
+
+
+## A monument: something far bigger than the player past the north edge, so the front-on
+## camera frames them small against it. "dead_machine": a colossal sentinel half sunk in the
+## ground and tipped over - a stepped bronze dome, a dark dead lens the size of a house front,
+## a striped band, one great arm arching out of the earth - mossed over.
+func _monument(c: Vector3, f: Dictionary) -> void:
+	var r := float(f.get("r", 6.0))
+	var tilt := deg_to_rad(float(f.get("tilt", 14.0)))
+	var bronze := look("", 0.75, 0.15, 0.04, Color(0.34, 0.47, 0.42))
+	var dark := look("", 0.55, 0.1, 0.03, Color(0.19, 0.25, 0.23))
+	var band := look("", 0.4, 0.2, 0.0, Color(0.78, 0.7, 0.52))
+	var glass := look("", 0.0, 0.0, 0.0, Color(0.05, 0.06, 0.08))
+	var iron := look("", 0.5, 0.1, 0.03, Color(0.25, 0.23, 0.21))
+	# (tipped toward the camera's left, sunk a third of its height)
+	var pivot := Transform3D(Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3(1, 0, 0), -tilt * 0.4), c + Vector3(0, -r * 0.35, 0))
+	var at := func(p: Vector3, b := Basis.IDENTITY) -> Transform3D:
+		return pivot * Transform3D(b, p)
+	# the stepped dome: drums narrowing upward
+	var steps := [[1.0, 0.0], [0.94, 1.1], [0.82, 2.2], [0.64, 3.2], [0.38, 4.0], [0.16, 4.5]]
+	for st in steps:
+		var rr: float = r * float(st[0])
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(rr * 2.0, 1.15, rr * 2.0), at.call(Vector3(0, float(st[1]) + 0.57, 0)), bronze if st[1] > 1.0 else dark, 14, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	# the band round its foot: a pale stripe
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(r * 2.08, 0.35, r * 2.08), at.call(Vector3(0, 1.0, 0)), band, 14, "monument")
+	# the lens: a great dark disc in a dark rim on the dome's face (+z here: the plan's south,
+	# the camera), its middle where the dome steps in; a smaller side lens
+	var face := Basis(Vector3(1, 0, 0), PI * 0.5)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(r * 0.66, 0.5, r * 0.66), at.call(Vector3(-r * 0.12, 4.3, r * 0.6), face), dark, 12, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(r * 0.52, 0.6, r * 0.52), at.call(Vector3(-r * 0.12, 4.3, r * 0.64), face), glass, 12, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(r * 0.2, 0.4, r * 0.2), at.call(Vector3(r * 0.45, 3.4, r * 0.72), Basis(Vector3.UP, 0.6) * face), glass, 10, "monument")
+	# antenna stubs on the crown
+	for sx in [-0.5, 0.7]:
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(0.3, 2.2, 0.3), at.call(Vector3(sx, 5.6, 0.2)), iron, 1, "monument")
+	# one great arm out of the dome's side, arching over and down into the earth: segments
+	# joint to joint, a ball at each joint
+	var joints := [Vector3(r * 0.85, 3.2, r * 0.25), Vector3(r * 1.3, 6.0, r * 0.45), Vector3(r * 1.75, 2.6, r * 0.65), Vector3(r * 1.9, -0.6, r * 0.7)]
+	var thick := [1.3, 1.0, 0.75]
+	for k in 3:
+		var a: Vector3 = c + joints[k]
+		var b: Vector3 = c + joints[k + 1]
+		var dir := (b - a).normalized()
+		var basis := Basis(Quaternion(Vector3.UP, dir))
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(thick[k], a.distance_to(b), thick[k]), Transform3D(basis, (a + b) * 0.5), iron if k == 2 else bronze, 1, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(thick[k] * 1.5, thick[k] * 1.5, thick[k] * 1.5), Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), a), dark, 10, "monument")

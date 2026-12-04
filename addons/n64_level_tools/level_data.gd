@@ -314,6 +314,19 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 @export var pixel_cap_image := "grass/157_green_grass"
 ## The grass caps' (and their tufts') colour, multiplied (a deeper, cooler moss: below 1).
 @export var pixel_cap_tint := Color.WHITE
+## Atmospheric depth (the McQuarrie study): surfaces past the play space fade lighter, cooler and
+## flatter toward pixel_haze_color. x: where it starts (m past the edge), y: where it's full, z:
+## how much at full (0 off), w: the edge - the distance along pixel_haze_dir (world) where the
+## play space ends (the map's far side, from the camera).
+@export var pixel_haze := Vector4.ZERO
+@export var pixel_haze_dir := Vector3(0, 0, 1)
+@export var pixel_haze_color := Color(0.72, 0.8, 0.84)
+## Palette discipline: x how far the room's colours are drawn toward one temperature family -
+## shadows toward pixel_harmony_shadow, lights toward pixel_harmony_light (0 off) - y the
+## saturation kept (1 all). Glowing lights are untouched: they stay the accent.
+@export var pixel_harmony := Vector2(0.0, 1.0)
+@export var pixel_harmony_shadow := Color.WHITE
+@export var pixel_harmony_light := Color.WHITE
 ## How much the water shows its reflection (0 none .. 1 a mirror): lower keeps its own blue.
 @export_range(0.0, 1.0, 0.05) var pixel_reflection := 0.88
 @export var pixel_moss_image := "grass/moss_patch"

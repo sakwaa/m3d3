@@ -746,6 +746,16 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	var ct := data.pixel_cap_tint
 	mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * ct.r, lift * 0.98 * ct.g, lift * 0.9 * ct.b))
 	mat.set_shader_parameter(&"cap_tint", Vector3(ct.r, ct.g, ct.b))
+	# (the McQuarrie study: atmospheric depth past the play space, palette discipline)
+	mat.set_shader_parameter(&"haze", data.pixel_haze)
+	mat.set_shader_parameter(&"haze_dir", data.pixel_haze_dir.normalized())
+	var hz := data.pixel_haze_color
+	mat.set_shader_parameter(&"haze_color", Vector3(hz.r, hz.g, hz.b))
+	mat.set_shader_parameter(&"harmony", data.pixel_harmony)
+	var hs := data.pixel_harmony_shadow
+	var hl := data.pixel_harmony_light
+	mat.set_shader_parameter(&"harmony_shadow", Vector3(hs.r, hs.g, hs.b))
+	mat.set_shader_parameter(&"harmony_light", Vector3(hl.r, hl.g, hl.b))
 	if moss_img:
 		mat.set_shader_parameter(&"moss_tex", moss_img)
 		mat.set_shader_parameter(&"use_moss_tex", true)

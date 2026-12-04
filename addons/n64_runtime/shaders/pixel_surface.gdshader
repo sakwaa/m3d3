@@ -82,6 +82,15 @@ uniform sampler2D room_height : filter_nearest, repeat_disable;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
 uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
+// Atmospheric depth (LevelData.pixel_haze): x start, y full (m past the play space's edge), z
+// amount (0 off), w the edge along haze_dir; toward haze_color, lighter, cooler, flatter.
+uniform vec4 haze = vec4(0.0);
+uniform vec3 haze_dir = vec3(0.0, 0.0, 1.0);
+uniform vec3 haze_color = vec3(0.72, 0.8, 0.84);
+// Palette discipline (LevelData.pixel_harmony): x strength, y saturation kept.
+uniform vec2 harmony = vec2(0.0, 1.0);
+uniform vec3 harmony_shadow = vec3(1.0);
+uniform vec3 harmony_light = vec3(1.0);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
 uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
@@ -907,6 +916,24 @@ void fragment() {
 				float lift = mix(splash_height.y, splash_lift, smoothstep(splash_height.z, splash_height.w, wp.y - splash_height.x));
 				c = min(c * lift + top * 0.03, top);
 			}
+		}
+	}
+	if (harmony.x > 0.0) {
+		// one temperature family: by brightness, shadows toward one tint, lights toward the
+		// other; saturation eased off (glow parts are their own materials: the accent stays)
+		float lum = dot(c, vec3(0.299, 0.587, 0.114));
+		vec3 fam = mix(harmony_shadow, harmony_light, smoothstep(0.08, 0.6, lum));
+		c = mix(c, c * fam, harmony.x);
+		c = mix(vec3(lum), c, harmony.y);
+	}
+	if (haze.z > 0.0) {
+		// past the play space: lighter, cooler, flatter - shapes cut from the air
+		float past = dot(wp, haze_dir) - haze.w;
+		float f = clamp((past - haze.x) / max(haze.y - haze.x, 0.01), 0.0, 1.0) * haze.z;
+		if (f > 0.0) {
+			float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
+			vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
+			c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
 		}
 	}
 	if (debug_view == 1) {
