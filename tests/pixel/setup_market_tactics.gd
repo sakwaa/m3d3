@@ -888,7 +888,7 @@ func _props_all() -> void:
 			"line":
 				_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
 			"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
-					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards":
+					"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
 				_setpiece_prop(kind, p, c, r, y)
 			"palm", "deadtree", "cactus", "agave", "boulder", "bones", "jar":
 				if kind == "boulder" and String(plan["name"]).begins_with("snow"):
@@ -1049,6 +1049,35 @@ func _setpiece_prop(kind: String, p: Dictionary, c: Vector3, r: Array, y: float)
 			place(BrushShapes.Shape.CYLINDER, Vector3(0.8, 0.08, 0.8), c + Vector3(0, 0.55, 0), wood, 0.0, 10, "wheel", vis)
 			place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.26, 0.3), c + Vector3(0, 0.63, 0), clay, 0.0, 8, "wheel", vis)
 			box("wheel", c + Vector3(-0.2, 0, 0.45), c + Vector3(0.2, 0.42, 0.75), dark_wood)  # (the potter's stool)
+		"scrap":
+			# a heap of dead-machine parts: verdigris plates, a cog, a cracked lens, the bright
+			# bronze where something was cut out (harvested for grafts)
+			var bronze := look("", 0.0, 0.0, 0.0, Color("8a6e40"))
+			var green := look("", 0.0, 0.0, 0.0, Color("5e8a74"))
+			var cut := look("", 0.0, 0.0, 0.0, Color("d8b070"))
+			place(BrushShapes.Shape.PYRAMID, Vector3(0.9, 0.35, 0.8), c, green, rng.randf_range(0, TAU), 5, "scrap")
+			for i in 3:
+				var a := rng.randf_range(0, TAU)
+				var pp := c + Vector3(cos(a) * 0.35, 0.05 + i * 0.08, sin(a) * 0.3)
+				place(BrushShapes.Shape.RAMP, Vector3(0.36, 0.14, 0.26), pp, green if i != 1 else bronze, a, 1, "scrap", vis)
+			box("scrap", c + Vector3(0.1, 0.2, -0.05), c + Vector3(0.24, 0.3, 0.07), cut, vis)
+			_disc(c + Vector3(-0.3, 0.2, 0.25), 0.2, 0.05, Vector3(1, 0, 0.4), bronze)
+			for k in 6:
+				var ta := TAU * k / 6.0
+				box("scrap", c + Vector3(-0.3, 0.2 + sin(ta) * 0.23, 0.25 + cos(ta) * 0.23) - Vector3(0.03, 0.03, 0.03),
+					c + Vector3(-0.3, 0.2 + sin(ta) * 0.23, 0.25 + cos(ta) * 0.23) + Vector3(0.03, 0.03, 0.03), bronze, vis)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.3, 0.05, 0.3), c + Vector3(0.28, 0.12, -0.2), look("", 0, 0, 0, Color("2a4a52")), 0.4, 8, "scrap", vis)
+		"vials":
+			# spent injection vials: pale glass, green dregs, one stood up, the rest dropped
+			var glass := look("", 0.0, 0.0, 0.0, Color(0.78, 0.84, 0.8))
+			var dregs := look("", 0.0, 0.0, 0.0, Color(0.4, 0.85, 0.55))
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.08, 0.2, 0.08), c, glass, 0.0, 6, "vials", vis)
+			place(BrushShapes.Shape.CYLINDER, Vector3(0.07, 0.05, 0.07), c, dregs, 0.0, 6, "vials", vis)
+			for i in 3:
+				var a := rng.randf_range(0, TAU)
+				var vp := c + Vector3(cos(a) * 0.25, 0.04, sin(a) * 0.25)
+				place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.08, 0.2, 0.08), Transform3D(Basis(Vector3(0, 1, 0), a) * Basis(Vector3(1, 0, 0), PI * 0.5), vp), glass, 6, "vials")
+				place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.07, 0.05, 0.07), Transform3D(Basis(Vector3(0, 1, 0), a) * Basis(Vector3(1, 0, 0), PI * 0.5), vp + Vector3(0, 0, 0.06).rotated(Vector3.UP, a)), dregs, 6, "vials")
 		"shards":
 			for i in 9:
 				var a := rng.randf_range(0, TAU)
@@ -1417,6 +1446,7 @@ func _expand_setpieces(p: Dictionary, m: String) -> void:
 				at.call("barrel", x0 + 0.9, z1 - 1.0, {})
 				at.call("hen", x1 - 3.0, z0 + 2.6, {})
 				at.call("hen", x1 - 2.2, z0 + 3.1, {})
+				at.call("scrap", x0 + 1.0, cz + 0.2, {})
 			"landing":
 				# the river landing: a jetty out from the quay, two boats tied up, net racks drying,
 				# fish crates and barrels on the stones, a mooring post at the jetty's root
@@ -1606,8 +1636,18 @@ func _auto_dress(p: Dictionary, m: String) -> void:
 			if looks.has(cc) and looks[cc] != "water" and ys.get(cc, -99.0) == float(hs.get("base_y", 0)):
 				var kinds := ["crate", "barrel", "sack"]
 				for k in g.randi_range(2, 3):
-					add.call(kinds[g.randi() % 3], corner + Vector2(g.randf_range(-0.6, 0.6), float(k) * 0.8 - 0.8), {})
+					# (now and then a heap of dead-machine scrap among them: the junk that creeps
+					# back where nobody tends - references/story/made_and_living.md)
+					var kind: String = "scrap" if k == 0 and g.randf() < 0.3 else kinds[g.randi() % 3]
+					add.call(kind, corner + Vector2(g.randf_range(-0.6, 0.6), float(k) * 0.8 - 0.8), {})
 				n.clutter += 1
+		elif g.randf() < 0.3:
+			# (spent injection vials dropped by a back corner: the collectors' grafts - their
+			# dregs still green)
+			var back := Vector2(r.position.x - 1.0 if side > 0 else r.end.x + 1.0, r.position.y + 0.6)
+			var vc := Vector2i(floori(back.x), floori(back.y))
+			if looks.has(vc) and looks[vc] != "water" and ys.get(vc, -99.0) == float(hs.get("base_y", 0)):
+				add.call("vials", back, {})
 	# benches in the open (3 m clear all round), 12 m apart; trees along the north / side edges;
 	# flower beds over open grass
 	var benches: Array[Vector2] = []

@@ -109,7 +109,8 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 		if parts[0] == "townsfolk":
 			# (the wanderer's eyes - a dark block, one glowing pixel - each body its own colour)
 			var tp: Dictionary = TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"])
-			_wanderer_eyes(skel, tp.get("glow", Color(1.0, 0.85, 0.5)))
+			# (remade 1+: the right eye a grown lens, glowing the graft's green)
+			_wanderer_eyes(skel, tp.get("glow", Color(1.0, 0.85, 0.5)), GRAFT_GLOW if int(tp.get("remade", 0)) >= 1 else Color(0, 0, 0, 0))
 		# (the stock face's eye blocks: the puppet draws its own)
 		if parts[0] in ["puppet", "cloak", "hero", "sculpt", "wanderer", "townsfolk"]:
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
@@ -121,7 +122,7 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 const WANDERER_GLOW := Color(0.55, 1.0, 1.0)
 
 
-static func _wanderer_eyes(skel: Skeleton3D, glow := WANDERER_GLOW) -> void:
+static func _wanderer_eyes(skel: Skeleton3D, glow := WANDERER_GLOW, right := Color(0, 0, 0, 0)) -> void:
 	var old := skel.get_node_or_null(^"WandererEyes")
 	if old:
 		old.free()
@@ -155,10 +156,14 @@ static func _wanderer_eyes(skel: Skeleton3D, glow := WANDERER_GLOW) -> void:
 	mat.set_shader_parameter(&"untextured", true)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.03, 0.035, 0.004)  # (over the resolve samples' spacing: always seen)
+	var lens_mat: ShaderMaterial = null
+	if right.a > 0.0:
+		lens_mat = mat.duplicate()
+		lens_mat.set_shader_parameter(&"albedo_color", right)
 	for sx in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
 		eye.mesh = box
-		eye.material_override = mat
+		eye.material_override = lens_mat if lens_mat and sx > 0.0 else mat
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# (the eye block's front, rest model space -> head bone space by the bind pose)
 		# (just proud of the face's eye blocks - their front -0.135 - and inside the hood's front
@@ -1127,7 +1132,7 @@ const TOWNSFOLK := {
 		wear = ["wrap", "robe", "lens"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85)},
 	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
 		hair = "short", top = Color("a8966e"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
-		wear = ["goggles", "tunic", "belt", "pauldron"], cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45)},
+		wear = ["goggles", "tunic", "belt", "pauldron"], remade = 2, cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45)},
 	"hero": {limbs = 1.3, height = 1.24, head = 0.84, legs = 1.02, chest = 1.75, belly = 1.2, gut = 1.05, hips = 1.1, arms = 1.6, thighs = 1.4,
 		hair = "none", top = Color("44505e"), bottom = Color("2a2a30"), skin = Color("c08a66"), hair_col = Color("5a3a20"),
 		wear = ["robe", "hood_deep", "mask", "pauldron", "sash"], cloth = Color("44505e"), stripe = Color("c8a87c"), border = Color("1e2430"), glow = Color(0.7, 0.85, 1.0)},
@@ -1136,11 +1141,23 @@ const TOWNSFOLK := {
 		wear = ["tunic", "hood", "goggles"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7)},
 	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
 		hair = "none", top = Color("5e7276"), bottom = Color("4a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
-		wear = ["robe", "hood_deep", "lens"], cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(0.75, 1.0, 0.95)},
+		wear = ["robe", "hood_deep", "lens"], remade = 1, cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(1.0, 0.82, 0.62)},
 	"sumo": {limbs = 1.5, height = 1.06, head = 0.88, legs = 1.0, chest = 1.55, belly = 2.1, gut = 2.0, hips = 1.65, arms = 1.45, thighs = 1.55,
 		hair = "bun", top = Color("6e624c"), bottom = Color("504436"), skin = Color("c89070"), hair_col = Color("1f1a1c"),
 		wear = ["cone_hat", "pack", "sash", "apron"], hat = 1.3, cloth = Color("6e624c"), stripe = Color("c0965a"), border = Color("3a3024"), glow = Color(1.0, 0.65, 0.35)},
+	# a collector: a townsperson remade (references/story/made_and_living.md) - every one alike:
+	# the even, average body, a pale long coat buttoned to a stiff high collar, a flat brim,
+	# the graft's tells everywhere (remade 3)
+	"collector": {height = 1.06, head = 1.0, legs = 1.06, chest = 1.0, belly = 0.9, gut = 0.95, hips = 0.95, arms = 0.9, thighs = 0.95,
+		hair = "none", top = Color("c8c4b0"), bottom = Color("3e4240"), skin = Color("dcc0a8"), hair_col = Color("2a2420"),
+		wear = ["robe", "collar", "brim"], remade = 3, cloth = Color("c8c4b0"), stripe = Color("5e8a74"), border = Color("4a4c46"), glow = Color(0.75, 1.0, 0.85)},
 }
+## The graft (made_and_living.md): grown biomechanical parts, verdigris bronze showing at the
+## joints, a lens eye glowing green. `remade` on a preset: 0 none; 1 a lens eye and a bronze
+## collar of grafts at the neck; 2 the elbows and knees too, one hand; 3 both hands, a smooth
+## patch on the cheek (the collectors). The townsfolk's own bronze (pauldron, pack) is
+## scavenged and worn; the graft is IN them.
+const GRAFT_GLOW := Color(0.55, 1.0, 0.7)
 ## Salvage from the dead machines (the sentinel's verdigris bronze), lens glass.
 const BRONZE := Color("8a6e40")
 const VERDIGRIS := Color("5e8a74")
@@ -1361,4 +1378,36 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 				# a leather belt, a pouch on the hip
 				b.loft(Vector3(0, 0.99, 0), Vector3.DOWN, [[0.0, ww * 1.07, wd * 1.09], [0.05, ww * 1.07, wd * 1.09]], Color("3a2a1e"), spb, 10, 0.0, TAU, false)
 				b.box(Transform3D.IDENTITY, Vector3(ww * 0.8, 0.9, -wd * 0.5), Vector3(0.05, 0.06, 0.04), Color("5a4028"), hpb)
+			"collar":
+				# a stiff high collar buttoned to the chin: the collectors' outline
+				b.loft(Vector3(0, 1.3, 0.0), Vector3.UP, [[0.0, cw * 0.62, cd * 0.7], [0.1, 0.125, 0.125], [0.16, 0.13, 0.13]], cloth, nkb, 10, 0.0, TAU, false)
+				b.loft(Vector3(0, 1.45, 0.0), Vector3.UP, [[0.0, 0.132, 0.132], [0.015, 0.132, 0.132]], stripe, hb, 10, 0.0, TAU, false)
+				for by in [1.24, 1.12, 1.0]:
+					b.box(Transform3D.IDENTITY, Vector3(0, by, -cd - 0.012), Vector3(0.014, 0.014, 0.006), VERDIGRIS, cb)
+			"brim":
+				# a flat round hat with a level brim
+				b.loft(Vector3(0, 1.6, 0.0), Vector3.UP, [[0.0, 0.24, 0.24], [0.02, 0.24, 0.24]], border, hb, 12, 0.0, TAU, true)
+				b.loft(Vector3(0, 1.62, 0.0), Vector3.UP, [[0.0, 0.13, 0.135], [0.09, 0.125, 0.13], [0.1, 0.01, 0.01]], border, hb, 10, 0.0, TAU, true)
+				b.loft(Vector3(0, 1.62, 0.0), Vector3.UP, [[0.0, 0.134, 0.139], [0.02, 0.134, 0.139]], stripe, hb, 10, 0.0, TAU, false)
+	# -- the graft's tells (remade): verdigris bronze grown in at the joints -----------------
+	var remade := int(P.get("remade", 0))
+	if remade >= 1:
+		# a collar of grafts round the neck, under the jaw
+		b.loft(Vector3(0, 1.33, 0), Vector3.UP, [[0.0, 0.062, 0.058], [0.04, 0.064, 0.06]], VERDIGRIS, nkb, 8, 0.0, TAU, false)
+		# the lens eye's bronze rim (its glow: _wanderer_eyes)
+		b.box(Transform3D.IDENTITY, Vector3(0.045, 1.51, -0.128), Vector3(0.026, 0.03, 0.006), BRONZE, hb)
+	if remade >= 2:
+		for sd in (["L", "R"] if remade >= 3 else ["R"]):
+			var fa: Vector3 = org.call("forearm_" + sd)
+			var ha: Vector3 = org.call("hand_" + sd)
+			var sh: Vector3 = org.call("shin_" + sd)
+			# the elbow and the knee: a bronze ring grown through
+			b.loft(fa + (fa - ha).normalized() * 0.02, ha - fa, [[0.0, 0.058, 0.056], [0.05, 0.058, 0.056]], VERDIGRIS, bi_of.call("forearm_" + sd), 8, 0.0, TAU, false)
+			b.loft(sh + Vector3(0, 0.03, 0), Vector3.DOWN, [[0.0, 0.07, 0.066], [0.05, 0.07, 0.066]], VERDIGRIS, bi_of.call("shin_" + sd), 8, 0.0, TAU, false)
+			# the hand: bronze to the wrist
+			b.loft(ha, ha - fa, [[-0.012, 0.04, 0.038], [0.05, 0.036, 0.034], [0.08, 0.026, 0.024], [0.096, 0.011, 0.011]], BRONZE, bi_of.call("hand_" + sd), 4, PI * 0.25, PI * 0.25 + TAU, true, true)
+		# a lightly remade one's knee shows on one side only (above); the other stays flesh
+	if remade >= 3:
+		# a too-smooth patch over the cheekbone, paler than the skin round it
+		b.box(Transform3D.IDENTITY, Vector3(-0.07, 1.48, -0.112), Vector3(0.035, 0.03, 0.012), skin_c.lightened(0.25), hb)
 	return b.mesh()

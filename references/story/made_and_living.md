@@ -54,7 +54,7 @@ parts are grown and fitted, not bolted on: half flesh, half mechanism.
 - This answers open question 1: the collectors were people, remade (not hollowed out, not built
   from scratch).
 
-Suggestions to decide (mine, not yet the user's):
+Decided too (user accepted all five, 2026-12-04):
 - **Why people agree.** It's the keeping god's offer of safekeeping applied to the body: parts
   that won't age, tire or fail, so *you* won't change. The protagonist's lie ("if nothing
   changes, nothing can be taken from me"), in flesh. Fits the bible's recruitment by visions.
@@ -109,8 +109,8 @@ glowing animals Aspect hunts (wildlife design) may be the last truly living ones
 
 ## Open questions
 1. ~~Are the collectors made by the keeping god, or townspeople it hollowed out?~~ Decided:
-   townspeople remade with biomechanical parts (see above). Still open: why they agree, what
-   it costs them, and whether it can be undone.
+   townspeople remade with biomechanical parts (see above), for the reasons, costs and
+   dependency above. Still open: can being remade be undone?
 2. The glowing animals: hunt, spare, or both (a choice)?
 3. Does junk spread through the kept week only, or across the real calendar too?
 4. Does Aspect (dark face, glowing eyes, never says much) ever wonder if they are made?
