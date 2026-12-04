@@ -7,6 +7,9 @@ extends Node3D
 ##            as the voice swells
 ##   screen   a squat cabinet on legs, its face a big round lens flickering with the broadcast -
 ##            bands rolling down it - a dial and a pulse lamp beside
+##   kiosk    the screen-box under a small canopied booth: a set left outside would be ruined
+##            by the rain (user) - out in the open only the horns
+##   (the screen-box: retro-futurist - see the build)
 ## Faces -Z (turn it to face the street). Built in code (vertex-colour boxes on the actor
 ## shader); the screen and lamp change on held frames.
 ## (Not yet gated by the story: none should be live at the festival - a world-state flag later.)
@@ -18,8 +21,13 @@ const VERDIGRIS := Color("5e8a74")
 const IRON := Color("2a2a2e")
 const DARK_GLASS := Color("1c3036")
 const LIVE := Color(0.55, 1.0, 0.7)
+const IVORY := Color("e2d6b8")
+const GRILLE := Color("c4ad84")
+const BRASS := Color("c8a050")
+const CHARCOAL := Color("34343a")
+const GLASS := Color("4e5e58")
 
-@export_enum("speaker", "screen") var style := "speaker":
+@export_enum("speaker", "screen", "kiosk") var style := "speaker":
 	set(v):
 		style = v
 		if is_inside_tree():
@@ -33,6 +41,8 @@ var _lamp_mat: ShaderMaterial
 var _clock := 0.0
 var _shown := -1.0
 var _seed := 0.0
+var _screen_top := 1.06
+var _screen_bottom := 0.62
 
 
 func _ready() -> void:
@@ -64,36 +74,79 @@ func _build() -> void:
 		_flush()
 		_lamp(Vector3(0, 2.5, -0.3), Vector3(0.07, 0.07, 0.05))
 	else:
-		# legs, the cabinet, a bronze bezel round the lens, a dial, the lamp, a grille
-		for lx in [-0.32, 0.32]:
+		if style == "kiosk":
+			# a shelter for the set (TVs would be ruined by the rain - user): a small booth, its
+			# canopy a rounded hood (stepped) on four brass posts, an ivory back panel, a step
+			_bx(Vector3(0, 0.05, 0.05), Vector3(0.7, 0.05, 0.55), CHARCOAL.lightened(0.15))
+			for px in [-0.64, 0.64]:
+				for pz in [-0.45, 0.5]:
+					_bx(Vector3(px, 1.15, pz), Vector3(0.025, 1.1, 0.025), BRASS)
+			_bx(Vector3(0, 1.1, 0.52), Vector3(0.66, 1.05, 0.02), IVORY)
+			for k in 4:
+				var t := float(k) / 3.0
+				var hw := lerpf(0.78, 0.5, t * t)
+				var hd := lerpf(0.66, 0.44, t * t)
+				_bx(Vector3(0, 2.28 + k * 0.07, 0.03), Vector3(hw, 0.035, hd), IVORY if k % 2 == 0 else BRASS)
+			_bx(Vector3(0, 2.25, -0.64), Vector3(0.78, 0.03, 0.02), BRASS.darkened(0.15))  # (the canopy's lip)
+		# Retro-futurist (user's direction, 2026-12-04): the picture tube apart from the cabinet,
+		# held up in a brass yoke on a swivel neck; a soft rounded-square screen in a thick dark
+		# bezel; a low ivory cabinet - woven grille, one big round dial, a brass trim line and
+		# slider - on thin splayed legs with ball feet; a tall rod antenna. Ours: the tube's back
+		# grown over in verdigris (dead-machine glass), a live lamp in green.
+		var cy := 0.36 + (0.1 if style == "kiosk" else 0.0)  # (the cabinet's middle; on the kiosk's step)
+		for lx in [-0.4, 0.4]:
 			for lz in [-0.2, 0.2]:
-				_bx(Vector3(lx, 0.22, lz), Vector3(0.035, 0.22, 0.035), IRON)
-		_bx(Vector3(0, 0.82, 0), Vector3(0.42, 0.38, 0.28), BRONZE)
-		_bx(Vector3(0, 1.22, 0), Vector3(0.44, 0.03, 0.3), VERDIGRIS)
-		_bx(Vector3(-0.08, 0.84, -0.285), Vector3(0.3, 0.3, 0.012), VERDIGRIS)  # (the bezel)
-		_bx(Vector3(0.32, 0.98, -0.29), Vector3(0.05, 0.05, 0.015), IRON)  # (the dial)
-		for gy in [0.56, 0.62, 0.68]:
-			_bx(Vector3(0.32, gy, -0.29), Vector3(0.06, 0.012, 0.01), IRON)  # (the grille)
-		_bx(Vector3(0, 1.32, 0.1), Vector3(0.012, 0.1, 0.012), IRON)  # (an aerial)
+				_bx(Vector3(lx * 1.04, 0.1, lz * 1.1), Vector3(0.012, 0.11, 0.012), BRASS)
+				_bx(Vector3(lx * 1.08, 0.02, lz * 1.16), Vector3(0.025, 0.02, 0.025), CHARCOAL)
+		_bx(Vector3(0, cy, 0), Vector3(0.46, 0.15, 0.26), IVORY)
+		_bx(Vector3(-0.07, cy + 0.03, -0.262), Vector3(0.33, 0.085, 0.004), GRILLE)
+		for gx in range(-6, 7):
+			_bx(Vector3(-0.07 + gx * 0.05, cy + 0.03, -0.266), Vector3(0.004, 0.08, 0.002), GRILLE.darkened(0.25))
+		_bx(Vector3(0.33, cy + 0.03, -0.264), Vector3(0.07, 0.07, 0.006), CHARCOAL)  # (the dial)
+		_bx(Vector3(0.33, cy + 0.03, -0.27), Vector3(0.045, 0.045, 0.004), BRASS)
+		_bx(Vector3(-0.02, cy - 0.095, -0.264), Vector3(0.38, 0.006, 0.004), BRASS)  # (the trim line)
+		_bx(Vector3(0.28, cy - 0.095, -0.27), Vector3(0.022, 0.022, 0.01), CHARCOAL)  # (its slider)
+		# the swivel neck and the yoke up round the tube's sides
+		_bx(Vector3(0, cy + 0.19, 0.02), Vector3(0.07, 0.04, 0.07), BRASS)
+		_bx(Vector3(0, cy + 0.17, 0.02), Vector3(0.1, 0.012, 0.1), BRASS.darkened(0.2))
+		for sd in [-1.0, 1.0]:
+			_bx(Vector3(sd * 0.2, cy + 0.235, 0.03), Vector3(0.2, 0.012, 0.014), BRASS)
+			_bx(Vector3(sd * 0.395, cy + 0.42, 0.03), Vector3(0.012, 0.19, 0.014), BRASS)
+			_bx(Vector3(sd * 0.41, cy + 0.6, 0.03), Vector3(0.03, 0.03, 0.03), BRASS)  # (the pivot)
+		# the tube: a deep body behind, the bezel round the face (a rounded square)
+		var tc := Vector3(0, cy + 0.6, 0.0)
+		_bx(tc + Vector3(0, 0, 0.16), Vector3(0.26, 0.24, 0.12), VERDIGRIS)
+		_bx(tc + Vector3(0, 0, 0.3), Vector3(0.12, 0.11, 0.06), VERDIGRIS.darkened(0.2))
+		for row in 9:
+			var yy := (row - 4) / 4.4
+			var w := pow(maxf(1.0 - pow(absf(yy), 4.0), 0.0), 0.25)
+			_bx(tc + Vector3(0, yy * 0.34, 0.0), Vector3(w * 0.38, 0.034, 0.05), CHARCOAL)
+		# the antenna: a tall rod off the cabinet's back corner, a ball at its tip
+		_bx(Vector3(0.42, cy + 0.6, 0.2), Vector3(0.008, 0.6, 0.008), BRASS)
+		_bx(Vector3(0.42, cy + 1.21, 0.2), Vector3(0.02, 0.02, 0.02), BRASS)
 		_flush()
-		# the lens screen: a dark disc of glass (stepped), the broadcast's bands over it
+		# the screen's glass: the rounded square, a step in front of the bezel
 		var sc := SurfaceTool.new()
 		sc.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for row in 7:
-			var y := 0.84 + (row - 3) * 0.075
-			var w := sqrt(maxf(1.0 - pow((row - 3) / 3.6, 2.0), 0.0)) * 0.26
-			Parts._box(sc, Vector3(-0.08, y, -0.3), Vector3(w, 0.0375, 0.008), Color.WHITE)
-		_screen_mat = _mat(DARK_GLASS)
+		for row in 8:
+			var yy := (row - 3.5) / 4.0
+			var w := pow(maxf(1.0 - pow(absf(yy), 4.0), 0.0), 0.25)
+			Parts._box(sc, tc + Vector3(0, yy * 0.29, -0.054), Vector3(w * 0.31, 0.037, 0.004), Color.WHITE)
+		sc.generate_normals()
+		_screen_mat = _mat(GLASS)
 		_part(sc.commit(), _screen_mat)
-		for b in 2:
+		_screen_top = tc.y + 0.26
+		_screen_bottom = tc.y - 0.26
+		for bnd in 2:
 			var bm := _mat(LIVE)
 			_band_mats.append(bm)
 			var bs := SurfaceTool.new()
 			bs.begin(Mesh.PRIMITIVE_TRIANGLES)
-			Parts._box(bs, Vector3(-0.08, 0.0, -0.312), Vector3(0.2, 0.022, 0.004), Color.WHITE)
+			Parts._box(bs, Vector3(0, 0.0, -0.075), Vector3(0.26, 0.03, 0.006), Color.WHITE)
+			bs.generate_normals()
 			var band := _part(bs.commit(), bm)
-			band.set_meta(&"band", b)
-		_lamp(Vector3(0.32, 1.1, -0.29), Vector3(0.035, 0.035, 0.02))
+			band.set_meta(&"band", bnd)
+		_lamp(Vector3(0.33, cy + 0.11, -0.27), Vector3(0.018, 0.018, 0.01))
 
 
 ## Boxes by colour: each colour its own mesh and material (albedo_color) - vertex colour came out
@@ -158,10 +211,10 @@ func _process(delta: float) -> void:
 	var swell := clampf(0.5 + 0.35 * sin(f * 1.7 + _seed) + 0.25 * sin(f * 9.0 + _seed * 2.0), 0.0, 1.0)
 	_lamp_mat.set_shader_parameter(&"albedo_color", LIVE.lerp(Color(0.1, 0.25, 0.18), 1.0 - swell))
 	if _screen_mat:
-		_screen_mat.set_shader_parameter(&"albedo_color", DARK_GLASS.lerp(Color(0.3, 0.62, 0.5), 0.35 + 0.3 * swell))
+		_screen_mat.set_shader_parameter(&"albedo_color", GLASS.lerp(Color(0.42, 0.7, 0.58), 0.3 + 0.35 * swell))
 		for c in get_children(true):
 			if c.has_meta(&"band"):
 				var b := int(c.get_meta(&"band"))
 				var t := fposmod(f * 0.45 + b * 0.5 + _seed, 1.0)
-				(c as Node3D).position = Vector3(0, 1.06 - t * 0.44, 0)
+				(c as Node3D).position = Vector3(0, lerpf(_screen_top, _screen_bottom, t), (c as Node3D).position.z)
 				_band_mats[b].set_shader_parameter(&"albedo_color", Color(0.5, 0.95, 0.7).lerp(Color(0.85, 1.0, 0.9), swell))
