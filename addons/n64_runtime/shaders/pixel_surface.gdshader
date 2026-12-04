@@ -953,7 +953,6 @@ void fragment() {
 		float fv = clamp((floor(wp.y / texel) * texel - fade.x) / (fade.y - fade.x), 0.0, 1.0);
 		c *= floor(fv * 5.0 + bayer(tx)) / 5.0;
 	}
-	bool puddle_px = false;  // (PUDDLE_CODE: the pixel stage keeps its blue past the palette)
 	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
 		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
@@ -964,17 +963,12 @@ void fragment() {
 		float pm = step(bayer(tx), clamp(pd.y / (texel * 2.5) + 0.5, 0.0, 1.0)) * step(0.0, pd.y + texel * 1.25);
 		pm *= smoothstep(0.15, 0.6, n64_pixel_rain);
 		if (pm > 0.0) {
-			puddle_px = true;
-			// the light this texel gets (the same sky and direct the ground took: shadow,
-			// occlusion, lamps, night) - the sheen follows it, so the pool sits in the shading
-			float light = clamp(sky * 0.9 + dot(direct, vec3(0.3, 0.5, 0.2)) * 0.55, 0.0, 1.2);
-			vec3 sheen = vec3(0.66, 0.8, 1.0) * sky_tint;
-			// (a slight blue in the water itself: reads as water, not a damp patch)
-			vec3 pool = c * 0.72 + sheen * light * 0.42;
-			// (water's hue: the pool's own brightness, turned blue-grey - in shadow as in light,
-			// so every pool reads as water while keeping the shading it sits in)
-			float pl = dot(pool, vec3(0.299, 0.587, 0.114));
-			pool = mix(pool, pl * vec3(0.84, 0.96, 1.24), 0.25);
+			// the light this texel gets, in its own colour (the same sky and direct light the
+			// ground took: shadow, occlusion, a lamp's warmth, night) - the sheen is that light
+			// mirrored, so a pool under a lamp shines warm, one in shadow stays dark
+			vec3 lit_by = sky * sky_tint * vec3(0.82, 0.88, 0.96) + direct;
+			float light = clamp(dot(lit_by, vec3(0.3, 0.5, 0.2)), 0.0, 1.2);
+			vec3 pool = c * 0.72 + lit_by * 0.3;
 			// (rings where the drops land: pale, but no brighter than the light allows)
 			vec2 gq = floor(wp.xz / texel);
 			float u2 = n64_time / 0.9 + hash(floor(gq / 6.0));
@@ -1047,8 +1041,6 @@ void fragment() {
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
 	} else if (edgeless) {
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
-	} else if (puddle_px) {
-		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 53.0);  // (PUDDLE_CODE: lightness from the palette, hue its own)
 	} else {
 		N64_COVERAGE_BRUSH(brush_id);
 	}
