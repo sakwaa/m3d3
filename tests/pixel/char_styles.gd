@@ -111,10 +111,49 @@ static func style_skeleton(skel: Skeleton3D, style: String) -> void:
 			var tp: Dictionary = TOWNSFOLK.get(parts[1] if parts.size() > 1 else "", TOWNSFOLK["lanky"])
 			# (remade 1+: the right eye a grown lens, glowing the graft's green)
 			_wanderer_eyes(skel, tp.get("glow", Color(1.0, 0.85, 0.5)), GRAFT_GLOW if int(tp.get("remade", 0)) >= 1 else Color(0, 0, 0, 0))
+			if "lantern" in tp.get("wear", []):
+				_gear_glow(skel, "hand_R", Vector3(0.0, -0.26, 0.0), Vector3(0.07, 0.1, 0.07), LANTERN_GLOW)
 		# (the stock face's eye blocks: the puppet draws its own)
 		if parts[0] in ["puppet", "cloak", "hero", "sculpt", "wanderer", "townsfolk"]:
 			for f in skel.find_children("PixelFace", "BoneAttachment3D", true, false):
 				f.queue_free()
+
+
+## A glowing part of a townsperson's gear (a lantern's glass): a box `half` at `offset` below
+## the bone's rest position, on that bone, drawn as light.
+static func _gear_glow(skel: Skeleton3D, bone_name: String, offset: Vector3, half: Vector3, col: Color) -> void:
+	var skin: Skin = null
+	for mi in skel.find_children("*", "MeshInstance3D", false, false):
+		if (mi as MeshInstance3D).skin:
+			skin = (mi as MeshInstance3D).skin
+	if skin == null:
+		return
+	for bi in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bi)
+		var nm := skel.get_bone_name(bone) if bone >= 0 else String(skin.get_bind_name(bi))
+		if nm != bone_name:
+			continue
+		var bind := skin.get_bind_pose(bi)  # (rest model space -> bone space)
+		var att := BoneAttachment3D.new()
+		att.name = "GearGlow_" + bone_name
+		att.bone_name = bone_name
+		skel.add_child(att)
+		# (the FX glow, as a street lamp's glass: an area of light - an actor glow part is drawn
+		# as one pixel, like the eyes, and a lantern came out a dot)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://addons/n64_runtime/shaders/n64_fx_glow.gdshader")
+		mat.set_shader_parameter(&"on_top", true)
+		mat.set_shader_parameter(&"tint", Color(col.r, col.g, col.b, 1.0))
+		var st := SurfaceTool.new()  # (white vertex colours: the glow multiplies by them)
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		preload("res://game/world/animals/fauna.gd")._box(st, Vector3.ZERO, half, Color.WHITE)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.transform = Transform3D(Basis.IDENTITY, bind * (bind.affine_inverse().origin + offset))
+		att.add_child(mi)
+		return
 
 
 ## The wanderer's eyes: a glowing cyan dot on each eye block (unlit - the pixel stage's glow
@@ -1123,13 +1162,13 @@ const TOWNSFOLK := {
 		wear = ["dome_helm", "mask", "pauldron", "sash"], cloth = Color("5a4636"), stripe = Color("b89a6a"), border = Color("2e241c"), glow = Color(1.0, 0.7, 0.4)},
 	"lanky": {height = 1.14, head = 0.95, legs = 1.14, chest = 0.82, belly = 0.72, gut = 0.9, hips = 0.8, arms = 0.78, thighs = 0.8,
 		hair = "short", top = Color("646a52"), bottom = Color("3a3d40"), skin = Color("d8a882"), hair_col = Color("4a3020"),
-		wear = ["cone_hat", "long_tunic", "mask"], cloth = Color("646a52"), stripe = Color("c8b88e"), border = Color("2a3026"), glow = Color(0.7, 1.0, 0.6)},
+		wear = ["cone_hat", "long_tunic", "mask", "radio_pack"], cloth = Color("646a52"), stripe = Color("c8b88e"), border = Color("2a3026"), glow = Color(0.7, 1.0, 0.6)},
 	"round": {limbs = 1.25, height = 0.82, head = 1.15, legs = 1.0, chest = 1.2, belly = 1.75, gut = 1.7, hips = 1.45, arms = 1.1, thighs = 1.25,
 		hair = "none", top = Color("7a5a50"), bottom = Color("4a3a36"), skin = Color("e0b090"), hair_col = Color("6a6060"),
-		wear = ["wrap", "apron", "scarf"], cloth = Color("7a5a50"), stripe = Color("d8c8a0"), border = Color("3e2a26"), glow = Color(1.0, 0.85, 0.6)},
+		wear = ["wrap", "apron", "scarf", "lantern"], cloth = Color("7a5a50"), stripe = Color("d8c8a0"), border = Color("3e2a26"), glow = Color(1.0, 0.85, 0.6)},
 	"curvy": {limbs = 1.05, height = 1.0, head = 1.0, legs = 1.08, chest = 1.0, belly = 0.72, gut = 0.9, hips = 1.5, arms = 0.82, thighs = 1.15,
 		hair = "long", top = Color("8e5440"), bottom = Color("3a3a44"), skin = Color("c99572"), hair_col = Color("3a2418"),
-		wear = ["wrap", "robe", "lens"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85)},
+		wear = ["wrap", "robe", "lens", "lantern"], cloth = Color("8e5440"), stripe = Color("d8b886"), border = Color("4a2218"), glow = Color(1.0, 0.75, 0.85)},
 	"strong": {limbs = 1.15, height = 1.1, head = 0.9, legs = 1.0, chest = 1.6, belly = 0.92, gut = 1.0, hips = 0.85, arms = 1.35, thighs = 1.05,
 		hair = "short", top = Color("a8966e"), bottom = Color("4a4038"), skin = Color("a8704e"), hair_col = Color("1f1a1c"),
 		wear = ["goggles", "tunic", "belt", "pauldron"], remade = 2, cloth = Color("a8966e"), stripe = Color("7a3a2a"), border = Color("4a3e2c"), glow = Color(1.0, 0.8, 0.45)},
@@ -1138,7 +1177,7 @@ const TOWNSFOLK := {
 		wear = ["robe", "hood_deep", "mask", "pauldron", "sash"], cloth = Color("44505e"), stripe = Color("c8a87c"), border = Color("1e2430"), glow = Color(0.7, 0.85, 1.0)},
 	"kid": {height = 0.68, head = 1.35, legs = 1.0, chest = 0.9, belly = 0.95, gut = 1.0, hips = 0.9, arms = 0.85, thighs = 0.9,
 		hair = "short", top = Color("b08e48"), bottom = Color("3a4a5a"), skin = Color("e8b898"), hair_col = Color("8a5a30"),
-		wear = ["tunic", "hood", "goggles"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7)},
+		wear = ["tunic", "hood", "visor"], cloth = Color("b08e48"), stripe = Color("e8d8a8"), border = Color("6a4a1a"), glow = Color(1.0, 0.95, 0.7)},
 	"slim": {height = 1.0, head = 1.0, legs = 1.12, chest = 0.9, belly = 0.7, gut = 0.85, hips = 1.15, arms = 0.75, thighs = 0.92,
 		hair = "none", top = Color("5e7276"), bottom = Color("4a3a3a"), skin = Color("d0a080"), hair_col = Color("2a1a14"),
 		wear = ["robe", "hood_deep", "lens"], remade = 1, cloth = Color("5e7276"), stripe = Color("d0c09a"), border = Color("2a3a40"), glow = Color(1.0, 0.82, 0.62)},
@@ -1163,6 +1202,11 @@ const BRONZE := Color("8a6e40")
 const VERDIGRIS := Color("5e8a74")
 const LENS := Color("2a4a52")
 const STRAW := Color("c8a860")
+## The newer layer's things (references/style/retro_futurism.md): ivory capsules, brass trim,
+## one big round lens, rods with a ball at the tip.
+const IVORY := Color("e2d6b8")
+const BRASS := Color("c8a050")
+const LANTERN_GLOW := Color(1.0, 0.72, 0.38)
 
 
 ## The townsfolk made slimmer and taller (user 2026-12-04, pr1-pr4 references: slim, long-
@@ -1387,6 +1431,30 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 				b.box(Transform3D.IDENTITY, Vector3(0, 1.12, bz + 0.07), Vector3(0.15, 0.13, 0.07), STRAW.darkened(0.2), cb)
 				b.loft(Vector3(0, 1.28, bz + 0.07), Vector3.UP, [[0.0, 0.06, 0.06], [0.16, 0.06, 0.06]], BRONZE, cb, 8, 0.0, TAU, true)
 				b.loft(Vector3(0, 1.32, bz + 0.07), Vector3.UP, [[0.0, 0.064, 0.064], [0.02, 0.064, 0.064]], VERDIGRIS, cb, 8, 0.0, TAU, false)
+			"radio_pack":
+				# a set carried on the back (retro-futurist): an ivory capsule in a brass band, a
+				# whip aerial rising over the head with a ball at its tip - the figure's outline
+				# from far off
+				var rz := cd + 0.09
+				b.loft(Vector3(0, 0.98, rz), Vector3.UP, [[0.0, 0.05, 0.04], [0.04, 0.11, 0.075], [0.3, 0.11, 0.075], [0.36, 0.05, 0.04]], IVORY, cb, 10, 0.0, TAU, true, true)
+				b.loft(Vector3(0, 1.12, rz), Vector3.UP, [[0.0, 0.114, 0.079], [0.03, 0.114, 0.079]], BRASS, cb, 10, 0.0, TAU, false)
+				b.box(Transform3D.IDENTITY, Vector3(0.0, 1.2, rz + 0.078), Vector3(0.03, 0.03, 0.006), LENS, cb)
+				b.box(Transform3D.IDENTITY, Vector3(0.08, 1.74, rz), Vector3(0.025, 0.4, 0.025), Color("4a4a4e"), cb)
+				b.box(Transform3D.IDENTITY, Vector3(0.08, 2.16, rz), Vector3(0.05, 0.05, 0.05), BRASS, cb)
+			"visor":
+				# a cream band round the brow, one big round lens over the right eye on a hinge
+				b.loft(Vector3(0, 1.555, 0.0), Vector3.UP, [[0.0, 0.148, 0.153], [0.04, 0.148, 0.153]], IVORY, hb, 10, 0.0, TAU, false)
+				b.box(Transform3D.IDENTITY, Vector3(-0.06, 1.5, -0.158), Vector3(0.07, 0.07, 0.014), BRASS, hb)
+				b.box(Transform3D.IDENTITY, Vector3(-0.06, 1.5, -0.173), Vector3(0.05, 0.05, 0.005), LENS, hb)
+			"lantern":
+				# a capsule lantern carried at the side (right hand): a brass hoop, ivory caps, the
+				# glass between them lit (a glow part: _gear_glows)
+				var lh: Vector3 = org.call("hand_R")
+				var hrb: int = bi_of.call("hand_R")
+				var lc := lh + Vector3(0.0, -0.26, 0.0)
+				b.box(Transform3D.IDENTITY, lh + Vector3(0, -0.06, 0), Vector3(0.02, 0.07, 0.02), BRASS, hrb)
+				b.box(Transform3D.IDENTITY, lc + Vector3(0, 0.13, 0), Vector3(0.08, 0.03, 0.08), IVORY, hrb)
+				b.box(Transform3D.IDENTITY, lc + Vector3(0, -0.13, 0), Vector3(0.085, 0.035, 0.085), IVORY, hrb)
 			"lens":
 				# a lens from a dead machine worn on a cord: bronze rim, dark glass
 				b.box(Transform3D.IDENTITY, Vector3(0, 1.2, -cd - 0.02), Vector3(0.035, 0.035, 0.012), BRONZE, cb)
