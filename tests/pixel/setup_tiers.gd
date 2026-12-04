@@ -48,6 +48,7 @@ func _ready() -> void:
 	_walls()
 	_connectors()
 	_props()
+	print("tiers z-fighting cleaned: ", ZClean.run(data))
 	# (the plan's south to the camera: every brush turned about the island's middle)
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	for b in data.brushes:

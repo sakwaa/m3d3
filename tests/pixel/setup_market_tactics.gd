@@ -175,6 +175,7 @@ func _build(m: String, given := {}) -> void:
 	_outskirts()
 	_previews()
 	_clear_south()
+	print("market tactics %s z-fighting cleaned: %s" % [me, ZClean.run(data)])
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	for b in data.brushes:
 		b.transform = turn * b.transform
@@ -715,6 +716,8 @@ func _roof(lo: Vector3, hi: Vector3, ridge_z: bool, rise: float, over: float, ti
 	for i in rows:
 		var t0 := float(i) / rows
 		var t1 := float(i + 1) / rows
+		if (1.0 - t1) <= 0.001:
+			continue  # (the top row has no width: a degenerate box - it z-fought the roof's end)
 		if ridge_z:
 			var half := (hi.x - lo.x) * 0.5 * (1.0 - t1)
 			for ze in [lo.z, hi.z - 0.3]:
@@ -824,6 +827,8 @@ func _props_all() -> void:
 					place(BrushShapes.Shape.BLOCK, Vector3(1.0, 0.06, 0.06), c + fwd * (lx * 0.5 + 0.45) + o + Vector3(0, 0.45, 0), wood, yaw, 1, "cart", LevelBrush.BakeMode.VISUAL_ONLY)
 				place(BrushShapes.Shape.BLOCK, Vector3(0.5, 0.4, 0.5), c + Vector3(0, 0.8, 0), crate, yaw + 0.2, 1, "cart")
 			"bench":
+				if r.is_empty():
+					r = [at.x - 0.8, at.y - 0.25, at.x + 0.8, at.y + 0.25]  # (a bench placed as a point: 1.6 m along x)
 				var w := absf(float(r[2]) - float(r[0]))
 				var d := absf(float(r[3]) - float(r[1]))
 				var yaw := 0.0 if w >= d else PI * 0.5
