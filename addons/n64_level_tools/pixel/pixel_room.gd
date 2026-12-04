@@ -251,6 +251,8 @@ func build() -> void:
 			ge[0] += ga
 			ground_area[look_key] = ge
 		var feats := _features(spec, tris)
+		if b.pixel and b.pixel.terrain:
+			feats.append("PX_GROUND")  # (the ground itself: rain's puddles - not on roofs)
 		if cfg.has("paint") and _painted(b):
 			feats.append("PX_PAINT")
 		var fp = sh[4] if sh.size() > 4 else null  # (painted walls: their set and faces)
