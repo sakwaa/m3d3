@@ -119,7 +119,66 @@ const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
 // light's mirror image lands from its foot per metre of height (z: the pitch's cotangent) -
 // set by PixelRoomView each frame. A lit lamp leaves a broken streak there.
 uniform vec4 wet_view = vec4(0.0, -1.0, 1.73, 0.0);
-const float WET_DARK = 0.22;  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
+const float WET_DARK = 0.22;
+// Puddles in rain: the ground broken into cells PUDDLE_CELL m across (Worley); PUDDLE_SHARE of
+// them hold water (each its own size), and the divots between cells fill too - there the
+// ground goes dark and mirrors (the sky's sheen, the lamps), as on a wet street.
+const float PUDDLE_CELL = 1.3;
+const float PUDDLE_SHARE = 0.3;
+
+// Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
+// x1, z1). The faces get a foam line where they meet the water.
+uniform float water_line = -1e9;
+uniform vec4 water_rects[4];
+uniform int water_rect_count = 0;
+// The shore: ground just above the water turns to mud (wet, at the waterline) then dirt, a
+// ragged band (shore_height metres above the water at its widest).
+uniform vec3 mud_color : source_color = vec3(0.36, 0.27, 0.18);
+uniform vec3 dirt_color : source_color = vec3(0.55, 0.43, 0.29);
+uniform float shore_height = 0.04;
+// Render pixels per pixel-art pixel (PixelArt.resolve).
+uniform float resolve = 2.0;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+}
+
+// (rain's puddles here, 0..1: cells holding water and the divots between them)
+float puddle_at(vec2 xz, float tx) {
+	vec2 p = floor(xz / tx) * tx / PUDDLE_CELL;
+	p += (vec2(vnoise(p * 2.3), vnoise(p * 2.3 + 7.1)) - 0.5) * 0.35;  // (ragged edges)
+	vec2 ic = floor(p);
+	vec2 fc = fract(p);
+	float f1 = 8.0;
+	float f2 = 8.0;
+	vec2 best = ic;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			vec2 r = o + vec2(hash(ic + o), hash(ic + o + 17.3)) - fc;
+			float d = dot(r, r);
+			if (d < f1) {
+				f2 = f1;
+				f1 = d;
+				best = ic + o;
+			} else if (d < f2) {
+				f2 = d;
+			}
+		}
+	}
+	f1 = sqrt(f1);
+	f2 = sqrt(f2);
+	float pool = hash(best + 5.1) < PUDDLE_SHARE ? step(f1, mix(0.22, 0.5, hash(best + 9.7))) : 0.0;
+	float divot = step(f2 - f1, 0.03) * step(hash(best + 3.3), 0.3);
+	return max(pool, divot * 0.75);
+}  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -206,29 +265,6 @@ void vertex() {
 #ifdef PX_FACEPAINT
 	v_uv2 = UV2;
 #endif
-}
-// Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
-// x1, z1). The faces get a foam line where they meet the water.
-uniform float water_line = -1e9;
-uniform vec4 water_rects[4];
-uniform int water_rect_count = 0;
-// The shore: ground just above the water turns to mud (wet, at the waterline) then dirt, a
-// ragged band (shore_height metres above the water at its widest).
-uniform vec3 mud_color : source_color = vec3(0.36, 0.27, 0.18);
-uniform vec3 dirt_color : source_color = vec3(0.55, 0.43, 0.29);
-uniform float shore_height = 0.04;
-// Render pixels per pixel-art pixel (PixelArt.resolve).
-uniform float resolve = 2.0;
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
 // Underground's dissolve (LevelData.pixel_underground; set by PixelRoomView): x the cut height
@@ -922,6 +958,23 @@ void fragment() {
 		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
 		c *= 1.0 - n64_pixel_rain * WET_DARK;
+#ifdef PX_GROUND
+		float pm = under_layer ? 0.0 : puddle_at(wp.xz, texel) * smoothstep(0.15, 0.6, n64_pixel_rain);
+#else
+		float pm = 0.0;
+#endif
+		if (pm > 0.0) {
+			// a puddle: dark, the sky's cool sheen on it
+			// (cool and dark: it reads through the palette as standing water)
+			vec3 sheen = vec3(0.32, 0.42, 0.55) * sky_tint * ambient * mix(1.0, 0.45, lamp_gain.a);
+			c = mix(c, c * 0.12 + sheen * 0.22, pm);
+			// the sky caught on the water: short level glints, shimmering (how pixel art reads a
+			// puddle - light on dark)
+			vec2 gt2 = floor(wp.xz / texel);
+			float shimmer = floor(n64_time * 1.5);
+			float g = step(0.9, hash(vec2(floor(gt2.x / 3.0) + shimmer * 7.0, gt2.y)));
+			c = mix(c, sheen * 3.5 + vec3(0.12, 0.14, 0.18), g * step(0.99, pm));
+		}
 		if (!under_layer && lamp_gain.a > 0.001) {
 			// the lit lamps mirrored in the wet ground: a streak from below each toward the
 			// camera, rippled across and broken into dashes along it
@@ -943,8 +996,8 @@ void fragment() {
 					continue;
 				}
 				float across = dot(o, side) + sin(along * 7.0 + n64_time * 2.6 + float(i) * 1.7) * 0.05;
-				float a = 1.0 - abs(along) / len;
-				float wid = 0.1 + 0.14 * a;
+				float a = (1.0 - abs(along) / len) * mix(0.15, 1.4, pm);  // (mostly in the puddles)
+				float wid = 0.12 + 0.2 * a;
 				if (abs(across) > wid) {
 					continue;
 				}
