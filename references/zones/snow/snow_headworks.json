@@ -1885,6 +1885,17 @@
     -15.0
    ],
    "y": 4
+  },
+  {
+   "kind": "monument",
+   "design": "strider",
+   "at": [
+    -4,
+    -37
+   ],
+   "y": 5,
+   "h": 9.0,
+   "note": "the snow's monument: a three-legged walker that knelt in the snow and died (McQuarrie study)"
   }
  ],
  "exits": [

@@ -989,6 +989,153 @@ func _features_all() -> void:
 				_windmill(c, float(f.get("r", 1.6)), float(f.get("h", 6.5)), float(f.get("sails", 4.0)))
 
 
+## A beam between two points (a block along a to b, square section `thick`).
+func _mon_seg(a: Vector3, b: Vector3, thick: float, lk: PixelSurface, collide := true) -> void:
+	var dir := (b - a).normalized()
+	var basis := Basis(Quaternion(Vector3.UP, dir)) if absf(dir.dot(Vector3.UP)) < 0.9999 else Basis.IDENTITY
+	place_xf(BrushShapes.Shape.BLOCK, Vector3(thick, a.distance_to(b), thick), Transform3D(basis, (a + b) * 0.5), lk, 1, "monument",
+		LevelBrush.BakeMode.VISUAL_AND_COLLISION if collide else LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## The town's monument, "great_wheel": the drive wheel of a dead machine the town grew up
+## beside - a colossal cogwheel standing on edge, a third sunk, leaning; teeth round its rim,
+## six spokes, a hub with a dead lens and a pale band; the stub of its axle housing behind.
+func _mon_wheel(c: Vector3, f: Dictionary) -> void:
+	var r := float(f.get("r", 8.0))
+	var tilt := deg_to_rad(float(f.get("tilt", 10.0)))
+	var iron := look("", 0.5, 0.1, 0.03, Color(0.3, 0.27, 0.25))
+	var bronze := look("", 0.7, 0.15, 0.04, Color(0.42, 0.44, 0.36))
+	var dark := look("", 0.5, 0.1, 0.03, Color(0.2, 0.2, 0.2))
+	var band := look("", 0.4, 0.2, 0.0, Color(0.8, 0.72, 0.56))
+	var glass := look("", 0.0, 0.0, 0.0, Color(0.05, 0.06, 0.08))
+	var hub := c + Vector3(0, r * 0.62, 0)
+	var lean := Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3(1, 0, 0), -0.12)
+	var pt := func(ang: float, rad: float, z := 0.0) -> Vector3:
+		return hub + lean * Vector3(cos(ang) * rad, sin(ang) * rad, z)
+	var n := 20
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var p0: Vector3 = pt.call(a0, r)
+		var p1: Vector3 = pt.call(a1, r)
+		if p0.y < c.y - 1.0 and p1.y < c.y - 1.0:
+			continue  # (under the ground)
+		_mon_seg(p0, p1, 1.1, bronze)
+		if i % 2 == 0:
+			_mon_seg(pt.call((a0 + a1) * 0.5, r + 0.2), pt.call((a0 + a1) * 0.5, r + 1.2), 0.9, iron, false)
+	for k in 6:
+		var a := TAU * k / 6.0 + 0.3
+		_mon_seg(pt.call(a, 1.2), pt.call(a, r - 0.5), 0.7, iron, false)
+	var face := lean * Basis(Vector3(1, 0, 0), PI * 0.5)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(3.0, 1.4, 3.0), Transform3D(face, hub), dark, 14, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(3.2, 0.3, 3.2), Transform3D(face, hub + lean * Vector3(0, 0, 0.2)), band, 14, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.6, 0.4, 1.6), Transform3D(face, hub + lean * Vector3(0, 0, 0.75)), glass, 12, "monument")
+	# the axle housing's stub behind, a block run back into the hill
+	_mon_seg(hub + lean * Vector3(0, 0, -0.8), hub + lean * Vector3(0, -1.0, -6.0), 2.4, iron)
+
+
+## The desert's monument, "sun_mast": a toppled sun-collector - a tall mast leaning far over
+## from its sunk drum, a great shallow dish on top (stepped rings widening outwards) turned to
+## the sky, struts from mast to rim, a dark dead lens at the dish's heart.
+func _mon_mast(c: Vector3, f: Dictionary) -> void:
+	var h := float(f.get("h", 14.0))
+	var r := float(f.get("r", 5.0))
+	var tilt := deg_to_rad(float(f.get("tilt", 32.0)))
+	var stone := look("", 0.1, 0.12, 0.03, Color(0.62, 0.5, 0.4))
+	var bronze := look("", 0.1, 0.15, 0.04, Color(0.5, 0.42, 0.3))
+	var dark := look("", 0.1, 0.1, 0.03, Color(0.26, 0.22, 0.2))
+	var band := look("", 0.4, 0.2, 0.0, Color(0.86, 0.76, 0.58))
+	var glass := look("", 0.0, 0.0, 0.0, Color(0.06, 0.05, 0.05))
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(5.0, 2.4, 5.0), Transform3D(Basis.IDENTITY, c + Vector3(0, 0.6, 0)), stone, 12, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(5.2, 0.35, 5.2), Transform3D(Basis.IDENTITY, c + Vector3(0, 1.5, 0)), band, 12, "monument")
+	var lean := Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3(1, 0, 0), 0.15)
+	var base := c + Vector3(0, 1.6, 0)
+	var top := base + lean * Vector3(0, h, 0)
+	_mon_seg(base, top, 1.2, bronze)
+	for k in 4:
+		var y := h * (0.25 + 0.2 * k)
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.7, 0.3, 1.7), Transform3D(lean, base + lean * Vector3(0, y, 0)), dark, 10, "monument")
+	# the dish: rings widening outward and upward from the mast's top (seen from the camera: a
+	# shallow bowl tipped toward the sky)
+	var tip := lean * Basis(Vector3(1, 0, 0), 0.5)
+	for k in 5:
+		var rr := r * (0.25 + 0.19 * k)
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(rr * 2.0, 0.35, rr * 2.0), Transform3D(tip, top + tip * Vector3(0, 0.25 * k * k * 0.3, 0)), bronze if k % 2 == 0 else stone, 16, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.4, 0.6, 1.4), Transform3D(tip, top + tip * Vector3(0, 0.3, 0)), glass, 12, "monument")
+	for k in 3:
+		var a := TAU * k / 3.0
+		_mon_seg(base + lean * Vector3(0, h * 0.55, 0), top + tip * Vector3(cos(a) * r * 0.9, 1.6, sin(a) * r * 0.9), 0.35, dark, false)
+
+
+## The bay's monument, "keel": the bones of a machine-leviathan the metal god never finished -
+## a long spine falling from a drum-shaped head (one dark lens) to the tail, ribs arching from
+## the ground up to it, smaller toward the tail, two fallen away.
+func _mon_keel(c: Vector3, f: Dictionary) -> void:
+	var length := float(f.get("len", 30.0))
+	var hgt := float(f.get("h", 8.0))
+	var iron := look("", 0.5, 0.1, 0.03, Color(0.3, 0.33, 0.34))
+	var rust := look("", 0.6, 0.12, 0.03, Color(0.44, 0.3, 0.24))
+	var dark := look("", 0.5, 0.1, 0.03, Color(0.18, 0.2, 0.22))
+	var band := look("", 0.4, 0.2, 0.0, Color(0.78, 0.76, 0.66))
+	var glass := look("", 0.0, 0.0, 0.0, Color(0.05, 0.06, 0.08))
+	var head := c + Vector3(-length * 0.5, hgt * 0.55, 0)
+	var spine := func(t: float) -> Vector3:
+		return c + Vector3(-length * 0.5 + length * t, hgt * (0.95 - 0.75 * t * t) , 0)
+	for k in 8:
+		_mon_seg(spine.call(k / 8.0), spine.call((k + 1) / 8.0), 1.1 - 0.06 * k, iron)
+	var face := Basis(Vector3(1, 0, 0), PI * 0.5)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(7.0, 6.0, 7.0), Transform3D(Basis(Vector3(0, 0, 1), 0.25), head), dark, 14, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(7.2, 0.4, 7.2), Transform3D(Basis(Vector3(0, 0, 1), 0.25), head + Vector3(0.3, 1.2, 0)), band, 14, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(2.2, 0.5, 2.2), Transform3D(face, head + Vector3(-0.6, 0.6, 3.5)), glass, 12, "monument")
+	for k in range(1, 8):
+		if k == 3 or k == 6:
+			continue  # (fallen away)
+		var t := k / 8.0
+		var s: Vector3 = spine.call(t)
+		var w := 4.5 * (1.0 - t * 0.6)
+		for side in [-1.0, 1.0]:
+			var mid := s + Vector3(0, -0.4, side * w * 0.8)
+			var foot := Vector3(s.x + 0.6, c.y - 0.5, s.z + side * w)
+			_mon_seg(s, mid, 0.8, rust if k % 2 == 0 else iron, false)
+			_mon_seg(mid, foot, 0.75, rust if k % 2 == 0 else iron, false)
+
+
+## The snow's monument, "strider": a three-legged walker that knelt in the snow and died - a
+## squat drum body with a snow cap, a dark lens forward, two legs still bent at the knee, the
+## third buckled under it.
+func _mon_strider(c: Vector3, f: Dictionary) -> void:
+	var h := float(f.get("h", 11.0))
+	var bronze := look("", 0.15, 0.15, 0.04, Color(0.36, 0.42, 0.44))
+	var dark := look("", 0.15, 0.1, 0.03, Color(0.18, 0.2, 0.24))
+	var band := look("", 0.4, 0.2, 0.0, Color(0.8, 0.76, 0.66))
+	var snow := look("", 0.0, 0.0, 0.0, Color(0.92, 0.94, 0.98))
+	var glass := look("", 0.0, 0.0, 0.0, Color(0.05, 0.06, 0.09))
+	var tilt := Basis(Vector3(0, 0, 1), -0.22) * Basis(Vector3(1, 0, 0), 0.12)
+	var body := c + Vector3(0, h, 0)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(9.0, 3.6, 9.0), Transform3D(tilt, body), bronze, 16, "monument", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(6.4, 1.4, 6.4), Transform3D(tilt, body + tilt * Vector3(0, 2.4, 0)), bronze, 14, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(6.6, 0.5, 6.6), Transform3D(tilt, body + tilt * Vector3(0, 3.25, 0)), snow, 14, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(9.2, 0.4, 9.2), Transform3D(tilt, body + tilt * Vector3(0, -0.6, 0)), band, 16, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(2.0, 0.5, 2.0), Transform3D(tilt * Basis(Vector3(1, 0, 0), PI * 0.5), body + tilt * Vector3(0.6, 0.4, 4.4)), glass, 12, "monument")
+	place_xf(BrushShapes.Shape.CYLINDER, Vector3(9.0, 1.2, 9.0), Transform3D(tilt, body + tilt * Vector3(0, -2.3, 0)), dark, 16, "monument")
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.5
+		var out := Vector3(cos(a), 0, sin(a))
+		var hip := body + tilt * (out * 4.0 + Vector3(0, -1.5, 0))
+		var knee: Vector3
+		var foot: Vector3
+		if k == 2:
+			knee = c + out * 5.0 + Vector3(0, 0.6, 0)  # (buckled: knee in the snow)
+			foot = c + out * 2.5 + Vector3(0, -0.4, 0)
+		else:
+			knee = hip + out * 4.0 + Vector3(0, 3.0, 0)
+			foot = c + out * 10.0 + Vector3(0, -0.4, 0)
+		_mon_seg(hip, knee, 1.1, bronze)
+		_mon_seg(knee, foot, 0.9, dark)
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.8, 1.8, 1.8), Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), knee), dark, 10, "monument")
+		place_xf(BrushShapes.Shape.CYLINDER, Vector3(1.6, 0.4, 1.6), Transform3D(Basis.IDENTITY, knee + Vector3(0, 0.95, 0)), snow, 10, "monument")
+
+
 ## The old amphitheatre (Aspect's home): tiers in a half ring opening west round a plank stage,
 ## each a step higher (`radii`: the rings' edges, m); a stone wall behind the stage with its
 ## door, a patched awning off it over a bedroll, crates and a pot.
@@ -1620,6 +1767,11 @@ func _write_scene(m: String) -> void:
 				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
 					float(cam.get("pitch", 0))]
 				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
+			for ft in plan.get("features", []):
+				if ft.get("kind", "") == "monument":
+					# (the McQuarrie study: arriving, the camera looks out at the monument first)
+					l += "\nvista_time = 4.5"
+					break
 		out.append(l)
 	var text := "\n".join(out)
 	var re := RegEx.new()
@@ -3363,6 +3515,19 @@ func _mcquarrie_look() -> void:
 ## ground and tipped over - a stepped bronze dome, a dark dead lens the size of a house front,
 ## a striped band, one great arm arching out of the earth - mossed over.
 func _monument(c: Vector3, f: Dictionary) -> void:
+	match String(f.get("design", "dead_machine")):
+		"great_wheel":
+			_mon_wheel(c, f)
+			return
+		"sun_mast":
+			_mon_mast(c, f)
+			return
+		"keel":
+			_mon_keel(c, f)
+			return
+		"strider":
+			_mon_strider(c, f)
+			return
 	var r := float(f.get("r", 6.0))
 	var tilt := deg_to_rad(float(f.get("tilt", 14.0)))
 	var bronze := look("", 0.75, 0.15, 0.04, Color(0.34, 0.47, 0.42))

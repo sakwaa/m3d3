@@ -2338,6 +2338,18 @@
     -13
    ],
    "y": 0.5
+  },
+  {
+   "kind": "monument",
+   "design": "keel",
+   "at": [
+    2,
+    -35
+   ],
+   "y": -0.5,
+   "len": 26.0,
+   "h": 6.0,
+   "note": "the bay's monument: the bones of the metal god's unfinished machine-leviathan (McQuarrie study)"
   }
  ],
  "exits": [

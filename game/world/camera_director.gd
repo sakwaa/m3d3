@@ -555,6 +555,11 @@ func _pixel_camera(delta: float) -> void:
 		_px_started = true
 		_px_step = 0
 		_px_yaw = start
+		var zs := get_tree().current_scene
+		if zs and float(zs.get(&"vista_time") if zs.get(&"vista_time") != null else 0.0) > 0.0 \
+				and not _vistas_seen.has(zs.scene_file_path):
+			_vistas_seen[zs.scene_file_path] = true
+			_vista = 0.0
 	if can_turn and Input.is_action_just_pressed(&"camera_left"):
 		_px_step -= 1
 	if can_turn and Input.is_action_just_pressed(&"camera_right"):
@@ -573,6 +578,10 @@ func _pixel_camera(delta: float) -> void:
 	if absf(angle_difference(_px_yaw, want)) < 0.0005:
 		_px_yaw = want
 	yaw.global_rotation.y = _px_yaw  # (the stick's movement follows the view)
+	var vista_off := Vector3.ZERO
+	var vb := _vista_now(delta, tilt, Basis.from_euler(Vector3(-tilt, _px_yaw, 0.0)))
+	tilt = vb[0]
+	vista_off = vb[1]
 	var b := Basis.from_euler(Vector3(-tilt, _px_yaw, 0.0))
 	# (pixel-art pixels: render rows / the coverage-majority resolve factor)
 	var rows := maxf(roundf(float(get_window().size.y) * get_viewport().scaling_3d_scale) / float(RenderScale.pixel_resolve()), 1.0)
@@ -615,7 +624,7 @@ func _pixel_camera(delta: float) -> void:
 			_px_vel = Vector3.ZERO
 	# The camera itself snapped along the view's right / up; the remainder slides the picture
 	# (the screen layer): the world glides, every pixel stays put.
-	var target := _px_cam
+	var target := _px_cam + vista_off
 	# (n64/pixel_art/follow_whole_pixels: the camera held a whole number of pixels from the
 	# player's drawn place - actors step rigidly on the grid from their anchor (n64_actor) - so
 	# the player stays put on screen while the world scrolls in whole pixels; else the world
@@ -686,6 +695,38 @@ func _pixel_camera(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"n64_light_steps", 0.0 if PixelArt.audit_unlocked else float(ProjectSettings.get_setting("n64/pixel_art/light_steps", 4.0)))
 	RenderingServer.global_shader_parameter_set(&"n64_sharp_filter", 1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/sharp_filter", true)) else 0.0)
 	_mark_patterns()
+
+
+## Arrival vista (Zone.vista_time): progress 0 (looking out) .. 1 (on the player); -1 none.
+var _vista := -1.0
+## Zones whose vista has played (scene paths) - once a session.
+static var _vistas_seen := {}
+## Tests (pixel_shot VISTA=): hold every vista at this progress (-1: play normally).
+static var vista_hold := -1.0
+
+
+## The vista's pitch and focus offset this frame: [pitch (radians), offset (world)].
+func _vista_now(delta: float, tilt: float, b: Basis) -> Array:
+	var z := get_tree().current_scene
+	if z == null or z.get(&"vista_time") == null:
+		return [tilt, Vector3.ZERO]
+	var vt := float(z.get(&"vista_time"))
+	if _vista < 0.0 and vista_hold < 0.0:
+		return [tilt, Vector3.ZERO]
+	if vista_hold >= 0.0:
+		_vista = vista_hold
+	elif vt > 0.0:
+		var real := delta / maxf(Engine.time_scale, 0.01)
+		var stick := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back") if InputMap.has_action(&"move_left") else Vector2.ZERO
+		_vista = minf(_vista + real / vt * (3.0 if stick.length() > 0.3 else 1.0), 1.0)
+	if _vista >= 1.0 and vista_hold < 0.0:
+		_vista = -1.0
+		return [tilt, Vector3.ZERO]
+	# (a slow start on the view, then down onto the player: eased in and out)
+	var e := smoothstep(0.0, 1.0, clampf((_vista - 0.25) / 0.75, 0.0, 1.0))
+	var fwd := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
+	var off := fwd * float(z.get(&"vista_ahead")) + Vector3.UP * float(z.get(&"vista_rise"))
+	return [lerpf(deg_to_rad(float(z.get(&"vista_pitch"))), tilt, e), off * (1.0 - e)]
 
 
 ## The pixel camera's pitch: n64/pixel_art/pitch (30: 2:1 ground lines on the diagonals), eased

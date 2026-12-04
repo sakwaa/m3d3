@@ -813,7 +813,20 @@
    "y": 1
   }
  ],
- "features": [],
+ "features": [
+  {
+   "kind": "monument",
+   "design": "great_wheel",
+   "at": [
+    -3,
+    -27
+   ],
+   "y": 0,
+   "r": 7.0,
+   "tilt": 10,
+   "note": "the town's monument: the drive wheel of a dead machine the town grew up beside (McQuarrie study)"
+  }
+ ],
  "exits": [
   {
    "at": [

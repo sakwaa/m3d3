@@ -94,6 +94,17 @@ signal room_changed(room: Room)
 ## The far ground's height (zone space, m): where the bent ground runs off to the horizon
 ## (the outskirts' level). Seen from higher - climbing - the horizon sits lower on screen.
 @export var horizon_ground := 1.0
+## Arrival vista (the McQuarrie study: a low horizon and a big sky - the player small under the
+## zone's monument): the first time this zone is entered the pixel camera starts lifted, looking
+## out level past the map's north edge, and eases down onto the player over this many seconds
+## (0: none). Moving the stick hurries it.
+@export_range(0.0, 10.0, 0.25, "suffix:s") var vista_time := 0.0
+## The vista's pitch (degrees down) - the horizon high, the sky over the distance.
+@export_range(0.0, 60.0, 0.5) var vista_pitch := 6.0
+## How far out the vista looks (metres past the player along the view, toward the north edge).
+@export_range(0.0, 60.0, 0.5, "suffix:m") var vista_ahead := 16.0
+## How far up the vista looks from (metres over the player).
+@export_range(0.0, 30.0, 0.5, "suffix:m") var vista_rise := 5.0
 
 
 ## The bend set here (-1: the camera works it out from the horizon's place; 0: flat).
@@ -920,6 +931,8 @@ const INTRO_TITLE_LENGTH := 4.6
 ## from high above one corner, sweeping 40° round (and a little down) towards the player's
 ## side, looking across the middle; the title fades in on the way.
 func default_intro() -> Cutscene:
+	if vista_time > 0.0:
+		return _title_intro()  # (the pixel camera's arrival vista is the pan)
 	var box := _drawn_bounds()
 	if box.size == Vector3.ZERO:
 		return null
@@ -956,6 +969,22 @@ func default_intro() -> Cutscene:
 	t.time = INTRO_TITLE_AT
 	t.duration = INTRO_TITLE_LENGTH
 	cs.cues = [a, b, t]
+	return cs
+
+
+## The intro for a zone with an arrival vista (vista_time): only the title card - the pixel
+## camera itself looks out and comes down onto the player.
+func _title_intro() -> Cutscene:
+	var cs := Cutscene.new()
+	cs.id = StringName("intro_%s" % zone_id)
+	cs.length = INTRO_TITLE_AT + INTRO_TITLE_LENGTH
+	cs.skip = Cutscene.Skip.ALWAYS
+	var t := CutsceneCue.new()
+	t.kind = CutsceneCue.Kind.EVENT
+	t.event = CutsceneCue.Event.TITLE
+	t.time = INTRO_TITLE_AT
+	t.duration = INTRO_TITLE_LENGTH
+	cs.cues = [t]
 	return cs
 
 

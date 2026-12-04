@@ -38,6 +38,14 @@ uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
 uniform float top_sky = 1.35;
 uniform float brush_id = 7.0;
+// The zone look (as pixel_surface: LevelData pixel_haze / pixel_harmony) - tufts past the play
+// space fade into the haze with the ground they stand on.
+uniform vec4 haze = vec4(0.0);
+uniform vec3 haze_dir = vec3(0.0, 0.0, 1.0);
+uniform vec3 haze_color = vec3(0.72, 0.8, 0.84);
+uniform vec2 harmony = vec2(0.0, 1.0);
+uniform vec3 harmony_shadow = vec3(1.0);
+uniform vec3 harmony_light = vec3(1.0);
 global uniform float n64_time;
 global uniform float n64_pixel_flash;
 global uniform float n64_pixel_metres;
@@ -198,6 +206,21 @@ void fragment() {
 	} else {
 		EMISSION = col * (sky * sky_tint + direct);
 	}
+	vec3 c = EMISSION;
+	if (harmony.x > 0.0) {
+		float lum = dot(c, vec3(0.299, 0.587, 0.114));
+		vec3 fam = mix(harmony_shadow, harmony_light, smoothstep(0.08, 0.6, lum));
+		c = mix(c, c * fam, harmony.x);
+		c = mix(vec3(lum), c, harmony.y);
+	}
+	if (haze.z > 0.0) {
+		float past = dot(root, haze_dir) - haze.w;
+		float f = clamp((past - haze.x) / max(haze.y - haze.x, 0.01), 0.0, 1.0) * haze.z;
+		float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
+		vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
+		c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
+	}
+	EMISSION = c;
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (GRASS_CODE in the pixel stage: no edges)
 #endif

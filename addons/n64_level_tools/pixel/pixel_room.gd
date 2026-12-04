@@ -326,6 +326,8 @@ func build() -> void:
 				m.set_shader_parameter(&"water_line", _water[0][1])
 				m.set_shader_parameter(&"water_rects", rects)
 				m.set_shader_parameter(&"water_rect_count", mini(_water_rects.size(), 4))
+	if data.pixel_haze.z > 0.0 and not _all.is_empty():
+		_add_haze_sky()
 	if data.pixel_n64_filter:
 		_n64_filter()
 	_publish()
@@ -746,16 +748,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	var ct := data.pixel_cap_tint
 	mat.set_shader_parameter(&"cap_top_tint", Vector3(lift * ct.r, lift * 0.98 * ct.g, lift * 0.9 * ct.b))
 	mat.set_shader_parameter(&"cap_tint", Vector3(ct.r, ct.g, ct.b))
-	# (the McQuarrie study: atmospheric depth past the play space, palette discipline)
-	mat.set_shader_parameter(&"haze", data.pixel_haze)
-	mat.set_shader_parameter(&"haze_dir", data.pixel_haze_dir.normalized())
-	var hz := data.pixel_haze_color
-	mat.set_shader_parameter(&"haze_color", Vector3(hz.r, hz.g, hz.b))
-	mat.set_shader_parameter(&"harmony", data.pixel_harmony)
-	var hs := data.pixel_harmony_shadow
-	var hl := data.pixel_harmony_light
-	mat.set_shader_parameter(&"harmony_shadow", Vector3(hs.r, hs.g, hs.b))
-	mat.set_shader_parameter(&"harmony_light", Vector3(hl.r, hl.g, hl.b))
+	_set_zone_look(mat)
 	if moss_img:
 		mat.set_shader_parameter(&"moss_tex", moss_img)
 		mat.set_shader_parameter(&"use_moss_tex", true)
@@ -942,6 +935,7 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mat.set_shader_parameter(&"brush_id", code)
 	mat.set_shader_parameter(&"tuft_sheet", data.pixel_grass_sheet if data.pixel_grass_sheet else TUFTS)
 	mat.set_shader_parameter(&"wind", Vector4(0.7, 0.4, 0.35, data.pixel_grass_sway))
+	_set_zone_look(mat)
 	_materials.append(mat)
 	_set_light(mat)
 	var mmi := MultiMeshInstance3D.new()
@@ -952,6 +946,72 @@ func _add_grass(tris: PackedVector3Array, spec: PixelSurface, code: float, top: 
 	mmi.layers = GRASS_LAYER
 	add_child(mmi)
 	_grass_count += roots.size()
+
+
+## The McQuarrie study's zone look on a material (surfaces, grass): atmospheric depth past the
+## play space, palette discipline.
+func _set_zone_look(mat: ShaderMaterial) -> void:
+	var data := root.data
+	mat.set_shader_parameter(&"haze", data.pixel_haze)
+	mat.set_shader_parameter(&"haze_dir", data.pixel_haze_dir.normalized())
+	var hz := data.pixel_haze_color
+	mat.set_shader_parameter(&"haze_color", Vector3(hz.r, hz.g, hz.b))
+	mat.set_shader_parameter(&"harmony", data.pixel_harmony)
+	var hs := data.pixel_harmony_shadow
+	var hl := data.pixel_harmony_light
+	mat.set_shader_parameter(&"harmony_shadow", Vector3(hs.r, hs.g, hs.b))
+	mat.set_shader_parameter(&"harmony_light", Vector3(hl.r, hl.g, hl.b))
+
+
+const HAZE_SKY := preload("res://addons/n64_runtime/shaders/pixel_haze_sky.gdshader")
+
+
+## The sky past the haze (LevelData.pixel_haze): a tall card far out along haze_dir, so a view
+## lifted toward the horizon (the arrival vista) sees air, not the empty background.
+func _add_haze_sky() -> void:
+	var data := root.data
+	var hz := data.pixel_haze
+	var dir := Vector3(data.pixel_haze_dir.x, 0.0, data.pixel_haze_dir.z).normalized()
+	if dir == Vector3.ZERO:
+		return
+	var lo := INF
+	var c := Vector3.ZERO
+	for v in _all:
+		lo = minf(lo, v.y)
+		c += v
+	c /= _all.size()
+	var xf := global_transform
+	var base := xf * Vector3(c.x, lo, c.z)
+	# (out past the haze's full depth, in world terms as the surfaces measure it)
+	base += dir * (hz.w + hz.y * 1.8 - base.dot(dir))
+	var side := Vector3.UP.cross(dir).normalized()
+	var w := 400.0
+	var h := 160.0
+	var p0 := base - side * w * 0.5 + Vector3.DOWN * 10.0
+	var p1 := base + side * w * 0.5 + Vector3.DOWN * 10.0
+	var tris := PackedVector3Array([p0, p1, p1 + Vector3.UP * h, p0, p1 + Vector3.UP * h, p0 + Vector3.UP * h])
+	var am := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = tris
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := ShaderMaterial.new()
+	mat.shader = HAZE_SKY
+	var hc := data.pixel_haze_color
+	var tint := Vector3(0.78, 0.86, 1.0) * 0.6 + Vector3(1.0, 0.94, 0.8) * 0.4
+	var air := Vector3(hc.r, hc.g, hc.b) * tint
+	mat.set_shader_parameter(&"air", air)
+	mat.set_shader_parameter(&"zenith", air * Vector3(0.62, 0.74, 0.9))
+	mat.set_shader_parameter(&"base_y", base.y)
+	mat.set_shader_parameter(&"span", 22.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "HazeSky"
+	mi.mesh = am
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.top_level = true
+	add_child(mi)
+	mi.global_transform = Transform3D.IDENTITY
 
 
 ## Ground just above the water near a pond (the mud / dirt band): no grass.

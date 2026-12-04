@@ -2141,6 +2141,19 @@
    "y": 0.5,
    "dir": "s",
    "speed": 2.6
+  },
+  {
+   "kind": "monument",
+   "design": "sun_mast",
+   "at": [
+    4,
+    -33
+   ],
+   "y": 0.5,
+   "h": 10.0,
+   "r": 4.0,
+   "tilt": 38,
+   "note": "the desert's monument: a toppled sun-collector mast (McQuarrie study)"
   }
  ],
  "exits": [

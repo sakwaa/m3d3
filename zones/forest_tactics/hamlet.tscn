@@ -17,6 +17,7 @@ zone_id = &"forest_hamlet"
 display_name = "Mossbridge"
 pixel_view_height = 15.625
 horizon_ground = 4.02
+vista_time = 4.5
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
 environment = SubResource("Environment_4r6dr")

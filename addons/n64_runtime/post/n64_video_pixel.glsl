@@ -129,6 +129,10 @@ layout(push_constant, std430) uniform Params {
 // against the object it's on.
 #define DETAIL_CODE 125.0
 #define LEAF_DEPTH 0.9
+// Surface code of far, hazed surfaces (pixel_surface past the haze's first third: LevelData
+// pixel_haze): no edges, creases or bevel of their own - distance as flat shapes; a nearer
+// surface in front still takes its outline against them.
+#define HAZE_CODE 54.0
 // A face turned further from the camera than this (view-space normal z) is seen edge-on: a
 // sliver, not a face of the picture (about 80 degrees off).
 #define GRAZING 0.17
@@ -424,7 +428,7 @@ void mark_edges(ivec2 xy) {
 	float t = 0.0;
 	// (GRASS_CODE: pixel-art grass sprites - no edges of their own; a tuft standing in front
 	// of the ground isn't a silhouette to outline or a step to highlight)
-	if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE) {
+	if (code >= 0.0 && code != GRASS_CODE && code != GLOW_CODE && code != HAZE_CODE) {
 		const ivec2 N4[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 		vec3 L = normalize(LIGHT);
 		float d = dist(here.z);
@@ -623,7 +627,7 @@ void shade_block(ivec2 xy) {
 	// Bevel: one pixel inside a silhouette (the outline's neighbour on this surface), lit or
 	// shaded by which way that edge faces against the light on screen.
 	float bevel = 0.0;
-	if (tagged && !rim && BEVEL > 0.0) {
+	if (tagged && !rim && BEVEL > 0.0 && code != HAZE_CODE) {
 		vec2 l2 = normalize(vec2(LIGHT.x, -LIGHT.y) + vec2(1e-4));
 		for (int k = 0; k < 4; k++) {
 			vec4 n1 = binfo_at(xy + N4[k]);

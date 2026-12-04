@@ -116,8 +116,21 @@ belts, verdigris bronze + iron + one pale stripe, moss on top, our own shapes.
 - **Used-future wear**: grime streaks run down from window sills (every house); moss on the
   machines' tops, rust under their joints.
 
-Not built yet: intro pans to the sky, monuments for the other zones (each needs its own idea),
-the outline staying on hazed distance (the pixel stage still draws it).
+- **Monuments per region** (plan feature "monument", `design`): forest "dead_machine" (the Sleeper,
+  Mossbridge); town "great_wheel" (a stalled cogwheel on edge, plaza); desert "sun_mast" (a toppled
+  sun-collector dish, mesas); bay "keel" (a machine-leviathan's spine and ribs, yard); snow
+  "strider" (a kneeling tripod walker with a snow cap, headworks).
+- **Distance without outlines**: past a third of the haze ramp a surface tags itself HAZE_CODE (54)
+  and the pixel stage gives it no edges, creases or bevel; nearer things still outline against it.
+- **Grass in the haze**: tufts take the same haze and harmony as the ground under them.
+- **Sky past the haze**: a tall banded card (pixel_haze_sky.gdshader) far out along haze_dir - the
+  air at the horizon deepening upward, thin cloud streaks.
+- **Arrival vista** (Zone.vista_time / vista_pitch / vista_ahead / vista_rise): the first entry
+  each session, the pixel camera starts looking out level at the monument and the sky and eases
+  down onto the player; the stick hurries it; the area title card still shows. On in every zone
+  with a monument.
+
+Not built yet: monuments for the remaining maps (one per region so far).
 
 ## Sources
 - [Ralph McQuarrie — Wikipedia](https://en.wikipedia.org/wiki/Ralph_McQuarrie)

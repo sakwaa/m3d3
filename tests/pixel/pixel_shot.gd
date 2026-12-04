@@ -71,6 +71,11 @@ func _ready() -> void:
 		ProjectSettings.set_setting("n64/pixel_art/yaw_steps", int(OS.get_environment("YAW_STEPS")))
 	var zone: Node = (load(path) as PackedScene).instantiate()
 	zone.set(&"intro", false)
+	if OS.get_environment("VISTA") != "":
+		# VISTA=0.1: an arrival vista (Zone.vista_*) held at this progress (0 looking out, 1 on the player)
+		CameraDirector.vista_hold = float(OS.get_environment("VISTA"))
+	else:
+		zone.set(&"vista_time", 0.0)  # (no arrival vista: the shots on the player)
 	if OS.get_environment("ZONE_SET") != "":
 		# ZONE_SET="pixel_yaw=180;pixel_pitch=30": the zone's own settings, this run only
 		for kv in OS.get_environment("ZONE_SET").split(";", false):

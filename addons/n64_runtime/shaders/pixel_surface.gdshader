@@ -87,6 +87,8 @@ uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
 uniform vec4 haze = vec4(0.0);
 uniform vec3 haze_dir = vec3(0.0, 0.0, 1.0);
 uniform vec3 haze_color = vec3(0.72, 0.8, 0.84);
+// Past this share of the haze ramp a surface draws no outlines (HAZE_CODE in the pixel stage).
+const float HAZE_EDGELESS = 0.3;
 // Palette discipline (LevelData.pixel_harmony): x strength, y saturation kept.
 uniform vec2 harmony = vec2(0.0, 1.0);
 uniform vec3 harmony_shadow = vec3(1.0);
@@ -926,10 +928,12 @@ void fragment() {
 		c = mix(c, c * fam, harmony.x);
 		c = mix(vec3(lum), c, harmony.y);
 	}
+	float hazed = 0.0;  // (how far into the haze: 0..1 - past a third, no outlines - HAZE_CODE)
 	if (haze.z > 0.0) {
 		// past the play space: lighter, cooler, flatter - shapes cut from the air
 		float past = dot(wp, haze_dir) - haze.w;
-		float f = clamp((past - haze.x) / max(haze.y - haze.x, 0.01), 0.0, 1.0) * haze.z;
+		hazed = clamp((past - haze.x) / max(haze.y - haze.x, 0.01), 0.0, 1.0);
+		float f = hazed * haze.z;
 		if (f > 0.0) {
 			float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
 			vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
@@ -948,10 +952,14 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 59.0);  // (LEAF_CODE in the pixel stage: one crown)
+	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
 #else
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	if (edgeless) {
+	if (hazed > HAZE_EDGELESS) {
+		// (deep in the haze: HAZE_CODE - no outlines or creases of its own, as distance in a
+		// painting; what stands in front still outlines against it)
+		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
+	} else if (edgeless) {
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
 	} else {
 		N64_COVERAGE_BRUSH(brush_id);
