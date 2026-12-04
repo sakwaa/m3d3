@@ -113,7 +113,12 @@ uniform vec4 lamp_cols[24];
 uniform vec4 lamp_gain = vec4(1.0, 1.0, 1.0, 0.0);
 const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
 const float NIGHT_DIM = 0.55;
-const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
+const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
+// Wet ground in rain (pr1): the view's way to the camera across the ground (xy) and how far a
+// light's mirror image lands from its foot per metre of height (z: the pitch's cotangent) -
+// set by PixelRoomView each frame. A lit lamp leaves a broken streak there.
+uniform vec4 wet_view = vec4(0.0, -1.0, 1.73, 0.0);
+const float WET_DARK = 0.22;  // (amber: the region's harmony eases saturation off after)  // (how much darker the streets are away from the lamps at night)
 // A splash: the wet surface under it times this (plus a touch of sky light) - splash_height.y
 // at the floor (splash_height.x: the player's feet), rising to splash_lift from .z to .w metres above.
 uniform float splash_lift = 1.8;
@@ -909,10 +914,43 @@ void fragment() {
 		float fv = clamp((floor(wp.y / texel) * texel - fade.x) / (fade.y - fade.x), 0.0, 1.0);
 		c *= floor(fv * 5.0 + bayer(tx)) / 5.0;
 	}
+	float glint = 0.0;  // (the brightest lamp reflection here: drawn as light, below)
 	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
-		// rain on the ground: wet (a shade darker) and splashing - in 0.6 m cells, now and
+		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
-		c *= 1.0 - n64_pixel_rain * 0.12;
+		c *= 1.0 - n64_pixel_rain * WET_DARK;
+		if (!under_layer && lamp_gain.a > 0.001) {
+			// the lit lamps mirrored in the wet ground: a streak from below each toward the
+			// camera, rippled across and broken into dashes along it
+			vec2 to_cam = wet_view.xy;
+			vec2 side = vec2(-to_cam.y, to_cam.x);
+			vec3 refl = vec3(0.0);
+			for (int i = 0; i < 24; i++) {
+				if (lamps[i].w <= 0.0) {
+					continue;
+				}
+				float h = lamps[i].y - wp.y;
+				if (h <= 0.3) {
+					continue;
+				}
+				vec2 o = wp.xz - (lamps[i].xz + to_cam * h * wet_view.z);
+				float along = dot(o, to_cam);
+				float len = h * wet_view.z * 0.95;  // (from the foot to as far past the mirror image)
+				if (abs(along) > len) {
+					continue;
+				}
+				float across = dot(o, side) + sin(along * 7.0 + n64_time * 2.6 + float(i) * 1.7) * 0.05;
+				float a = 1.0 - abs(along) / len;
+				float wid = 0.1 + 0.14 * a;
+				if (abs(across) > wid) {
+					continue;
+				}
+				float dash = step(0.38, hash(vec2(floor(along / texel + n64_time * 1.5), float(i))));
+				refl += lamp_cols[i].rgb * lamp_cols[i].a * a * dash;
+				glint = max(glint, a * dash * lamp_cols[i].a);
+			}
+			c += refl * n64_pixel_rain * lamp_gain.a * lamp_gain.rgb * LAMP_WARM * 3.0;
+		}
 		vec2 gt = floor(wp.xz / texel);
 		vec2 cs = vec2(floor(0.42 / texel));
 		vec2 cell = floor(gt / cs);
@@ -963,13 +1001,21 @@ void fragment() {
 	// normals the pixel stage's edges read)
 	// (foam where a face meets the water: the pixel stage draws it - n64_video_pixel - a
 	// one-pixel line on the water, following the edge)
+	// (a lamp's reflection bright enough: its amber as light - FX_CODE in the pixel stage keeps
+	// it as drawn, no palette or hour's tint, as the lamp's own glass)
+	bool glinting = glint * n64_pixel_rain * lamp_gain.a > 0.3;
+	if (glinting) {
+		c = vec3(1.0, 0.72, 0.36) * (0.55 + 0.45 * glint);
+	}
 	ALBEDO = vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
 #else
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	if (hazed > HAZE_EDGELESS) {
+	if (glinting) {
+		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 55.0);  // (FX_CODE: a reflected light)
+	} else if (hazed > HAZE_EDGELESS) {
 		// (deep in the haze: HAZE_CODE - no outlines or creases of its own, as distance in a
 		// painting; what stands in front still outlines against it)
 		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
