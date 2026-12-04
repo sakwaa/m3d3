@@ -124,3 +124,64 @@ static func new_tag(data: LevelData, asset_name: String) -> StringName:
 	while taken.has(StringName("asset_%s_%d" % [asset_name, i])):
 		i += 1
 	return StringName("asset_%s_%d" % [asset_name, i])
+
+
+## Saves `asset` as a new asset `asset_name` (its .res and the .tscn to edit it in) - unless
+## one is already there. Returns its .res path.
+static func create(asset_name: String, asset: LevelData) -> String:
+	var path := path_of(asset_name)
+	if ResourceLoader.exists(path):
+		return path
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	ResourceSaver.save(asset, path)
+	var scene_root := Node3D.new()
+	scene_root.name = asset_name.to_pascal_case()
+	var lr := LevelRoot.new()
+	lr.name = "Level"
+	lr.data = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	scene_root.add_child(lr)
+	lr.owner = scene_root
+	var ps := PackedScene.new()
+	ps.pack(scene_root)
+	ResourceSaver.save(ps, path.get_basename() + ".tscn")
+	scene_root.free()
+	return path
+
+
+## Every asset: [{name, path, scene}] sorted by name.
+static func all() -> Array:
+	var out := []
+	for d in DirAccess.get_directories_at(DIR):
+		var p := path_of(d)
+		if ResourceLoader.exists(p):
+			out.append({name = d, path = p, scene = p.get_basename() + ".tscn"})
+	out.sort_custom(func(a, b): return a.name < b.name)
+	return out
+
+
+## The brushes `selected` (level space) as a new asset's level: moved so their bottom centre
+## is its origin; the level's textures carried (faces index into them). Returns [asset, pivot].
+static func from_brushes(selected: Array, source: LevelData) -> Array:
+	var box := AABB()
+	var first := true
+	for b: LevelBrush in selected:
+		b.ensure_geometry()
+		for v in b.vertices:
+			var w := b.transform * v
+			box = AABB(w, Vector3.ZERO) if first else box.expand(w)
+			first = false
+	var pivot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var asset := LevelData.new()
+	asset.pixel_mode = source.pixel_mode
+	asset.textures = source.textures.duplicate()
+	var shift := Transform3D(Basis.IDENTITY, -pivot)
+	var out: Array[LevelBrush] = []
+	for b: LevelBrush in selected:
+		var c: LevelBrush = b.duplicate(true)
+		c.transform = shift * b.transform
+		for k in [OWNER, STAMP]:
+			if c.has_meta(k):
+				c.remove_meta(k)
+		out.append(c)
+	asset.brushes = out
+	return [asset, pivot]

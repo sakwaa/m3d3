@@ -48,6 +48,8 @@ var _set_piece_dialog: ConfirmationDialog
 var _set_piece_name: LineEdit
 var _trash_dialog: ConfirmationDialog
 var texture_panel: TextureImporterPanel
+## The Assets dock (shared model assets - assets/asset_library.gd).
+var asset_dock: Control
 ## Strips tooling and authoring data from exports (see export/n64_export_plugin.gd).
 var _export_plugin: EditorExportPlugin
 ## N64 texture picker for texture slots on dressing / stair resources.
@@ -433,6 +435,9 @@ func _enter_tree() -> void:
 	panel.set_door_options(door_inset_front, door_inset_back, door_build_room, door_mode, door_depth)
 	texture_panel = TextureImporterPanel.new()
 	add_control_to_bottom_panel(texture_panel, "N64 Textures")
+	asset_dock = preload("res://addons/n64_level_tools/assets/asset_library.gd").new()
+	asset_dock.set(&"plugin", self)
+	add_control_to_dock(DOCK_SLOT_RIGHT_UL, asset_dock)
 	EditorInterface.get_selection().selection_changed.connect(_on_selection_changed)
 	scene_changed.connect(func(_root): panel.set_preview_baked(false))
 	# Opening a scene can come with Godot reloading the shader globals: put ours back.
@@ -501,6 +506,9 @@ func _exit_tree() -> void:
 	panel.queue_free()
 	remove_control_from_bottom_panel(texture_panel)
 	texture_panel.queue_free()
+	if asset_dock:
+		remove_control_from_docks(asset_dock)
+		asset_dock.queue_free()
 	if _file_dialog:
 		_file_dialog.queue_free()
 
@@ -2809,6 +2817,43 @@ func _place_prop(kind := PropSpec.Kind.SIGN, settings := {}) -> void:
 	if mode != Mode.OBJECT:
 		_set_mode(Mode.OBJECT)
 	_select_brush(root, b, false)
+
+
+## Places the shared asset at `path` where the view looks (an ASSET marker - its copies follow;
+## AssetSync), selected, as one undo step. The Assets dock calls it.
+func place_asset(path: String) -> void:
+	_place_prop(PropSpec.Kind.ASSET, {asset = path})
+
+
+## The selected brushes made into a new shared asset `asset_name` (AssetSync.from_brushes) and
+## swapped for one placement of it, as one undo step. The Assets dock calls it; returns what
+## happened, for its status line.
+func make_asset_from_selection(asset_name: String) -> String:
+	if not _level_ok() or level == null:
+		return "Open a level and select brushes first."
+	var AssetSync := preload("res://addons/n64_level_tools/assets/asset_sync.gd")
+	var picked: Array = []
+	for b in sel_brushes:
+		if b and level.has_brush(b) and not b.is_prop() and not b.has_meta(AssetSync.OWNER):
+			picked.append(b)
+	if picked.is_empty():
+		return "Select the brushes to make the asset from (not props, not another asset's copies)."
+	var made: Array = AssetSync.from_brushes(picked, level.data)
+	var path := AssetSync.create(asset_name, made[0])
+	var marker := _prop_brush(level, PropSpec.Kind.ASSET, {asset = path}, Transform3D(Basis.IDENTITY, made[1]))
+	var root := level
+	var ur := get_undo_redo()
+	ur.create_action("Make Asset", UndoRedo.MERGE_DISABLE, root)
+	for b in picked:
+		ur.add_do_method(root.data, &"remove_brush", b)
+		ur.add_undo_method(root.data, &"add_brush", b)
+		ur.add_undo_reference(b)
+	ur.add_do_method(root.data, &"add_brush", marker)
+	ur.add_do_reference(marker)
+	ur.add_undo_method(root.data, &"remove_brush", marker)
+	ur.commit_action()
+	_select_brush(root, marker, false)
+	return "Made %s from %d brushes; they're one placement of it now." % [asset_name, picked.size()]
 
 
 ## A new prop brush (not yet in the level) at `xf` (level space).

@@ -1136,27 +1136,13 @@ func _asset(asset_name: String, make: Callable) -> String:
 	var path := AssetSync.path_of(asset_name)
 	if ResourceLoader.exists(path):
 		return path
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var keep := data
 	data = LevelData.new()
 	data.pixel_mode = true
 	make.call()
 	var asset := data
 	data = keep
-	ResourceSaver.save(asset, path)
-	# its scene, to open and edit it like a level
-	var scene_root := Node3D.new()
-	scene_root.name = asset_name.to_pascal_case()
-	var lr := LevelRoot.new()
-	lr.name = "Level"
-	lr.data = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
-	scene_root.add_child(lr)
-	lr.owner = scene_root
-	var ps := PackedScene.new()
-	ps.pack(scene_root)
-	ResourceSaver.save(ps, path.get_basename() + ".tscn")
-	scene_root.free()
-	print("asset made: ", path)
+	print("asset made: ", AssetSync.create(asset_name, asset))
 	return path
 
 

@@ -1164,6 +1164,10 @@ func _sync_props() -> void:
 	if Engine.is_editor_hint() and data and not _kit_queued:
 		_kit_queued = true
 		_sync_kits.call_deferred()
+	if Engine.is_editor_hint() and data:
+		# (an asset marker added or moved: its copies follow)
+		_watch_assets()
+		_on_asset_changed()
 
 
 ## Shared model assets (AssetSync): in the editor each asset this level places is watched -
