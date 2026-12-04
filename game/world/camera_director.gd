@@ -631,7 +631,6 @@ func _pixel_camera(delta: float) -> void:
 	var y := target.dot(b.y)
 	var xs := roundf(x / px) * px
 	var ys := roundf(y / px) * px
-	RenderScale.rain_origin = Vector2(roundf(x / px), roundf(y / px))  # (the screen layer's rain, pinned to the world)
 	# (depth too: the camera's distance along the view on the same grid - else every pixel's
 	# depth shifts by a fraction as it moves, and depth-driven tones / edges / fog flicker)
 	var z := target.dot(b.z)

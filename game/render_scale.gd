@@ -46,9 +46,6 @@ static var splash_floor := 0.0
 var screen_shafts := Vector4.ZERO
 ## Rain over the picture (amount, slant, time): set by a pixel-art room from the weather.
 var screen_rain := Vector4.ZERO
-## The pixel camera's snapped place in art pixels (its right / up): the screen layer's rain is
-## pinned to the world grid through it (CameraDirector sets it).
-var rain_origin := Vector2.ZERO
 var hud_through_video := true:
 	set(v):
 		hud_through_video = v
@@ -538,22 +535,7 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"held_offset", e.get(&"held_offset"))
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
-		_up_mat.set_shader_parameter(&"rain", screen_rain)
-		_up_mat.set_shader_parameter(&"rain_origin", rain_origin)
-		var rc := get_viewport().get_camera_3d()
-		if rc and rc.projection == Camera3D.PROJECTION_ORTHOGONAL and screen_rain.x > 0.0:
-			# (the rain's sheets: the camera's place and axes, a pixel's size, depth -> distance)
-			var pj := rc.get_camera_projection()
-			var b := rc.global_basis
-			var rows := maxf(float(_up_tex.get_size().y) / float(pixel_resolve()), 1.0) if _up_tex else 360.0
-			_up_mat.set_shader_parameter(&"rain_cam", Vector4(rc.global_position.x, rc.global_position.y, rc.global_position.z, rc.size / rows))
-			_up_mat.set_shader_parameter(&"rain_right", b.x)
-			_up_mat.set_shader_parameter(&"rain_up", b.y)
-			_up_mat.set_shader_parameter(&"rain_fwd", -b.z)
-			_up_mat.set_shader_parameter(&"rain_proj", Vector2(pj.z.z, pj.w.z))
-		else:
-			_up_mat.set_shader_parameter(&"rain_cam", Vector4.ZERO)
-		_up_mat.set_shader_parameter(&"rain_streaks", px_on)
+		_update_rain_pass(px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true
@@ -563,3 +545,51 @@ func _show_upscale() -> void:
 func _check_smooth() -> void:
 	for p in SmoothSettings.problems():
 		push_error("Player will vibrate / double: " + p + " - see game/smooth_settings.gd")
+
+
+# --- The pixel-art rain's pass ----------------------------------------------------------------
+
+## Worked out once per art pixel (n64_rain_pass.gdshader) in a SubViewport the size of the
+## pixel-art picture, only while it rains; the screen layer reads one texel per window pixel.
+## (In the screen layer itself the 16-sheet loop ran per window pixel: ~1.2 ms a frame.)
+var _rain_vp: SubViewport
+var _rain_mat: ShaderMaterial
+
+
+func _update_rain_pass(px_on: bool) -> void:
+	var rc := get_viewport().get_camera_3d()
+	var on := px_on and screen_rain.x > 0.0 and rc != null and rc.projection == Camera3D.PROJECTION_ORTHOGONAL and _up_tex != null
+	_up_mat.set_shader_parameter(&"rain_streaks", on)
+	if not on:
+		if _rain_vp:
+			_rain_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	var blk := float(pixel_resolve())
+	var art := Vector2i((Vector2(_up_tex.get_size()) / blk).floor()).max(Vector2i.ONE)
+	if _rain_vp == null:
+		_rain_vp = SubViewport.new()
+		_rain_vp.name = "RainPass"
+		_rain_vp.disable_3d = true
+		_rain_vp.transparent_bg = false
+		var r := ColorRect.new()
+		r.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_rain_mat = ShaderMaterial.new()
+		_rain_mat.shader = preload("res://addons/n64_runtime/post/n64_rain_pass.gdshader")
+		r.material = _rain_mat
+		_rain_vp.add_child(r)
+		add_child(_rain_vp)
+		_up_mat.set_shader_parameter(&"rain_tex", _rain_vp.get_texture())
+	if _rain_vp.size != art:
+		_rain_vp.size = art
+	_rain_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var pj := rc.get_camera_projection()
+	var b := rc.global_basis
+	_rain_mat.set_shader_parameter(&"info_tex", _up_info)
+	_rain_mat.set_shader_parameter(&"block", blk)
+	_rain_mat.set_shader_parameter(&"under_amount", under_amount)
+	_rain_mat.set_shader_parameter(&"rain", screen_rain)
+	_rain_mat.set_shader_parameter(&"rain_cam", Vector4(rc.global_position.x, rc.global_position.y, rc.global_position.z, rc.size / float(art.y)))
+	_rain_mat.set_shader_parameter(&"rain_right", b.x)
+	_rain_mat.set_shader_parameter(&"rain_up", b.y)
+	_rain_mat.set_shader_parameter(&"rain_fwd", -b.z)
+	_rain_mat.set_shader_parameter(&"rain_proj", Vector2(pj.z.z, pj.w.z))
