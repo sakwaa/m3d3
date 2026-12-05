@@ -256,6 +256,11 @@ class Builder:
 	## How far a smooth loft's normals tip with its taper (0: upright, the sides banded by the
 	## sun alone; 1: true to the shape - a bell then all faces the high sun).
 	var smooth_tilt := 1.0
+	## Bodies drawn round (lathed), not square: a whole 4-sided loft becomes this many sides,
+	## its flats at the square's flats (the same width seen front-on or side-on - a square with
+	## corners on the diagonals reads its flats at 0.707 of the corner radius; an n-gon turned
+	## flat-on at cos(pi / n)). 0: as asked.
+	var round_sides := 0
 
 	func quad(p: Array, nor: Vector3, col: Color, bind: int) -> void:
 		for k in [0, 2, 1, 0, 3, 2]:  # (Godot's front faces: clockwise seen from outside)
@@ -336,6 +341,15 @@ class Builder:
 	## ellipse across the axis, `sides` points round (from angle a0 to a1: a part ring - open
 	## shapes, an open vest - is drawn both sides), capped at the ends when whole. Flat faces.
 	func loft(o: Vector3, dir: Vector3, rings: Array, col: Color, bind: int, sides := 8, a0 := 0.0, a1 := TAU, caps := true, smooth := false) -> void:
+		if round_sides > 4 and sides == 4 and is_equal_approx(a1 - a0, TAU):
+			var k := 0.7071 / cos(PI / round_sides)
+			var rr := []
+			for r in rings:
+				rr.append([r[0], float(r[1]) * k, float(r[2]) * k])
+			rings = rr
+			sides = round_sides
+			a0 = PI / round_sides
+			a1 = a0 + TAU
 		var start := v.size()
 		_loft(o, dir, rings, col, bind, sides, a0, a1, caps)
 		if smooth:
@@ -841,6 +855,7 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 	var b := Builder.new()
 	var C := WANDERER
 	b.smooth_tilt = 0.3
+	b.round_sides = 8
 	var org := func(bone: String) -> Vector3:
 		return (bind[bone][1] as Transform3D).origin
 	var bi_of := func(bone: String) -> int:
@@ -1227,6 +1242,31 @@ static func slim(P: Dictionary) -> Dictionary:
 	return q
 
 
+## Cloth hanging from the waist (`top_y`, half widths ww / wd) down to `hem_y`, following the
+## body under it: in over the waist, out round the hips' widest (y 0.83, hw / hdp: the body's
+## half widths), hanging straight past the tops of the thighs, then flaring only below them
+## (`flare`: how much wider the hem gets per metre of fall past the thighs). Rings for loft
+## (down from top_y). Each a little off the body so it never sinks in.
+static func _cloth_fall(top_y: float, hem_y: float, ww: float, wd: float, hw: float, hdp: float, flare: float) -> Array:
+	var gap := 1.06
+	var hx := maxf(hw, ww) * gap
+	var hz := maxf(hdp, wd) * gap
+	var out := [[0.0, ww * 1.03, wd * 1.04]]
+	var pts := [[0.9, lerpf(ww * 1.03, hx, 0.6), lerpf(wd * 1.04, hz, 0.6)], [0.83, hx, hz], [0.74, hx * 0.99, hz * 0.98], [0.66, hx, hz]]
+	for q in pts:
+		if float(q[0]) > hem_y:
+			out.append([top_y - float(q[0]), q[1], q[2]])
+	# (below the thighs: a gentle flare in steps to the hem)
+	var y := minf(0.66, top_y) - 0.12
+	while y > hem_y + 0.02:
+		var below := 0.66 - y
+		out.append([top_y - y, hx * (1.0 + flare * below * 2.0), hz * (1.0 + flare * below * 2.0)])
+		y -= 0.12
+	var below_h := maxf(0.66 - hem_y, 0.0)
+	out.append([top_y - hem_y, hx * (1.0 + flare * below_h * 2.0), hz * (1.0 + flare * below_h * 2.0)])
+	return out
+
+
 static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh:
 	var bind := {}
 	for bi in skin.get_bind_count():
@@ -1235,6 +1275,7 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 		bind[nm] = [bi, skin.get_bind_pose(bi).affine_inverse()]
 	var b := Builder.new()
 	b.smooth_tilt = 0.3
+	b.round_sides = 8
 	var org := func(bone: String) -> Vector3:
 		return (bind[bone][1] as Transform3D).origin
 	var bi_of := func(bone: String) -> int:
@@ -1337,12 +1378,17 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 	var spb: int = bi_of.call("spine")
 	var hpb: int = bi_of.call("hips")
 	var nkb: int = bi_of.call("neck")
-	var cw := chest_w * 1.414 * 1.12  # (the cloth's half widths: just over the body's)
-	var cd := chest_d * 1.414 * 1.15
-	var ww := maxf(waist_w, 0.104 * belly * round) * 1.414 * 1.12
-	var wd := maxf(waist_d, 0.076 * gut * round) * 1.414 * 1.15
-	var hw := 0.138 * hips * 1.414 * 1.12
-	var hdp := 0.082 * hd * 1.414 * 1.15
+	# (the cloth's half widths: just over the body's. Rings give a body's flats; drawn round
+	# (Builder.round_sides) its widest is the octagon's corner, 1.08 x - the big hips and bellies
+	# lofted 8-sided from square rings stand out further, 1.31 x)
+	var hip_k := 1.31 if hs == 8 else 1.08
+	var bel_k := 1.31 if bs == 8 else 1.08
+	var cw := chest_w * 1.08 * 1.1
+	var cd := chest_d * 1.08 * 1.12
+	var ww := maxf(waist_w, 0.104 * belly * round) * bel_k * 1.1
+	var wd := maxf(waist_d, 0.076 * gut * round) * bel_k * 1.12
+	var hw := 0.138 * hips * hip_k * 1.1
+	var hdp := 0.082 * hd * hip_k * 1.12
 	# (a hem: the stripe, then the border, continuing the cloth's last ring down)
 	var hem := func(o: Vector3, rx: float, rz: float, flare: float, bone: int, a0: float, a1: float) -> void:
 		b.loft(o, Vector3.DOWN, [[0.0, rx, rz], [0.04, rx + flare * 0.3, rz + flare * 0.3]], stripe, bone, 10, a0, a1, false)
@@ -1355,14 +1401,16 @@ static func _townsfolk(skin: Skin, skel: Skeleton3D, P: Dictionary) -> ArrayMesh
 				var hem_y: float = {"tunic": 0.66, "long_tunic": 0.52, "robe": 0.3}[String(w)]
 				b.loft(Vector3(0, 1.3, 0), Vector3.DOWN, [[0.0, cw * 0.55, cd * 0.6], [0.06, cw, cd], [0.22, cw * 0.98, cd], [0.33, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9)]], cloth, cb, 10, 0.0, TAU, false)
 				var top_y := 0.97
-				var sk := maxf(maxf(hw, ww), cw * 0.8)
-				b.loft(Vector3(0, top_y, 0), Vector3.DOWN, [[0.0, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9)], [0.12, sk, maxf(hdp, wd)], [top_y - hem_y - 0.05, sk * 1.12, maxf(hdp, wd) * 1.12]], cloth, hpb, 10, 0.0, TAU, false)
-				hem.call(Vector3(0, hem_y + 0.05, 0), sk * 1.12, maxf(hdp, wd) * 1.12, 0.03, hpb, 0.0, TAU)
+				var fall := _cloth_fall(top_y, hem_y + 0.05, maxf(ww, cw * 0.85), maxf(wd, cd * 0.9), hw, hdp, 0.1)
+				b.loft(Vector3(0, top_y, 0), Vector3.DOWN, fall, cloth, hpb, 12, 0.0, TAU, false, true)
+				var last: Array = fall[fall.size() - 1]
+				hem.call(Vector3(0, hem_y + 0.05, 0), float(last[1]), float(last[2]), 0.03, hpb, 0.0, TAU)
 			"skirt":
 				# waist to the shin, flaring
-				var sk2 := maxf(hw, ww) * 1.05
-				b.loft(Vector3(0, 0.98, 0), Vector3.DOWN, [[0.0, ww, wd], [0.16, sk2, maxf(hdp, wd)], [0.62, sk2 * 1.35, maxf(hdp, wd) * 1.35]], cloth, hpb, 10, 0.0, TAU, false)
-				hem.call(Vector3(0, 0.36, 0), sk2 * 1.35, maxf(hdp, wd) * 1.35, 0.05, hpb, 0.0, TAU)
+				var fall2 := _cloth_fall(0.98, 0.36, ww, wd, hw, hdp, 0.2)
+				b.loft(Vector3(0, 0.98, 0), Vector3.DOWN, fall2, cloth, hpb, 12, 0.0, TAU, false, true)
+				var last2: Array = fall2[fall2.size() - 1]
+				hem.call(Vector3(0, 0.36, 0), float(last2[1]), float(last2[2]), 0.05, hpb, 0.0, TAU)
 			"apron":
 				# a front panel, waist to the knee (front = -Z: round the loft's 3/2 pi)
 				var fr := PI * 1.5
