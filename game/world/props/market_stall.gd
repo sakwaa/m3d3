@@ -56,6 +56,12 @@ enum Goods { MIXED, CRATES, BASKETS, SACKS, POTS, PRODUCE }
 	set(v):
 		wood_texture = v
 		_rebuild()
+## Drawn here (a mesh of its own). Off: only the seller's spot - the stall itself built as level
+## brushes (the tactics builder), lit, shadowed and rained on as the room is.
+@export var visual := true:
+	set(v):
+		visual = v
+		_rebuild()
 @export_range(1.6, 3.5, 0.05, "suffix:m") var tent_height := 2.3:
 	set(v):
 		tent_height = v
@@ -90,6 +96,10 @@ func _rebuild() -> void:
 	_rng.seed = goods_seed
 	var hw := size.x * 0.5
 	var hd := size.y * 0.5
+	if not visual:
+		if kind != Kind.GOODS:
+			_seller_spot(hd)
+		return
 	match kind:
 		Kind.TENT:
 			_tent(hw, hd)
@@ -118,11 +128,16 @@ func _rebuild() -> void:
 			cs.position = b[1]
 			body.add_child(cs)
 	if kind != Kind.GOODS:
-		var spot := NpcSpot.new()
-		spot.spot_id = StringName(String(name).to_snake_case() + "_seller")
-		spot.position = Vector3(0, 0, -hd - 0.45)
-		_parts.add_child(spot)
+		_seller_spot(hd)
 	PropBatch.add(_parts)
+
+
+## The seller's place behind the stall: an NpcSpot a schedule can stand someone at.
+func _seller_spot(hd: float) -> void:
+	var spot := NpcSpot.new()
+	spot.spot_id = StringName(String(name).to_snake_case() + "_seller")
+	spot.position = Vector3(0, 0, -hd - 0.45)
+	_parts.add_child(spot)
 
 
 func _commit_mesh() -> MeshInstance3D:

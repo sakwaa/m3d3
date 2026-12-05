@@ -781,6 +781,85 @@ func _roof(lo: Vector3, hi: Vector3, ridge_z: bool, rise: float, over: float, ti
 		box("roof", Vector3(lo.x - over, y0 + rise - 0.02, cz - 0.12), Vector3(hi.x + over, y0 + rise + 0.14, cz + 0.12), cap)
 
 
+## A market stall as brushes (MarketStall's tent, the shape it drew as a mesh): four poles, a
+## peaked cloth canopy, a striped valance front and back, a table, goods on it from `seed`.
+## At `c` (ground), `size` x along / z across before `yaw`; customers on +Z.
+func _stall(c: Vector3, size: Vector2, yaw: float, cloth_col: Color, seed: int) -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = seed
+	var b := Basis(Vector3.UP, yaw)
+	var at := func(x: float, y: float, z: float) -> Vector3:
+		return c + b * Vector3(x, y, z)
+	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.75, 0.6, 0.45))
+	var cloth := look("fabric/parchment_1", 0.0, 0.0, 0.0, cloth_col)
+	var stripe := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.92, 0.88, 0.78))
+	var hw := size.x * 0.5
+	var hd := size.y * 0.5
+	var height := 2.3
+	var eave := height - 0.25
+	var px := hw + 0.15
+	var pz := hd + 0.2
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			place(BrushShapes.Shape.BLOCK, Vector3(0.08, eave, 0.08), at.call(sx * px, 0.0, sz * pz), wood, yaw, 1, "stall")
+	# the canopy: two slopes up to a ridge along x, overhanging the poles
+	var ox := px + 0.2
+	var oz := pz + 0.3
+	var rise := 0.75
+	place(BrushShapes.Shape.RAMP, Vector3(ox * 2.0, rise, oz), at.call(0.0, eave - 0.15, oz * 0.5), cloth, yaw, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.RAMP, Vector3(ox * 2.0, rise, oz), at.call(0.0, eave - 0.15, -oz * 0.5), cloth, yaw + PI, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+	# the valance: flaps hanging from the eaves front and back, alternating colours
+	var flaps := maxi(3, roundi(ox * 2.0 / 0.4))
+	var fw := ox * 2.0 / flaps
+	for sz in [1.0, -1.0]:
+		for i in flaps:
+			var x := -ox + fw * (i + 0.5)
+			place(BrushShapes.Shape.BLOCK, Vector3(fw, 0.3, 0.03), at.call(x, eave - 0.45, sz * oz), cloth if i % 2 == 0 else stripe, yaw, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+	# the table: top (what you walk into) and legs
+	var th := 0.8
+	place(BrushShapes.Shape.BLOCK, Vector3(size.x, 0.06, size.y), at.call(0.0, th - 0.06, 0.0), wood, yaw, 1, "stall")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			place(BrushShapes.Shape.BLOCK, Vector3(0.07, th - 0.06, 0.07), at.call(sx * (hw - 0.08), 0.0, sz * (hd - 0.08)), wood, yaw, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+	# goods in a loose grid on the table
+	var produce := [Color(0.85, 0.2, 0.15), Color(0.95, 0.65, 0.15), Color(0.4, 0.65, 0.2), Color(0.9, 0.85, 0.4), Color(0.55, 0.25, 0.5), Color(0.95, 0.95, 0.85)]
+	var crate := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.8, 0.68, 0.5))
+	var weave := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.85, 0.72, 0.5))
+	var sack := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.78, 0.68, 0.5))
+	var clay := look("", 0.0, 0.0, 0.0, Color(0.62, 0.36, 0.24))
+	var area_w := size.x - 0.16
+	var area_d := size.y - 0.16
+	var nx := maxi(1, floori(area_w / 0.45))
+	var nz := maxi(1, floori(area_d / 0.45))
+	for i in nx:
+		for j in nz:
+			if g.randf() > 0.7:
+				continue
+			var lx := -area_w * 0.5 + (i + 0.5) * area_w / nx + g.randf_range(-0.05, 0.05)
+			var lz := -area_d * 0.5 + (j + 0.5) * area_d / nz + g.randf_range(-0.05, 0.05)
+			var p: Vector3 = at.call(lx, th, lz)
+			var fruit := look("", 0.0, 0.0, 0.0, produce[g.randi() % produce.size()])
+			match g.randi_range(0, 3):
+				0:
+					var s := g.randf_range(0.3, 0.4)
+					place(BrushShapes.Shape.BLOCK, Vector3(s, s * 0.8, s), p, crate, yaw, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+					place(BrushShapes.Shape.BLOCK, Vector3(s * 0.85, 0.04, s * 0.85), p + Vector3(0, s * 0.8, 0), fruit, yaw, 1, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+				1:
+					var r := g.randf_range(0.14, 0.19)
+					place(BrushShapes.Shape.CYLINDER, Vector3(r * 2.0, 0.2, r * 2.0), p, weave, 0.0, 6, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+					place(BrushShapes.Shape.CYLINDER, Vector3(r * 1.7, 0.06, r * 1.7), p + Vector3(0, 0.2, 0), fruit, 0.0, 6, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+				2:
+					var r2 := g.randf_range(0.14, 0.18)
+					place(BrushShapes.Shape.CYLINDER, Vector3(r2 * 2.0, 0.34, r2 * 2.0), p, sack, 0.0, 6, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+					place(BrushShapes.Shape.PYRAMID, Vector3(r2 * 1.8, 0.1, r2 * 1.8), p + Vector3(0, 0.34, 0), sack, 0.0, 6, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+				_:
+					var r3 := g.randf_range(0.1, 0.15)
+					place(BrushShapes.Shape.CYLINDER, Vector3(r3 * 2.0, r3 * 2.0, r3 * 2.0), p, clay, 0.0, 6, "stall", LevelBrush.BakeMode.VISUAL_ONLY)
+	# (rain off the canopy's two eaves)
+	for sz in [1.0, -1.0]:
+		_drip(at.call(0.0, eave - 0.15, sz * oz), ox * 2.0, eave - 0.15, yaw + (0.0 if sz > 0.0 else PI))
+
+
 ## Rain off an edge: a RainDrip curtain `width` long centred at `at` (the edge, its height),
 ## falling `fall` metres; `yaw` turns its outside (+Z) away from the building.
 func _drip(at: Vector3, width: float, fall: float, yaw: float) -> void:
@@ -861,9 +940,14 @@ func _prop_one(p: Dictionary, kind: String, c: Vector3, r: Array, y: float, at: 
 			var w := absf(float(r[2]) - float(r[0]))
 			var d := absf(float(r[3]) - float(r[1]))
 			var long_x := w >= d
-			prop(PropSpec.Kind.STALL, c, {size = Vector2(maxf(w, d), minf(w, d) + 0.4), goods_seed = rng.randi_range(1, 99),
-				cloth_color = [Color(0.25, 0.32, 0.6), Color(0.62, 0.22, 0.18), Color(0.3, 0.5, 0.3), Color(0.7, 0.55, 0.2)][rng.randi_range(0, 3)]},
-				0.0 if long_x else PI * 0.5)
+			var ssize := Vector2(maxf(w, d), minf(w, d) + 0.4)
+			var sseed := rng.randi_range(1, 99)
+			var scloth: Color = [Color(0.25, 0.32, 0.6), Color(0.62, 0.22, 0.18), Color(0.3, 0.5, 0.3), Color(0.7, 0.55, 0.2)][rng.randi_range(0, 3)]
+			var syaw := 0.0 if long_x else PI * 0.5
+			# (the stall itself as brushes - lit, shadowed, rained on as the room; the prop
+			# keeps only the seller's spot)
+			_stall(c, ssize, syaw, scloth, sseed)
+			prop(PropSpec.Kind.STALL, c, {size = ssize, goods_seed = sseed, cloth_color = scloth, visual = false}, syaw)
 		"well":
 			place(BrushShapes.Shape.CYLINDER, Vector3(1.5, 0.75, 1.5), c, stone, 0.0, 10, "well")
 			place(BrushShapes.Shape.CYLINDER, Vector3(1.62, 0.1, 1.62), c + Vector3(0, 0.75, 0), cap, 0.0, 10, "well")
