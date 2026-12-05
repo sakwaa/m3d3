@@ -2,8 +2,11 @@ extends Node
 ## Builds a pixel-art room's palette from the room as the game draws it (child process of
 ## the Pixel Tools' "Build palette"): opens the zone with the room's palette off, renders its
 ## centre from two diagonal views (noon, sunny, player hidden), crops the letterbox, and
-## saves PixelPalette's 32 colours. Arguments (after --): zone scene, output PNG.
-##   godot --path . --resolution 1280x960 addons/n64_pixel_tools/room_palette.tscn -- res://zones/x.tscn res://game/pixel/x_palette.png
+## saves PixelPalette's 32 colours. Arguments (after --): zone scene, output PNG[, hours].
+## Hours ("12,22"): the views at each of these hours, the hour's tint off (it goes on after the
+## palette) - a palette for the room's own night colours too (the desert's had no cool darks:
+## its moonlit sand snapped to mauves and pinks).
+##   godot --path . --resolution 1280x960 addons/n64_pixel_tools/room_palette.tscn -- res://zones/x.tscn res://game/pixel/x_palette.png [12,22]
 
 
 func _ready() -> void:
@@ -48,6 +51,27 @@ func _ready() -> void:
 	p.teleport(Transform3D(Basis.IDENTITY, Vector3(centre.x, centre.y + 0.3, centre.z)))
 	var shots: Array[Image] = []
 	var d: CameraDirector = p.director
+	var hours := PackedFloat64Array([12.0])
+	if args.size() > 2:
+		hours = args[2].split_floats(",")
+	PixelArt.no_time_tint = hours.size() > 1
+	for hour in hours:
+		GameState.set_time(hour)
+		await _views(p, d, shots)
+	# (the picture inside the letterbox, one sample per game pixel)
+	var img := shots[0]
+	var rect := _picture_rect(img)
+	var block := maxi(roundi(float(rect.size.y) / float(ProjectSettings.get_setting("n64/render/target_lines", 360))), 1)
+	var arr: Array[Image] = []
+	arr.assign(shots)
+	var pal: Image = load("res://addons/n64_pixel_tools/PixelPalette.cs").new().Build(arr, block, rect, 32)
+	var out := args[1]
+	var err := pal.save_png(ProjectSettings.globalize_path(out))
+	print("PIXEL palette %s: %d colours, %s" % [out, pal.get_width(), error_string(err)])
+	get_tree().quit(0 if err == OK else 1)
+
+
+func _views(p: Actor, d: CameraDirector, shots: Array[Image]) -> void:
 	for step in [1, 5]:
 		d.pixel_turn(step - d._px_step)
 		for i in 90:
@@ -61,17 +85,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(get_viewport().get_texture().get_image())
-	# (the picture inside the letterbox, one sample per game pixel)
-	var img := shots[0]
-	var rect := _picture_rect(img)
-	var block := maxi(roundi(float(rect.size.y) / float(ProjectSettings.get_setting("n64/render/target_lines", 360))), 1)
-	var arr: Array[Image] = []
-	arr.assign(shots)
-	var pal: Image = load("res://addons/n64_pixel_tools/PixelPalette.cs").new().Build(arr, block, rect, 32)
-	var out := args[1]
-	var err := pal.save_png(ProjectSettings.globalize_path(out))
-	print("PIXEL palette %s: %d colours, %s" % [out, pal.get_width(), error_string(err)])
-	get_tree().quit(0 if err == OK else 1)
+		for g in (p as Node).find_children("*", "VisualInstance3D", true, false):
+			(g as VisualInstance3D).visible = true
 
 
 ## The non-black rectangle (inside the letterbox bars).
