@@ -1,0 +1,218 @@
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index 370d3b6..30e1109 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -60,6 +60,21 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_specular()
+ 	}
+ }
+ 
++// m3d3 patch (surface tags): the colour passes' tag target (R32_UINT), made on first use; the
++// MSAA one too with MSAA on (the colour pass draws into that - not resolved: effects read a sample).
++RID RenderForwardClustered::RenderBufferDataForwardClustered::ensure_m3d3_tags(bool p_msaa) {
++	ERR_FAIL_NULL_V(render_buffers, RID());
++	if (!render_buffers->has_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_M3D3_TAGS)) {
++		bool msaa = render_buffers->get_msaa_3d() != RSE::VIEWPORT_MSAA_DISABLED;
++		uint32_t bits = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RD::TEXTURE_USAGE_CAN_COPY_TO_BIT;
++		render_buffers->create_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_M3D3_TAGS, RD::DATA_FORMAT_R32_UINT, bits | RD::TEXTURE_USAGE_STORAGE_BIT);
++		if (msaa) {
++			render_buffers->create_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_M3D3_TAGS_MSAA, RD::DATA_FORMAT_R32_UINT, bits, render_buffers->get_texture_samples());
++		}
++	}
++	return render_buffers->get_texture(RB_SCOPE_FORWARD_CLUSTERED, p_msaa ? RB_TEX_M3D3_TAGS_MSAA : RB_TEX_M3D3_TAGS);
++}
++
+ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_normal_roughness_texture() {
+ 	ERR_FAIL_NULL(render_buffers);
+ 
+@@ -196,6 +211,16 @@ RID RenderForwardClustered::RenderBufferDataForwardClustered::get_color_pass_fb(
+ 
+ 	RID depth = use_msaa ? render_buffers->get_texture(RB_SCOPE_BUFFERS, RB_TEX_DEPTH_MSAA) : render_buffers->get_depth_texture();
+ 
++	if (GLOBAL_GET_CACHED(bool, "rendering/m3d3/surface_tags")) {
++		// m3d3 patch (surface tags): the tag target after the velocity slot
++		RID tags = ensure_m3d3_tags(use_msaa);
++		if (render_buffers->has_texture(RB_SCOPE_VRS, RB_TEXTURE)) {
++			RID vrs_texture = render_buffers->get_texture(RB_SCOPE_VRS, RB_TEXTURE);
++			return FramebufferCacheRD::get_singleton()->get_cache_multiview(v_count, color, specular, velocity_buffer, tags, depth, vrs_texture);
++		}
++		return FramebufferCacheRD::get_singleton()->get_cache_multiview(v_count, color, specular, velocity_buffer, tags, depth);
++	}
++
+ 	if (render_buffers->has_texture(RB_SCOPE_VRS, RB_TEXTURE)) {
+ 		RID vrs_texture = render_buffers->get_texture(RB_SCOPE_VRS, RB_TEXTURE);
+ 		return FramebufferCacheRD::get_singleton()->get_cache_multiview(v_count, color, specular, velocity_buffer, depth, vrs_texture);
+@@ -2204,6 +2229,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+ 
+ 		{
+ 			Vector<Color> c;
++			if (load_color && rb_data.is_valid() && GLOBAL_GET_CACHED(bool, "rendering/m3d3/surface_tags")) {
++				// m3d3 patch (surface tags): the colour is kept, the tags start empty each frame
++				bool tags_msaa = rb->get_msaa_3d() != RSE::VIEWPORT_MSAA_DISABLED;
++				RD::get_singleton()->texture_clear(rb_data->ensure_m3d3_tags(tags_msaa), Color(0, 0, 0, 0), 0, 1, 0, rb->get_view_count());
++			}
+ 			if (!load_color) {
+ 				Color cc = clear_color.srgb_to_linear();
+ 				if (using_separate_specular || rb_data.is_valid()) {
+@@ -2215,6 +2245,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+ 				if (rb_data.is_valid()) {
+ 					c.push_back(Color(0, 0, 0, 0)); // Separate specular.
+ 					c.push_back(Color(0, 0, 0, 0)); // Motion vector. Pushed to the clear color vector even if the framebuffer isn't bound.
++					if (GLOBAL_GET_CACHED(bool, "rendering/m3d3/surface_tags")) {
++						c.push_back(Color(0, 0, 0, 0)); // m3d3 patch (surface tags): no tag.
++					}
+ 				}
+ 			}
+ 
+@@ -4545,6 +4578,13 @@ static RD::FramebufferFormatID _get_color_framebuffer_format_for_pipeline(RD::Da
+ 		attachments.push_back(unused_attachment);
+ 	}
+ 
++	if (GLOBAL_GET_CACHED(bool, "rendering/m3d3/surface_tags")) {
++		// m3d3 patch (surface tags): as RenderBufferDataForwardClustered::ensure_m3d3_tags
++		attachment.format = RD::DATA_FORMAT_R32_UINT;
++		attachment.usage_flags = RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RD::TEXTURE_USAGE_CAN_COPY_TO_BIT | (multisampling ? 0 : RD::TEXTURE_USAGE_STORAGE_BIT);
++		attachments.push_back(attachment);
++	}
++
+ 	// Depth attachment.
+ 	attachment.format = RenderSceneBuffersRD::get_depth_format(false, multisampling, p_can_be_storage);
+ 	attachment.usage_flags = RenderSceneBuffersRD::get_depth_usage_bits(false, multisampling, p_can_be_storage);
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+index be97ee2..519606a 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+@@ -50,6 +50,8 @@
+ 
+ #define RB_TEX_SPECULAR SNAME("specular")
+ #define RB_TEX_SPECULAR_MSAA SNAME("specular_msaa")
++#define RB_TEX_M3D3_TAGS SNAME("m3d3_tags") // m3d3 patch (surface tags)
++#define RB_TEX_M3D3_TAGS_MSAA SNAME("m3d3_tags_msaa")
+ #define RB_TEX_NORMAL_ROUGHNESS SNAME("normal_roughness")
+ #define RB_TEX_NORMAL_ROUGHNESS_MSAA SNAME("normal_roughness_msaa")
+ #define RB_TEX_VOXEL_GI SNAME("voxel_gi")
+@@ -124,6 +126,7 @@ public:
+ 		RID render_sdfgi_uniform_set;
+ 
+ 		void ensure_specular();
++		RID ensure_m3d3_tags(bool p_msaa); // m3d3 patch (surface tags)
+ 		bool has_specular() const { return render_buffers->has_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_SPECULAR); }
+ 		RID get_specular() const { return render_buffers->get_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_SPECULAR); }
+ 		RID get_specular(uint32_t p_layer) { return render_buffers->get_texture_slice(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_SPECULAR, p_layer, 0); }
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+index 0ffc1ed..1a14af9 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -356,6 +356,17 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
+ 	RD::PipelineColorBlendState blend_state_color_blend;
+ 	blend_state_color_blend.attachments = { blend_attachment, RD::PipelineColorBlendState::Attachment(), RD::PipelineColorBlendState::Attachment() };
+ 	RD::PipelineColorBlendState blend_state_color_opaque = RD::PipelineColorBlendState::create_disabled(3);
++	if (GLOBAL_GET_CACHED(bool, "rendering/m3d3/surface_tags")) {
++		// m3d3 patch (surface tags): attachment 3, the tag. Opaque writes it; see-through
++		// surfaces leave the opaque surface's tag under them (nothing written).
++		RD::PipelineColorBlendState::Attachment keep;
++		keep.write_r = false;
++		keep.write_g = false;
++		keep.write_b = false;
++		keep.write_a = false;
++		blend_state_color_blend.attachments.push_back(keep);
++		blend_state_color_opaque = RD::PipelineColorBlendState::create_disabled(4);
++	}
+ 	RD::PipelineColorBlendState blend_state_depth_normal_roughness = RD::PipelineColorBlendState::create_disabled(1);
+ 	RD::PipelineColorBlendState blend_state_depth_normal_roughness_giprobe = RD::PipelineColorBlendState::create_disabled(2);
+ 
+@@ -697,7 +708,12 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+ 
+ 		Vector<uint64_t> dynamic_buffers;
+ 		dynamic_buffers.push_back(ShaderRD::DynamicBuffer::encode(RenderForwardClustered::RENDER_PASS_UNIFORM_SET, 2));
+-		shader.initialize(shader_versions, p_defines, Vector<RD::PipelineImmutableSampler>(), dynamic_buffers);
++		// m3d3 patch (surface tags): the colour passes' fourth target
++		String defines = p_defines;
++		if (GLOBAL_GET(SNAME("rendering/m3d3/surface_tags"))) {
++			defines += "\n#define M3D3_SURFACE_TAGS_TARGET\n";
++		}
++		shader.initialize(shader_versions, defines, Vector<RD::PipelineImmutableSampler>(), dynamic_buffers);
+ 
+ 		if (RendererCompositorRD::get_singleton()->is_xr_enabled()) {
+ 			shader.enable_group(SHADER_GROUP_MULTIVIEW);
+@@ -755,6 +771,7 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+ 		actions.renames["FRONT_FACING"] = "gl_FrontFacing";
+ 		actions.renames["SAMPLE_MASK_IN"] = "m3d3_sample_mask_in"; // m3d3 patch (coverage AA)
+ 		actions.renames["COVERAGE"] = "coverage_out"; // m3d3 patch (coverage AA)
++		actions.renames["SURFACE_TAG"] = "m3d3_surface_tag"; // m3d3 patch (surface tags)
+ 		actions.renames["BARYCENTRIC"] = "m3d3_barycentric"; // m3d3 patch (barycentric)
+ 		actions.renames["NORMAL_MAP"] = "normal_map";
+ 		actions.renames["NORMAL_MAP_DEPTH"] = "normal_map_depth";
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+index 6c6cdd3..a8289d7 100644
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+@@ -1071,6 +1071,11 @@ layout(location = 0) out vec4 frag_color;
+ layout(location = 2) out vec2 motion_vector;
+ #endif
+ 
++#if defined(M3D3_SURFACE_TAGS_TARGET) && !defined(MODE_RENDER_DEPTH)
++// m3d3 patch (surface tags): SURFACE_TAG of the surface drawn here (0 none).
++layout(location = 3) out uint m3d3_tag_buffer;
++#endif
++
+ #include "../scene_forward_aa_inc.glsl"
+ 
+ #if !defined(MODE_RENDER_DEPTH) && !defined(MODE_UNSHADED)
+@@ -1221,6 +1226,7 @@ void fragment_shader(in SceneData scene_data) {
+ 	float premul_alpha = 1.0;
+ #endif // PREMUL_ALPHA_USED
+ 	float coverage_out = 1.0; // m3d3 patch (coverage AA): COVERAGE
++	uint m3d3_surface_tag = 0u; // m3d3 patch (surface tags): SURFACE_TAG
+ 	//lay out everything, whatever is unused is optimized away anyway
+ 	vec3 vertex = vertex_interp;
+ #ifdef USE_MULTIVIEW
+@@ -3117,6 +3123,9 @@ void fragment_shader(in SceneData scene_data) {
+ #endif //PREMUL_ALPHA_USED
+ 
+ #endif //MODE_SEPARATE_SPECULAR
++#if defined(M3D3_SURFACE_TAGS_TARGET) && !defined(MODE_RENDER_DEPTH)
++	m3d3_tag_buffer = m3d3_surface_tag; // m3d3 patch (surface tags)
++#endif
+ 
+ #endif //MODE_RENDER_DEPTH
+ #ifdef MOTION_VECTORS
+diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
+index 517a37d..2911529 100644
+--- a/servers/rendering/rendering_server.cpp
++++ b/servers/rendering/rendering_server.cpp
+@@ -3774,6 +3774,10 @@ void RenderingServer::init() {
+ 	// m3d3 patch (coverage for see-through surfaces): blended 3D surfaces keep the colour
+ 	// buffer's alpha (the coverage tags). Off for viewports that need a transparent background.
+ 	GLOBAL_DEF_RST("rendering/m3d3/keep_coverage_alpha", false);
++	// m3d3 patch (surface tags): Forward+ colour passes get a fourth target, an R32_UINT the
++	// opaque surfaces write SURFACE_TAG into (0 where unset); compositor effects read it as
++	// the render buffers' forward_clustered "m3d3_tags" (and "m3d3_tags_msaa").
++	GLOBAL_DEF_RST("rendering/m3d3/surface_tags", false);
+ 	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "rendering/scaling_3d/fsr_sharpness", PROPERTY_HINT_RANGE, "0,2,0.01"), 0.2f);
+ 
+ 	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "rendering/textures/default_filters/texture_mipmap_bias", PROPERTY_HINT_RANGE, "-2,2,0.001"), 0.0f);
+diff --git a/servers/rendering/shader_preprocessor.cpp b/servers/rendering/shader_preprocessor.cpp
+index 8cb97b2..21cdab6 100644
+--- a/servers/rendering/shader_preprocessor.cpp
++++ b/servers/rendering/shader_preprocessor.cpp
+@@ -1366,6 +1366,8 @@ Error ShaderPreprocessor::preprocess(const String &p_code, const String &p_filen
+ 		// m3d3 patch (coverage AA): SAMPLE_MASK_IN / COVERAGE exist (Forward+ only), so
+ 		// shaders can use them behind #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS.
+ 		insert_builtin_define("M3D3_COVERAGE", _MKSTR(1), pp_state);
++		// m3d3 patch (surface tags): SURFACE_TAG exists (written only with rendering/m3d3/surface_tags).
++		insert_builtin_define("M3D3_SURFACE_TAGS", _MKSTR(1), pp_state);
+ 		insert_builtin_define("M3D3_BARYCENTRIC", _MKSTR(1), pp_state); // m3d3 patch (barycentric)
+ 		insert_builtin_define("M3D3_NOPERSPECTIVE", _MKSTR(1), pp_state); // m3d3 patch (affine)
+ 	}
+diff --git a/servers/rendering/shader_types.cpp b/servers/rendering/shader_types.cpp
+index eb04db9..aec8c27 100644
+--- a/servers/rendering/shader_types.cpp
++++ b/servers/rendering/shader_types.cpp
+@@ -142,6 +142,7 @@ ShaderTypes::ShaderTypes() {
+ 	// coverage value written to the colour's alpha in the opaque pass (read back per sample).
+ 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["SAMPLE_MASK_IN"] = constt(ShaderLanguage::TYPE_INT);
+ 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["COVERAGE"] = ShaderLanguage::TYPE_FLOAT;
++	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["SURFACE_TAG"] = ShaderLanguage::TYPE_UINT; // m3d3 patch (surface tags)
+ 	// m3d3 patch (barycentric): the fragment's barycentric coordinates in its triangle
+ 	// (perspective-correct), for analytic edge coverage.
+ 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["BARYCENTRIC"] = constt(ShaderLanguage::TYPE_VEC3);
