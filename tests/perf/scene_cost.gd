@@ -55,6 +55,14 @@ func _ready() -> void:
 		var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		var prims := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		var ft: Array[float] = []
+		var gt: Array[float] = []
+		var named := {}
+		for v in get_tree().root.find_children("*", "SubViewport", true, false):
+			named[(v as SubViewport).get_viewport_rid()] = String(v.name)
+		named[get_viewport().get_viewport_rid()] = "main"
+		for r in named:
+			RenderingServer.viewport_set_measure_render_time(r, true)
+		var per := {}
 		RenderingServer.force_sync()
 		for b in int(MEASURE * 10):
 			var t0 := Time.get_ticks_usec()
@@ -62,9 +70,43 @@ func _ready() -> void:
 				RenderingServer.force_draw(false)
 			RenderingServer.force_sync()
 			ft.append((Time.get_ticks_usec() - t0) / 10000.0)
+			var g := 0.0
+			for r in named:
+				var gv := RenderingServer.viewport_get_measured_render_time_gpu(r)
+				g += gv
+				per[named[r]] = per.get(named[r], 0.0) + gv
+			gt.append(g)
 		ft.sort()
-		print("PERF %-28s median %6.3f ms  p90 %6.3f ms  (~%d fps)  draws %d  prims %dk" % [ph[0], ft[ft.size() / 2], ft[int(ft.size() * 0.9)],
-			int(1000.0 / ft[ft.size() / 2]), int(draws), int(prims / 1000.0)])
+		gt.sort()
+		print("PERF %-28s median %6.3f ms  p90 %6.3f ms  (~%d fps)  gpu %6.3f ms  draws %d  prims %dk" % [ph[0], ft[ft.size() / 2], ft[int(ft.size() * 0.9)],
+			int(1000.0 / ft[ft.size() / 2]), gt[gt.size() / 2], int(draws), int(prims / 1000.0)])
+		var parts := []
+		for k in per:
+			if per[k] / gt.size() > 0.01:
+				parts.append("%s %.2f" % [k, per[k] / gt.size()])
+		print("PERF     gpu by viewport: ", ", ".join(parts))
+		if OS.get_environment("PASSES") != "" or ph[0] == "rain night":
+			_passes()
 	get_tree().quit()
+
+
+## The last frame's GPU passes (the engine's named timestamps, Metal ones since engine patch
+## 0007): the time from each to the next, the biggest first.
+func _passes() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null:
+		return
+	var n := rd.get_captured_timestamps_count()
+	var by := {}
+	for i in n - 1:
+		var nm := rd.get_captured_timestamp_name(i)
+		var dt := (rd.get_captured_timestamp_gpu_time(i + 1) - rd.get_captured_timestamp_gpu_time(i)) / 1000000.0
+		if dt > 0.0 and dt < 100.0:
+			by[nm] = by.get(nm, 0.0) + dt
+	var keys := by.keys()
+	keys.sort_custom(func(a, b): return by[a] > by[b])
+	print("PERF     passes (%d timestamps):" % n)
+	for k in keys.slice(0, 14):
+		print("PERF       %6.3f ms  %s" % [by[k], k])
 
 

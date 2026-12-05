@@ -1,0 +1,204 @@
+diff --git a/drivers/metal/metal3_objects.cpp b/drivers/metal/metal3_objects.cpp
+index d0c1f21..cfb27ed 100644
+--- a/drivers/metal/metal3_objects.cpp
++++ b/drivers/metal/metal3_objects.cpp
+@@ -99,6 +99,36 @@ MDCommandBuffer::Alloc MDCommandBuffer::allocate_arg_buffer(uint32_t p_size) {
+ 	return _scratch.allocate(p_size);
+ }
+ 
++void MDCommandBuffer::write_timestamp(MTL::CounterSampleBuffer *p_buffer, uint32_t p_index) {
++	// (m3d3) End whatever is being encoded, then an empty blit pass sampled at its start.
++	switch (type) {
++		case MDCommandBufferStateType::None:
++			break;
++		case MDCommandBufferStateType::Render:
++			render_end_pass();
++			break;
++		case MDCommandBufferStateType::Compute:
++			_end_compute_dispatch();
++			break;
++		case MDCommandBufferStateType::Blit:
++			_end_blit();
++			break;
++	}
++	NS::SharedPtr<MTL::BlitPassDescriptor> desc = NS::TransferPtr(MTL::BlitPassDescriptor::alloc()->init());
++	MTL::BlitPassSampleBufferAttachmentDescriptor *att = desc->sampleBufferAttachments()->object(0);
++	att->setSampleBuffer(p_buffer);
++	att->setStartOfEncoderSampleIndex(p_index);
++	att->setEndOfEncoderSampleIndex(MTL::CounterDontSample);
++	MTL::BlitCommandEncoder *enc = command_buffer()->blitCommandEncoder(desc.get());
++	// (a tiny real job: an empty pass may be skipped, its sample never written)
++	static MTL::Buffer *scratch = nullptr;
++	if (scratch == nullptr) {
++		scratch = command_buffer()->device()->newBuffer(16, MTL::ResourceStorageModePrivate);
++	}
++	enc->fillBuffer(scratch, NS::Range::Make(0, 4), 0);
++	enc->endEncoding();
++}
++
+ void MDCommandBuffer::end() {
+ 	switch (type) {
+ 		case MDCommandBufferStateType::None:
+diff --git a/drivers/metal/metal3_objects.h b/drivers/metal/metal3_objects.h
+index 4e690cd..63a777c 100644
+--- a/drivers/metal/metal3_objects.h
++++ b/drivers/metal/metal3_objects.h
+@@ -505,6 +505,7 @@ public:
+ 	void begin() override;
+ 	void commit() override;
+ 	void end() override;
++	void write_timestamp(MTL::CounterSampleBuffer *p_buffer, uint32_t p_index) override;
+ 
+ 	void bind_pipeline(RDD::PipelineID p_pipeline) override;
+ 
+diff --git a/drivers/metal/metal_objects_shared.h b/drivers/metal/metal_objects_shared.h
+index e5d01d9..0f90340 100644
+--- a/drivers/metal/metal_objects_shared.h
++++ b/drivers/metal/metal_objects_shared.h
+@@ -681,6 +681,9 @@ public:
+ 	virtual void begin() = 0;
+ 	virtual void commit() = 0;
+ 	virtual void end() = 0;
++	// m3d3: a GPU timestamp into `p_buffer` at `p_index` (an empty encoder sampled at its start:
++	// Apple GPUs sample only at encoder boundaries). Default: none.
++	virtual void write_timestamp(MTL::CounterSampleBuffer *p_buffer, uint32_t p_index) {}
+ 
+ 	virtual void bind_pipeline(RDD::PipelineID p_pipeline) = 0;
+ 	void encode_push_constant_data(RDD::ShaderID p_shader, VectorView<uint32_t> p_data);
+diff --git a/drivers/metal/rendering_device_driver_metal.cpp b/drivers/metal/rendering_device_driver_metal.cpp
+index 90dae10..5c987d7 100644
+--- a/drivers/metal/rendering_device_driver_metal.cpp
++++ b/drivers/metal/rendering_device_driver_metal.cpp
+@@ -62,6 +62,7 @@
+ #include "drivers/metal/rendering_shader_container_metal.h"
+ 
+ #include <Metal/Metal.hpp>
++#include <mach/mach_time.h>
+ #include <os/log.h>
+ #include <os/signpost.h>
+ 
+@@ -2332,26 +2333,106 @@ void RenderingDeviceDriverMetal::command_trace_rays(CommandBufferID p_cmd_buffer
+ 
+ // ----- TIMESTAMP -----
+ 
++// (m3d3) Real timestamps: an MTLCounterSampleBuffer of the common timestamp counter set per
++// pool, written by empty blit passes sampled at their start (MDCommandBuffer::write_timestamp);
++// GPU ticks turned to nanoseconds against the CPU clock (MTLDevice sampleTimestamps). Where the
++// device can't sample at stage boundaries, the old behaviour: zeros.
++
++struct MDTimestampPool {
++	NS::SharedPtr<MTL::CounterSampleBuffer> buffer;
++	uint32_t count = 0;
++};
++
++static MTL::CounterSet *_m3d3_timestamp_set(MTL::Device *p_device) {
++	if (!p_device->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary)) {
++		return nullptr;
++	}
++	NS::Array *sets = p_device->counterSets();
++	for (NS::UInteger i = 0; sets && i < sets->count(); i++) {
++		MTL::CounterSet *cs = sets->object<MTL::CounterSet>(i);
++		if (cs->name()->isEqualToString(MTL::CommonCounterSetTimestamp)) {
++			return cs;
++		}
++	}
++	return nullptr;
++}
++
+ RDD::QueryPoolID RenderingDeviceDriverMetal::timestamp_query_pool_create(uint32_t p_query_count) {
+-	return QueryPoolID(1);
++	MDTimestampPool *pool = memnew(MDTimestampPool);
++	pool->count = p_query_count;
++	MTL::CounterSet *set = _m3d3_timestamp_set(device);
++	if (set) {
++		NS::SharedPtr<MTL::CounterSampleBufferDescriptor> desc = NS::TransferPtr(MTL::CounterSampleBufferDescriptor::alloc()->init());
++		desc->setCounterSet(set);
++		desc->setSampleCount(p_query_count);
++		desc->setStorageMode(MTL::StorageModeShared);
++		NS::Error *err = nullptr;
++		pool->buffer = NS::TransferPtr(device->newCounterSampleBuffer(desc.get(), &err));
++		if (err) {
++			pool->buffer.reset();
++		}
++	}
++	if (pool->buffer && ts_gpu0 == 0) {
++		MTL::Timestamp cpu = 0, gpu = 0;
++		device->sampleTimestamps(&cpu, &gpu);
++		ts_cpu0 = cpu;
++		ts_gpu0 = gpu;
++	}
++	return QueryPoolID(pool);
+ }
+ 
+ void RenderingDeviceDriverMetal::timestamp_query_pool_free(QueryPoolID p_pool_id) {
++	memdelete((MDTimestampPool *)p_pool_id.id);
+ }
+ 
+ void RenderingDeviceDriverMetal::timestamp_query_pool_get_results(QueryPoolID p_pool_id, uint32_t p_query_count, uint64_t *r_results) {
+-	// Metal doesn't support timestamp queries, so we just clear the buffer.
++	MDTimestampPool *pool = (MDTimestampPool *)p_pool_id.id;
+ 	bzero(r_results, p_query_count * sizeof(uint64_t));
++	if (!pool || !pool->buffer) {
++		return;
++	}
++	// (the GPU clock against the CPU's, re-measured as time goes on: ticks -> ns)
++	// (Apple GPUs: the counter's timestamps are nanoseconds already - their sampleTimestamps
++	// pair is in the CPU's tick domain, and scaling by it came out ~42x too long)
++	if (device->supportsFamily(MTL::GPUFamilyApple1)) {
++		ts_ns_per_tick = 1.0;
++	}
++	MTL::Timestamp cpu = 0, gpu = 0;
++	device->sampleTimestamps(&cpu, &gpu);
++	if (!device->supportsFamily(MTL::GPUFamilyApple1) && gpu > ts_gpu0 + 1000000 && cpu > ts_cpu0) {
++		static mach_timebase_info_data_t tb = {};
++		if (tb.denom == 0) {
++			mach_timebase_info(&tb);
++		}
++		double cpu_ns = double(cpu - ts_cpu0) * double(tb.numer) / double(tb.denom);
++		ts_ns_per_tick = cpu_ns / double(gpu - ts_gpu0);
++	}
++	uint32_t n = MIN(p_query_count, pool->count);
++	NS::Data *data = pool->buffer->resolveCounterRange(NS::Range::Make(0, n));
++	if (!data) {
++		return;
++	}
++	const MTL::CounterResultTimestamp *ts = (const MTL::CounterResultTimestamp *)data->mutableBytes();
++	uint32_t got = MIN(n, uint32_t(data->length() / sizeof(MTL::CounterResultTimestamp)));
++	for (uint32_t i = 0; i < got; i++) {
++		r_results[i] = ts[i].timestamp == MTL::CounterErrorValue ? 0 : ts[i].timestamp;
++	}
+ }
+ 
+ uint64_t RenderingDeviceDriverMetal::timestamp_query_result_to_time(uint64_t p_result) {
+-	return p_result;
++	return uint64_t(double(p_result) * ts_ns_per_tick);
+ }
+ 
+ void RenderingDeviceDriverMetal::command_timestamp_query_pool_reset(CommandBufferID p_cmd_buffer, QueryPoolID p_pool_id, uint32_t p_query_count) {
+ }
+ 
+ void RenderingDeviceDriverMetal::command_timestamp_write(CommandBufferID p_cmd_buffer, QueryPoolID p_pool_id, uint32_t p_index) {
++	MDTimestampPool *pool = (MDTimestampPool *)p_pool_id.id;
++	if (!pool || !pool->buffer || p_index >= pool->count) {
++		return;
++	}
++	MDCommandBufferBase *cb = (MDCommandBufferBase *)(p_cmd_buffer.id);
++	cb->write_timestamp(pool->buffer.get(), p_index);
+ }
+ 
+ #pragma mark - Labels
+diff --git a/drivers/metal/rendering_device_driver_metal.h b/drivers/metal/rendering_device_driver_metal.h
+index 3fc39fa..77a1789 100644
+--- a/drivers/metal/rendering_device_driver_metal.h
++++ b/drivers/metal/rendering_device_driver_metal.h
+@@ -489,6 +489,10 @@ public:
+ 	// ----- TIMESTAMP -----
+ 
+ 	// Basic.
++	// (m3d3: GPU timestamps - the CPU/GPU clock pair at the first pool, and ns per GPU tick)
++	uint64_t ts_cpu0 = 0;
++	uint64_t ts_gpu0 = 0;
++	double ts_ns_per_tick = 1.0;
+ 	virtual QueryPoolID timestamp_query_pool_create(uint32_t p_query_count) override final;
+ 	virtual void timestamp_query_pool_free(QueryPoolID p_pool_id) override final;
+ 	virtual void timestamp_query_pool_get_results(QueryPoolID p_pool_id, uint32_t p_query_count, uint64_t *r_results) override final;
