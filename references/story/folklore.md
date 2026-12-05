@@ -213,3 +213,27 @@ When the same day comes round twice, turn something over — a cup, a stool, a s
 - Names: tales should use the towns' own words for things once those exist.
 - Should one tale be a lie someone in town made up recently (our own "1933 werewolf") — a collector
   planting a tale to make keeping sound wise?
+
+## 7. Sayings bank (ready for NPC schedules)
+One line each, tied to a place, an hour and a day — to drop into townspeople's dialogue when NPCs
+are placed in the pixel town. (Built already as props: cups turned over and mended bowls on sills,
+lamp ribbons, the letter and flowers at the bridge postbox, sayings stones at the plaza well, the
+riverside bridge, the hillside fountain and the mill.)
+
+| Who | Where / when | Line | Tale |
+|---|---|---|---|
+| a parent | a back lane, dusk, any day | "In! And count where you can see the lamp!" | Count to Ten |
+| an old neighbour | passing a dark lamp, night | "Light it if you're passing — a dark lamp's a door left open." | A Lamp Unlit |
+| a child | the festival hide-and-seek | "One for the lamp, two for the door, three for the bowl..." | Count to Ten / Hand-Round |
+| a shopkeeper | closing up, water day | *(turns a cup over on the sill)* "So the week knows it's been." | Turn Something Over |
+| the former collector | the market, any day | "Empty jar? Take one. Things are for using." | Granary Mouse |
+| the potter | the kiln, fire day | "Never throw out what can be mended. Show the seam." | Mended Bowl |
+| a widow | the bridge postbox, water day | "Every week. The river doesn't mind carrying it." | Letters to the Gone |
+| the innkeeper | to the orphan | "Nobody uses the old seats. Don't interrupt a play, they say." | Sleeping Seats |
+| an old woman | the market, when collectors pass | "They knew my name before I said it. My mother warned me about guests like that." | Polite Guests |
+| a woodcutter (east) | the timber stack, wood day | "Don't nap under the old ones when it blows." | Old Leaves |
+| a kiln worker (south) | the kiln, fire day | "You don't walk away from a firing. Ask the mesas." | Cooled Loaves |
+| a carter (south road) | the waystation fire, evening | "Last ember goes to whoever came in last. That's you." | Last Ember Shared |
+| a fisher (north) | the river, water day | "A held river's an angry river. Tell that to the dam." | The Dam |
+| a shipwright (west) | the bay, metal day | "Hear a bell out there, get off the stones." | Bell-Ringer's Tide |
+| a traveller (east wild) | the forest gate | "Wet cloth at the wrist. Goes grey, you turn round." | Grey Breath |

@@ -723,6 +723,15 @@ func _facade(lo: Vector3, hi: Vector3, side: String, door: Array, storeys: int, 
 		on_face.call("window", wx - 0.55, wx - 0.27, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx + 0.27, wx + 0.55, wy - 0.02, wy + 0.62, 0.0, 0.05, shutter)
 		on_face.call("window", wx - 0.32, wx + 0.32, wy - 0.08, wy, 0.0, 0.1, trim)  # (sill)
+		# (folklore as props - references/story/folklore.md: a cup turned over on the sill, "so
+		# the week knows it's been"; a mended bowl, its gold seam shown)
+		if _in_town():
+			var hh := absi(hash(Vector3i(roundi(wx * 10.0), roundi(wy * 10.0), roundi(face * 10.0)))) % 100
+			if hh < 14:
+				on_face.call("custom", wx - 0.07, wx + 0.07, wy, wy + 0.1, -0.01, 0.09, look("", 0, 0, 0, Color(0.55, 0.64, 0.72)))
+			elif hh < 24:
+				on_face.call("custom", wx - 0.11, wx + 0.11, wy, wy + 0.07, -0.01, 0.09, look("", 0, 0, 0, Color(0.74, 0.5, 0.36)))
+				on_face.call("custom", wx - 0.015, wx + 0.015, wy, wy + 0.07, -0.012, 0.092, look("", 0, 0, 0, Color(1.0, 0.8, 0.3)))
 		# (used-future wear: a grime streak run down from the sill's ends, uneven)
 		var grime := look("", 0.0, 0.0, 0.0, Color(0.22, 0.2, 0.18))
 		for gx in [wx - 0.22, wx + 0.18]:
@@ -972,12 +981,17 @@ func _prop_one(p: Dictionary, kind: String, c: Vector3, r: Array, y: float, at: 
 			box("well", c + Vector3(-0.65, 1.75, -0.04), c + Vector3(0.65, 1.83, 0.04), wood, LevelBrush.BakeMode.VISUAL_ONLY)
 			place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, 0.3), shingle, 0.0, 1, "well")
 			place(BrushShapes.Shape.RAMP, Vector3(1.7, 0.4, 0.6), c + Vector3(0, 2.05, -0.3), shingle, PI, 1, "well")
+			_saying(c + Vector3(1.4, 0.0, 0.5), "When the same day comes twice, turn something over.", 0.0)
 		"lamp":
 			# a shared asset (AssetSync): the street lamp's brushes live in
 			# res://assets/street_lamp/ - edit that (Blender too) and every lamp follows
 			var lamp := _asset("street_lamp", _street_lamp)
 			var mk := prop(PropSpec.Kind.ASSET, c, {asset = lamp})
 			mk.tag = AssetSync.new_tag(data, "street_lamp")
+			if _in_town() and absi(hash(Vector3i(c * 10.0))) % 2 == 0:
+				# (a lamp ribbon: tied on whoever relit it - "a lamp unlit is a door left open")
+				var rc: Color = [Color(0.8, 0.22, 0.16), Color(0.92, 0.78, 0.3), Color(0.3, 0.46, 0.74)][absi(hash(Vector3i(c * 7.0))) % 3]
+				box("custom", c + Vector3(LAMP_REACH * 0.55 - 0.025, 1.82, -0.015), c + Vector3(LAMP_REACH * 0.55 + 0.025, 2.2, 0.015), look("", 0, 0, 0, rc), LevelBrush.BakeMode.VISUAL_ONLY)
 		"cart":
 			var w := absf(float(r[2]) - float(r[0]))
 			var d := absf(float(r[3]) - float(r[1]))
@@ -1040,6 +1054,12 @@ func _prop_one(p: Dictionary, kind: String, c: Vector3, r: Array, y: float, at: 
 			box("postbox", c + Vector3(-0.22, 1.0, -0.16), c + Vector3(0.22, 1.55, 0.16), red)
 			box("postbox", c + Vector3(-0.26, 1.55, -0.2), c + Vector3(0.26, 1.63, 0.2), iron, LevelBrush.BakeMode.VISUAL_ONLY)
 			box("postbox", c + Vector3(-0.12, 1.38, 0.15), c + Vector3(0.12, 1.42, 0.17), look("", 0, 0, 0, Color(0.05, 0.04, 0.04)), LevelBrush.BakeMode.VISUAL_ONLY)
+			if _in_town():
+				# (letters to the gone: one half in the slot, flowers left at its foot)
+				box("custom", c + Vector3(-0.07, 1.37, 0.15), c + Vector3(0.07, 1.47, 0.18), look("", 0, 0, 0, Color(0.92, 0.9, 0.82)), LevelBrush.BakeMode.VISUAL_ONLY)
+				for fk in 3:
+					var fp := c + Vector3(-0.16 + fk * 0.16, 0.0, 0.18)
+					box("custom", fp - Vector3(0.05, 0, 0.05), fp + Vector3(0.05, 0.12, 0.05), look("", 0, 0, 0, [Color(0.9, 0.85, 0.95), Color(0.95, 0.75, 0.4), Color(0.85, 0.4, 0.45)][fk]), LevelBrush.BakeMode.VISUAL_ONLY)
 		"line":
 			_line(pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y), wood)
 		"speaker", "screen", "kiosk", "collector_sign", "clock", "console", "radio":
@@ -1377,8 +1397,11 @@ func _features_all() -> void:
 				_amphitheatre(c, f["radii"])
 			"fountain":
 				_fountain(c)
+				_saying(c + Vector3(2.0, 0.0, 0.9), "Plant it, cook it, keep it, cut it fair, wash the bowl - and hand it on.", 0.0)
 			"bridge":
 				_bridge(f["rect"], y, String(f.get("dir", "ew")) == "ew", String(f.get("look", "stone")) == "wood")
+				var br: Array = f["rect"]
+				_saying(pt(float(br[0]) - 0.8, float(br[3]) + 0.6, y), "What goes in the box by the bridge, the river carries home.", 0.0)
 			"jetty":
 				_jetty(f["rect"], y)
 			"boat":
@@ -4732,6 +4755,22 @@ func _brush_sign(at: Vector3, board: Vector2, yaw: float) -> void:
 	place(BrushShapes.Shape.BLOCK, Vector3(0.12, top, 0.12), at + b * Vector3(0.0, 0.0, -0.04 - 0.06), frame, yaw, 1, "sign")
 	var fy := board.y + 0.1
 	place(BrushShapes.Shape.BLOCK, Vector3(board.x + 0.1, fy, 0.08 - 0.012), at + b * Vector3(0.0, cy - fy * 0.5, 0.0), frame, yaw, 1, "sign", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A town map (not the desert, bay, snow or forest): where the town's own customs show.
+func _in_town() -> bool:
+	return not (me in DESERT or me in BAY or me in SNOW or me in FOREST)
+
+
+## A sayings stone (references/story/folklore.md): a small carved standing stone, read like a
+## sign - its saying in the town's script. Town maps only.
+func _saying(at: Vector3, text: String, yaw: float) -> void:
+	if not _in_town():
+		return
+	var stone := look("rock/stone_3", 0.3, 0.06, 0.03, Color(0.98, 0.98, 0.94))
+	place(BrushShapes.Shape.BLOCK, Vector3(0.42, 0.62, 0.16), at, stone, yaw, 1, "saying")
+	place(BrushShapes.Shape.BLOCK, Vector3(0.36, 0.06, 0.13), at + Vector3(0.0, 0.62, 0.0), stone, yaw, 1, "saying", LevelBrush.BakeMode.VISUAL_ONLY)
+	prop(PropSpec.Kind.SIGN, at + Vector3(0.0, 0.0, 0.09).rotated(Vector3.UP, yaw), {text = text, board_size = Vector2(0.34, 0.4), frame_drawn = false}, yaw)
 
 
 ## A broadcast piece's body (Broadcast.static_boxes) as brushes at `at` turned `yaw`: each box
