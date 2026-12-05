@@ -749,6 +749,7 @@ func _zone_look_up() -> float:
 
 
 var _px_wall_v := -1.0
+var _px_ground_v := -1.0
 
 
 func _px_pitch_now(delta: float) -> float:
@@ -759,6 +760,12 @@ func _px_pitch_now(delta: float) -> float:
 	if wv != _px_wall_v:
 		_px_wall_v = wv
 		RenderingServer.global_shader_parameter_set(&"n64_pixel_wall_v", wv)
+	# (ground texels a screen row deep at the base pitch - n64/pixel_art/ground_texel_lock: twice
+	# as deep at 30 degrees, a trial)
+	var gv := 1.0 / maxf(sin(base), 0.1) if bool(ProjectSettings.get_setting("n64/pixel_art/ground_texel_lock", false)) else 1.0
+	if gv != _px_ground_v:
+		_px_ground_v = gv
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_ground_v", gv)
 	var aim := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/target_pitch", 41.81)))
 	if not PixelArt.turns(get_tree()):
 		aim = base  # (a side-on zone holds its view while targeting)

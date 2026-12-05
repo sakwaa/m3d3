@@ -35,6 +35,9 @@ global uniform float n64_pixel_rain;
 // Upright faces' texel height over its width (CameraDirector: 1 / cos(pitch) with
 // n64/pixel_art/wall_texel_lock - each texel row one screen row at the camera's pitch; else 1).
 global uniform float n64_pixel_wall_v;
+// Ground texels' depth (along z, toward the camera) over their width (CameraDirector:
+// 1 / sin(pitch) with n64/pixel_art/ground_texel_lock - a texel row one screen row; else 1).
+global uniform float n64_pixel_ground_v;
 // Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
 uniform vec3 canopy_center = vec3(0.0);
 uniform float canopy_blend = 0.7;
@@ -535,7 +538,7 @@ void fragment() {
 	vec3 ln = normalize(binv * wn);
 	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
-	vec2 tsz = vec2(texel, wall ? texel * max(n64_pixel_wall_v, 0.01) : texel);
+	vec2 tsz = vec2(texel, texel * max(wall ? n64_pixel_wall_v : n64_pixel_ground_v, 0.01));
 	vec2 tx = floor(uv / tsz + 0.013);
 	vec2 mc = (tx + 0.5) * tsz;
 	// (N64 filtering: where in its texel this pixel falls, and the RDP level for its footprint)
