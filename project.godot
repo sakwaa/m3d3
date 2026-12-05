@@ -78,6 +78,7 @@ pixel_art/baked_shadows=true
 pixel_art/use_palette=false
 pixel_art/wall_texel_lock=true
 pixel_art/ground_texel_lock=true
+pixel_art/ground_texel_half=true
 
 [physics]
 

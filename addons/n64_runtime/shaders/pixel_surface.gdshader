@@ -52,6 +52,9 @@ uniform bool use_tex = false;
 // borders wandering with noise so their grid doesn't show; and a broad drift of the tone in
 // a few steps (patches a few metres across, lighter and darker) - the N64's variation layer.
 uniform float anti_tile = 0.0;
+// Paving at half size on locked flat ground (n64/pixel_art/ground_texel_half, regular looks):
+// a 2x2-averaged half copy of the image on the same texel grid.
+uniform bool ground_half = false;
 uniform float tone_drift = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
 // Moss: coverage from noise, near the ground and on upward faces, cut against a 4 x 4 dither
@@ -420,8 +423,7 @@ vec3 image_at(sampler2D img, vec2 t) {
 
 // The surface's own image at a texel, softened by tex_contrast (grass caps, moss, wear keep
 // their full shading: the grass went one flat colour).
-vec3 image_soft_f(sampler2D img, vec2 t, vec3 fr) {
-	vec3 c = image_at_f(img, t, fr);
+vec3 soft_c(vec3 c) {
 	if (tex_contrast != 1.0) {
 		float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 		float pivot = 0.32;
@@ -433,6 +435,21 @@ vec3 image_soft_f(sampler2D img, vec2 t, vec3 fr) {
 		c *= l2 / l;
 	}
 	return c;
+}
+
+vec3 image_soft_f(sampler2D img, vec2 t, vec3 fr) {
+	return soft_c(image_at_f(img, t, fr));
+}
+
+// The image at half size: texel `t` of a half copy, each the average of a 2x2 block (the
+// room's images carry no mip levels).
+vec3 image_half(sampler2D img, vec2 t) {
+	ivec2 sz = textureSize(img, 0);
+	vec2 h = vec2(sz) * 0.5;
+	ivec2 q = ivec2(int(mod(t.x, h.x)) * 2, int(mod(-t.y - 1.0, h.y)) * 2);
+	vec3 c = texelFetch(img, q, 0).rgb + texelFetch(img, (q + ivec2(1, 0)) % sz, 0).rgb
+			+ texelFetch(img, (q + ivec2(0, 1)) % sz, 0).rgb + texelFetch(img, (q + ivec2(1, 1)) % sz, 0).rgb;
+	return soft_c(c * 0.25);
 }
 
 vec3 image_soft(sampler2D img, vec2 t) {
@@ -579,6 +596,7 @@ void fragment() {
 	if (use_tex) {
 		vec2 st = tx;
 		vec3 sfr = tfr;
+		bool half = ground_half && gv > 1.0;
 		if (anti_tile > 1.5) {
 			// (aligned - a regular pattern, brick, planks: whole tiles of the grid mirrored at
 			// random, across, and on floors also along - a tileable image stays seamless
@@ -588,7 +606,7 @@ void fragment() {
 			// at every tile's edge)
 			// (only for long seams - planks, boards (anti_tile 3): stone paving, tiles and brick
 			// stay mirrored per tile, or a whole row/column repeats and the grid shows again)
-			vec2 ts = vec2(textureSize(pix_tex, 0));
+			vec2 ts = vec2(textureSize(pix_tex, 0)) * (half ? 0.5 : 1.0);
 			vec2 cell = floor(tx / ts);
 			bool lines = anti_tile > 2.5;
 			if (hash(lines ? vec2(cell.x, 0.0) + 9.3 : cell + 9.3) < 0.5) {
@@ -600,7 +618,7 @@ void fragment() {
 				sfr.y = 1.0 - sfr.y;
 			}
 		} else if (anti_tile > 0.0) {
-			vec2 ts = vec2(textureSize(pix_tex, 0));
+			vec2 ts = vec2(textureSize(pix_tex, 0)) * (half ? 0.5 : 1.0);
 			// (ragged cell borders: the lookup point pushed by clumpy noise before it's binned)
 			vec2 wob = (vec2(vnoise(tx * 0.09), vnoise(tx * 0.09 + 31.7)) - 0.5) * ts * 0.6;
 			vec2 cell = floor((tx + wob) / ts);
@@ -612,7 +630,7 @@ void fragment() {
 				sfr.x = 1.0 - sfr.x;
 			}
 		}
-		col = image_soft_f(pix_tex, st, sfr) * tint;
+		col = (half ? image_half(pix_tex, st) : image_soft_f(pix_tex, st, sfr)) * tint;
 		if (wall && wall_blend > 0.0) {
 			// (two scales of noise along the face: patches ~1.5 m with smaller bites out of
 			// their edges; the threshold wanders per texel so the edge is ragged)
