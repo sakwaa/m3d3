@@ -64,6 +64,9 @@ var _water: Array = []  # [ShaderMaterial, water y]
 var _refl_vp: SubViewport
 var _refl_next := 0.0  # (_clock time of the next reflection render)
 var _refl_cam: Camera3D
+var _wet_vp: SubViewport  # (rain's puddles: the mirrored actors - _update_wet)
+var _wet_cam: Camera3D
+var _wet_next := 0.0
 
 
 ## The floor maps and the upright faces' grid (a dictionary of Images, storable).
@@ -190,28 +193,7 @@ func _update_reflection() -> void:
 	# the main camera mirrored across y = h (kept right-handed: x flipped too - the shader
 	# projects through this camera, so the picture's handedness doesn't matter)
 	# (the camera where it's drawn: the pixel camera is placed on the grid each frame)
-	var xf := cam.global_transform
-	var m := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
-	var o: Vector3 = xf.origin
-	o.y = 2.0 * h - o.y
-	var z: Vector3 = m.call(xf.basis.z)
-	var y: Vector3 = m.call(xf.basis.y)
-	var x := y.cross(z)
-	var rb := Basis(x, y, z).orthonormalized()
-	# (on the game-pixel grid along its own right / up, as the main camera is: from anywhere in
-	# between, each water pixel read the tree's picture at a slightly different place every
-	# frame - its reflection shimmered as the camera moved)
-	var gpx := cam.size / maxf(vs.y, 1.0) if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
-	if gpx > 0.0:
-		var ox := o.dot(rb.x)
-		var oy := o.dot(rb.y)
-		o += rb.x * (roundf(ox / gpx) * gpx - ox) + rb.y * (roundf(oy / gpx) * gpx - oy)
-	_refl_cam.global_transform = Transform3D(rb, o)
-	_refl_cam.projection = cam.projection
-	_refl_cam.size = cam.size
-	_refl_cam.near = cam.near
-	_refl_cam.far = cam.far
-	_refl_cam.keep_aspect = cam.keep_aspect
+	_mirror(_refl_cam, cam, h, vs)
 	_refl_cam.cull_mask = (cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER & ~ROOM_LAYER) | REFLECT_LAYER
 	# (what lies below the water is dropped by the surface shaders themselves when the camera
 	# is mirrored - the engine's oblique clip plane is for perspective cameras)
@@ -239,6 +221,77 @@ func _update_reflection() -> void:
 		# (mirrored at the first water's height: water at other heights - a stream on an upper
 		# tier - would show it misplaced)
 		mat.set_shader_parameter(&"has_reflection", absf(float(w[1]) - float(_water[0][1])) < 0.01)
+
+
+## Places `rc` as `cam` mirrored across the plane y = `h` (kept right-handed: x flipped too -
+## the shaders project through this camera, so the picture's handedness doesn't matter), on the
+## game-pixel grid along its own right / up as the main camera is (from anywhere in between,
+## each water pixel read the picture at a slightly different place every frame - reflections
+## shimmered as the camera moved). `vs`: the mirror picture's size in game pixels.
+static func _mirror(rc: Camera3D, cam: Camera3D, h: float, vs: Vector2) -> void:
+	var xf := cam.global_transform
+	var o: Vector3 = xf.origin
+	o.y = 2.0 * h - o.y
+	var z := Vector3(xf.basis.z.x, -xf.basis.z.y, xf.basis.z.z)
+	var y := Vector3(xf.basis.y.x, -xf.basis.y.y, xf.basis.y.z)
+	var x := y.cross(z)
+	var rb := Basis(x, y, z).orthonormalized()
+	var gpx := cam.size / maxf(vs.y, 1.0) if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.0
+	if gpx > 0.0:
+		var ox := o.dot(rb.x)
+		var oy := o.dot(rb.y)
+		o += rb.x * (roundf(ox / gpx) * gpx - ox) + rb.y * (roundf(oy / gpx) * gpx - oy)
+	rc.global_transform = Transform3D(rb, o)
+	rc.projection = cam.projection
+	rc.size = cam.size
+	rc.near = cam.near
+	rc.far = cam.far
+	rc.keep_aspect = cam.keep_aspect
+
+
+## Rain's puddles mirror the people standing round them (pr1 reference): a second mirrored
+## camera, while it rains, across the floor the player stands on - actors and props only (no
+## room, water or grass: the puddle is already the ground's own colour). Puddle pixels on that
+## floor read it (pixel_surface wet_reflection); off it (another tier), none.
+func _update_wet(rain: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var on := rain > 0.15 and cam != null and _cut < 0.5
+	if not on:
+		if _wet_vp:
+			for mat in _materials:
+				mat.set_shader_parameter(&"wet_plane", Vector2(0.0, 0.0))
+			_wet_vp.queue_free()
+			_wet_vp = null
+		return
+	if _wet_vp == null:
+		_wet_vp = SubViewport.new()
+		_wet_vp.name = "WetReflection"
+		_wet_vp.transparent_bg = true
+		_wet_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_wet_vp.msaa_3d = Viewport.MSAA_DISABLED
+		_wet_cam = Camera3D.new()
+		_wet_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_wet_vp.add_child(_wet_cam)
+		add_child(_wet_vp)
+	if _clock < _wet_next:
+		return
+	_wet_next = _clock + 1.0 / REFLECT_FPS
+	_wet_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var px = _pixel_art()
+	var res := float(px.resolve) if px else 2.0
+	var vs := Vector2(get_window().size) * get_viewport().scaling_3d_scale / res
+	var want := Vector2i(maxi(int(vs.x), 16), maxi(int(vs.y), 16))
+	if _wet_vp.size != want:
+		_wet_vp.size = want
+	var h := RenderScale.splash_floor
+	_mirror(_wet_cam, cam, h, vs)
+	_wet_cam.cull_mask = cam.cull_mask & ~WATER_LAYER & ~GRASS_LAYER & ~ROOM_LAYER & ~REFLECT_LAYER
+	_wet_cam.current = true
+	var vp: Projection = _wet_cam.get_camera_projection() * Projection(_wet_cam.global_transform.affine_inverse())
+	for mat in _materials:
+		mat.set_shader_parameter(&"wet_reflection", _wet_vp.get_texture())
+		mat.set_shader_parameter(&"wet_view_proj", vp)
+		mat.set_shader_parameter(&"wet_plane", Vector2(h, 1.0))
 
 
 func _exit_tree() -> void:
@@ -494,6 +547,7 @@ func _update_shafts() -> void:
 		m.set_shader_parameter(&"splash_height", sh)
 		m.set_shader_parameter(&"lamp_gain", lg)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
+	_update_wet(rain)
 
 
 ## The street lamps' light above ground (pixel_surface lamp_gain): on as the hour darkens (the

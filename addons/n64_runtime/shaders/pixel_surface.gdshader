@@ -127,6 +127,11 @@ const float WET_DARK = 0.22;
 // first and the stone tops break its surface at the shallow edge (the texture's own light
 // and dark as the height). PUDDLE_COVER: about how much of the ground holds water.
 const float PUDDLE_SCALE = 1.6;
+// The people standing round a puddle, mirrored (PixelRoomView._update_wet): the picture, its
+// camera's view-projection, and the floor it mirrors across (x) - y 0 when there is none.
+uniform sampler2D wet_reflection : filter_nearest;
+uniform mat4 wet_view_proj = mat4(1.0);
+uniform vec2 wet_plane = vec2(0.0);
 const float PUDDLE_COVER = 0.27;
 
 // Water this brush stands in (PixelRoom): its level and up to 4 water footprints (x0, z0,
@@ -971,6 +976,21 @@ void fragment() {
 			float ring = abs(length(gq - dc) - fract(u2) * 3.0);
 			float rg = step(ring, 0.5) * step(fract(u2), 0.6) * step(0.5, hash(floor(gq / 6.0) + floor(u2)));
 			pool = mix(pool, max(pool, vec3(0.92, 0.95, 1.0) * (0.25 + light * 0.6)), rg * step(0.03, pdep));
+			// (the people round it, mirrored - on the player's floor only: the mirror is
+			// across that height)
+			if (wet_plane.y > 0.5 && abs(wp.y - wet_plane.x) < 0.12) {
+				vec4 rc4 = wet_view_proj * vec4(wp, 1.0);
+				vec2 ruv = rc4.xy / rc4.w * 0.5 + 0.5;
+				ruv.y = 1.0 - ruv.y;
+				// (rippled across: rows shift a pixel now and then, as rain breaks the surface)
+				vec2 rsz = vec2(textureSize(wet_reflection, 0));
+				ruv.x += (step(0.7, hash(vec2(floor(wp.z / texel), floor(n64_time * 6.0)))) - 0.5) * 2.0 / rsz.x;
+				vec4 rf = texture(wet_reflection, ruv);
+				if (rf.a > 0.5 && ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) {
+					// (dim, and darkened toward the pool's own colour: a reflection, not a copy)
+					pool = mix(pool, rf.rgb * 0.55 + pool * 0.25, 0.65);
+				}
+			}
 			c = mix(c, pool, pm);
 		}
 #endif
