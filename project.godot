@@ -372,6 +372,14 @@ n64_pixel_ground_v={
 "type": "float",
 "value": 1.0
 }
+n64_pixel_lamps={
+"type": "sampler2D",
+"value": ""
+}
+n64_pixel_lamp_k={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 n64_pixel_flash={
 "type": "float",
 "value": 0.0

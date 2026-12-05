@@ -122,6 +122,12 @@ const MOVER_LAYER := 1 << 14
 const NIGHT_DIM := 0.6
 const NIGHT_DIRECT := 0.3
 const LAMP_LIGHTS := &"LampLights"
+## As pixel_surface's LAMP_BOOST / LAMP_WARM (props take the lamps alike).
+const LAMP_BOOST := 2.2
+const LAMP_WARM := Vector3(1.0, 0.8, 0.5)
+## Lamps published for props (n64_pixel_lamps: row 0 position + range, row 1 colour x strength).
+const PROP_LAMPS := 64
+var _lamp_n := 0
 
 
 func _spawn_mover_shadow() -> void:
@@ -136,7 +142,25 @@ func _spawn_mover_shadow() -> void:
 	add_child(ms, false, Node.INTERNAL_MODE_BACK)
 
 
+func _publish_prop_lamps() -> void:
+	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
+	var cols: PackedColorArray = cfg.get("lamp_colors", PackedColorArray())
+	var img := Image.create_empty(PROP_LAMPS, 2, false, Image.FORMAT_RGBAF)
+	var at := global_position if is_inside_tree() else position
+	_lamp_n = 0
+	for i in lamps.size():
+		var l := lamps[i]
+		if l.w <= 0.0 or _lamp_n >= PROP_LAMPS:
+			continue
+		var c := cols[i] if i < cols.size() else Color(1, 1, 1, 1)
+		img.set_pixel(_lamp_n, 0, Color(l.x + at.x, l.y + at.y, l.z + at.z, l.w))
+		img.set_pixel(_lamp_n, 1, Color(c.r * c.a, c.g * c.a, c.b * c.a, 1.0))
+		_lamp_n += 1
+	_set_global(&"n64_pixel_lamps", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(img))
+
+
 func _spawn_lamps() -> void:
+	_publish_prop_lamps()
 	var old := get_node_or_null(NodePath(LAMP_LIGHTS))
 	if old:
 		old.free()
@@ -619,6 +643,10 @@ func _update_shafts() -> void:
 	# night_dim, sky x / direct y; z the lamps on. Underground: none)
 	var nd := 1.0 - NIGHT_DIM * lg.w if _cut < 0.5 else 1.0
 	_set_global(&"n64_pixel_night", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(nd, lerpf(1.0, nd, NIGHT_DIRECT), lg.w, 0.0))
+	# (the lamps on props too - n64_textured: the lamps' tint and boost as pixel_surface's lamp_k,
+	# and how many there are in n64_pixel_lamps)
+	var lk := Vector3(lg.x, lg.y, lg.z) * lg.w * LAMP_BOOST * LAMP_WARM if _cut < 0.5 else Vector3.ZERO
+	_set_global(&"n64_pixel_lamp_k", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(lk.x, lk.y, lk.z, float(_lamp_n)))
 	_update_wet(rain)
 
 

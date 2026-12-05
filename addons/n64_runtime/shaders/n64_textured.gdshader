@@ -172,6 +172,10 @@ global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 global uniform vec3 n64_pixel_sun;
 global uniform vec4 n64_pixel_night;  // (the night's dimming: sky x, direct y - PixelRoomView)
+// The room's lamps for props (PixelRoomView): row 0 position + range, row 1 colour x strength;
+// n64_pixel_lamp_k rgb the lamps' tint and boost tonight (pixel_surface's lamp_k), a how many.
+global uniform sampler2D n64_pixel_lamps : filter_nearest, repeat_disable;
+global uniform vec4 n64_pixel_lamp_k;
 global uniform float n64_pixel_flash;
 
 void fragment() {
@@ -276,6 +280,28 @@ void fragment() {
 		float ndl = max(dot(wn, normalize(n64_pixel_sun)), 0.0) * lit;
 		float tone = ndl > 0.5 ? 1.0 : (ndl > 0.18 ? 0.62 : 0.34);
 		vec3 light = vec3(0.78, 0.86, 1.0) * (0.36 * 1.15 * (wn.y > 0.7 ? 1.25 : 1.0) * n64_pixel_night.x + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone * n64_pixel_night.y;
+		if (n64_pixel_night.z > 0.001) {
+			// (the street lamps, as on the room's surfaces: a pool falling off with distance, lit
+			// on the faces turned to the lamp, warm with its colour as it fades)
+			int ln = int(n64_pixel_lamp_k.a);
+			for (int i = 0; i < 64; i++) {
+				if (i >= ln) {
+					break;
+				}
+				vec4 lp = texelFetch(n64_pixel_lamps, ivec2(i, 0), 0);
+				vec3 to = lp.xyz - wpos;
+				float dist = length(to);
+				if (dist >= lp.w) {
+					continue;
+				}
+				float fall = 1.0 - dist / lp.w;
+				fall *= fall;
+				float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
+				vec3 lc = texelFetch(n64_pixel_lamps, ivec2(i, 1), 0).rgb;
+				float l = dot(lc, vec3(0.299, 0.587, 0.114));
+				light += mix(vec3(l), lc, smoothstep(0.15, 0.75, fall)) * fall * facing * n64_pixel_lamp_k.rgb;
+			}
+		}
 		EMISSION += albedo * light;
 		ALBEDO = vec3(0.0);
 	}
