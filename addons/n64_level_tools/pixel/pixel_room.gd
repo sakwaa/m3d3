@@ -752,7 +752,7 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 		elif mode == 2:
 			# (long seams - planks, boards - turn by whole columns/rows, 3; the rest per tile, 2)
 			mat.set_shader_parameter(&"anti_tile", 3.0 if _long_seams(spec) else 2.0)
-			mat.set_shader_parameter(&"ground_half", bool(ProjectSettings.get_setting("n64/pixel_art/ground_texel_half", false)))
+			mat.set_shader_parameter(&"ground_half", bool(ProjectSettings.get_setting("n64/pixel_art/ground_texel_half", true)))
 			mat.set_shader_parameter(&"tone_drift", 0.05)
 	mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
 	mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)
