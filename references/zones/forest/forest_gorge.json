@@ -2628,6 +2628,16 @@
    ],
    "y": 2,
    "look": "grass"
+  },
+  {
+   "rect": [
+    7,
+    13,
+    9,
+    15
+   ],
+   "y": 2,
+   "look": "hole"
   }
  ],
  "steps": [
@@ -2960,6 +2970,265 @@
     -16
    ],
    "to": "Mossbridge"
+  }
+ ],
+ "underground": {
+  "note": "the clean layer under the wild (references/story/cleaning_wild.md): what the wild leaves under it - fine white sand, clear water, dead roots turned to pale stone, daylight down the shaft",
+  "edges": {
+   "north": 4,
+   "west": 4,
+   "south": 16,
+   "east": 17
+  },
+  "open": [
+   "s"
+  ],
+  "wall_top": 0,
+  "bottom": -9,
+  "cut_y": 0.5,
+  "water": [
+   0.55,
+   0.8,
+   0.84
+  ],
+  "shafts": [
+   {
+    "rect": [
+     7,
+     13,
+     9,
+     15
+    ],
+    "deck": 2,
+    "foot": -5,
+    "walls": [
+     "n",
+     "w",
+     "e"
+    ]
+   }
+  ],
+  "lamps": [
+   {
+    "at": [
+     9,
+     -2.2,
+     9
+    ],
+    "radius": 7,
+    "color": [
+     0.86,
+     0.95,
+     1.0
+    ],
+    "strength": 0.95
+   },
+   {
+    "at": [
+     14.5,
+     -2.5,
+     6
+    ],
+    "radius": 6,
+    "color": [
+     0.86,
+     0.95,
+     1.0
+    ],
+    "strength": 0.85
+   },
+   {
+    "at": [
+     6,
+     -2.5,
+     12.5
+    ],
+    "radius": 5,
+    "color": [
+     0.95,
+     0.97,
+     1.0
+    ],
+    "strength": 0.85
+   },
+   {
+    "at": [
+     12.5,
+     -3.6,
+     10
+    ],
+    "radius": 4,
+    "color": [
+     0.6,
+     0.95,
+     1.0
+    ],
+    "strength": 0.85
+   },
+   {
+    "at": [
+     15.5,
+     -2.6,
+     14
+    ],
+    "radius": 5,
+    "color": [
+     0.86,
+     0.95,
+     1.0
+    ],
+    "strength": 0.75
+   }
+  ],
+  "features": [
+   {
+    "kind": "root_column",
+    "at": [
+     6,
+     8
+    ]
+   },
+   {
+    "kind": "root_column",
+    "at": [
+     12,
+     5.5
+    ]
+   },
+   {
+    "kind": "root_column",
+    "at": [
+     15.5,
+     12.5
+    ]
+   },
+   {
+    "kind": "root_column",
+    "at": [
+     9,
+     11.5
+    ]
+   },
+   {
+    "kind": "light_shaft",
+    "at": [
+     8,
+     14
+    ],
+    "from": 2,
+    "r": 0.8
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     16,
+     5.5
+    ],
+    "n": 3
+   },
+   {
+    "kind": "puffs",
+    "at": [
+     5.5,
+     6
+    ],
+    "n": 3
+   },
+   {
+    "kind": "puffs",
+    "at": [
+     14,
+     15
+    ],
+    "n": 2
+   },
+   {
+    "kind": "roots",
+    "rect": [
+     4,
+     4,
+     17,
+     4.1
+    ]
+   }
+  ]
+ },
+ "layers": [
+  {
+   "name": "clean",
+   "kind": "underground",
+   "ground": [
+    {
+     "rect": [
+      4,
+      4,
+      17,
+      8
+     ],
+     "y": -5,
+     "look": "sand"
+    },
+    {
+     "rect": [
+      4,
+      12,
+      17,
+      16
+     ],
+     "y": -5,
+     "look": "sand"
+    },
+    {
+     "rect": [
+      4,
+      8,
+      10,
+      12
+     ],
+     "y": -5,
+     "look": "sand"
+    },
+    {
+     "rect": [
+      15,
+      8,
+      17,
+      12
+     ],
+     "y": -5,
+     "look": "sand"
+    },
+    {
+     "rect": [
+      4,
+      4,
+      17,
+      6.5
+     ],
+     "y": -3.5,
+     "look": "pale"
+    },
+    {
+     "rect": [
+      4,
+      10,
+      6.5,
+      16
+     ],
+     "y": -4.5,
+     "look": "pale"
+    },
+    {
+     "rect": [
+      10,
+      8,
+      15,
+      12
+     ],
+     "y": -5,
+     "look": "pool"
+    }
+   ]
   }
  ]
 }

@@ -4016,35 +4016,7 @@ func _wild(f: Dictionary, y: float) -> void:
 	var r: Array = f["rect"]
 	var g := RandomNumberGenerator.new()
 	g.seed = hash(String(plan["name"]) + "wild" + str(r))
-	var W := {
-		stalk = look("wild/stalk"), gills = look("wild/gills"), spore = look("wild/spore"),
-		cushion = look("wild/cushion"), floor = look("wild/floor"), pad = look("wild/pad"), coral = look("wild/coral"),
-		violet = look("wild/violet"), shell = look("wild/shell", 0.0, 0.1, 0.0),
-	}
-	(W.gills as PixelSurface).night_glow = Color(0.62, 0.74, 1.0, 1.0)
-	(W.spore as PixelSurface).night_glow = Color(0.62, 0.72, 0.98, 0.6)
-	# (at night: cap tops a faint cold glow, stalk feet lit like the refs' glowing trunks)
-	W.puff = look("wild/spore")  # (a giant puffball's head: no glow - at that size a glow is a flat disc; pale by self_light)
-	W.foot = look("wild/stalk")
-	(W.foot as PixelSurface).night_glow = Color(0.4, 0.55, 0.9, 0.5)
-	# (the spore producers - references/style/nausicaa/spore_ref_*)
-	W.gills_warm = look("wild/gills_warm")
-	(W.gills_warm as PixelSurface).night_glow = Color(1.0, 0.62, 0.3, 0.75)
-	W.cap_brown = look("wild/cap_brown")
-	W.cone = look("wild/cone")
-	W.rim = look("wild/stalk", 0.0, 0.0, 0.0, Color(1.08, 1.02, 0.9))
-	W.copper = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.95, 0.6, 0.4))
-	W.tan = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.9, 0.74, 0.55))
-	W.root = look("wild/root")
-	W.bark = look("wild/bark_dark")
-	W.moss = look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.78, 0.8, 0.55))
-	# (fungus flesh: light comes through it - stalks under their caps, gills, spore heads stay pale)
-	for k in ["stalk", "foot", "copper", "tan", "rim", "gills", "gills_warm", "spore", "puff"]:
-		(W[k] as PixelSurface).self_light = 0.62
-	if me in DESERT:
-		# (the desert room's palette has no teal: the wild keeps its own colours against the sand)
-		for k in W:
-			(W[k] as PixelSurface).keep_colour = true
+	var W := _wild_looks()
 	var x0 := float(r[0])
 	var z0 := float(r[1])
 	var x1 := float(r[2])
@@ -4180,6 +4152,41 @@ func _wild(f: Dictionary, y: float) -> void:
 				_wild_curl(c, g.randf_range(0.8, 1.6), W, g)
 			elif v < 0.67:
 				_wild_fan(c, g.randf_range(0.5, 0.9), W.coral if g.randf() < 0.6 else W.violet, g)
+
+
+## The wild's looks (stalks, caps, spores, cushions...): its night glows, the light through its
+## flesh, its own colours kept in the desert.
+func _wild_looks() -> Dictionary:
+	var W := {
+		stalk = look("wild/stalk"), gills = look("wild/gills"), spore = look("wild/spore"),
+		cushion = look("wild/cushion"), floor = look("wild/floor"), pad = look("wild/pad"), coral = look("wild/coral"),
+		violet = look("wild/violet"), shell = look("wild/shell", 0.0, 0.1, 0.0),
+	}
+	(W.gills as PixelSurface).night_glow = Color(0.62, 0.74, 1.0, 1.0)
+	(W.spore as PixelSurface).night_glow = Color(0.62, 0.72, 0.98, 0.6)
+	# (at night: cap tops a faint cold glow, stalk feet lit like the refs' glowing trunks)
+	W.puff = look("wild/spore")  # (a giant puffball's head: no glow - at that size a glow is a flat disc; pale by self_light)
+	W.foot = look("wild/stalk")
+	(W.foot as PixelSurface).night_glow = Color(0.4, 0.55, 0.9, 0.5)
+	# (the spore producers - references/style/nausicaa/spore_ref_*)
+	W.gills_warm = look("wild/gills_warm")
+	(W.gills_warm as PixelSurface).night_glow = Color(1.0, 0.62, 0.3, 0.75)
+	W.cap_brown = look("wild/cap_brown")
+	W.cone = look("wild/cone")
+	W.rim = look("wild/stalk", 0.0, 0.0, 0.0, Color(1.08, 1.02, 0.9))
+	W.copper = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.95, 0.6, 0.4))
+	W.tan = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.9, 0.74, 0.55))
+	W.root = look("wild/root")
+	W.bark = look("wild/bark_dark")
+	W.moss = look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.78, 0.8, 0.55))
+	# (fungus flesh: light comes through it - stalks under their caps, gills, spore heads stay pale)
+	for k in ["stalk", "foot", "copper", "tan", "rim", "gills", "gills_warm", "spore", "puff"]:
+		(W[k] as PixelSurface).self_light = 0.62
+	if me in DESERT:
+		# (the desert room's palette has no teal: the wild keeps its own colours against the sand)
+		for k in W:
+			(W[k] as PixelSurface).keep_colour = true
+	return W
 
 
 ## A giant spore producer, `h` tall with a head `cw` across - the clusters' mushrooms at tree size
@@ -4590,10 +4597,16 @@ func _underground() -> void:
 		"grass": look("grass/ground_cover_2", 0.0, 0.0, 0.02, Color(0.5, 0.9, 0.48)),
 		"stone": look("rock/stone_blocks_granite", 0.3, 0.05, 0.0, Color(0.86, 0.88, 0.86)),
 		"dirt": look("ground/brown_earth_2", 0.25, 0.0, 0.03, Color(0.74, 0.7, 0.62)),
+		# (the clean layer under the wild - references/story/cleaning_wild.md: fine white sand,
+		# pale stone)
+		"sand": look("wild/white_sand", 0.0, 0.0, 0.0, Color(1.12, 1.12, 1.1)),
+		"pale": look("rock/stone_3", 0.1, 0.05, 0.02, Color(1.38, 1.38, 1.32)),
 	}
+	(styles["sand"] as PixelSurface).self_light = 0.45  # (white sand stays pale in the dim cave)
 	var water := PixelSurface.new()
 	water.water = true
-	water.color = Color(0.14, 0.34, 0.38)
+	var wc: Array = ug.get("water", [0.14, 0.34, 0.38])
+	water.color = Color(float(wc[0]), float(wc[1]), float(wc[2]))
 	var floors: Array = []  # ([rect, y]: the lips along the open sides follow them)
 	for f in _under_floors():
 		var r: Array = f["rect"]
@@ -4778,6 +4791,36 @@ func _under_dress(ug: Dictionary) -> void:
 		var c := pt(x, z, y)
 		var r: Array = f.get("rect", [])
 		match String(f["kind"]):
+			"root_column":
+				# (the clean layer: a dead tree's root turned to pale stone, floor to roof - a
+				# swept column flaring at both ends, its roots splayed over the floor)
+				var top_y := float(ug["wall_top"])
+				var pale := look("rock/stone_3", 0.05, 0.02, 0.0, Color(1.42, 1.42, 1.36))
+				pale.self_light = 0.5
+				var hh := pt(x, z, top_y).y - c.y
+				var path := PackedVector3Array()
+				var radii := PackedFloat32Array()
+				var wob := rr.randf_range(0.0, TAU)
+				for k in 7:
+					var t := float(k) / 6.0
+					path.append(Vector3(sin(t * 3.0 + wob) * 0.18, hh * t, cos(t * 2.0 + wob) * 0.14))
+					radii.append(0.34 + 0.55 * pow(1.0 - t, 5.0) + 0.45 * pow(t, 5.0))
+				var col := _mesh_brush(_tube(path, radii, 9), Transform3D(Basis.IDENTITY, c), pale, LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+				col.tag = &"under_root"
+				for k in 4:
+					var a := TAU * k / 4.0 + rr.randf_range(-0.4, 0.4)
+					var rp := PackedVector3Array([Vector3.ZERO, Vector3(cos(a) * 0.7, 0.12, sin(a) * 0.7), Vector3(cos(a) * 1.4, 0.0, sin(a) * 1.4)])
+					var rad := PackedFloat32Array([0.2, 0.14, 0.06])
+					var rt := _mesh_brush(_tube(rp, rad, 6), Transform3D(Basis.IDENTITY, c + Vector3.UP * 0.12), pale, LevelBrush.BakeMode.VISUAL_ONLY)
+					rt.tag = &"under_root"
+			"light_shaft":
+				# (daylight falling through the shaft's opening onto the sand)
+				var top := pt(x, z, float(f.get("from", 2.0)))
+				prop(PropSpec.Kind.LIGHT_SHAFT, top, {length = top.y - c.y + 0.5, radius_top = float(f.get("r", 0.9)), radius_bottom = float(f.get("r", 0.9)) * 2.2, tilt = 8.0, color = Color(1.0, 0.98, 0.9), intensity = 0.55})
+			"puffs":
+				var W := _wild_looks()
+				for k in int(f.get("n", 3)):
+					_wild_puff(c + Vector3(rr.randf_range(-0.6, 0.6), 0.0, rr.randf_range(-0.6, 0.6)), rr.randf_range(0.6, 1.4), W, rr)
 			"torch":
 				place(BrushShapes.Shape.CYLINDER, Vector3(0.22, 1.6, 0.22), c, iron, 0.0, 6, "under_torch")
 				place(BrushShapes.Shape.CYLINDER, Vector3(0.4, 0.15, 0.4), c + Vector3(0, 1.6, 0), iron, 0.0, 6, "under_torch")

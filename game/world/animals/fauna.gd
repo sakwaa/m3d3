@@ -93,6 +93,7 @@ var _wary := 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"fauna")  # (PixelRoomView hides those over the cut while the player is underground)
 	_rebuild()
 
 

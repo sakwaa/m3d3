@@ -468,6 +468,12 @@ func _update_cut(delta: float) -> void:
 			if n and n != player and n.visible and n.global_position.y > lc.x:
 				n.visible = false
 				_cut_hidden.append(n)
+		# (animals living over the cut - Fauna groups by where they live)
+		for f in get_tree().get_nodes_in_group(&"fauna"):
+			var n := f as Node3D
+			if n and n.visible and n.global_position.y > lc.x:
+				n.visible = false
+				_cut_hidden.append(n)
 		# (ladders standing wholly over the cut - the one down the shaft reaches below it)
 		for l in Ladder.all(get_tree()):
 			var n := l as Node3D

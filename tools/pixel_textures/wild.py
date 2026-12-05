@@ -186,11 +186,21 @@ def bark_dark():
     return px
 
 
+def white_sand():
+    # the clean layer's sand: near-white, cool, bright flecks, faint ripple lines
+    px = speckle((214, 214, 208), (240, 241, 238), (190, 192, 188), 18, 0.12, 0.1)
+    for y in range(0, N, 7):
+        for x in range(N):
+            if math.sin(x * 0.35 + y) > 0.2:
+                px[(y + (x // 9) % 2) % N][x] = (196, 198, 194)
+    return px
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, fn in [("stalk", stalk), ("cap", cap), ("gills", gills), ("spore", spore), ("cushion", cushion),
                      ("floor", floor), ("pad", pad), ("coral", coral), ("violet", violet), ("shell", shell),
-                     ("cap_brown", cap_brown), ("gills_warm", gills_warm), ("cone", cone), ("root", root), ("bark_dark", bark_dark)]:
+                     ("cap_brown", cap_brown), ("gills_warm", gills_warm), ("cone", cone), ("root", root), ("bark_dark", bark_dark), ("white_sand", white_sand)]:
         save(name, fn())
     print("wrote", OUT)
 
