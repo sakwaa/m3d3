@@ -539,7 +539,13 @@ void fragment() {
 	vec3 ln = normalize(binv * wn);
 	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
-	vec2 tsz = vec2(texel, texel * max(wall ? n64_pixel_wall_v : n64_pixel_ground_v, 0.01));
+	// (the ground lock only on flat ground - a roof's slope already shows its texels deeper,
+	// stretched with it the shingles became boards - and along whichever of the brush's axes
+	// runs into the screen: a brush turned a quarter has its depth on x)
+	float gv = abs(wn.y) > 0.97 ? max(n64_pixel_ground_v, 0.01) : 1.0;
+	vec3 cb = binv * INV_VIEW_MATRIX[2].xyz;
+	vec2 tsz = wall ? vec2(texel, texel * max(n64_pixel_wall_v, 0.01))
+			: (abs(cb.x) > abs(cb.z) ? vec2(texel * gv, texel) : vec2(texel, texel * gv));
 	vec2 tx = floor(uv / tsz + 0.013);
 	vec2 mc = (tx + 0.5) * tsz;
 	// (N64 filtering: where in its texel this pixel falls, and the RDP level for its footprint)
