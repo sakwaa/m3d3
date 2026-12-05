@@ -1392,6 +1392,8 @@ func _features_all() -> void:
 				box("hedge", pt(float(r[0]), float(r[1]), y), pt(float(r[2]), float(r[3]), y + float(f.get("h", 1.2))), hedge)
 			"forest":
 				_forest(f["rect"], int(f.get("n", 10)), y)
+			"wild":
+				_wild(f, y)
 			"sign" when String(plan["name"]).begins_with("bay"):
 				prop(PropSpec.Kind.SIGN, c, {text = "The Sunken Bay. Shipwrights' causeway - keep to the stones at high water.", board_size = Vector2(1.2, 0.6), frame_drawn = false}, PI)
 				_brush_sign(c, Vector2(1.2, 0.6), PI)
@@ -1590,6 +1592,8 @@ const FAUNA := {
 	"bay": [["crab", 3, 3, "sand"], ["gull", 1, 4, "open"], ["dragonfly", 1, 2, "shore"]],
 	"snow": [["hare", 2, 2, "open"], ["raven", 1, 3, "open"], ["moth", 1, 3, "lamps"]],
 }
+## The wild's own, wherever a map has a wild patch (spots inside it).
+const WILD_FAUNA := [["grazer", 1, 2, "wild"], ["glass_wing", 2, 3, "wild"], ["spore_mite", 2, 6, "wild"], ["burrower", 1, 2, "wild"]]
 
 
 func _fauna() -> void:
@@ -1609,7 +1613,7 @@ func _fauna() -> void:
 				if absf(x + 0.5) < hx - 0.5 and absf(z + 0.5) < hz - 0.5:
 					looks[Vector2i(x, z)] = String(gr["look"])
 					ys[Vector2i(x, z)] = float(gr["y"])
-	var pools := {"beds": [], "lamps": [], "open": [], "grass": [], "shore": [], "rocks": [], "sand": []}
+	var pools := {"beds": [], "lamps": [], "open": [], "grass": [], "shore": [], "rocks": [], "sand": [], "wild": []}
 	var cell_pt := func(c: Vector2i) -> Vector3:
 		return pt(c.x + 0.5, c.y + 0.5, float(ys[c]))
 	for c: Vector2i in looks:
@@ -1617,6 +1621,8 @@ func _fauna() -> void:
 		if lk in WATER_LOOKS or lk in ["hole", "shiftsand"]:
 			continue
 		pools.open.append(cell_pt.call(c))
+		if _in_wild(Vector2(c.x + 0.5, c.y + 0.5)):
+			pools.wild.append(cell_pt.call(c))
 		if lk == "grass" or lk == "snow":
 			pools.grass.append(cell_pt.call(c))
 		if lk in SAND_LOOKS:
@@ -1638,7 +1644,7 @@ func _fauna() -> void:
 			"boulder", "stone", "crystal":
 				pools.rocks.append(at + Vector3.UP * 0.6)
 	var placed := {}
-	for e: Array in FAUNA[region]:
+	for e: Array in FAUNA[region] + (WILD_FAUNA if not pools.wild.is_empty() else []):
 		var pool: Array = pools[e[3]]
 		if pool.is_empty():
 			pool = pools.grass if e[3] == "beds" and not pools.grass.is_empty() else (pools.open if e[3] in ["rocks", "sand"] else [])
@@ -2219,8 +2225,8 @@ func _forest(r: Array, n: int, y: float) -> void:
 		tries += 1
 		var p := Vector2(rr.randf_range(float(r[0]), float(r[2])), rr.randf_range(float(r[1]), float(r[3])))
 		if absf(p.x) < sz.x * 0.5 + 0.5 and absf(p.y) < sz.y * 0.5 + 0.5:
-			# (inside the map: only on open grass, nothing built there)
-			if _occupied(p):
+			# (inside the map: only on open grass, nothing built there, not in the wild)
+			if _occupied(p) or _in_wild(p, 2.5):  # (trees kept back: they'd hide it)
 				continue
 		var clear := true
 		for e in plan.get("exits", []):
@@ -2645,6 +2651,8 @@ func _write_scene(m: String) -> void:
 				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
 					float(cam.get("pitch", 0))]
 				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
+			if plan.get("features", []).any(func(ft): return ft.get("kind", "") == "wild"):
+				l += "\nspores = 0.6"  # (the wild's breath: SporeAir)
 			for ft in plan.get("features", []):
 				if ft.get("kind", "") == "monument":
 					# (the McQuarrie study: arriving, the camera looks out at the monument first)
@@ -3975,6 +3983,231 @@ func _forest_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			ts.tree = true
 			ts.color = Color(0.72, 0.88, 0.68)
 			place(BrushShapes.Shape.CYLINDER, Vector3(2.2, 3.2, 2.2), c + Vector3(half + 1.6, 6.6, -0.6), ts, 0.0, 8, "pixel_tree")
+
+
+# --- The wild (references/style/nausicaa_study.md): plan features {kind: wild, rect, y[, wreck]} ----
+
+## A patch of the cleaning wild: soft, pale, swollen living things over dark spore-flecked
+## ground - tall cap-stalks hung with threads (their gills glow at night), puffheads, furred
+## cushion mounds, curled stalks, spiny fans, a stair of lace-holed pads to climb, and (wreck)
+## the ribs of an old made thing with growth through them. Plan metres; the trees of a "forest"
+## rect keep out of it (_in_wild).
+func _wild(f: Dictionary, y: float) -> void:
+	var r: Array = f["rect"]
+	var g := RandomNumberGenerator.new()
+	g.seed = hash(String(plan["name"]) + "wild" + str(r))
+	var W := {
+		stalk = look("wild/stalk"), cap = look("wild/cap"), gills = look("wild/gills"), spore = look("wild/spore"),
+		cushion = look("wild/cushion"), floor = look("wild/floor"), pad = look("wild/pad"), coral = look("wild/coral"),
+		violet = look("wild/violet"), shell = look("wild/shell", 0.0, 0.1, 0.0),
+	}
+	(W.gills as PixelSurface).night_glow = Color(0.62, 0.74, 1.0, 1.0)
+	(W.spore as PixelSurface).night_glow = Color(0.62, 0.72, 0.98, 0.6)
+	# (at night: cap tops a faint cold glow, stalk feet lit like the refs' glowing trunks)
+	W.cap_glow = look("wild/cap")
+	(W.cap_glow as PixelSurface).night_glow = Color(0.4, 0.55, 0.7, 0.55)
+	W.foot = look("wild/stalk")
+	(W.foot as PixelSurface).night_glow = Color(0.4, 0.55, 0.9, 0.5)
+	var x0 := float(r[0])
+	var z0 := float(r[1])
+	var x1 := float(r[2])
+	var z1 := float(r[3])
+	var taken := {}  # (cells used by the big pieces)
+	var free := func(x: float, z: float) -> bool:
+		if _occupied(Vector2(x, z)) or taken.has(Vector2i(floori(x), floori(z))):
+			return false
+		for e in plan.get("exits", []):
+			var info := _exit_frame(e)
+			var ec: Vector3 = info[0]
+			var o: Vector3 = info[1]
+			var rel := Vector2(x, z) - Vector2(ec.x, ec.z)
+			if rel.dot(Vector2(o.x, o.z)) > -2.0 and absf(rel.dot(Vector2(-o.z, o.x))) < 2.8:
+				return false
+		return true
+	var take := func(x: float, z: float, rad: float) -> void:
+		for cx in range(floori(x - rad), ceili(x + rad)):
+			for cz in range(floori(z - rad), ceili(z + rad)):
+				taken[Vector2i(cx, cz)] = true
+	# dark spore-flecked ground under it all (flat discs just over the grass)
+	var area := (x1 - x0) * (z1 - z0)
+	for k in int(area / 5.0):
+		var x := g.randf_range(x0 + 1.0, x1 - 1.0)
+		var z := g.randf_range(z0 + 1.0, z1 - 1.0)
+		if _occupied(Vector2(x, z)):
+			continue
+		var d := g.randf_range(2.2, 3.6)
+		place(BrushShapes.Shape.CYLINDER, Vector3(d, 0.03, d * g.randf_range(0.7, 1.0)), pt(x, z, y) + Vector3.UP * 0.015, W.floor, g.randf_range(0, TAU), 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	# the wreck: an old made thing's ribs, half sunk, growth through them
+	if f.get("wreck", false):
+		var wx := x0 + (x1 - x0) * 0.3
+		var wz := z0 + 2.5
+		take.call(wx + 3.0, wz, 3.5)
+		_wild_wreck(pt(wx, wz, y), W, g)
+	# the tall cap-stalks, spread out, the pad stair beside the first
+	var bigs: Array[Vector2] = []
+	for k in 60:
+		if bigs.size() >= maxi(2, int(area / 40.0)):
+			break
+		var p := Vector2(g.randf_range(x0 + 2.0, x1 - 2.0), g.randf_range(z0 + 2.0, z1 - 2.0))
+		if not free.call(p.x, p.y) or bigs.any(func(q: Vector2) -> bool: return q.distance_to(p) < 4.5):
+			continue
+		bigs.append(p)
+		take.call(p.x, p.y, 1.6)
+		_wild_cap(pt(p.x, p.y, y), g.randf_range(3.6, 6.2), g.randf_range(2.6, 3.8), true, W, g)
+	if not bigs.is_empty():
+		var b := bigs[0]
+		var dir := Vector2(1, 0) if b.x < (x0 + x1) * 0.5 else Vector2(-1, 0)
+		for k in 3:
+			var p := b + dir * (2.4 + k * 2.0) + Vector2(0, (k - 1) * 0.9)
+			if p.x < x0 + 1.0 or p.x > x1 - 1.0 or not free.call(p.x, p.y):
+				continue
+			take.call(p.x, p.y, 1.2)
+			_wild_pad(pt(p.x, p.y, y), 0.5 + k * 0.5, g.randf_range(2.2, 2.7), W, g)
+	# the undergrowth, a cell at a time
+	for cx in range(ceili(x0), floori(x1)):
+		for cz in range(ceili(z0), floori(z1)):
+			var x := cx + g.randf_range(0.15, 0.85)
+			var z := cz + g.randf_range(0.15, 0.85)
+			if not free.call(x, z):
+				continue
+			var c := pt(x, z, y)
+			var v := g.randf()
+			if v < 0.16:
+				_wild_cap(c, g.randf_range(0.5, 1.6), g.randf_range(0.5, 1.1), false, W, g)
+			elif v < 0.3:
+				for k in g.randi_range(1, 3):
+					_wild_puff(c + Vector3(g.randf_range(-0.35, 0.35), 0, g.randf_range(-0.35, 0.35)), g.randf_range(0.7, 2.0), W, g)
+			elif v < 0.5:
+				_wild_cushion(c, g.randf_range(0.6, 1.9), W, g)
+			elif v < 0.6:
+				_wild_curl(c, g.randf_range(0.8, 1.6), W, g)
+			elif v < 0.67:
+				_wild_fan(c, g.randf_range(0.5, 0.9), W.coral if g.randf() < 0.6 else W.violet, g)
+
+
+## A cap on a stalk: `h` tall, cap `cw` across; a big one gets a collar, a crown and threads
+## hanging off the rim. The gills under the cap glow at night.
+func _wild_cap(c: Vector3, h: float, cw: float, big: bool, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var sw := clampf(cw * (0.16 if big else 0.15), 0.08, 0.6)
+	var mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION if big else LevelBrush.BakeMode.VISUAL_ONLY
+	place(BrushShapes.Shape.CYLINDER, Vector3(sw * 1.5, h * 0.12, sw * 1.5), c, W.foot if big else W.stalk, 0.0, 7, "wild", mode)  # (the foot)
+	place(BrushShapes.Shape.CYLINDER, Vector3(sw, h, sw), c, W.stalk, 0.0, 7, "wild", mode)
+	var ct := maxf(cw * 0.1, 0.1)
+	place(BrushShapes.Shape.CYLINDER, Vector3(cw, ct, cw), c + Vector3.UP * h, W.cap, g.randf_range(0, TAU), 11 if big else 8, "wild", mode)
+	place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.9, 0.04, cw * 0.9), c + Vector3.UP * (h - 0.03), W.gills, 0.0, 11 if big else 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	if not big:
+		return
+	place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.55, ct * 0.9, cw * 0.55), c + Vector3.UP * (h + ct), W.cap_glow, 0.0, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	for k in 14:
+		var a := TAU * (k + g.randf_range(-0.3, 0.3)) / 14.0
+		var rr := cw * 0.5 * g.randf_range(0.8, 0.97)
+		var ln := g.randf_range(0.5, minf(2.2, h * 0.5))
+		var top := c + Vector3(cos(a) * rr, h - 0.02, sin(a) * rr)
+		place(BrushShapes.Shape.BLOCK, Vector3(0.05, ln, 0.05), top - Vector3.UP * ln, W.stalk, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+		if g.randf() < 0.4:
+			place(BrushShapes.Shape.BLOCK, Vector3(0.09, 0.09, 0.09), top - Vector3.UP * (ln + 0.05), W.spore, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A spore head on a thin stalk (round from three stacked discs).
+func _wild_puff(c: Vector3, h: float, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var hd := g.randf_range(0.42, 0.62)
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.07, h, 0.07), c, W.stalk, 0.0, 5, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.65, hd * 0.22, hd * 0.65), c + Vector3.UP * (h - hd * 0.1), W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(hd, hd * 0.45, hd), c + Vector3.UP * (h + hd * 0.1), W.spore, 0.3, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.65, hd * 0.22, hd * 0.65), c + Vector3.UP * (h + hd * 0.53), W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A furred mound: a lumpy cluster of low rounded humps (each two narrowing discs), the
+## biggest in the middle; the big ones solid.
+func _wild_cushion(c: Vector3, d: float, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION if d > 1.3 else LevelBrush.BakeMode.VISUAL_ONLY
+	var n := 1 + int(d * 2.0)
+	var top := 0.0
+	for k in n:
+		var w := d * (0.7 if k == 0 else g.randf_range(0.3, 0.5))
+		var a := g.randf_range(0, TAU)
+		var off := Vector3.ZERO if k == 0 else Vector3(cos(a), 0, sin(a)) * d * g.randf_range(0.25, 0.42)
+		var hh := w * g.randf_range(0.38, 0.5)
+		var yaw := g.randf_range(0, TAU)
+		place(BrushShapes.Shape.CYLINDER, Vector3(w, hh * 0.6, w * g.randf_range(0.8, 1.0)), c + off, W.cushion, yaw, 8, "wild", mode if k == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
+		place(BrushShapes.Shape.CYLINDER, Vector3(w * 0.68, hh * 0.4, w * 0.6), c + off + Vector3.UP * hh * 0.6, W.cushion, yaw + 0.4, 7, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+		top = maxf(top, hh)
+	if g.randf() < 0.35:
+		place(BrushShapes.Shape.BLOCK, Vector3(0.1, 0.1, 0.1), c + Vector3.UP * top, W.spore, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A stalk curled over at the top (segments along an arc), a pale tip.
+func _wild_curl(c: Vector3, h: float, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var yaw := g.randf_range(0, TAU)
+	var turn := Basis(Vector3.UP, yaw)
+	var seg := h / 6.0
+	var p := c
+	var ang := 0.0
+	for k in 9:
+		var dir := turn * Vector3(sin(ang), cos(ang), 0)
+		var b := Basis(turn * Vector3(cos(ang), -sin(ang), 0), dir, turn * Vector3(0, 0, 1))
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(0.08, seg * 1.15, 0.08), Transform3D(b, p + dir * seg * 0.5), W.stalk, 1, "wild")
+		p += dir * seg
+		if k >= 4:
+			ang += 0.62
+	place(BrushShapes.Shape.BLOCK, Vector3(0.12, 0.12, 0.12), p - Vector3.UP * 0.06, W.spore, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A spiny fan: spikes out and up from a short stem.
+func _wild_fan(c: Vector3, s: float, look_: PixelSurface, g: RandomNumberGenerator) -> void:
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.12, 0.3 * s, 0.12), c, look_, 0.0, 5, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	var top := c + Vector3.UP * 0.3 * s
+	for k in 11:
+		var a := g.randf_range(0, TAU)
+		var up := g.randf_range(0.25, 1.0)
+		var dir := Vector3(cos(a) * (1.0 - up * 0.6), up, sin(a) * (1.0 - up * 0.6)).normalized()
+		var ln := g.randf_range(0.35, 0.75) * s
+		var side := dir.cross(Vector3(0.3, 0.1, 1.0)).normalized()
+		var b := Basis(side, dir, side.cross(dir)).orthonormalized()
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(0.045, ln, 0.045), Transform3D(b, top + dir * ln * 0.5), look_, 1, "wild")
+
+
+## A lace-holed pad on a stalk at `h` (a step of the pad stair), solid.
+func _wild_pad(c: Vector3, h: float, d: float, W: Dictionary, g: RandomNumberGenerator) -> void:
+	place(BrushShapes.Shape.CYLINDER, Vector3(0.32, h, 0.32), c, W.stalk, 0.0, 7, "wild")
+	place(BrushShapes.Shape.CYLINDER, Vector3(d, 0.16, d * g.randf_range(0.8, 0.95)), c + Vector3.UP * (h - 0.16), W.pad, g.randf_range(0, TAU), 12, "wild")
+	place(BrushShapes.Shape.CYLINDER, Vector3(d * 0.85, 0.03, d * 0.75), c + Vector3.UP * (h - 0.19), W.gills, 0.0, 10, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## An old made thing's ribs (a hull or a machine's frame) along +X, half sunk, leaning: the
+## only straight lines in the wild, with cushions and caps growing on and through them.
+func _wild_wreck(c: Vector3, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var ln := 6.0
+	place_xf(BrushShapes.Shape.BLOCK, Vector3(ln, 0.35, 0.5), Transform3D(Basis(Vector3(0, 0, 1), 0.06), c + Vector3(ln * 0.5, 0.05, 0)), W.shell, 1, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	for k in 6:
+		if k == 4:
+			continue  # (one rib gone)
+		var x := 0.4 + k * 1.05
+		var hh := 2.6 - k * 0.22 + g.randf_range(-0.2, 0.2)
+		var lean := Basis(Vector3(1, 0, 0), g.randf_range(-0.08, 0.08))
+		for sd: float in [-1.0, 1.0]:
+			if k == 5 and sd > 0.0:
+				continue  # (broken off)
+			var tilt := Basis(Vector3(1, 0, 0), sd * 0.32)
+			var b := lean * tilt
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.22, hh, 0.26), Transform3D(b, c + Vector3(x, 0, 0) + b * Vector3(0, hh * 0.5 - 0.3, sd * 0.2) + Vector3(0, 0, sd * 0.9)), W.shell, 1, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+		if k < 3:
+			place_xf(BrushShapes.Shape.BLOCK, Vector3(0.24, 0.24, 2.4), Transform3D(lean, c + Vector3(x, hh * 0.92 - 0.3, 0)), W.shell, 1, "wild")
+	for k in 4:
+		_wild_cushion(c + Vector3(g.randf_range(0.5, ln - 0.5), 0, g.randf_range(-1.2, 1.2)), g.randf_range(0.6, 1.2), W, g)
+	_wild_cap(c + Vector3(1.6, 0.0, 0.3), 3.2, 1.6, false, W, g)
+	_wild_puff(c + Vector3(3.4, 0.0, -0.4), 2.4, W, g)
+
+
+## Whether a plan point is inside one of the plan's wild patches (or within `margin` of one).
+func _in_wild(p: Vector2, margin := 0.0) -> bool:
+	for f in plan.get("features", []):
+		if String(f.get("kind", "")) != "wild":
+			continue
+		var r: Array = f["rect"]
+		if p.x > float(r[0]) - margin and p.x < float(r[2]) + margin and p.y > float(r[1]) - margin and p.y < float(r[3]) + margin:
+			return true
+	return false
 
 
 ## Past the forest maps: the ground runs on as the plans' "beyond" say (grass at its height, the

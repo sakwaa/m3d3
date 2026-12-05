@@ -49,9 +49,9 @@
    "name": "plank",
    "tile": 5,
    "colour": [
-    105,
-    46,
-    22
+    133,
+    69,
+    33
    ]
   },
   {
@@ -306,7 +306,8 @@
   "temple_gate",
   "sand_flow",
   "setpiece",
-  "monument"
+  "monument",
+  "wild"
  ],
  "icons": [
   "prop:crate",
@@ -393,6 +394,9 @@
   "feature:rock_arch",
   "feature:temple_gate",
   "feature:sand_flow",
+  "feature:setpiece",
+  "feature:monument",
+  "feature:wild",
   "house:plaster",
   "house:stone",
   "house:lime",
@@ -531,7 +535,11 @@
    12,
    9
   ],
-  "monument": null
+  "monument": null,
+  "wild": [
+   10,
+   10
+  ]
  },
  "feature_defaults": {
   "bridge": {

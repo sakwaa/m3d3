@@ -2932,6 +2932,18 @@
    ],
    "y": 2,
    "n": 10
+  },
+  {
+   "kind": "wild",
+   "rect": [
+    5.0,
+    5.0,
+    16.0,
+    15.0
+   ],
+   "y": 2,
+   "wreck": true,
+   "note": "the cleaning wild (references/style/nausicaa_study.md)"
   }
  ],
  "exits": [

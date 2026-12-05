@@ -113,6 +113,8 @@ FEATURE_KINDS = {
     # (set pieces: a designed corner the builder expands into props, walls and features; a monument
     # far bigger than the player, past the north edge)
     "setpiece": (12, 9), "monument": None,
+    # (the cleaning wild - references/style/nausicaa_study.md: plants, its bugs, spores in the air)
+    "wild": (10, 10),
 }
 FEATURE_NAMES = list(FEATURE_KINDS.keys())
 HOUSE_LOOKS = ["plaster", "stone", "lime", "plank", "ruin", "adobe", "bay", "foundry"]

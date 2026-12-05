@@ -42,7 +42,19 @@ const SPECIES := {
 	"gull": {move = Move.GLIDE, size = 0.5, body = Color("d8d8d0"), accent = Color("8a9aa0"), wing = Color("b8bcbc"), hours = Vector2(6.0, 19.5), wary = 4.0, speed = 4.0, height = Vector2(5.0, 9.0)},
 	"raven": {move = Move.GLIDE, size = 0.5, body = Color("22242a"), accent = VERDIGRIS, wing = Color("2a2c34"), hours = Vector2(6.5, 18.5), wary = 4.0, speed = 3.8, height = Vector2(4.0, 8.0)},
 	"sparrow": {move = Move.GLIDE, size = 0.26, body = BRONZE, accent = Color("c8b48a"), wing = Color("6a5034"), hours = Vector2(5.5, 19.5), wary = 3.5, speed = 4.5, height = Vector2(3.0, 5.0)},
+	# The wild's own (references/style/nausicaa_study.md): shellbacks - plated, slow, their lenses
+	# the only bright thing on them.
+	# grazer: a low many-plated dome on short legs, a row of lenses that turn from teal to amber when
+	# anyone comes close (it doesn't run - it's the size of a cart); `big`: drawn life size.
+	"grazer": {move = Move.CRAWL, size = 2.4, body = Color("5a6e6c"), accent = Color("8aa49c"), wing = BRONZE, hours = Vector2(0.0, 24.0), wary = 0.0, speed = 0.35, big = true, lenses = 5},
+	"glass_wing": {move = Move.DART, size = 0.5, body = Color("2e4a4a"), accent = Color("7ad0c8"), wing = Color("d8ece8"), hours = Vector2(7.0, 19.0), wary = 1.5, speed = 5.0, height = Vector2(0.9, 2.4)},
+	"spore_mite": {move = Move.HOP, size = 0.14, body = Color("d8dce8"), accent = Color("a8b0d8"), wing = BRONZE, hours = Vector2(0.0, 24.0), wary = 1.5, speed = 2.0, glow = true},
+	# burrower: a segmented back that sinks into the ground while it rests and comes up to move
+	"burrower": {move = Move.CRAWL, size = 0.9, body = Color("7a6a52"), accent = Color("a08a62"), wing = BRONZE, hours = Vector2(0.0, 24.0), wary = 0.0, speed = 0.5, burrow = true},
 }
+## The lenses' calm and wary colours (species with `lenses`).
+const LENS_CALM := Color(0.42, 0.95, 0.88)
+const LENS_WARY := Color(1.0, 0.68, 0.28)
 
 @export var species := "butterfly":
 	set(v):
@@ -76,6 +88,8 @@ var _rng := RandomNumberGenerator.new()
 var _spec: Dictionary
 var _clock := 0.0
 var _player: Node3D
+var _lens_mat: ShaderMaterial
+var _wary := 0.0
 
 
 func _ready() -> void:
@@ -96,6 +110,10 @@ func _rebuild() -> void:
 	for col in meshes.keys() + wing.keys():
 		mats[col] = _material(false, col)
 	var glow_mat := _material(true)
+	_lens_mat = null
+	if _spec.has("lenses"):
+		_lens_mat = _material(true)
+		_lens_mat.set_shader_parameter(&"albedo_color", LENS_CALM)
 	for i in count:
 		var a := Animal.new()
 		a.node = Node3D.new()
@@ -105,7 +123,22 @@ func _rebuild() -> void:
 			body.material_override = mats[col]
 			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			a.node.add_child(body)
-		_add_eye(a.node, glow_mat)
+		if _lens_mat:
+			# (a row of lenses round the front, low under the first plate)
+			var n := int(_spec.lenses)
+			for k in n:
+				var e := MeshInstance3D.new()
+				var eb := BoxMesh.new()
+				eb.size = Vector3(0.13, 0.11, 0.06) * float(_spec.size) * 0.5
+				e.mesh = eb
+				e.material_override = _lens_mat
+				e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var t := (float(k) / maxf(n - 1, 1) - 0.5) * 1.6
+				e.position = Vector3(sin(t) * _s(0.3), _s(0.17), -cos(t) * _s(0.3) - _s(0.2))
+				e.rotation.y = -t
+				a.node.add_child(e)
+		else:
+			_add_eye(a.node, glow_mat)
 		if _spec.get("glow", false):
 			var tail := MeshInstance3D.new()
 			var tb := BoxMesh.new()
@@ -146,6 +179,8 @@ func _s(v: float) -> float:
 
 ## Drawn bigger than life to read at pixel size: small creatures x1.7, birds and hares x1.3.
 static func drawn_scale(spec: Dictionary) -> float:
+	if spec.get("big", false):
+		return 1.0
 	return 1.3 if int(spec.move) == Move.GLIDE or spec.get("ears", false) else 1.7
 
 
@@ -192,7 +227,20 @@ func _process(delta: float) -> void:
 			Move.GLIDE:
 				_glide(a, delta, who)
 		a.node.position = a.pos
+		if _spec.get("burrow", false):
+			# (sunk while it rests, up while it moves - eased, on held frames)
+			a.hop = clampf(a.hop + delta * (1.2 if a.state != 0 else -0.6), 0.0, 1.0) if a.hop >= 0.0 else 0.0
+			a.node.position.y -= floorf((1.0 - a.hop) * 4.0) / 4.0 * _s(0.24)
 		_animate(a, frame)
+	if _lens_mat:
+		# (the lenses: amber while anyone is within a few metres of one, easing back to teal)
+		var close := false
+		for a in _animals:
+			if Vector2(a.pos.x - who.x, a.pos.z - who.z).length() < float(_spec.size) * 1.8:
+				close = true
+				break
+		_wary = move_toward(_wary, 1.0 if close else 0.0, delta * (2.0 if close else 0.4))
+		_lens_mat.set_shader_parameter(&"albedo_color", LENS_CALM.lerp(LENS_WARY, floorf(_wary * 3.0) / 3.0))
 
 
 func _about() -> bool:
@@ -346,7 +394,8 @@ func _crawl(a: Animal, delta: float) -> void:
 		a.wait -= delta
 		if a.wait <= 0.0:
 			a.state = 1
-			a.goal = a.home + Vector3(_rng.randf_range(-1.2, 1.2), 0.0, _rng.randf_range(-1.2, 1.2))
+			var reach := 1.2 * maxf(float(_spec.size), 1.0)  # (a big one wanders further)
+			a.goal = a.home + Vector3(_rng.randf_range(-reach, reach), 0.0, _rng.randf_range(-reach, reach))
 		return
 	var d := Vector3(a.goal.x - a.pos.x, 0.0, a.goal.z - a.pos.z)
 	var step := float(_spec.speed) * delta
@@ -450,6 +499,9 @@ func _body_mesh() -> Dictionary:
 	var bx := func(c: Vector3, h: Vector3, col: Color) -> void:
 		_add(sts, c * s, h * s, col)
 	match species:
+		"glass_wing":
+			bx.call(Vector3(0, 0.1, 0.14), Vector3(0.035, 0.035, 0.55), body)
+			bx.call(Vector3(0, 0.1, -0.38), Vector3(0.09, 0.08, 0.09), acc)
 		"butterfly", "moth", "firefly":
 			bx.call(Vector3(0, 0.12, 0), Vector3(0.05, 0.05, 0.4), body)
 			bx.call(Vector3(0, 0.12, -0.36), Vector3(0.07, 0.07, 0.08), acc)
@@ -482,6 +534,41 @@ func _body_mesh() -> Dictionary:
 			for ex in [-0.05, 0.05]:
 				bx.call(Vector3(ex, 0.52, -0.26), Vector3(0.025, 0.14, 0.035), acc)
 			bx.call(Vector3(0, 0.08, 0.2), Vector3(0.14, 0.08, 0.14), body)
+		"grazer":
+			# (plates over plates, highest mid-body; a soft dark underside; six pairs of short legs)
+			# (a dome: each plate narrower and lower toward the ends, its top stepped in twice so
+			# the back reads round, not boxed)
+			var hs := [0.1, 0.19, 0.25, 0.27, 0.22, 0.12]
+			for k in 6:
+				var z := -0.38 + k * 0.155
+				var hy: float = hs[k]
+				var hx := 0.12 + hy * 1.15
+				var col := body if k % 2 == 0 else body.lightened(0.07)
+				bx.call(Vector3(0, 0.1 + hy * 0.3, z), Vector3(hx, hy * 0.3 + 0.03, 0.085), col)
+				bx.call(Vector3(0, 0.1 + hy * 0.75, z), Vector3(hx * 0.72, hy * 0.18, 0.08), col)
+				bx.call(Vector3(0, 0.1 + hy * 0.97, z), Vector3(hx * 0.4, hy * 0.06, 0.075), col.lightened(0.08))
+				bx.call(Vector3(0, 0.1 + hy * 0.62, z + 0.08), Vector3(hx * 0.85, 0.018, 0.012), acc)  # (the plate's lip)
+			bx.call(Vector3(0, 0.07, 0.0), Vector3(0.36, 0.05, 0.48), DARK)
+			bx.call(Vector3(0, 0.11, -0.5), Vector3(0.2, 0.07, 0.06), body.darkened(0.25))
+			for lz in [-0.34, -0.2, -0.06, 0.08, 0.22, 0.36]:
+				for lx in [-0.4, 0.4]:
+					bx.call(Vector3(lx, 0.025, lz), Vector3(0.035, 0.03, 0.025), DARK)
+		"spore_mite":
+			bx.call(Vector3(0, 0.14, 0), Vector3(0.2, 0.13, 0.24), body)
+			bx.call(Vector3(0, 0.26, 0.02), Vector3(0.12, 0.05, 0.14), acc)
+			for lx in [-0.22, 0.22]:
+				bx.call(Vector3(lx, 0.05, 0.12), Vector3(0.06, 0.05, 0.1), acc)
+		"burrower":
+			# (a long back of rounded segments, a blunt head, a short spiked tail)
+			for k in 5:
+				var z := -0.32 + k * 0.17
+				var w := 0.2 - absf(k - 1.5) * 0.025
+				bx.call(Vector3(0, 0.12, z), Vector3(w, 0.1, 0.075), body if k % 2 == 0 else acc)
+			bx.call(Vector3(0, 0.1, -0.45), Vector3(0.14, 0.08, 0.06), body.darkened(0.2))
+			bx.call(Vector3(0, 0.1, 0.52), Vector3(0.04, 0.04, 0.1), DARK)
+			for lz in [-0.25, -0.05, 0.15, 0.32]:
+				for lx in [-0.22, 0.22]:
+					bx.call(Vector3(lx, 0.03, lz), Vector3(0.04, 0.03, 0.02), DARK)
 		"beetle", "scarab":
 			bx.call(Vector3(0, 0.12, 0.05), Vector3(0.22, 0.1, 0.32), body)
 			bx.call(Vector3(0, 0.2, 0.05), Vector3(0.02, 0.03, 0.3), acc)  # (the shell's seam)
@@ -513,7 +600,7 @@ func _wing_mesh() -> Dictionary:
 			_add(sts, Vector3(0.5, 0.012, -0.18) * s, Vector3(0.08, 0.01, 0.08) * s, BRONZE)  # (an eyespot of bronze)
 		"firefly":
 			_add(sts, Vector3(0.2, 0, 0) * s, Vector3(0.16, 0.01, 0.2) * s, w)
-		"dragonfly":
+		"dragonfly", "glass_wing":
 			_add(sts, Vector3(0.42, 0, -0.12) * s, Vector3(0.38, 0.008, 0.06) * s, w)
 			_add(sts, Vector3(0.38, 0, 0.04) * s, Vector3(0.34, 0.008, 0.06) * s, w.darkened(0.1))
 		_:

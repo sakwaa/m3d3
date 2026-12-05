@@ -68,6 +68,9 @@ signal room_changed(room: Room)
 ## it was on leaving. Empty = the game's weather as it is.
 @export var local_weather := &""
 @export_range(0.0, 1.0, 0.05) var local_weather_chance := 0.75
+## Spores in the air (SporeAir: pale one-pixel motes drifting round the camera, brighter at
+## night): the wild's breath (references/style/nausicaa_study.md). 0 none .. 1 thick.
+@export_range(0.0, 1.0, 0.05) var spores := 0.0
 ## Cloud banks rolling through (WeatherPreset.cloud_banks): 0..1, or -1 = the weather's.
 @export_range(-1.0, 1.0, 0.05) var cloud_banks := -1.0
 @export_group("Pixel art")
@@ -160,6 +163,10 @@ func _ready() -> void:
 		ScreenDistortion.request(distortion, -1)
 	for room in rooms:
 		room.setup()
+	if spores > 0.0 and not Engine.is_editor_hint():
+		var air := SporeAir.new()
+		air.amount = spores
+		add_child(air, false, Node.INTERNAL_MODE_BACK)
 	for portal in portals:
 		portal.body_entered.connect(_on_portal_entered.bind(portal))
 		portal.body_exited.connect(_on_portal_exited.bind(portal))
