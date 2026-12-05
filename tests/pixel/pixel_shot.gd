@@ -425,6 +425,11 @@ func _ready() -> void:
 			print("SCALE window ", get_window().size, " scale ", get_viewport().scaling_3d_scale, " px m ", RenderingServer.global_shader_parameter_get(&"n64_pixel_metres"))
 		if out != "":
 			get_viewport().get_texture().get_image().save_png(out.path_join("px_%d.png" % k))
+			if OS.get_environment("TEXEL_CUTS") != "":
+				# TEXEL_CUTS=1: px_<n>_cuts.png - face edges cutting the texel grid (TexelCuts)
+				var counts := {}
+				TexelCuts.overlay(get_viewport(), get_tree().current_scene, counts).save_png(out.path_join("px_%d_cuts.png" % k))
+				print("CUTS ", counts)
 			if OS.get_environment("PRIMS") != "":
 				# PRIMS=1: what this frame drew (all viewports - the reflection too)
 				print("PRIMS ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
