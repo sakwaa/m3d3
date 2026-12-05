@@ -939,15 +939,22 @@ void fragment() {
 		float fv = clamp((floor(wp.y / texel) * texel - fade.x) / (fade.y - fade.x), 0.0, 1.0);
 		c *= floor(fv * 5.0 + bayer(tx)) / 5.0;
 	}
-	if (n64_pixel_rain > 0.01 && !wall && wn.y > 0.7) {
+	// (under a roof, an awning, a stall's canopy: dry - something solid straight above)
+	float rain_here = n64_pixel_rain;
+	if (rain_here > 0.01 && !wall && wn.y > 0.7 && room_rect.z > 0.0 && in_room(room_uv(wp.xz))) {
+		// (the room's height map: an overhang's underside (b) to its top (r) over this cell)
+		vec4 hm = texture(room_height, room_uv(wp.xz));
+		rain_here *= (hm.r > hm.b && hm.b > wp.y + 0.3) ? 0.0 : 1.0;
+	}
+	if (rain_here > 0.01 && !wall && wn.y > 0.7) {
 		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
-		c *= 1.0 - n64_pixel_rain * WET_DARK;
+		c *= 1.0 - rain_here * WET_DARK;
 #ifdef PX_GROUND
 		float stone = dot(col, vec3(0.299, 0.587, 0.114)) / max(dot(base, vec3(0.299, 0.587, 0.114)), 0.05) * 0.5;
 		float pdep = under_layer ? -1.0 : puddle_at(wp.xz, texel, clamp(stone, 0.0, 1.0), clamp(1.0 - ao, 0.0, 1.0));
 		// (more rain, more water: the waterline rises with it)
-		pdep += (n64_pixel_rain - 1.0) * 0.08;
+		pdep += (rain_here - 1.0) * 0.08;
 		// (edge: a thin dithered band, so the pool fades into the wet ground)
 		float pm = step(bayer(tx), clamp(pdep / 0.012 + 0.5, 0.0, 1.0));
 		if (pm > 0.0) {
@@ -974,7 +981,7 @@ void fragment() {
 		float u = n64_time / per + hash(cell);
 		float k = floor(u);
 		float lt = fract(u) * per;
-		if (lt < 0.28 && hash(cell + k * 1.37) < n64_pixel_rain * 1.1) {
+		if (lt < 0.28 && hash(cell + k * 1.37) < rain_here * 1.1) {
 			// (kept a texel inside its cell: the crown never crosses into the next)
 			vec2 at = cell * cs + 1.0 + floor(vec2(hash(cell + k), hash(cell + k + 9.0)) * (cs - 2.0));
 			vec2 dd = gt - at;
