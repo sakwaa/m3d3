@@ -748,8 +748,17 @@ func _zone_look_up() -> float:
 	return float(v) if v != null else 0.0
 
 
+var _px_wall_v := -1.0
+
+
 func _px_pitch_now(delta: float) -> float:
 	var base := deg_to_rad(PixelArt.pitch(get_tree()))
+	# (wall texels a screen row tall at the base pitch - n64/pixel_art/wall_texel_lock; held
+	# there through the idle and targeting tilts, or the walls' patterns would slide)
+	var wv := 1.0 / cos(base) if bool(ProjectSettings.get_setting("n64/pixel_art/wall_texel_lock", false)) else 1.0
+	if wv != _px_wall_v:
+		_px_wall_v = wv
+		RenderingServer.global_shader_parameter_set(&"n64_pixel_wall_v", wv)
 	var aim := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/target_pitch", 41.81)))
 	if not PixelArt.turns(get_tree()):
 		aim = base  # (a side-on zone holds its view while targeting)

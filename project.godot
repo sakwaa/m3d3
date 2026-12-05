@@ -363,6 +363,10 @@ n64_pixel_rain={
 "type": "float",
 "value": 0.0
 }
+n64_pixel_wall_v={
+"type": "float",
+"value": 1.0
+}
 n64_pixel_flash={
 "type": "float",
 "value": 0.0

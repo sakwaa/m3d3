@@ -32,6 +32,9 @@ global uniform float n64_pixel_flash;
 #include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 // The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
 global uniform float n64_pixel_rain;
+// Upright faces' texel height over its width (CameraDirector: 1 / cos(pitch) with
+// n64/pixel_art/wall_texel_lock - each texel row one screen row at the camera's pitch; else 1).
+global uniform float n64_pixel_wall_v;
 // Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
 uniform vec3 canopy_center = vec3(0.0);
 uniform float canopy_blend = 0.7;
@@ -530,12 +533,13 @@ void fragment() {
 	vec3 ln = normalize(binv * wn);
 	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
-	vec2 tx = floor(uv / texel + 0.013);
-	vec2 mc = (tx + 0.5) * texel;
+	vec2 tsz = vec2(texel, wall ? texel * max(n64_pixel_wall_v, 0.01) : texel);
+	vec2 tx = floor(uv / tsz + 0.013);
+	vec2 mc = (tx + 0.5) * tsz;
 	// (N64 filtering: where in its texel this pixel falls, and the RDP level for its footprint)
 	vec3 tfr = vec3(0.5, 0.5, 0.0);
 	if (n64_filter) {
-		vec2 tc = uv / texel + 0.013;
+		vec2 tc = uv / tsz + 0.013;
 		tfr = vec3(tc - tx, rdp_lod(dFdx(tc), dFdy(tc)));
 	}
 
@@ -614,7 +618,7 @@ void fragment() {
 		}
 		if (tone_drift > 0.0) {
 			// (patches ~4 m across, three tones: lighter, as is, darker)
-			float dv = vnoise(tx * texel / 4.0) * 0.7 + vnoise(tx * texel / 1.6 + 13.0) * 0.3;
+			float dv = vnoise(tx * tsz / 4.0) * 0.7 + vnoise(tx * tsz / 1.6 + 13.0) * 0.3;
 			col *= 1.0 + tone_drift * (dv > 0.62 ? 1.0 : (dv < 0.38 ? -1.0 : 0.0));
 		}
 		s = 0.0;
@@ -907,7 +911,7 @@ void fragment() {
 		float hgt = max(mc.y - base_h, 0.0);
 		f *= mix(1.0, mix(0.72, 1.0, smoothstep(0.0, 2.5, hgt)) * mix(0.8, 1.0, smoothstep(0.0, 0.35, hgt)), soft);
 	}
-	if (wall && edge_light > 0.0 && below >= 0.0 && below < texel * 1.01) {
+	if (wall && edge_light > 0.0 && below >= 0.0 && below < tsz.y * 1.01) {
 		f *= 1.0 + edge_light;
 	}
 	float ndl = max(dot(wn, sd), 0.0);

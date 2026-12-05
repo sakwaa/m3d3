@@ -658,7 +658,13 @@ func _house(h: Dictionary) -> void:
 		tiles = look("roof/red_shingles_1", 0.12, 0.0, 0.0, [Color(1.0, 0.95, 0.9), Color(1.05, 0.9, 0.85), Color(0.95, 0.92, 0.9)][_house_n % 3])
 	tiles.contrast = 1.0
 	var span := (hi.z - lo.z) if roof == "gable_ew" else (hi.x - lo.x)
-	_roof(lo, hi, roof == "gable_ns", clampf(span * 0.45, 1.0, 1.9), 0.3, tiles, wall)
+	# (a gable facing the camera: its slope a clean 2:1 pixel step on screen - one up for two
+	# across at the camera's pitch, a 30-degree roof; steeper than ~45 degrees pixel_surface
+	# would texture the slope as a wall. The others keep their pitch: their slope's edges face away.)
+	var rise := clampf(span * 0.45, 1.0, 1.9)
+	if roof == "gable_ns":
+		rise = span * 0.5 * 0.5 / cos(deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/pitch", 30.0))))
+	_roof(lo, hi, roof == "gable_ns", rise, 0.3, tiles, wall)
 	# a chimney on the bigger ones
 	if storeys == 2 and _house_n % 2 == 0:
 		var chim := look("brick/brick_3", 0.2, 0.0, 0.0, Color(0.9, 0.82, 0.78))
