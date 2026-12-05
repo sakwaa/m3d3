@@ -384,6 +384,14 @@ static func _tiling(spec: PixelSurface) -> int:
 	return 3
 
 
+static func _long_seams(spec: PixelSurface) -> bool:
+	var nm := spec.image if spec.image != "" else (spec.converted.resource_path if spec.converted else "")
+	for w in ["wood", "plank", "board", "parquet", "slat", "fence"]:
+		if nm.contains(w):
+			return true
+	return false
+
+
 static func _organic(spec: PixelSurface) -> bool:
 	var nm := spec.image if spec.image != "" else (spec.converted.resource_path if spec.converted else "")
 	for w in ["grass", "moss", "sand", "gravel", "ground_cover", "mud", "earth", "dirt", "soil"]:
@@ -742,7 +750,8 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 			mat.set_shader_parameter(&"anti_tile", 1.0)
 			mat.set_shader_parameter(&"tone_drift", 0.07)
 		elif mode == 2:
-			mat.set_shader_parameter(&"anti_tile", 2.0)
+			# (long seams - planks, boards - turn by whole columns/rows, 3; the rest per tile, 2)
+			mat.set_shader_parameter(&"anti_tile", 3.0 if _long_seams(spec) else 2.0)
 			mat.set_shader_parameter(&"tone_drift", 0.05)
 	mat.set_shader_parameter(&"base", spec.color if spec and not img else PLAIN)
 	mat.set_shader_parameter(&"pattern", int(spec.pattern) if spec else 0)

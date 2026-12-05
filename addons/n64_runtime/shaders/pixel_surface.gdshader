@@ -46,7 +46,8 @@ uniform float canopy_blend = 0.7;
 uniform sampler2D pix_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform bool use_tex = false;
 // Anti-tiling (PixelRoom sets it, PixelSurface.tiling): 2 - aligned, whole tiles mirrored on the
-// grid (regular patterns); 1 - for natural images (grass, earth, rock): each tile-sized
+// grid (3 - planks/boards: by whole columns and rows, so long seams stay one line);
+// regular patterns; 1 - for natural images (grass, earth, rock): each tile-sized
 // cell of the texel grid takes the image at its own offset (and maybe mirrored), the cells'
 // borders wandering with noise so their grid doesn't show; and a broad drift of the tone in
 // a few steps (patches a few metres across, lighter and darker) - the N64's variation layer.
@@ -579,13 +580,16 @@ void fragment() {
 			// (a whole column of tiles turns together, and a whole row: a seam running up a
 			// plank wall or along a deck stays one line - mirrored per tile, it jumped sideways
 			// at every tile's edge)
+			// (only for long seams - planks, boards (anti_tile 3): stone paving, tiles and brick
+			// stay mirrored per tile, or a whole row/column repeats and the grid shows again)
 			vec2 ts = vec2(textureSize(pix_tex, 0));
 			vec2 cell = floor(tx / ts);
-			if (hash(vec2(cell.x, 0.0) + 9.3) < 0.5) {
+			bool lines = anti_tile > 2.5;
+			if (hash(lines ? vec2(cell.x, 0.0) + 9.3 : cell + 9.3) < 0.5) {
 				st.x = -st.x - (n64_filter ? 1.0 : 0.0);
 				sfr.x = 1.0 - sfr.x;
 			}
-			if (!wall && hash(vec2(0.0, cell.y) + 4.7) < 0.5) {
+			if (!wall && hash(lines ? vec2(0.0, cell.y) + 4.7 : cell + 4.7) < 0.5) {
 				st.y = -st.y - (n64_filter ? 1.0 : 0.0);
 				sfr.y = 1.0 - sfr.y;
 			}
