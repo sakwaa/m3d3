@@ -110,6 +110,9 @@ FEATURE_KINDS = {
     "mist": (8, 8), "aqueduct": (6, 2), "arches": (8, 1), "sluice_ruin": None, "sluice": None, "capstan": None,
     "no_climb": (2, 2), "channel_head": None, "tent": (3, 3), "campfire": None, "spring": None, "skiff": None,
     "arch": (4, 1), "column": None, "spire": None, "rock_arch": (5, 2), "temple_gate": (6, 2), "sand_flow": (4, 8),
+    # (set pieces: a designed corner the builder expands into props, walls and features; a monument
+    # far bigger than the player, past the north edge)
+    "setpiece": (12, 9), "monument": None,
 }
 FEATURE_NAMES = list(FEATURE_KINDS.keys())
 HOUSE_LOOKS = ["plaster", "stone", "lime", "plank", "ruin", "adobe", "bay", "foundry"]
@@ -124,7 +127,10 @@ FEATURE_DEFAULTS = {"bridge": {"dir": "ew"}, "arch_bridge": {"dir": "ew"}, "gate
                     "waterwheel": {"r": 1.2}, "kiln": {"r": 1.0}, "hedge": {"h": 1.2}, "boat": {"dir": "ns"}, "barge": {"dir": "s"},
                     "fall": {"dir": "s"}, "slipway": {"dir": "s", "from_y": 0.0}, "aqueduct": {"dir": "w"}, "sand_flow": {"dir": "s"},
                     "ladder": {"dir": "s", "height": 2.0}, "pavilion": {"r": 2.0}, "statue_head": {"r": 1.5}, "hex_pillar": {"h": 3.0, "w": 1.5},
-                    "forest": {"n": 3}}
+                    "forest": {"n": 3},
+                    # (designs: setpiece market / allotments / yard / landing / orchard / grain_yard / pottery;
+                    # monument dead_machine / great_wheel / sun_mast / keel / strider)
+                    "setpiece": {"design": "market"}, "monument": {"design": "dead_machine", "r": 7.0, "tilt": 14}}
 
 # the plan colours of the props (from plan_tactics.py), for fallback icons
 PROP_COLOURS = {"tree": (70, 130, 70), "willow": (90, 150, 90), "pine": (60, 100, 80), "palm": (110, 160, 70),

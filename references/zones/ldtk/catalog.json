@@ -304,7 +304,9 @@
   "spire",
   "rock_arch",
   "temple_gate",
-  "sand_flow"
+  "sand_flow",
+  "setpiece",
+  "monument"
  ],
  "icons": [
   "prop:crate",
@@ -524,7 +526,12 @@
   "sand_flow": [
    4,
    8
-  ]
+  ],
+  "setpiece": [
+   12,
+   9
+  ],
+  "monument": null
  },
  "feature_defaults": {
   "bridge": {
@@ -586,6 +593,14 @@
   },
   "forest": {
    "n": 3
+  },
+  "setpiece": {
+   "design": "market"
+  },
+  "monument": {
+   "design": "dead_machine",
+   "r": 7.0,
+   "tilt": 14
   }
  },
  "rect_props": [
