@@ -571,13 +571,16 @@ void fragment() {
 			// (aligned - a regular pattern, brick, planks: whole tiles of the grid mirrored at
 			// random, across, and on floors also along - a tileable image stays seamless
 			// mirrored, its courses and joints lined up)
+			// (a whole column of tiles turns together, and a whole row: a seam running up a
+			// plank wall or along a deck stays one line - mirrored per tile, it jumped sideways
+			// at every tile's edge)
 			vec2 ts = vec2(textureSize(pix_tex, 0));
 			vec2 cell = floor(tx / ts);
-			if (hash(cell + 9.3) < 0.5) {
+			if (hash(vec2(cell.x, 0.0) + 9.3) < 0.5) {
 				st.x = -st.x - (n64_filter ? 1.0 : 0.0);
 				sfr.x = 1.0 - sfr.x;
 			}
-			if (!wall && hash(cell + 4.7) < 0.5) {
+			if (!wall && hash(vec2(0.0, cell.y) + 4.7) < 0.5) {
 				st.y = -st.y - (n64_filter ? 1.0 : 0.0);
 				sfr.y = 1.0 - sfr.y;
 			}
