@@ -148,6 +148,7 @@ static func _gear_glow(skel: Skeleton3D, bone_name: String, offset: Vector3, hal
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		preload("res://game/world/animals/fauna.gd")._box(st, Vector3.ZERO, half, Color.WHITE)
 		var mi := MeshInstance3D.new()
+		mi.set_script(preload("res://game/world/props/night_glow.gd"))  # (lit with the lamps)
 		mi.mesh = st.commit()
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
