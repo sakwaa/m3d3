@@ -793,6 +793,8 @@ func _stall(c: Vector3, size: Vector2, yaw: float, cloth_col: Color, seed: int) 
 	var wood := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.75, 0.6, 0.45))
 	var cloth := look("fabric/parchment_1", 0.0, 0.0, 0.0, cloth_col)
 	var stripe := look("fabric/parchment_1", 0.0, 0.0, 0.0, Color(0.92, 0.88, 0.78))
+	cloth.keep_colour = true  # (the canopies' dyes, not the room's palette - as the stalls were)
+	stripe.keep_colour = true
 	var hw := size.x * 0.5
 	var hd := size.y * 0.5
 	var height := 2.3
@@ -839,6 +841,7 @@ func _stall(c: Vector3, size: Vector2, yaw: float, cloth_col: Color, seed: int) 
 			var lz := -area_d * 0.5 + (j + 0.5) * area_d / nz + g.randf_range(-0.05, 0.05)
 			var p: Vector3 = at.call(lx, th, lz)
 			var fruit := look("", 0.0, 0.0, 0.0, produce[g.randi() % produce.size()])
+			fruit.keep_colour = true  # (bright produce, as the stall's goods were)
 			match g.randi_range(0, 3):
 				0:
 					var s := g.randf_range(0.3, 0.4)
@@ -1030,7 +1033,12 @@ func _prop_one(p: Dictionary, kind: String, c: Vector3, r: Array, y: float, at: 
 		"speaker", "screen", "kiosk", "collector_sign", "clock", "console", "radio":
 			# the collectors' broadcast (made_and_living.md), facing the street to the south
 			# (not yet gated by the story: a world-state flag later - none at the festival)
-			prop(PropSpec.Kind.BROADCAST, c, {style = "sign" if kind == "collector_sign" else kind}, deg_to_rad(float(p.get("yaw", 180.0))))
+			# (the body as brushes - lit, shadowed, rained on as the room; the prop draws the live
+			# parts: the lens, the screen, the lamps, the clock's hands)
+			var bstyle := "sign" if kind == "collector_sign" else kind
+			var byaw := deg_to_rad(float(p.get("yaw", 180.0)))
+			prop(PropSpec.Kind.BROADCAST, c, {style = bstyle, body_drawn = false}, byaw)
+			_brush_broadcast(c, bstyle, byaw)
 		"crop", "shed", "butt", "scarecrow", "woodpile", "coop", "block", "hen", "bollard", "basket", "fruit_tree", \
 				"lean_ladder", "windfall", "deck", "millstone", "clay", "wheel", "shards", "scrap", "vials":
 			_setpiece_prop(kind, p, c, r, y)
@@ -1379,7 +1387,8 @@ func _features_all() -> void:
 			"forest":
 				_forest(f["rect"], int(f.get("n", 10)), y)
 			"sign" when String(plan["name"]).begins_with("bay"):
-				prop(PropSpec.Kind.SIGN, c, {text = "The Sunken Bay. Shipwrights' causeway - keep to the stones at high water.", board_size = Vector2(1.2, 0.6)}, PI)
+				prop(PropSpec.Kind.SIGN, c, {text = "The Sunken Bay. Shipwrights' causeway - keep to the stones at high water.", board_size = Vector2(1.2, 0.6), frame_drawn = false}, PI)
+				_brush_sign(c, Vector2(1.2, 0.6), PI)
 			"tent", "campfire", "arch", "column", "spire", "skiff", "spring", "sign", "temple_gate", "no_climb", "ladder", "rock_arch", "sand_flow":
 				_desert_feature(String(f["kind"]), f, c, y)
 			"aqueduct", "arches", "sluice_ruin", "channel_head", "sluice", "capstan":
@@ -2988,7 +2997,8 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			box("spring", c + Vector3(-0.9, 0, 0.0), c + Vector3(0.9, 1.6, 0.2), dark, LevelBrush.BakeMode.VISUAL_ONLY)
 			prop(PropSpec.Kind.WATERFALL, c + Vector3(0, 0.2, 0.3) - Vector3(0, y + 0.3, 0), {height = y + 0.5, width = 1.2}, PI)
 		"sign":
-			prop(PropSpec.Kind.SIGN, c, {text = "Turn back. The sand beyond the road takes the living: whoever sets foot on it is dust before they fall.", board_size = Vector2(1.2, 0.6)}, PI)
+			prop(PropSpec.Kind.SIGN, c, {text = "Turn back. The sand beyond the road takes the living: whoever sets foot on it is dust before they fall.", board_size = Vector2(1.2, 0.6), frame_drawn = false}, PI)
+			_brush_sign(c, Vector2(1.2, 0.6), PI)
 		"temple_gate":
 			# (two battered pylons, a heavy lintel, a dark doorway; drifted sand piled against it)
 			var pl := look("rock/sandstone_1", 0.15, 0.1, 0.0, Color(1.15, 1.0, 0.86))
@@ -3016,10 +3026,13 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			# `height` up the face; LDtk's importer sets both from the painted heights)
 			var yaws := {"s": 0.0, "n": PI, "e": PI * 0.5, "w": -PI * 0.5}
 			# (a map with an underground: its own node - hidden over the cut while down there)
-			var ls := {height = float(f.get("height", 1.6))}
+			# (drawn by the room - _brush_ladder; the prop climbs and collides)
+			var ls := {height = float(f.get("height", 1.6)), drawn = false}
 			if plan.has("underground"):
 				ls["no_batch"] = true
-			prop(PropSpec.Kind.LADDER, c, ls, yaws.get(String(f.get("dir", "n")), PI))
+			var lyaw: float = yaws.get(String(f.get("dir", "n")), PI)
+			prop(PropSpec.Kind.LADDER, c, ls, lyaw)
+			_brush_ladder(c, float(ls["height"]), lyaw)
 		"sand_flow":
 			# (shifting sand along the rect, flowing `dir` - the yaw turns -Z to it; plan to level the
 			# same way as everything else, the turn comes after)
@@ -4106,7 +4119,11 @@ func _underground() -> void:
 	var yaws := {"s": 0.0, "n": PI, "e": PI * 0.5, "w": -PI * 0.5}
 	for l in ug.get("ladders", []):
 		var la: Array = l["at"]
-		prop(PropSpec.Kind.LADDER, pt(la[0], la[1], float(l["y0"])), {height = float(l["y1"]) - float(l["y0"])}, yaws.get(String(l.get("dir", "s")), 0.0))
+		var lp := pt(la[0], la[1], float(l["y0"]))
+		var lh2 := float(l["y1"]) - float(l["y0"])
+		var ly: float = yaws.get(String(l.get("dir", "s")), 0.0)
+		prop(PropSpec.Kind.LADDER, lp, {height = lh2, drawn = false}, ly)
+		_brush_ladder(lp, lh2, ly)
 	for l in ug.get("lamps", []):
 		var la: Array = l["at"]
 		var p := pt(la[0], la[2], float(la[1]))
@@ -4140,6 +4157,53 @@ func _under_settings() -> void:
 
 ## A shaft ladder's rails and rungs as underground room brushes (as a Ladder of `height` at `at`,
 ## facing +Z, has them: 0.5 m wide, 0.06 m rails, rungs every 0.3 m from 0.3 m).
+## A ladder drawn by the room (the Ladder prop beside it with drawn = false climbs and
+## collides): its rails and rungs as Ladder lays them out (0.5 m wide, 0.06 m rails, rungs every
+## 0.3 m from 0.3 m), at `at` turned `yaw` (climbed from its +Z) - lit, shadowed, rained on
+## as the room is.
+func _brush_ladder(at: Vector3, height: float, yaw: float) -> void:
+	var rail := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.1, 0.86, 0.62))
+	var rung := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.25, 1.0, 0.72))
+	var b := Basis(Vector3.UP, yaw)
+	var hw := 0.25
+	var rs := 0.06
+	var cnt := maxi(int(floorf((height - 0.3) / 0.3 + 0.001)) + 1, 1)
+	var top := 0.3 + (cnt - 1) * 0.3 + rs * 0.5
+	for sx in [-1.0, 1.0]:
+		place(BrushShapes.Shape.BLOCK, Vector3(rs, top, rs), at + b * Vector3(sx * (hw + rs * 0.5), 0.0, 0.0), rail, yaw, 1, "ladder", LevelBrush.BakeMode.VISUAL_ONLY)
+	for i in cnt:
+		place(BrushShapes.Shape.BLOCK, Vector3(hw * 2.0, 0.05, 0.05), at + b * Vector3(0.0, 0.3 + i * 0.3 - 0.025, 0.0), rung, yaw, 1, "ladder", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A signpost's post and frame as brushes (Signpost with frame_drawn = false draws the faces -
+## the writing - and reads): as Signpost lays them out (post 0.12, frame 0.05, board 0.08 deep,
+## the board's centre 1.15 m up), at `at` turned `yaw`.
+func _brush_sign(at: Vector3, board: Vector2, yaw: float) -> void:
+	var frame := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.5, 0.36, 0.24))
+	var b := Basis(Vector3.UP, yaw)
+	var cy := 1.15
+	var top := cy + board.y * 0.5 - 0.05
+	place(BrushShapes.Shape.BLOCK, Vector3(0.12, top, 0.12), at + b * Vector3(0.0, 0.0, -0.04 - 0.06), frame, yaw, 1, "sign")
+	var fy := board.y + 0.1
+	place(BrushShapes.Shape.BLOCK, Vector3(board.x + 0.1, fy, 0.08 - 0.012), at + b * Vector3(0.0, cy - fy * 0.5, 0.0), frame, yaw, 1, "sign", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A broadcast piece's body (Broadcast.static_boxes) as brushes at `at` turned `yaw`: each box
+## a block in its colour (a look per colour).
+func _brush_broadcast(at: Vector3, style: String, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var looks := {}
+	for bx in preload("res://game/world/props/broadcast.gd").static_boxes(style):
+		var cc: Vector3 = bx[0]
+		var hh: Vector3 = bx[1]
+		var col: Color = bx[2]
+		if not looks.has(col):
+			var lk := look("", 0.0, 0.0, 0.0, col)
+			lk.keep_colour = true  # (ivory, brass, charcoal: the newer layer's colours, not the room's palette)
+			looks[col] = lk
+		place(BrushShapes.Shape.BLOCK, hh * 2.0, at + b * (cc - Vector3(0.0, hh.y, 0.0)), looks[col], yaw, 1, "broadcast", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
 func _under_ladder(at: Vector3, height: float) -> void:
 	var rail := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.5, 1.15, 0.8))
 	var rung := look("wood/wood_2", 0.0, 0.0, 0.0, Color(1.7, 1.3, 0.9))

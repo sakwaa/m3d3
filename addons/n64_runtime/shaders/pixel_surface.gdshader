@@ -1091,7 +1091,11 @@ void fragment() {
 	} else if (edgeless) {
 		N64_TAG(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
 	} else {
+#ifdef PX_OBJECT
+		N64_TAG(N64_TRI, 1.0, 126.0);  // (keep_colour: a static object - no palette, an object's outline)
+#else
 		N64_COVERAGE_BRUSH(brush_id);
+#endif
 	}
 #else
 	N64_COVERAGE_BRUSH(brush_id);

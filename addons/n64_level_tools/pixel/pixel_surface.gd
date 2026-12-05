@@ -134,6 +134,13 @@ var converted: Texture2D
 	set(v):
 		chip = v
 		emit_changed()
+## Keeps its own colours: lit, shadowed and rained on as a room surface, but drawn as a static
+## object (coverage code 126): the room's palette leaves it alone and it takes an object's outline
+## - for brushes standing in for props (a stall's cloth, a broadcast piece's ivory and brass).
+@export var keep_colour := false:
+	set(v):
+		keep_colour = v
+		emit_changed()
 ## Lit at night: once the street lamps come on, the faces glow this colour (a lit window, a
 ## shop sign) - drawn as light, as the lamps' glass. Alpha 0: never.
 @export var night_glow := Color(1.0, 0.75, 0.4, 0.0):

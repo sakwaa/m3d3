@@ -17,7 +17,7 @@ const KEY := &"regen_key"
 const PRINT := &"regen_print"
 ## PixelSurface properties added after levels were stamped: left out of a fingerprint while at
 ## their default, so adding one doesn't make every brush read as edited (append new ones here).
-const LATE := {&"night_glow": Color(1.0, 0.75, 0.4, 0.0)}
+const LATE := {&"night_glow": Color(1.0, 0.75, 0.4, 0.0), &"keep_colour": false}
 const KEYS := &"regen_keys"
 
 

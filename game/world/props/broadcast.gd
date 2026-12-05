@@ -42,6 +42,14 @@ const DAY_COLOURS := [Color("6a9a4a"), Color("c85a32"), Color("b8963c"), Color("
 		style = v
 		if is_inside_tree():
 			_build()
+## The body (the static boxes: post, cabinet, horn, canopy...) drawn here. Off: the level draws
+## it as brushes - lit, shadowed, rained on as the room (the tactics builder, from
+## static_boxes()); this draws only the live parts (the lens, the screen, lamps, hands).
+@export var body_drawn := true:
+	set(v):
+		body_drawn = v
+		if is_inside_tree():
+			_build()
 ## Held frames a second for the flicker.
 @export_range(1.0, 30.0, 1.0) var steps := 10.0
 
@@ -293,11 +301,31 @@ var _cols := {}
 
 
 func _bx(c: Vector3, h: Vector3, col: Color) -> void:
+	if _record != null:
+		_record.append([c, h, col])
+		return
+	if not body_drawn:
+		return
 	if not _cols.has(col):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_cols[col] = st
 	Parts._box(_cols[col], c, h, Color.WHITE)
+
+
+var _record = null  # (static_boxes: the body's boxes listed, not drawn)
+
+
+## A style's body as boxes ([centre, half size, colour], node space; +Y up from its foot) - the
+## level builds them as brushes for a Broadcast with body_drawn off.
+static func static_boxes(p_style: String) -> Array:
+	var b := new()
+	b._record = []
+	b.style = p_style
+	b._build()
+	var out: Array = b._record
+	b.free()
+	return out
 
 
 func _flush() -> void:

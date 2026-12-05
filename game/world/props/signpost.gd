@@ -44,6 +44,13 @@ enum Lettering { PRINT, BRUSH, HAND }
 	set(value):
 		kind = value
 		_rebuild()
+## The post and frame drawn here. Off: the level draws them as brushes (lit, shadowed, rained
+## on as the room - the tactics builder's _brush_sign); this draws only the board's two faces
+## (the writing) and keeps the collision and the reading.
+@export var frame_drawn := true:
+	set(value):
+		frame_drawn = value
+		_rebuild()
 @export_group("Look")
 @export var board_size := Vector2(1.0, 0.6):
 	set(value):
@@ -156,13 +163,14 @@ func _rebuild() -> void:
 		_add_talkable(centre_y)
 		PropBatch.add(_parts)
 		return
-	if kind == Kind.POST:
+	if kind == Kind.POST and frame_drawn:
 		var top := board_height + board_size.y * 0.5 - FRAME
 		add.call(frame_m, _box_mesh(Vector3(POST_SIZE, top, POST_SIZE)),
 			Transform3D(Basis(), Vector3(0, top * 0.5, -BOARD_DEPTH * 0.5 - POST_SIZE * 0.5)))
 	# Board: a dark frame with the planks on both faces.
 	var frame_size := Vector3(board_size.x + FRAME * 2.0, board_size.y + FRAME * 2.0, BOARD_DEPTH)
-	add.call(frame_m, _box_mesh(frame_size), Transform3D(Basis(), Vector3(0, centre_y, -back_z)))
+	if frame_drawn:
+		add.call(frame_m, _box_mesh(frame_size), Transform3D(Basis(), Vector3(0, centre_y, -back_z)))
 	var face_m := N64Materials.textured(board_color, board_texture)
 	face_m.set_shader_parameter(&"uv_scale", board_size)
 	var quad := QuadMesh.new()
@@ -186,11 +194,14 @@ func _rebuild() -> void:
 	var lod_at: float = ProjectSettings.get_setting(LOD_SETTING, 40.0)
 	mi.visibility_range_end = lod_at
 	var far_s := _new_surface()
-	if kind == Kind.POST:
+	if not frame_drawn:
+		_append(far_s, quad, Transform3D(Basis(), Vector3(0, centre_y, -back_z + BOARD_DEPTH * 0.5 + 0.005)))
+	elif kind == Kind.POST:
 		var post_top := board_height + board_size.y * 0.5 - FRAME
 		_append(far_s, _box_mesh(Vector3(POST_SIZE, post_top, POST_SIZE)),
 			Transform3D(Basis(), Vector3(0, post_top * 0.5, -BOARD_DEPTH * 0.5 - POST_SIZE * 0.5)))
-	_append(far_s, _box_mesh(frame_size), Transform3D(Basis(), Vector3(0, centre_y, -back_z)))
+	if frame_drawn:
+		_append(far_s, _box_mesh(frame_size), Transform3D(Basis(), Vector3(0, centre_y, -back_z)))
 	var far_m := N64Materials.textured(frame_color.lerp(board_color, 0.6))
 	var far := MeshInstance3D.new()
 	var far_mesh := ArrayMesh.new()
