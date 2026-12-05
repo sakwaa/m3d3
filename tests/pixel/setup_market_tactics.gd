@@ -4147,57 +4147,146 @@ func _wild(f: Dictionary, y: float) -> void:
 
 
 ## A giant spore producer, `h` tall with a head `cw` across - the clusters' mushrooms at tree size
-## (references/style/nausicaa/spore_ref_*): 0 a domed cap with the warm gill band under its rim,
-## 1 a cone on a leaning copper stalk, 2 a round puffball on a tan stalk. Its stalk bends a
-## little (three tapering drums, each a step over), a swollen foot; stalk and head solid.
+## (references/style/nausicaa/spore_ref_*): 0 dome, 1 bell, 2 puffball. Solid when big.
 func _wild_giant(c: Vector3, h: float, cw: float, kind: int, W: Dictionary, g: RandomNumberGenerator, big := true) -> void:
-	var solid := LevelBrush.BakeMode.VISUAL_AND_COLLISION if big else LevelBrush.BakeMode.VISUAL_ONLY
-	var stalk: PixelSurface = [W.stalk, W.copper, W.tan][kind]
-	var sw: float = cw * [0.16, 0.1, 0.13][kind]
 	var a := g.randf_range(0, TAU)
 	var lean: Vector3 = Vector3(cos(a), 0, sin(a)) * h * float([0.06, 0.16, 0.08][kind])
-	var stem_h: float = h - float([0.0, cw * 0.3, cw * 0.35][kind])
-	place(BrushShapes.Shape.CYLINDER, Vector3(sw * 1.7, stem_h * 0.1, sw * 1.6), c, W.foot if kind == 0 else stalk, a, 9, "wild", solid)
-	var p := c
-	for k in 3:
-		var t := float(k) / 3.0
-		var seg := stem_h / 3.0
-		var w := sw * (1.15 - t * 0.25)
-		place(BrushShapes.Shape.CYLINDER, Vector3(w, seg + 0.05, w), p, stalk, a, 8, "wild", solid)
-		p += Vector3.UP * seg + lean * (t + 0.34) * 0.5
-	var top := p
+	var sw: float = cw * float([0.16, 0.09, 0.12][kind])
+	_shroom(c, h, cw, kind, W, g, lean, sw, big)
+
+
+## One mushroom in its real shape (lathed and swept meshes, not stacked discs): a stalk that
+## tapers, bends toward `lean` (sideways metres at the top) and swells at the foot, `sw` thick;
+## its head `cw` across at the top -
+##   0 a dome: rounded, rolled under at the rim, the warm gill band showing below the rim (ref 1)
+##   1 a bell: a cone flaring to its rim, cream at the rim and brown above (ref 2)
+##   2 a puffball: a sphere a little wider than tall (ref 3)
+func _shroom(base: Vector3, h: float, cw: float, kind: int, W: Dictionary, g: RandomNumberGenerator, lean: Vector3, sw: float, solid := false) -> void:
+	var mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION if solid else LevelBrush.BakeMode.VISUAL_ONLY
+	var big := cw > 1.2
+	var segs := 12 if big else (8 if cw > 0.45 else 6)
+	var stalk: PixelSurface = [W.stalk, W.copper, W.tan][kind]
+	var r := cw * 0.5
+	# the stalk: a curve up to just under the head, a swollen foot, a little wave
+	var top_y: float = h - float([r * 0.05, r * 0.1, r * 0.55][kind])
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	var wave := g.randf_range(0, TAU)
+	var n := 5 if big else 4
+	for k in n + 1:
+		var t := float(k) / n
+		var side := Vector3(cos(wave), 0, sin(wave)) * sin(t * PI) * sw * 0.35
+		path.append(Vector3.UP * top_y * t + lean * t * t + side)
+		radii.append(sw * 0.5 * (1.0 + 0.7 * pow(1.0 - t, 4.0)) * (1.0 - 0.18 * t))
+	var tube := _tube(path, radii, segs if big else maxi(segs - 2, 5))
+	_mesh_brush(tube, Transform3D(Basis.IDENTITY, base), stalk, mode)
+	var tip := base + path[n]
+	var spin := Basis(Vector3.UP, g.randf_range(0, TAU))
+	var ring := 6 if big else 4
 	match kind:
 		0:
-			# (the gill band under the rim, then the dome: narrowing discs, rounded)
-			var ct := cw * 0.36
-			place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.9, ct * 0.22, cw * 0.9), top - Vector3.UP * ct * 0.2, W.gills_warm, 0.0, 12, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-			# (six discs on a quarter-ellipse: small steps, a round dome)
-			var n := 6
-			for k in n:
-				var t0 := float(k) / n
-				var t1 := float(k + 1) / n
-				var w := cw * sqrt(maxf(1.0 - t1 * t1 * 0.92, 0.0)) * (1.0 if k > 0 else 1.0)
-				w = maxf(w, cw * 0.22)
-				place(BrushShapes.Shape.CYLINDER, Vector3(w, ct * (t1 - t0) + 0.02, w), top + Vector3.UP * ct * t0, W.cap_brown, a + k, 12, "wild", solid if k == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
+			# (the dome: rim rolled under, then a quarter-ellipse up to a flattish crown)
+			var hh := cw * 0.36
+			var prof := PackedVector2Array([Vector2(r * 0.92, -hh * 0.12)])
+			for k in ring + 1:
+				var p := float(k) / ring * PI * 0.5 * 0.96
+				prof.append(Vector2(r * cos(p) * (1.0 + 0.04 * sin(p * 2.0)), hh * sin(p)))
+			_mesh_brush(_lathe(prof, segs), Transform3D(spin, tip), W.cap_brown, mode)
+			# (the gill band: an upright ring just inside the rim, facing out - the warm colour
+			# showing below the cap's edge; faces turned down never draw in a pixel room)
+			var gill := PackedVector2Array([Vector2(r * 0.86, -hh * 0.34), Vector2(r * 0.88, -hh * 0.08)])
+			_mesh_brush(_lathe(gill, segs, false, false), Transform3D(spin, tip), W.gills_warm, LevelBrush.BakeMode.VISUAL_ONLY)
 		1:
-			# (a bell: discs narrowing faster toward the top, cream at the rim, brown above)
-			var n := 7
-			var bh := cw * 0.85
-			for k in n:
-				var t0 := float(k) / n
-				var t1 := float(k + 1) / n
-				var w := cw * (1.0 - pow(t1, 1.5) * 0.82)
-				place(BrushShapes.Shape.CYLINDER, Vector3(w, bh * (t1 - t0) + 0.02, w), top + Vector3.UP * (bh * t0 - cw * 0.04), W.rim if k < 2 else W.cone, a + k, 11, "wild", solid if k == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
+			# (the bell: flared rim, sides curving in to a rounded point)
+			var bh := cw * 0.82
+			var prof := PackedVector2Array()
+			for k in ring + 2:
+				var t := float(k) / (ring + 1)
+				var w := 1.0 - pow(t, 1.35) * 0.94
+				prof.append(Vector2(r * w * (1.0 + 0.08 * (1.0 - t) * (1.0 - t)), bh * t - cw * 0.05))
+			var cut := 2
+			_mesh_brush(_lathe(prof.slice(0, cut + 1), segs, true, false), Transform3D(spin, tip), W.rim, mode)
+			_mesh_brush(_lathe(prof.slice(cut), segs, false, true), Transform3D(spin, tip), W.cone, LevelBrush.BakeMode.VISUAL_ONLY)
 		_:
-			# (a ball: discs on a round profile)
-			var r := cw * 0.5
-			var n := 6
-			for k in n:
-				var y0 := -r * 0.85 + (2.0 * r * 0.85) * float(k) / n
-				var y1 := -r * 0.85 + (2.0 * r * 0.85) * float(k + 1) / n
-				var ym := (y0 + y1) * 0.5
-				var w := 2.0 * sqrt(maxf(r * r - ym * ym, 0.0)) * 1.06
-				place(BrushShapes.Shape.CYLINDER, Vector3(w, y1 - y0 + 0.02, w), top + Vector3.UP * (r * 0.85 + y0), W.puff if big else W.spore, a + k, 12, "wild", solid if k == 2 else LevelBrush.BakeMode.VISUAL_ONLY)
+			# (the puffball: a sphere, a little squat, its base round the stalk's top)
+			var prof := PackedVector2Array()
+			var rings := ring + 2
+			for k in rings + 1:
+				var p := lerpf(-PI * 0.42, PI * 0.47, float(k) / rings)
+				prof.append(Vector2(r * cos(p), r * 0.9 * (sin(p) + sin(PI * 0.42))))
+			_mesh_brush(_lathe(prof, segs), Transform3D(spin, tip - Vector3.UP * r * 0.1), W.puff if solid else W.spore, mode)
+
+
+## A surface of revolution: `prof` (radius, height) from the bottom ring up, `segs` round; caps
+## closing the bottom / top ring; `down`: the faces turned to look down (an underside).
+## [vertices, face indices, face counts] for _mesh_brush.
+func _lathe(prof: PackedVector2Array, segs: int, cap_bottom := true, cap_top := true, down := false) -> Array:
+	var vs := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var cnt := PackedInt32Array()
+	for p in prof:
+		for j in segs:
+			var t := TAU * j / segs
+			vs.append(Vector3(cos(t) * maxf(p.x, 0.01), p.y, sin(t) * maxf(p.x, 0.01)))
+	for i in prof.size() - 1:
+		for j in segs:
+			var a := i * segs + j
+			var b := (i + 1) * segs + j
+			var c := (i + 1) * segs + (j + 1) % segs
+			var d := i * segs + (j + 1) % segs
+			idx.append_array(PackedInt32Array([a, d, c, b] if down else [a, b, c, d]))
+			cnt.append(4)
+	if cap_bottom:
+		for j in segs:
+			idx.append(j)
+		cnt.append(segs)
+	if cap_top:
+		var o := (prof.size() - 1) * segs
+		for j in segs:
+			idx.append(o + segs - 1 - j)
+		cnt.append(segs)
+	return [vs, idx, cnt]
+
+
+## A swept tube along `path` (brush-local points), `radii` at each, `segs` round, both ends closed.
+func _tube(path: PackedVector3Array, radii: PackedFloat32Array, segs: int) -> Array:
+	var vs := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var cnt := PackedInt32Array()
+	for k in path.size():
+		var t := (path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)]).normalized()
+		var nx := t.cross(Vector3(0, 0, 1)).normalized()
+		var bz := nx.cross(t)
+		for j in segs:
+			var a := TAU * j / segs
+			vs.append(path[k] + (nx * cos(a) + bz * sin(a)) * radii[k])
+	for i in path.size() - 1:
+		for j in segs:
+			idx.append_array(PackedInt32Array([i * segs + j, (i + 1) * segs + j, (i + 1) * segs + (j + 1) % segs, i * segs + (j + 1) % segs]))
+			cnt.append(4)
+	for j in segs:
+		idx.append(j)
+	cnt.append(segs)
+	var o := (path.size() - 1) * segs
+	for j in segs:
+		idx.append(o + segs - 1 - j)
+	cnt.append(segs)
+	return [vs, idx, cnt]
+
+
+## A brush of its own mesh (_lathe / _tube), placed by `xf`.
+func _mesh_brush(m: Array, xf: Transform3D, s: PixelSurface, mode: LevelBrush.BakeMode) -> LevelBrush:
+	var br := LevelBrush.new()
+	br.tag = &"wild"
+	br.bake_mode = mode
+	br.hand_edited = true
+	br.vertices = m[0]
+	br.face_indices = m[1]
+	br.face_counts = m[2]
+	br.transform = xf
+	br.pixel = s
+	data.brushes.append(br)
+	return br
 
 
 ## A cluster of spore producers on what they grow from (references/style/nausicaa/spore_ref_*):
@@ -4249,55 +4338,23 @@ func _wild_spores(c: Vector3, kind: int, W: Dictionary, g: RandomNumberGenerator
 		match kind:
 			0:
 				h = g.randf_range(0.7, 2.1) * (0.7 + 0.5 * back)
-				var tip := _wild_stem(base, h, lean * 0.6, g.randf_range(0.11, 0.15), W.stalk, g)
-				var cw := g.randf_range(0.36, 0.62) * (0.7 + h * 0.2)
-				var ct := cw * 0.32
-				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.9, ct * 0.4, cw * 0.9), tip - Vector3.UP * ct * 0.3, W.gills_warm, 0.0, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(cw, ct * 0.45, cw), tip + Vector3.UP * ct * 0.1, W.cap_brown, g.randf_range(0, TAU), 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.66, ct * 0.32, cw * 0.66), tip + Vector3.UP * ct * 0.55, W.cap_brown, g.randf_range(0, TAU), 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				_shroom(base, h, g.randf_range(0.36, 0.62) * (0.7 + h * 0.2), 0, W, g, lean * h * 0.4, g.randf_range(0.1, 0.14))
 			1:
 				h = g.randf_range(1.0, 2.2) * (0.75 + 0.4 * back)
 				lean += (base - c).normalized() * 0.5 + Vector3(0.35, 0, 0) * (1.0 if yaw > PI else -1.0)
-				var tip := _wild_stem(base, h, lean, 0.08, W.copper, g)
-				var cw := g.randf_range(0.26, 0.4)
-				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 1.02, 0.04, cw * 1.02), tip - Vector3.UP * 0.02, W.rim, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.PYRAMID, Vector3(cw, cw * 0.85, cw), tip, W.cone, g.randf_range(0, TAU), 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				_shroom(base, h, g.randf_range(0.3, 0.44), 1, W, g, lean * h * 0.45, 0.07)
 			_:
 				h = g.randf_range(0.6, 1.5) * (0.75 + 0.4 * back)
-				var tip := _wild_stem(base, h, lean * 0.5, 0.1, W.tan, g)
-				var hd := g.randf_range(0.34, 0.48)
-				place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.7, hd * 0.2, hd * 0.7), tip - Vector3.UP * hd * 0.12, W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(hd, hd * 0.5, hd), tip + Vector3.UP * hd * 0.08, W.spore, 0.3, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-				place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.7, hd * 0.22, hd * 0.7), tip + Vector3.UP * hd * 0.58, W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				_shroom(base, h, g.randf_range(0.34, 0.48), 2, W, g, lean * h * 0.3, 0.09)
 
 
-## A thin stalk from `base`, `h` tall, bending gradually toward `lean` (metres of sideways
-## travel per metre up at the top): four segments. Returns its tip.
-func _wild_stem(base: Vector3, h: float, lean: Vector3, w: float, look_: PixelSurface, g: RandomNumberGenerator) -> Vector3:
-	var p := base
-	var segs := 4
-	for k in segs:
-		var t := (k + 0.5) / segs
-		var dir := (Vector3.UP + lean * t * t * 2.0).normalized()
-		var ln := h / segs / dir.y
-		var side := dir.cross(Vector3(0.31, 0.0, 1.0)).normalized()
-		var b := Basis(side, dir, side.cross(dir)).orthonormalized()
-		place_xf(BrushShapes.Shape.BLOCK, Vector3(w, ln * 1.08, w), Transform3D(b, p + dir * ln * 0.5), look_, 1, "wild")
-		p += dir * ln
-	return p
-
-
-## A spore head on a thin stalk (round from three stacked discs).
+## A spore head on a thin stalk: a small puffball.
 func _wild_puff(c: Vector3, h: float, W: Dictionary, g: RandomNumberGenerator) -> void:
-	var hd := g.randf_range(0.42, 0.62)
-	place(BrushShapes.Shape.CYLINDER, Vector3(0.07, h, 0.07), c, W.stalk, 0.0, 5, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-	place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.65, hd * 0.22, hd * 0.65), c + Vector3.UP * (h - hd * 0.1), W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-	place(BrushShapes.Shape.CYLINDER, Vector3(hd, hd * 0.45, hd), c + Vector3.UP * (h + hd * 0.1), W.spore, 0.3, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
-	place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.65, hd * 0.22, hd * 0.65), c + Vector3.UP * (h + hd * 0.53), W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	_shroom(c, h, g.randf_range(0.4, 0.6), 2, W, g, Vector3(g.randf_range(-0.2, 0.2), 0, g.randf_range(-0.2, 0.2)) * h, 0.08)
 
 
-## A furred mound: a lumpy cluster of low rounded humps (each two narrowing discs), the
-## biggest in the middle; the big ones solid.
+## A furred mound: a lumpy cluster of low rounded humps (lathed domes, squashed and turned),
+## the biggest in the middle; the big ones solid.
 func _wild_cushion(c: Vector3, d: float, W: Dictionary, g: RandomNumberGenerator) -> void:
 	var mode := LevelBrush.BakeMode.VISUAL_AND_COLLISION if d > 1.3 else LevelBrush.BakeMode.VISUAL_ONLY
 	var n := 1 + int(d * 2.0)
@@ -4306,13 +4363,16 @@ func _wild_cushion(c: Vector3, d: float, W: Dictionary, g: RandomNumberGenerator
 		var w := d * (0.7 if k == 0 else g.randf_range(0.3, 0.5))
 		var a := g.randf_range(0, TAU)
 		var off := Vector3.ZERO if k == 0 else Vector3(cos(a), 0, sin(a)) * d * g.randf_range(0.25, 0.42)
-		var hh := w * g.randf_range(0.38, 0.5)
-		var yaw := g.randf_range(0, TAU)
-		place(BrushShapes.Shape.CYLINDER, Vector3(w, hh * 0.6, w * g.randf_range(0.8, 1.0)), c + off, W.cushion, yaw, 8, "wild", mode if k == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
-		place(BrushShapes.Shape.CYLINDER, Vector3(w * 0.68, hh * 0.4, w * 0.6), c + off + Vector3.UP * hh * 0.6, W.cushion, yaw + 0.4, 7, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+		var hh := w * g.randf_range(0.36, 0.48)
+		var prof := PackedVector2Array([Vector2(w * 0.5, -0.04)])
+		for j in 4:
+			var p := float(j + 1) / 4.0 * PI * 0.5 * 0.94
+			prof.append(Vector2(w * 0.5 * cos(p), hh * sin(p)))
+		var xf := Transform3D(Basis(Vector3.UP, g.randf_range(0, TAU)).scaled(Vector3(1.0, 1.0, g.randf_range(0.75, 1.0))), c + off)
+		_mesh_brush(_lathe(prof, 9 if w > 0.8 else 7), xf, W.cushion, mode if k == 0 else LevelBrush.BakeMode.VISUAL_ONLY)
 		top = maxf(top, hh)
 	if g.randf() < 0.35:
-		place(BrushShapes.Shape.BLOCK, Vector3(0.1, 0.1, 0.1), c + Vector3.UP * top, W.spore, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+		_shroom(c + Vector3.UP * (top - 0.05), 0.25, 0.22, 2, W, g, Vector3.ZERO, 0.05)
 
 
 ## A stalk curled over at the top (segments along an arc), a pale tip.
