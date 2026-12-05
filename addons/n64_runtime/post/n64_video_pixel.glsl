@@ -219,14 +219,17 @@ bool is_object(float code) {
 }
 
 // Stage 0: the block's majority surface by coverage.
+// (surfaces kept per block: 4 at resolve 2 - more than that only at resolve 3-4, where the
+// rest count toward the last slot. 16 per thread spilled the registers: 2.2 ms a frame.)
+#define RESOLVE_SLOTS 6
 void resolve_block(ivec2 b) {
 	int f = int(FACTOR);
-	float codes[16];
-	float weight[16];
-	vec3 sums[16];
-	float raws[16];
-	vec3 nsum[16];
-	float wsum[16];
+	float codes[RESOLVE_SLOTS];
+	float weight[RESOLVE_SLOTS];
+	vec3 sums[RESOLVE_SLOTS];
+	float raws[RESOLVE_SLOTS];
+	vec3 nsum[RESOLVE_SLOTS];
+	float wsum[RESOLVE_SLOTS];
 	int n = 0;
 	for (int j = 0; j < f; j++) {
 		for (int i = 0; i < f; i++) {
@@ -242,7 +245,7 @@ void resolve_block(ivec2 b) {
 			while (k < n && codes[k] != inf.y) {
 				k++;
 			}
-			if (k == n && n < 16) {
+			if (k == n && n < RESOLVE_SLOTS) {
 				codes[n] = inf.y;
 				weight[n] = 0.0;
 				sums[n] = vec3(0.0);
@@ -251,6 +254,7 @@ void resolve_block(ivec2 b) {
 				wsum[n] = 0.0;
 				n++;
 			}
+			k = min(k, RESOLVE_SLOTS - 1);  // (full: into the last slot)
 			weight[k] += w;
 			// (a face seen edge-on - a box's side when the camera looks square at it - shows
 			// as a sliver a render pixel wide: it gives the block no colour or normal while a

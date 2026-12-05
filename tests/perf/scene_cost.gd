@@ -39,6 +39,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 	print("PERF window %s  scale %.3f" % [str(get_window().size), get_viewport().scaling_3d_scale])
 	for ph in PHASES:
+		if OS.get_environment("PHASE") != "" and not String(ph[0]).contains(OS.get_environment("PHASE")):
+			continue
 		GameState.set_weather(ph[1], 0.0)
 		GameState.set_time(ph[2])
 		PixelRoomView.wet_reflections = ph[3]

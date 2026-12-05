@@ -806,7 +806,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 			rel.basis.x.y, rel.basis.y.y, rel.basis.z.y, rel.origin.y,
 			rel.basis.x.z, rel.basis.y.z, rel.basis.z.z, rel.origin.z]).to_byte_array()
 		var g := groups if stage == 4 else bgroups
-		_rd.capture_timestamp("m3d3 _pixel")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
+		_rd.capture_timestamp("m3d3 _pixel stage %d" % stage)  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 		var list := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(list, _pixel_pipe)
 		_rd.compute_list_bind_uniform_set(list, set, 0)
