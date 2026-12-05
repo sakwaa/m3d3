@@ -3847,7 +3847,7 @@ func _outskirts_backing() -> void:
 	var sz := _size()
 	var hx := sz.x * 0.5 + MARGIN
 	var hz := sz.y * 0.5 + MARGIN
-	var f := 20.0
+	var f := 30.0
 	var y0 := _out_lo - 1.4
 	var y1 := _out_lo - 0.9
 	for r in [Rect2(-hx - f, -hz - f, (hx + f) * 2.0, f), Rect2(-hx - f, hz, (hx + f) * 2.0, f),
@@ -3861,7 +3861,7 @@ func _outskirts_backing() -> void:
 func _ring_cells() -> Array:
 	var sz := _size()
 	var hole := Rect2(-sz.x * 0.5 - MARGIN, -sz.y * 0.5 - MARGIN, sz.x + MARGIN * 2.0, sz.y + MARGIN * 2.0)
-	var far := 20.0
+	var far := 30.0  # (was 20: at pitch 15 the view reaches ~30 m in front of the player)
 	var cell := 4.0
 	var out := []
 	var x := hole.position.x - far
@@ -3886,6 +3886,9 @@ func _flat(tag: String, r: Rect2, y: float, s: PixelSurface) -> LevelBrush:
 			_out_lo = minf(_out_lo, y)
 			if _out_look == null:
 				_out_look = s
+			# (land: a block down past the terrain's base, not a quad - at pitch 15 the view saw
+			# through the step between a lower cell and a higher one behind it, to the black)
+			return box(tag, Vector3(r.position.x, minf(y - 1.0, -3.5), r.position.y), Vector3(r.end.x, y, r.end.y), s, LevelBrush.BakeMode.VISUAL_ONLY)
 	return place(BrushShapes.Shape.GRID, Vector3(r.size.x, 0.0, r.size.y), c, s, 0.0, 1, tag, LevelBrush.BakeMode.VISUAL_ONLY)
 
 
