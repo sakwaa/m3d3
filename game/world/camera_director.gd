@@ -560,7 +560,9 @@ func _pixel_camera(delta: float) -> void:
 		_px_step = 0
 		_px_yaw = start
 		var zs := get_tree().current_scene
+		# (n64/pixel_art/vistas: arrival vistas on - off for now, user 2026-12-05)
 		if zs and float(zs.get(&"vista_time") if zs.get(&"vista_time") != null else 0.0) > 0.0 \
+				and bool(ProjectSettings.get_setting("n64/pixel_art/vistas", true)) \
 				and not _vistas_seen.has(zs.scene_file_path):
 			_vistas_seen[zs.scene_file_path] = true
 			_vista = 0.0

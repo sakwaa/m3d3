@@ -57,6 +57,7 @@ render/video_out="res://game/video_out_pixel.tres"
 pixel_art/camera=true
 pixel_art/view_height=15.0
 pixel_art/pitch=15.0
+pixel_art/vistas=false
 pixel_art/yaw_steps=4
 pixel_art/turns=false
 pixel_art/start_yaw=180.0
