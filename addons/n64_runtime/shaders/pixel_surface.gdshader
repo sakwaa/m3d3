@@ -32,12 +32,13 @@ global uniform float n64_pixel_flash;
 #include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 // The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
 global uniform float n64_pixel_rain;
-// Upright faces' texel height over its width (CameraDirector: 1 / cos(pitch) with
-// n64/pixel_art/wall_texel_lock - each texel row one screen row at the camera's pitch; else 1).
-global uniform float n64_pixel_wall_v;
-// Ground texels' depth (along z, toward the camera) over their width (CameraDirector:
-// 1 / sin(pitch) with n64/pixel_art/ground_texel_lock - a texel row one screen row; else 1).
-global uniform float n64_pixel_ground_v;
+// The texel lock's camera (CameraDirector, held at the zone's base pitch through the idle and
+// targeting tilts, or the patterns would slide): its right and up (xyz); w of lock_r - which
+// faces lock (1 walls - n64/pixel_art/wall_texel_lock, 2 the rest - ground_texel_lock, 3 both;
+// 0 off: square texels). Each face's texels are sized so one texel step along either of its
+// pattern's axes is one screen pixel - from its normal and how the pattern lies on it.
+global uniform vec4 n64_pixel_lock_r;
+global uniform vec4 n64_pixel_lock_u;
 // Leaves (PX_LEAVES): the canopy's centre, and how far each blob's facing is pulled out from it.
 uniform vec3 canopy_center = vec3(0.0);
 uniform float canopy_blend = 0.7;
@@ -554,14 +555,28 @@ void fragment() {
 	vec3 lp = binv * (wp - borg) + borg;
 	vec3 ln = normalize(binv * wn);
 	vec2 uv = wall ? vec2(dot(lp, normalize(vec3(-ln.z, 0.0, ln.x))), lp.y) : lp.xz;
+	// (the texel lock: the pattern's axes in the world - a, b: u = a.p, v = b.p - and the step
+	// along the face for one unit of each, Wu (v held) and Wv (u held); seen by the lock's
+	// camera, each step's length on screen. Texels that long in u / v show a screen pixel each:
+	// flat ground 1 / sin(pitch), a wall facing the camera 1 / cos(pitch) up, a roof between,
+	// a brush turned a quarter or a slanted wall by its own angle.)
+	vec2 lockm = vec2(1.0);
+	int lk = int(n64_pixel_lock_r.w + 0.5);
+	if (wall ? (lk == 1 || lk == 3) : lk >= 2) {
+		mat3 bt = transpose(binv);
+		vec3 ta = bt * (wall ? normalize(vec3(-ln.z, 0.0, ln.x)) : vec3(1.0, 0.0, 0.0));
+		vec3 tb = bt * (wall ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		vec3 cu = cross(tb, wn);
+		vec3 cv = cross(wn, ta);
+		vec3 wu = cu / (abs(dot(ta, cu)) > 1e-4 ? dot(ta, cu) : 1e-4);
+		vec3 wv = cv / (abs(dot(tb, cv)) > 1e-4 ? dot(tb, cv) : 1e-4);
+		vec2 su = vec2(dot(wu, n64_pixel_lock_r.xyz), dot(wu, n64_pixel_lock_u.xyz));
+		vec2 sv = vec2(dot(wv, n64_pixel_lock_r.xyz), dot(wv, n64_pixel_lock_u.xyz));
+		// (a face seen nearly edge-on would take huge texels: held to 4)
+		lockm = clamp(vec2(1.0 / max(length(su), 1e-3), 1.0 / max(length(sv), 1e-3)), vec2(0.25), vec2(4.0));
+	}
 	// (a hair off the texel edges: the block centre sits exactly on them for whole numbers)
-	// (the ground lock only on flat ground - a roof's slope already shows its texels deeper,
-	// stretched with it the shingles became boards - and along whichever of the brush's axes
-	// runs into the screen: a brush turned a quarter has its depth on x)
-	float gv = abs(wn.y) > 0.97 ? max(n64_pixel_ground_v, 0.01) : 1.0;
-	vec3 cb = binv * INV_VIEW_MATRIX[2].xyz;
-	vec2 tsz = wall ? vec2(texel, texel * max(n64_pixel_wall_v, 0.01))
-			: (abs(cb.x) > abs(cb.z) ? vec2(texel * gv, texel) : vec2(texel, texel * gv));
+	vec2 tsz = texel * lockm;
 	vec2 tx = floor(uv / tsz + 0.013);
 	vec2 mc = (tx + 0.5) * tsz;
 	// (N64 filtering: where in its texel this pixel falls, and the RDP level for its footprint)
@@ -595,9 +610,10 @@ void fragment() {
 	if (use_tex) {
 		vec2 st = tx;
 		vec3 sfr = tfr;
-		bool half = ground_half && gv > 1.0;
-		// (halved along the screen's depth only - the axis the ground lock stretched)
-		ivec2 hk = abs(cb.x) > abs(cb.z) ? ivec2(2, 1) : ivec2(1, 2);
+		// (flat ground's paving halved along the screen's depth only - the axis the lock
+		// stretched most)
+		bool half = ground_half && !wall && abs(wn.y) > 0.97 && max(lockm.x, lockm.y) > 1.5;
+		ivec2 hk = lockm.x > lockm.y ? ivec2(2, 1) : ivec2(1, 2);
 		if (anti_tile > 1.5) {
 			// (aligned - a regular pattern, brick, planks: whole tiles of the grid mirrored at
 			// random, across, and on floors also along - a tileable image stays seamless
