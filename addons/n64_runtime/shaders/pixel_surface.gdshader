@@ -81,6 +81,8 @@ uniform float grime = 0.0;
 // Lit at night (PixelSurface night_glow): once the lamps are on, the face glows this colour,
 // drawn as light (FX_CODE: no palette or hour's tint, as the lamps' glass). Alpha 0: never.
 uniform vec4 night_glow = vec4(0.0);
+// Light through it (PixelSurface.self_light): shade never takes it below this share of its lit colour.
+uniform float self_light = 0.0;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
 uniform vec3 cap_tint = vec3(1.0);  // (the room's grass colour, on the lip too)
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
@@ -1086,6 +1088,11 @@ void fragment() {
 	}
 	// (a lit window or sign: its glow once the lamps are on - above ground; down in the
 	// underworks the lamps are always on, so these would be too)
+	if (self_light > 0.0) {
+		// (light through it: the colour as lit in the open, a floor for the shade - fungus
+		// stalks under their caps stay pale)
+		c = max(c, col * self_light);
+	}
 	bool night_lit = night_glow.a > 0.0 && !under_layer && lamp_gain.a > 0.5;
 	if (night_lit) {
 		// (a little of the face's own pattern kept: panes and glazing bars, not a flat card)

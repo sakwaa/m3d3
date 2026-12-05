@@ -96,6 +96,16 @@ leaves junk, and the living world cleans it.
 6. **Pitted pad**: a huge flat leaf, holed like lace, to walk on (platforming, a tactics tile).
 7. **Hyphae curtains**: pale threads hanging off ledges and roofs (WorldVines, white-grey style).
 
+### 4.2b Spore producers (user refs `spore_ref_1..3.jpg`, 2026-12-05)
+Clusters, never singles, growing out of something: slender stalks that bend a little, each its
+own height, the tallest at the back.
+- **Dome cluster** (ref 1): grey-brown felted domed caps on tall cream stalks; the gill band under
+  each rim warm orange, glowing at night (the one warm glow in the wild - backlit gills), on a dark
+  mycelium-bound root chunk with pale threads.
+- **Cone cluster** (ref 2): brown conical caps with a cream rim on thin copper-tinted stalks,
+  leaning out of a dark log crusted with white cup fungi.
+- **Puffball cluster** (ref 3): fluffy white round heads on slender tan stalks out of a mossy log.
+
 ### 4.3 Bugs (Fauna family "shellbacks", biomechanical like the rest)
 - **Grazer**: slow, many-plated, 2–4 m, a single lens row that tints with mood (teal calm, amber
   wary). A herd moves through, and you move round it. Not the film's giant: no red domed eyes, a
@@ -125,4 +135,4 @@ leaves junk, and the living world cleans it.
 - No many-eyed red-eyed giant insect, no named film places or creatures, no gliders, no masks
   against spores (find our own sign of danger), no film characters or costumes.
 - Shapes and palettes go through our tactics look: 1 m tiles, 0.5 m steps, the market's value range.
-- Glow is cool, warm colour means a creature, and junk lines are straight while the living ones curve.
+- Glow is cool (except the dome clusters' backlit gills), other warm colour means a creature, and junk lines are straight while the living ones curve.

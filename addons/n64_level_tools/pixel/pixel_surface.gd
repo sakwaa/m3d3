@@ -147,6 +147,12 @@ var converted: Texture2D
 	set(v):
 		night_glow = v
 		emit_changed()
+## Light through it (fungus flesh, thin cloth, leaves against the sun): shade never takes it
+## below this share of its own lit colour - stalks under a cap stay pale. 0: lit as any surface.
+@export_range(0.0, 1.0, 0.05) var self_light := 0.0:
+	set(v):
+		self_light = v
+		emit_changed()
 
 
 static func image_path(id: String) -> String:

@@ -4012,6 +4012,20 @@ func _wild(f: Dictionary, y: float) -> void:
 	(W.cap_glow as PixelSurface).night_glow = Color(0.4, 0.55, 0.7, 0.55)
 	W.foot = look("wild/stalk")
 	(W.foot as PixelSurface).night_glow = Color(0.4, 0.55, 0.9, 0.5)
+	# (the spore producers - references/style/nausicaa/spore_ref_*)
+	W.gills_warm = look("wild/gills_warm")
+	(W.gills_warm as PixelSurface).night_glow = Color(1.0, 0.62, 0.3, 0.75)
+	W.cap_brown = look("wild/cap_brown")
+	W.cone = look("wild/cone")
+	W.rim = look("wild/stalk", 0.0, 0.0, 0.0, Color(1.08, 1.02, 0.9))
+	W.copper = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.95, 0.6, 0.4))
+	W.tan = look("wild/stalk", 0.0, 0.0, 0.0, Color(0.9, 0.74, 0.55))
+	W.root = look("wild/root")
+	W.bark = look("wild/bark_dark")
+	W.moss = look("grass/ground_cover_2", 0.0, 0.0, 0.0, Color(0.78, 0.8, 0.55))
+	# (fungus flesh: light comes through it - stalks under their caps, gills, spore heads stay pale)
+	for k in ["stalk", "foot", "copper", "tan", "rim", "gills", "gills_warm", "spore"]:
+		(W[k] as PixelSurface).self_light = 0.62
 	if me in DESERT:
 		# (the desert room's palette has no teal: the wild keeps its own colours against the sand)
 		for k in W:
@@ -4035,7 +4049,8 @@ func _wild(f: Dictionary, y: float) -> void:
 	var take := func(x: float, z: float, rad: float) -> void:
 		for cx in range(floori(x - rad), ceili(x + rad)):
 			for cz in range(floori(z - rad), ceili(z + rad)):
-				taken[Vector2i(cx, cz)] = true
+				if Vector2(cx + 0.5, cz + 0.5).distance_to(Vector2(x, z)) <= rad:
+					taken[Vector2i(cx, cz)] = true
 	# dark spore-flecked ground under it all (flat discs just over the grass)
 	var area := (x1 - x0) * (z1 - z0)
 	for k in int(area / 5.0):
@@ -4066,7 +4081,8 @@ func _wild(f: Dictionary, y: float) -> void:
 	if f.get("wreck", false):
 		var wx := x0 + (x1 - x0) * 0.3
 		var wz := z0 + 2.5
-		take.call(wx + 3.0, wz, 3.5)
+		for k in 4:
+			take.call(wx + 0.8 + k * 1.5, wz, 1.4)  # (along its length)
 		_wild_wreck(pt(wx, wz, y), W, g)
 	# the tall cap-stalks, spread out, the pad stair beside the first
 	var bigs: Array[Vector2] = []
@@ -4086,8 +4102,27 @@ func _wild(f: Dictionary, y: float) -> void:
 			var p := b + dir * (2.4 + k * 2.0) + Vector2(0, (k - 1) * 0.9)
 			if p.x < x0 + 1.0 or p.x > x1 - 1.0 or not free.call(p.x, p.y):
 				continue
-			take.call(p.x, p.y, 1.2)
+			take.call(p.x, p.y, 1.0)
 			_wild_pad(pt(p.x, p.y, y), 0.5 + k * 0.5, g.randf_range(2.2, 2.7), W, g)
+	# the spore producers: a cluster of each kind, more in a big patch, each with room round it
+	var kinds := [0, 1, 2]
+	for k in int(area / 40.0):
+		kinds.append(g.randi_range(0, 2))
+	var placed_clusters := 0
+	for kind in kinds:
+		for tries in 40:
+			var p := Vector2(g.randf_range(x0 + 1.5, x1 - 1.5), g.randf_range(z0 + 1.5, z1 - 1.5))
+			var ok := true
+			for dx in [-1.2, 0.0, 1.2]:
+				for dz in [-1.0, 0.0, 1.0]:
+					if not free.call(p.x + dx, p.y + dz):
+						ok = false
+			if ok:
+				take.call(p.x, p.y, 1.8)
+				_wild_spores(pt(p.x, p.y, y), kind, W, g)
+				placed_clusters += 1
+				break
+	print("market tactics %s wild: %d spore clusters" % [me, placed_clusters])
 	# the undergrowth, a cell at a time
 	for cx in range(ceili(x0), floori(x1)):
 		for cz in range(ceili(z0), floori(z1)):
@@ -4099,10 +4134,10 @@ func _wild(f: Dictionary, y: float) -> void:
 			var v := g.randf()
 			if v < 0.16:
 				_wild_cap(c, g.randf_range(0.5, 1.6), g.randf_range(0.5, 1.1), false, W, g)
-			elif v < 0.3:
+			elif v < 0.22:
 				for k in g.randi_range(1, 3):
 					_wild_puff(c + Vector3(g.randf_range(-0.35, 0.35), 0, g.randf_range(-0.35, 0.35)), g.randf_range(0.7, 2.0), W, g)
-			elif v < 0.5:
+			elif v < 0.42:
 				_wild_cushion(c, g.randf_range(0.6, 1.9), W, g)
 			elif v < 0.6:
 				_wild_curl(c, g.randf_range(0.8, 1.6), W, g)
@@ -4131,6 +4166,93 @@ func _wild_cap(c: Vector3, h: float, cw: float, big: bool, W: Dictionary, g: Ran
 		place(BrushShapes.Shape.BLOCK, Vector3(0.05, ln, 0.05), top - Vector3.UP * ln, W.stalk, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
 		if g.randf() < 0.4:
 			place(BrushShapes.Shape.BLOCK, Vector3(0.09, 0.09, 0.09), top - Vector3.UP * (ln + 0.05), W.spore, 0.0, 1, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A cluster of spore producers on what they grow from (references/style/nausicaa/spore_ref_*):
+##   0 domed caps on tall cream stalks - a warm gill band glowing under each rim - out of a
+##     mycelium-bound root chunk
+##   1 brown conical caps on thin curving copper stalks, leaning, out of a dark log crusted with
+##     white cup fungi
+##   2 fluffy white puffballs on slender tan stalks out of a mossy log
+## Stalks bend a little, each its own height; the tallest at the back (north: away from the camera).
+func _wild_spores(c: Vector3, kind: int, W: Dictionary, g: RandomNumberGenerator) -> void:
+	var yaw := g.randf_range(0, TAU)
+	var turn := Basis(Vector3.UP, yaw)
+	var top := 0.0
+	var spread := Vector2(0.55, 0.4)
+	match kind:
+		0:
+			# (the root chunk: a low dark lump, pale threads across its sides, moss on top)
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.6, 0.42, 1.25), c, W.root, yaw, 9, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			place(BrushShapes.Shape.CYLINDER, Vector3(1.25, 0.12, 1.0), c + Vector3.UP * 0.42, W.cushion, yaw, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+			top = 0.5
+		_:
+			# (a log lying along the turn, half sunk)
+			var ln := g.randf_range(2.0, 2.6)
+			var dia := g.randf_range(0.6, 0.8)
+			var b := turn * Basis(Vector3(0, 0, 1), PI * 0.5)
+			place_xf(BrushShapes.Shape.CYLINDER, Vector3(dia, ln, dia), Transform3D(b, c + Vector3.UP * dia * 0.38), W.bark, 8, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			top = dia * 0.86
+			spread = Vector2(ln * 0.32, 0.18)
+			if kind == 1:
+				for k in 16:
+					# (white cup fungi crusting its top and near side)
+					var along := g.randf_range(-ln * 0.4, ln * 0.4)
+					var a := g.randf_range(-0.9, 1.4)
+					var p := c + turn * Vector3(along, dia * 0.38 + sin(a + PI * 0.5) * dia * 0.5, cos(a + PI * 0.5) * dia * 0.5)
+					var d := g.randf_range(0.1, 0.17)
+					place(BrushShapes.Shape.CYLINDER, Vector3(d, 0.05, d), p, W.spore, 0.0, 6, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+			else:
+				for k in 4:
+					var along := g.randf_range(-ln * 0.4, ln * 0.4)
+					var w := g.randf_range(0.4, 0.8)
+					place(BrushShapes.Shape.CYLINDER, Vector3(w, 0.1, minf(w, dia * 0.8)), c + turn * Vector3(along, top - 0.06, 0.0), W.moss, yaw, 7, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	var n := g.randi_range(7, 13) if kind != 0 else g.randi_range(8, 14)
+	for k in n:
+		var off := Vector2(g.randf_range(-1, 1) * spread.x, g.randf_range(-1, 1) * spread.y)
+		var base := c + turn * Vector3(off.x, 0.0, off.y) + Vector3.UP * (top - 0.04)
+		var back := clampf(-(base - c).z * 0.8 + 0.5, 0.2, 1.0)  # (taller toward the back)
+		var h: float
+		var lean := Vector3(g.randf_range(-0.25, 0.25), 0.0, g.randf_range(-0.2, 0.2))
+		match kind:
+			0:
+				h = g.randf_range(0.7, 2.1) * (0.7 + 0.5 * back)
+				var tip := _wild_stem(base, h, lean * 0.6, g.randf_range(0.11, 0.15), W.stalk, g)
+				var cw := g.randf_range(0.36, 0.62) * (0.7 + h * 0.2)
+				var ct := cw * 0.32
+				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.9, ct * 0.4, cw * 0.9), tip - Vector3.UP * ct * 0.3, W.gills_warm, 0.0, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(cw, ct * 0.45, cw), tip + Vector3.UP * ct * 0.1, W.cap_brown, g.randf_range(0, TAU), 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 0.66, ct * 0.32, cw * 0.66), tip + Vector3.UP * ct * 0.55, W.cap_brown, g.randf_range(0, TAU), 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+			1:
+				h = g.randf_range(1.0, 2.2) * (0.75 + 0.4 * back)
+				lean += (base - c).normalized() * 0.5 + Vector3(0.35, 0, 0) * (1.0 if yaw > PI else -1.0)
+				var tip := _wild_stem(base, h, lean, 0.08, W.copper, g)
+				var cw := g.randf_range(0.26, 0.4)
+				place(BrushShapes.Shape.CYLINDER, Vector3(cw * 1.02, 0.04, cw * 1.02), tip - Vector3.UP * 0.02, W.rim, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.PYRAMID, Vector3(cw, cw * 0.85, cw), tip, W.cone, g.randf_range(0, TAU), 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+			_:
+				h = g.randf_range(0.6, 1.5) * (0.75 + 0.4 * back)
+				var tip := _wild_stem(base, h, lean * 0.5, 0.1, W.tan, g)
+				var hd := g.randf_range(0.34, 0.48)
+				place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.7, hd * 0.2, hd * 0.7), tip - Vector3.UP * hd * 0.12, W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(hd, hd * 0.5, hd), tip + Vector3.UP * hd * 0.08, W.spore, 0.3, 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+				place(BrushShapes.Shape.CYLINDER, Vector3(hd * 0.7, hd * 0.22, hd * 0.7), tip + Vector3.UP * hd * 0.58, W.spore, 0.0, 8, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+
+
+## A thin stalk from `base`, `h` tall, bending gradually toward `lean` (metres of sideways
+## travel per metre up at the top): four segments. Returns its tip.
+func _wild_stem(base: Vector3, h: float, lean: Vector3, w: float, look_: PixelSurface, g: RandomNumberGenerator) -> Vector3:
+	var p := base
+	var segs := 4
+	for k in segs:
+		var t := (k + 0.5) / segs
+		var dir := (Vector3.UP + lean * t * t * 2.0).normalized()
+		var ln := h / segs / dir.y
+		var side := dir.cross(Vector3(0.31, 0.0, 1.0)).normalized()
+		var b := Basis(side, dir, side.cross(dir)).orthonormalized()
+		place_xf(BrushShapes.Shape.BLOCK, Vector3(w, ln * 1.08, w), Transform3D(b, p + dir * ln * 0.5), look_, 1, "wild")
+		p += dir * ln
+	return p
 
 
 ## A spore head on a thin stalk (round from three stacked discs).

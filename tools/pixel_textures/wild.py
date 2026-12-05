@@ -141,10 +141,56 @@ def shell():
     return px
 
 
+def cap_brown():
+    # a domed cap's top (spore_ref_1): grey-brown, felted, pale flecks
+    return speckle((128, 112, 98), (160, 146, 130), (98, 84, 74), 14, 0.18, 0.14)
+
+
+def gills_warm():
+    # the gill band under a cap's rim, backlit: warm cream-orange, darker radial lines (vertical
+    # here - the band is a cap's side)
+    px = [[(236, 176, 104)] * N for _ in range(N)]
+    for x in range(0, N, 2):
+        for y in range(N):
+            px[y][x] = (206, 120, 62)
+    return px
+
+
+def cone():
+    # a conical cap (spore_ref_2): brown, a lighter streak here and there
+    return speckle((126, 86, 62), (164, 124, 94), (96, 62, 46), 15, 0.14, 0.12)
+
+
+def root():
+    # a mycelium-bound root chunk: dark earth, pale thread runs across it
+    r = random.Random(16)
+    px = speckle((54, 44, 38), (72, 60, 50), (36, 30, 26), 16, 0.15, 0.2)
+    for _ in range(10):
+        x, y = r.randrange(N), r.randrange(N)
+        for j in range(r.randrange(5, 14)):
+            px[y % N][(x + j) % N] = (176, 168, 150)
+            if r.random() < 0.3:
+                y += r.choice([-1, 1])
+    return px
+
+
+def bark_dark():
+    # an old dark log: near-black brown, grain streaks, a few warm splits
+    r = random.Random(17)
+    px = [[(44, 32, 28)] * N for _ in range(N)]
+    for _ in range(26):
+        x, y = r.randrange(N), r.randrange(N)
+        c = (70, 52, 40) if r.random() < 0.8 else (122, 82, 52)
+        for j in range(r.randrange(3, 10)):
+            px[y][(x + j) % N] = c
+    return px
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, fn in [("stalk", stalk), ("cap", cap), ("gills", gills), ("spore", spore), ("cushion", cushion),
-                     ("floor", floor), ("pad", pad), ("coral", coral), ("violet", violet), ("shell", shell)]:
+                     ("floor", floor), ("pad", pad), ("coral", coral), ("violet", violet), ("shell", shell),
+                     ("cap_brown", cap_brown), ("gills_warm", gills_warm), ("cone", cone), ("root", root), ("bark_dark", bark_dark)]:
         save(name, fn())
     print("wrote", OUT)
 
