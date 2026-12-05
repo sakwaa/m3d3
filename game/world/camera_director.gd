@@ -548,6 +548,10 @@ func _pixel_camera(delta: float) -> void:
 	var height := PixelArt.view_height(get_tree())
 	var tilt := _px_pitch_now(delta)
 	var back := float(ProjectSettings.get_setting("n64/pixel_art/back", 60.0))
+	# (the near plane past the screen's bottom edge: ground there lies (height / 2) / tan(pitch)
+	# back along the view - 29 m at 15 degrees, so a flat view clipped what stands in the
+	# foreground; plus room for walls and roofs rising in front of it)
+	back = maxf(back, height * 0.5 / tan(maxf(tilt, deg_to_rad(5.0))) + 30.0)
 	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
 	var follow := float(ProjectSettings.get_setting("n64/pixel_art/follow_time", 0.12))
 	if not _px_started:

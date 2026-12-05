@@ -43,13 +43,14 @@ func _ready() -> void:
 	_def = db.find_character(character) if db else null
 	if goal == Vector3.ZERO:
 		goal = global_position
-	floor_snap_length = 0.3
+	size = Actor.char_scale()
+	floor_snap_length = 0.3 * size
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = BODY_RADIUS
-	capsule.height = BODY_HEIGHT
+	capsule.radius = BODY_RADIUS * size
+	capsule.height = BODY_HEIGHT * size
 	var shape := CollisionShape3D.new()
 	shape.shape = capsule
-	shape.position.y = BODY_HEIGHT * 0.5
+	shape.position.y = BODY_HEIGHT * size * 0.5
 	add_child(shape)
 	body = Node3D.new()
 	body.name = "Body"
@@ -71,8 +72,11 @@ func _ready() -> void:
 			tag.font_size = 22
 			tag.name = "NameTag"
 			tag.visible = Actor.show_debug  # (with the actor labels: F8)
-			tag.position.y = BODY_HEIGHT + 0.35
+			tag.position.y = BODY_HEIGHT * size + 0.35
 			add_child(tag)
+	# (the model scaled, not the body: Actor turns the body by setting its basis)
+	for m in body.get_children():
+		(m as Node3D).scale *= size
 	_build_machines()
 	talkable = Talkable.new()
 	talkable.prompt = "Talk"

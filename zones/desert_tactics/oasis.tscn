@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://game/world/day_night_sun.gd" id="2_knovd"]
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
 [ext_resource type="Resource" path="res://zones/desert_tactics/oasis_level.res" id="4_jijjx"]
+[ext_resource type="Script" path="res://game/world/wild_fx.gd" id="9_wfx"]
 [ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
 [ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
 [ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
@@ -57,3 +58,8 @@ height = 3.0
 depth = 4.000000
 fade_enabled = false
 trigger_start = 0.45
+
+[node name="WildFx" type="Node3D" parent="."]
+script = ExtResource("9_wfx")
+puffs = PackedVector4Array(13.924, 1.972, -5.934, 0.110, 11.566, 2.007, -10.849, 0.110, 15.329, 1.889, -13.435, 0.110, 14.929, 2.682, -14.012, 0.222, 14.877, 2.935, -14.099, 0.228, 15.566, 3.459, -13.361, 0.208, 15.143, 2.752, -13.745, 0.204, 15.645, 3.213, -13.384, 0.188, 15.020, 2.637, -14.053, 0.198, 15.054, 2.871, -14.032, 0.233, 15.553, 3.201, -13.435, 0.180, 14.966, 3.253, -13.979, 0.212, 15.253, 3.386, -13.735, 0.222, 16.579, 2.957, -4.324, 0.247, 16.801, 2.304, -4.432, 0.223, 16.482, 3.332, -3.953, 0.233, 12.538, 2.667, -4.319, 0.225, 12.392, 3.459, -9.478, 0.232, 12.139, 2.889, -9.754, 0.218, 12.437, 2.472, -9.790, 0.264, 11.382, 2.295, -3.179, 0.179, 11.802, 2.014, -4.289, 0.110, 10.732, 1.896, -4.473, 0.110, 10.393, 2.151, -11.770, 0.110, 9.490, 2.007, -13.599, 0.110)
+dust = PackedVector4Array(15.600, 1.799, -2.235, 0.745, 13.066, 1.984, -2.881, 1.022, 11.082, 1.735, -3.793, 1.092, 11.038, 1.736, -3.588, 1.046, 8.506, 1.794, -15.325, 0.780, 8.510, 1.778, -15.086, 0.905, 17.745, 1.743, -2.963, 0.951, 16.347, 2.034, -3.724, 1.093, 16.234, 1.807, -6.751, 0.818, 16.745, 1.960, -6.433, 0.916, 17.492, 1.603, -14.861, 0.602, 17.175, 1.683, -15.597, 0.937)

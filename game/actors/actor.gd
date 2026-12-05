@@ -37,6 +37,13 @@ static var show_debug := false  # (debug HUD toggles it; off by default)
 ## by it; locomotion's body-relative distances (hand heights, reaches, catch heights) and the
 ## climbing tuning (ClimbTuning.for_size) follow it.
 @export var size := 1.0
+
+
+## Every character's size (player, townspeople) times n64/characters/scale (0.75, user
+## 2026-12-05: the people read too big against the town at pitch 15).
+static func char_scale() -> float:
+	return float(ProjectSettings.get_setting("n64/characters/scale", 1.0))
+
 ## Body radius for attack reach.
 @export var radius := 0.35
 ## Footstep sounds from the ground's Surface (Sfx "step_<sound>"), a stride apart.

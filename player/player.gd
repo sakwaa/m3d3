@@ -88,7 +88,7 @@ var director: CameraDirector
 func _ready() -> void:
 	add_to_group(&"player")
 	_ensure_input_actions()
-	size = PLAYER_SIZE
+	size = PLAYER_SIZE * Actor.char_scale()
 	radius = BODY_RADIUS * size
 	stride *= size
 	floor_max_angle = deg_to_rad(50.0)
