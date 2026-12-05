@@ -1478,6 +1478,8 @@ func _add_sign(sign: PixelSign, i: int) -> void:
 	mat.set_shader_parameter(&"soft", 0.0)
 	mat.set_shader_parameter(&"edge_light", 0.0)
 	mat.set_shader_parameter(&"moss_spot_count", 0)
+	# (painted to be read: a sign under eaves or a roof keeps most of its own colour)
+	mat.set_shader_parameter(&"self_light", 0.7)
 	# (the shader's wall projection: u along (-n.z, 0, n.x), v up; the card's corner a in it)
 	var n := xf.basis.z.normalized()
 	var t := Vector3(-n.z, 0.0, n.x).normalized()

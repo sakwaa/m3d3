@@ -1,239 +1,210 @@
-# Folklore — the world's own stories
+# Folklore — customs and tales from real folklore, rooted in our world
 
-Draft, 2026-12-05. Built on the user's reference video (Tales Arcane, "Your fantasy world needs
-FOLKLORE") and the story bible (`~/workspace/mstory/Story/story.md`, untouched — move across what
-you keep). Every tale here is ours; the video gave the *method*, not content.
+Rewritten 2026-12-05: the first draft invented its customs, and they read as rootless (the user:
+"research real folklore and build customs based on real stories"). Every entry below starts from a
+**documented real custom or tale**, says what it did for the people who kept it, and then how it
+lands in our world — same function, same kind of place, our names. Method from the user's video
+(Tales Arcane, "Your fantasy world needs FOLKLORE"): folklore *warns*, *explains* or *binds a
+community*, and it grows from a place's real hazards and work. Story bible
+(`~/workspace/mstory/Story/story.md`) untouched — move across what you keep.
 
-## The method (from the video, adapted)
-Folklore earns its place by doing a job for the people who tell it:
-1. **Warning** — a creature or tale that embodies a real local danger. Keeping to the tale keeps
-   you safe from the real thing (don't reach for what floats in cold water; don't follow a light
-   off the path).
-2. **Explanation** — a story that makes sense of a landmark, a season, a pattern (hills that are
-   sleeping giants; a sea-monster let out of its prison each winter = the storm season).
-3. **Social** — a story that makes a community do something good (singing and dancing at a wake
-   so the soul isn't stolen = celebrating a life instead of only grieving).
-
-Rules we keep:
-- **Rooted**: every tale grows from its place — its hazards, trade, weather, landmarks. A tale
-  moved somewhere it has no job reads false (the video's 1933 invented "kindly werewolf").
-- **Mostly not literal**: most whispered things are *just stories*. Leave room for that — it makes
-  the world feel old. A few are half-true, and one or two are true in a way nobody expected
-  (marked below). Never put a stat block on a story.
-- **Told, not explained**: tales come out in NPC sayings, children's rhymes, customs, carved
-  stones, a parent's warning on a schedule — never in a lore dump. Shown, never said (as the bible).
-- **Each town tells it its own way**: the same tale differs by region; nobody has the "true" one.
-
-Each tale below: *function* · *root* (the real thing under it) · *told by / seen as* · *truth*.
+Note on sources: most customs below are well recorded (corn dollies, need-fire, telling the bees,
+well dressing, wassailing, first-footing); a few details rest on popular retellings (marked
+*thin*). Our versions borrow the *practice and its purpose*, not names, gods or rites word for word.
 
 ---
 
-## 1. How the world came to be
+## The five gods' customs
 
-### The Hand-Round (the creation, as the central town tells it)
-Before the days there was one long grey hour that never ended. Five strangers sat round a
-bowl in the dark and couldn't agree who should eat first, so nothing happened at all. The
-youngest (wood) said: *I'll plant it.* The next (fire) said: *Then I'll cook it.* Earth said:
-*Then I'll keep it till it's needed.* Metal said: *Then I'll cut it fair.* Water said: *Then I'll
-wash the bowl and give it back to the young one.* They passed the bowl round once, and that was
-the first week — and every week since is the bowl going round.
-- *Function*: explanation (the five-day week, the order of the elements) and social (sharing,
-  passing on).
-- *Root*: the bible's cycle — wood feeds fire, fire makes earth, earth bears metal...
-- *Told by / seen as*: the dream narration at the opening could be this tale in the orphan's
-  inner voice. Children's counting rhyme for the days. A carved bowl on the shrine.
-- *Truth*: **half-true** — and it names the problem without anyone noticing: the bowl stops at
-  earth ("I'll keep it"). Players who remember the tale feel the click at the midpoint.
+### Earth — the keeping god (harvest, storehouse; the centre)
 
-**Regional versions** (the same bowl, told by each town): the east says wood *grew* the bowl;
-the south says fire *fired* it from clay; the west says the bowl was always metal and the others
-only borrowed it; the north says water was there first and the others are its reflections.
+**The last sheaf** — *real*: across Britain the last sheaf cut was woven into a figure (a corn
+dolly), kept indoors over winter as a shelter for the "crop spirit" left homeless by the harvest,
+and ploughed back into the first furrow in spring (on Dartmoor, on Plough Monday) so the spirit
+could pass into the new seed. In Cornwall the reaper of the last sheaf held it up and cried "I have
+'un!" — "A neck!" (Crying the Neck), telling the countryside the harvest was done. In Scotland the
+last sheaf (the Cailleach) went to the slowest farm, which had to keep and feed it all winter (*thin*).
+- *Function*: binds the community at the harvest's end; and teaches that what's kept over winter
+  must be *given back* in spring.
+- *Ours*: every house hangs a straw harvest doll over the door after the harvest cry; at the spring
+  festival the gardener digs the dolls into the first bed. This **is** the keeping god's own custom —
+  fill the store, then let it go by spring. In the kept week nobody ever buries them: dolls hang
+  dusty in every doorway, a whole town still holding last year's harvest.
+- *In the game*: straw dolls over doors (built); a dusty pile of old dolls in the storehouse later;
+  restoring earth = the dolls going into the ground at last.
 
-### The Ones Before (the made world)
-Before the five, there were the Makers, who "drank the rivers and breathed the wind" and built
-great things that turned by themselves — and then left, or slept, or were the machines all along.
-Their bones are everywhere: the Permivors, the monuments, the stone arches, the horns on poles.
-- *Function*: explanation (ruins, monuments, the dead machines in the dungeons).
-- *Root*: the Permivors (dead nature-powered machines), the retro-futurist relics, the used future.
-- *Told by / seen as*: old people on benches; the broadcast horns' static ("the Makers still talking").
-- *Truth*: **half-true** — the machines are real; the Makers as *people* are never confirmed.
+**The house spirit's bowl** — *real*: the Scottish brownie did a household's chores by night and was
+left a bowl of milk or cream by the hearth; give it clothes — payment — and it left for good (the
+Glendevon tale; Britannica).
+- *Function*: social — care given freely isn't wages; and a reason to keep a bowl by the hearth.
+- *Ours*: a small bowl of milk by the door at night for the house's keeper. Never *pay* it. This is
+  the quiet opposite of the collectors' safekeeping slips: care that becomes a transaction leaves.
+- *In the game*: milk bowls on doorsteps (built); the former collector knows the old rule.
 
----
+### Wood — the spring god (the festival's god; east, the old forest)
 
-## 2. The central town
+**Waking the orchard** — *real*: apple wassailing on Twelfth Night (or Old Twelfth Night, 17 Jan) in
+the West Country and Herefordshire: cider poured on the roots of the oldest tree, cider-soaked toast
+put in its branches (for the robins, the orchard's guardians), noise and shotguns to drive off what
+would spoil the crop, to wake the trees for a good harvest.
+- *Function*: binds the village; marks the turn toward spring.
+- *Ours*: the spring festival begins in the hillside orchard: bread in the branches of the oldest
+  tree, a cup poured at its roots, pots banged to wake it. The east's angry god is a tree that won't
+  wake — its town no longer wassails the young trees, only the old.
+- *In the game*: bread tucked in the orchard trees' branches (built in the hillside orchard).
 
-### Count to Ten (never count in a lane you don't know)
-A child playing seek in an alley they don't know closes their eyes and counts — and when they open
-them, they're older, and nobody's left to find. Parents say: *count where you can see the lamp.*
-- *Function*: warning — children getting lost in the back lanes at dusk.
-- *Root*: a maze of lanes, a festival game played across town, the lamplighter's alley.
-- *Told by / seen as*: a parent calling a child home in Act 1; a rhyme the friends chant at the
-  start of the hide-and-seek ("one for the lamp, two for the door...").
-- *Truth*: **TRUE, and the hook**. The collectors use this exact old tale for their pitch — a voice
-  in an unfamiliar alley, count to ten. The tale existed long before them; maybe they've done this
-  before. The world feels old because the inciting incident is a story everyone already knew.
+**Lost in the wood** — *real*: the Slavic leshy led travellers astray in the forest until they died of
+exhaustion or fell into a bog; to break it, turn your clothes inside out and swap your shoes (*thin*:
+popular sources), or make it laugh.
+- *Function*: warning — getting lost in the forest; and a remedy that makes you *stop and do something
+  deliberate* (which is what actually saves the lost).
+- *Ours*: in the Old Forest, the woodcutters say the wood "turns you round"; the cure is to stop and
+  turn your coat inside out. Woodcutters' coats have bright linings for it.
+- *In the game*: a traveller at the forest gate with their coat lining-out; a line when the player
+  first loses the path.
 
-### A Lamp Unlit Is a Door Left Open
-If a street lamp goes dark, *something* can come into town through it. So lamps are lit together,
-and whoever passes a dark one lights it.
-- *Function*: social (neighbours looking after the streets) and warning (dark lanes, falls, theft).
-- *Root*: the lamplighter's round; our lamps-on night; the back-alley lamp.
-- *Seen as*: townsfolk with lanterns (gear already built) stopping at dark lamps; a lamp ribbon tied
-  on newly lit ones.
-- *Truth*: just a story — but the collectors only ever appear where lamps are out.
+### Fire — the hearth god (summer, kilns, springs; south)
 
-### The Granary Mouse
-A grey mouse lives in every full storehouse and eats a little each night it isn't opened. Fill a
-store and never empty it, and the mouse grows until it's the store. So on the last day before
-spring the town holds **Emptying Day**: every store opened, every jar shared, the bins swept.
-- *Function*: warning (hoarded grain rots and draws vermin) and social (share before spring).
-- *Root*: the keeping god's oldest custom — fill before winter, let it empty by spring.
-- *Seen as*: a forgotten festival day; the former collector giving away empty jars is its last
-  keeper; a carved mouse on the market's old granary door.
-- *Truth*: **half-true** — the mouse is the keeping god as the folk remember it, small and kind.
-  Restoring Emptying Day could be part of restoring the god.
+**The new fire** — *real*: the Scottish need-fire (teine-éiginn, recorded 1644–c.1876): in a time of
+plague or cattle sickness, every fire in the district was put out, a new one was made by friction,
+and every household relit its hearth from it. Scholarship notes it bound the community: everyone's
+fire came from one source.
+- *Function*: binds a community in a crisis; a reset.
+- *Ours*: this is the fire god's cure. The south's burnout — celebrations every night, fires never let
+  go out — can only end the old way: every fire out, one new fire made together, carried home. The
+  hearth god's restoration *is* a need-fire.
 
-### The Mended Bowl Holds More
-A bowl that's been broken and mended holds more luck than a new one — so you never throw away
-what can be mended, and you show the seam.
-- *Function*: social (repair, thrift, honouring what's been through something).
-- *Root*: the potter's gold seams; the orphan's cracked bowl.
-- *Seen as*: mended bowls on windowsills; the potter's saying.
-- *Truth*: just a story.
+**Carrying the fire** — *real*: Burghead's Burning of the Clavie (11 Jan, the old New Year): a burning
+barrel carried round the village, embers handed to households to kindle their hearths for luck; and
+the Slavic custom of carrying live coals from the old stove in a covered pot when moving house, so
+the house spirit comes along (Britannica: no household would move without inviting it).
+- *Function*: continuity of home through a move.
+- *Ours*: when a family moves, they carry embers from the old hearth in a covered pot. The orphan never
+  could — their first home vanished with its fire. The innkeeper keeps a pot of embers for arrivals.
+- *In the game*: covered ember pots by a few doors; one on a carter's wagon.
 
-### Letters to the Gone (the bridge postbox)
-On water day, letters to the dead go in the old postbox by the bridge; the river carries what's in
-them to where they are. Nobody reads them; the postkeeper keeps them.
-- *Function*: social (grief, saying goodbye).
-- *Root*: the postkeeper's thread; the river; water as the end of the week.
-- *Truth*: just a story — and the bible's quiet heart for the orphan's wound.
+### Metal — the autumn god (bells, ore, grief; west)
 
-### The Sleeping Seats (the amphitheatre)
-The last play staged there never ended: the actors are still in the middle of it, invisible, so
-the town stopped using the stage — you don't interrupt a play.
-- *Function*: explanation (why a fine amphitheatre stands empty).
-- *Root*: the orphan's borrowed home.
-- *Truth*: just a story — gives the orphan's home a gentle haunted reputation (why no one minds
-  a child living there).
+**Telling the bees** — *real*: in England and New England a death in the household was told to the
+hives — tapped with the house key, draped in black — or the bees would leave or die.
+- *Function*: social — grief told to everything that belongs to the house; nothing left out.
+- *Ours*: the bell founders' hamlet keeps hives; every death is told to them and the hives draped. In the
+  autumn god's grief the drapes are never taken down, and the bees are leaving. Restoring metal: the
+  cloths come off.
 
-### Turn Something Over
-When the same day comes round twice, turn something over — a cup, a stool, a stone on the wall —
-"so the week knows it's been".
-- *Function*: social, and a quiet hint at the mechanic (the kept week; changing someone's routine).
-- *Seen as*: cups upside down on sills; the orphan can do it; townsfolk the orphan helped start
-  doing it too.
-- *Truth*: a folk remedy for a real thing — the kept week — that nobody remembers the reason for.
+**Stopped clocks** — *real*: in Victorian mourning, clocks in the house were stopped at the hour of
+death and mirrors covered (origins unclear — sources disagree).
+- *Ours*: in the west, the clocks have been stopped since the deaths. A grief that stopped time — the
+  kept week in small.
 
----
+**The drowned bells** — *real*: Cantre'r Gwaelod, the drowned lowland under Cardigan Bay; its church
+bells are said to ring under the sea at Aberdyfi, loudest when danger is coming or in winter storms;
+the flood came because the watchman (Seithennyn) left the sluice gates open, drunk.
+- *Function*: explains a drowned forest and a dangerous coast; warns of the tide and of neglecting
+  the sea defences.
+- *Ours*: the Sunken Bay's drowned shrine: bells heard under the water before a storm; the old shipyard
+  flooded because its gatekeeper left the sluices open. On the causeway, a bell on a post that the
+  tide rings (Aberdyfi has a time-and-tide bell on its jetty).
 
-## 3. The regions
+### Water — the winter god (the river, ice, fish; north)
 
-### East — the old forest (wood)
-- **Old Leaves**: never sleep under an old tree on a windy night; it's jealous of the young ones
-  and drops its dead limbs on whoever's resting. *Warning* (deadfall). Ties to the wood god's anger
-  "tearing through new growth to keep its old leaves".
-- **The Grey Breath / sleeping dust** (the spore wood): don't breathe the pale dust in the
-  Overgrowth — it puts you to sleep and the wood keeps you. *Warning* (spores, getting lost).
-  Our own sign of danger instead of masks: travellers tie a wet cloth at the *wrist* and turn
-  back when it's dusted grey. *Truth*: **half-true** — the dust makes you drowsy; the wood doesn't
-  keep anyone. It's cleaning (`cleaning_wild.md`).
-- **The Slow Herd**: the grazers are the forest's grandmothers, walking the old roads; if they cross
-  your path, wait — never hurry them. *Social* (patience; don't harass them). *Truth*: just a story
-  about a real animal.
-- **The Dropped Bridge** (the Gorge's arch bridge): a giant was carrying it home and dropped it
-  across the river when the spring god laughed. *Explanation* (a too-big stone bridge in a wood).
+**Dressing the well** — *real*: Derbyshire well dressing: boards of wet clay with flower petals pressed
+into pictures, set up at wells and springs each summer; one story says Tissington thanked its pure water
+for sparing it from the Black Death (1348; the clay-board method recorded from 1818).
+- *Function*: thanks for clean water; binds a village around its supply.
+- *Ours*: the town dresses its wells each spring in thanks to the river god. With the source dammed and
+  the god frozen, the boards are left to dry and crack. *In the game*: a petal board at the plaza well
+  (built).
 
-### South — kilns, sand and springs (fire)
-- **The Walking Sand**: the pale sand moves at night and eats whoever sleeps on it — always camp on
-  rock. *Warning* (the deadly sand, the shifting-sand channel). *Truth*: half-true — it really
-  moves (the sand flow); it doesn't eat.
-- **The Cooled Loaves** (the mesas): the hearth god baked bread for the whole world and left it out
-  to cool too long; the mesas are the loaves, hard as stone. *Explanation*. The kilns honour it:
-  *never leave a firing unattended*.
-- **Last Ember Shared**: the last ember of a campfire goes to whoever arrived last, carried in a pot.
-  *Social* (hospitality on the road; fire as the thing that's passed on). The hearth god's burnout
-  is the opposite: a fire that won't share.
+**The rag tree** — *real*: Scottish clootie wells: a strip of cloth from the sick person's clothes, dipped
+in the spring and tied to the tree beside it; as the cloth rots, the sickness fades (Munlochy, Madron).
+- *Function*: hope and patience in sickness; a holy spring kept known.
+- *Ours*: a spring with a rag tree beside the hillside fountain's source; strips in every colour, old ones
+  grey and rotting. *In the game*: a rag tree by the fountain (built).
 
-### West — the bay and the bell founders (metal)
-- **The Bell-Ringer's Tide**: when you hear a bell out over the water, the causeway closes — get off
-  the stones. *Warning* (the tide over the causeway — our causeway sign already says "keep to the
-  stones at high water"). *Truth*: half-true — the "bell" is the wind in the drowned hulls' rigging
-  that only sings when the tide's high enough to reach them.
-- **The Drowned Bells**: the autumn god sank the town's best bells when its people died, so the
-  bells could keep mourning underwater. *Explanation* (the drowned shrine; the muffled bells in the
-  west hamlet). Ties to metal's grief.
-- **The Hull That Waits**: a ship on the slipway that's never launched — launching it would end the
-  shipwrights' work, so no one ever does. *Social*/explanation for the unfinished hulls; mirrors the
-  keeping god in small.
+**Sending the lights downriver** — *real*: Japanese tōrō nagashi at the end of Obon: paper lanterns set on
+rivers to guide the visiting dead back to the other world.
+- *Ours*: at the end of winter, lanterns floated down the river from the bridge for the year's dead —
+  near the postkeeper's postbox, whose unsent letters belong with them. *In the game*: a few spent lantern
+  floats caught in the reeds below the bridge.
 
-### North — meltwater and ice (water)
-- **The Cold Steps** (the snow terraces): a giant made of ice came down from the source step by step
-  and lay down to sleep; the terraces are its footprints. *Explanation*.
-- **Clear Ice Lies**: never walk on ice you can see through; the river spirit keeps a window open to
-  watch you fall. *Warning* (thin ice, meltwater channels).
-- **The Dam "for Safety"**: an old saying, *a river held is a river angry* — told by the old fishers
-  the town no longer listens to. *Warning*, and a quiet comment on the water god's fear.
+**The weed in the pond** — *real*: Jenny Greenteeth, Lancashire/Cheshire: a "nursery bogey" (Katharine
+Briggs) in duckweed-covered ponds who pulls children in — duckweed looks like solid ground.
+- *Function*: warning — keep children off ponds that look like grass.
+- *Ours*: the mill pond's weed: millers' children are told something waits under the green. *Just a story*.
+
+**The snow woman** — *real*: Japan's yuki-onna preys on travellers lost in snowstorms; commentators read her
+as an explanation of freezing to death on winter roads.
+- *Ours*: in the snow terraces, travellers lost in a whiteout "met the white lady". Explains the bodies
+  found in spring; warns against crossing in a storm. *Just a story.*
 
 ---
 
-## 4. Ideas, not places
+## The road, the sand and the shore
 
-- **The Polite Guests**: never tell your name to a guest who already knows it. Old guest-right tale:
-  strangers who arrive at a feast knowing everyone's name are "keepers" who'll ask for something
-  small and take something large. *Warning* (con men at festivals). *Truth*: **TRUE** — the
-  collectors fit it exactly; the old folk recognise them before anyone else does.
-- **Hoardlings**: little grey creatures that breed in rooms nobody tends — that's why clutter grows.
-  Tidy on fire day and they starve. *Explanation* for the creeping junk; *social* (tend your house).
-  *Truth*: just a story about a real thing (neglect).
-- **Lamp-beasts** (the glowing animals): kill one and your own lamp will never light again. *Social*
-  (don't over-hunt the last living ones). *Truth*: just a story — but it decides how the hunt
-  question in `made_and_living.md` feels.
-- **The Lane at the End of the Week**: a lane that's only there at the very end of water day; who
-  finds it leaves the week for good. Children's dare. *Explanation*/myth for the Nowhere room (the
-  end-of-time alley — never findable in play, and that's the point).
+**The first foot** — *real*: Scottish first-footing at Hogmanay: the first visitor after midnight brings coal
+(warmth), bread (food), salt (health/flavour), a coin (prosperity) — they set the house's luck for the year.
+- *Ours*: at the year's turn the first visitor brings an ember, bread and salt. The innkeeper is everyone's
+  first foot. In the kept week the year never turns — no one has been first-footed in years.
+
+**The whirlwind** — *real*: Arab belief that the sand-pillar whirlwind (zoba'ah, the dust devil) is a jinni in
+flight; people cried "Iron!" since jinn dread it (19th-c. accounts, *thin*); iron at thresholds widely.
+- *Ours*: the south's sand runners cry "Iron!" at a whirlwind and carry iron nails; tents have iron hung on the
+  pole. Warning: sandstorms. *In the game*: iron hung on tent poles at the desert camps.
+
+**The marsh lights** — *real*: the Fens' lantern man (will-o'-the-wisp): a light that leads travellers into bogs;
+if it comes at you, throw yourself flat and hold your breath (1900, Eastern Counties Magazine).
+- *Ours*: lights over the bay's mud flats at night; shipwrights tell you to lie flat and keep still. Warning:
+  tidal flats. *Just a story — or marsh gas.*
+
+**The mended bowl** — *real*: kintsugi; the popular origin tale has a shogun's tea bowl sent away for repair and
+returned held with metal staples, so craftsmen found a better way (Britannica: unclear how true).
+- *Ours*: the potter (bible) mends with gold; a bowl mended well is worth more. Seams on bowls on sills (built).
 
 ---
 
-## 5. How tales show up in the game
-- **NPC sayings on schedules**: a parent calling a child in from an alley at dusk ("count where you
-  can see the lamp!"), a fisher grumbling about the dam, a kiln worker refusing to leave a firing.
-  One line each, tied to a place and an hour — the week makes them repeat naturally.
-- **Children's rhymes**: the hide-and-seek counting rhyme; the days-of-the-week bowl rhyme.
-- **Customs as props**: cups upside down, lamp ribbons, mended bowls, wet wrist-cloths, a carved
-  mouse on the granary door, coins in the bridge postbox slot. They change when a god is restored
-  (customs return, as the bible says).
-- **Carved stones** in the in-game script (the sound-based syllabary): short sayings on bridges,
-  wells, the shrine — readable to players who learn the script.
-- **The opening dream**: the Hand-Round, told by the orphan's inner voice.
-- **Festivals**: Emptying Day (granary), the lamp-lighting, the wake for the gone.
+## How these show up
+- **Props** (built in the town maps): straw harvest dolls over doors, milk bowls on doorsteps, the dressed-well
+  board at the plaza well, a rag tree by the hillside fountain, bread in the hillside orchard's trees, gold-seamed
+  bowls on sills, the postbox's unsent letter. Further props listed above for the four towns as they're built.
+- **They change with the gods**: dolls buried when earth turns; drapes off the hives when metal is restored; the
+  well dressed fresh when water flows; one fire relit for everyone when fire is.
+- **Sayings** are short and practical, the way people actually pass these on (below).
 
-## 6. Open questions
-- Which tale is the opening dream — the Hand-Round, or Count to Ten?
-- Do restored gods bring their *tales* back too (people start telling them again)?
-- Names: tales should use the towns' own words for things once those exist.
-- Should one tale be a lie someone in town made up recently (our own "1933 werewolf") — a collector
-  planting a tale to make keeping sound wise?
-
-## 7. Sayings bank (ready for NPC schedules)
-One line each, tied to a place, an hour and a day — to drop into townspeople's dialogue when NPCs
-are placed in the pixel town. (Built already as props: cups turned over and mended bowls on sills,
-lamp ribbons, the letter and flowers at the bridge postbox, sayings stones at the plaza well, the
-riverside bridge, the hillside fountain and the mill.)
-
-| Who | Where / when | Line | Tale |
+## Sayings (ready for NPCs)
+| Who | Where / when | Line | From |
 |---|---|---|---|
-| a parent | a back lane, dusk, any day | "In! And count where you can see the lamp!" | Count to Ten |
-| an old neighbour | passing a dark lamp, night | "Light it if you're passing — a dark lamp's a door left open." | A Lamp Unlit |
-| a child | the festival hide-and-seek | "One for the lamp, two for the door, three for the bowl..." | Count to Ten / Hand-Round |
-| a shopkeeper | closing up, water day | *(turns a cup over on the sill)* "So the week knows it's been." | Turn Something Over |
-| the former collector | the market, any day | "Empty jar? Take one. Things are for using." | Granary Mouse |
-| the potter | the kiln, fire day | "Never throw out what can be mended. Show the seam." | Mended Bowl |
-| a widow | the bridge postbox, water day | "Every week. The river doesn't mind carrying it." | Letters to the Gone |
-| the innkeeper | to the orphan | "Nobody uses the old seats. Don't interrupt a play, they say." | Sleeping Seats |
-| an old woman | the market, when collectors pass | "They knew my name before I said it. My mother warned me about guests like that." | Polite Guests |
-| a woodcutter (east) | the timber stack, wood day | "Don't nap under the old ones when it blows." | Old Leaves |
-| a kiln worker (south) | the kiln, fire day | "You don't walk away from a firing. Ask the mesas." | Cooled Loaves |
-| a carter (south road) | the waystation fire, evening | "Last ember goes to whoever came in last. That's you." | Last Ember Shared |
-| a fisher (north) | the river, water day | "A held river's an angry river. Tell that to the dam." | The Dam |
-| a shipwright (west) | the bay, metal day | "Hear a bell out there, get off the stones." | Bell-Ringer's Tide |
-| a traveller (east wild) | the forest gate | "Wet cloth at the wrist. Goes grey, you turn round." | Grey Breath |
+| the gardener | the shrine garden, spring | "They go in the first bed. They've kept long enough." | last sheaf |
+| a farmer | the green, harvest | "I have it!" — "What have you?" — "The last!" | Crying the Neck |
+| a grandparent | a doorstep, night | "Milk for the keeper. And never thank it with a coat." | brownie |
+| the orchard keeper | the hillside orchard, the festival's eve | "Bread in the branches, cup at the roots. Wake up, old one." | wassail |
+| a woodcutter | the forest gate | "If the wood turns you round, turn your coat." | leshy |
+| an old fisher | the river | "Clean water, so we dress the well. Dammed water, so nobody does." | well dressing |
+| a mother | the mill pond | "Off the green, it's not grass!" | Jenny Greenteeth |
+| the innkeeper | the year's turn | "Ember, bread and salt — come in, you're first." | first-footing |
+| a bell founder (west) | the hives | "We told the bees. We tell them every day now." | telling the bees |
+| a shipwright (west) | the bay at dusk | "Hear the bells under the water, get off the stones." | Cantre'r Gwaelod |
+| a sand runner (south) | the desert road | "Iron! — there, it's turned." | the whirlwind |
+| a kiln worker (south) | the springs | "Every fire out, one new one. That's the only way it ever stopped." | need-fire |
+
+## Sources
+- Corn dolly / last sheaf: [Wikipedia](https://en.wikipedia.org/wiki/Corn_dolly), [Ryedale Folk Museum](https://ryedalefolkmuseum.co.uk/?p=4749), [Legendary Dartmoor](https://www.legendarydartmoor.co.uk/?p=1695), [Museum of Cornish Life](https://museumofcornishlife.co.uk/2024/01/18/cornish-customs-of-the-corn/), [Britannica: Cailleach](https://www.britannica.com/topic/cailleac)
+- Crying the Neck: [Wikipedia](https://en.wikipedia.org/wiki/Crying_the_Neck), [CPRE](https://www.cpre.org.uk/discover/harvest-traditions-in-england/), [Sacred Texts](https://sacred-texts.com/neu/eng/prwe/prwe227.htm)
+- Brownie: [Britannica](https://www.britannica.com/EBchecked/topic/81831/brownie), [Wikipedia](https://en.wikipedia.org/wiki/Brownie_(folklore)), [Sacred Texts (Glendevon)](https://sacred-texts.com/neu/celt/tfm/tfm130.htm)
+- Apple wassail: [Wikipedia](https://en.wikipedia.org/wiki/Apple_Wassail), [EFDSS](https://efdss.org/learning/resources/beginners-guides/48-british-folk-customs-from-plough-monday-to-hocktide/3365-wassailing-apple-trees), [Country Life](https://www.countrylife.co.uk/people/making-sense-of-the-cider-soaked-wassail), [National Trust](https://www.nationaltrust.org.uk/wassailing)
+- Leshy: [PBS](https://www.pbs.org/video/leshy-the-slavic-lord-of-the-forest-ni1mmk), [Historic Mysteries](https://www.historicmysteries.com/myths-legends/leshy/23217/)
+- Need-fire: [Univ. of Edinburgh](https://www.research.ed.ac.uk/en/publications/the-calendrical-and-crisis-use-of-needfire-in-scotland/), [Wikiwand](https://www.wikiwand.com/en/articles/Need-fire), [The Scotsman](https://www.scotsman.com/arts-and-culture/ancient-fires-lit-across-scotland-good-fortune-568014)
+- Burning of the Clavie: [Wikipedia: Burghead](https://en.wikipedia.org/wiki/Burghead), [Calendar Customs](https://calendarcustoms.com/articles/burning-the-clavie/)
+- Domovoi: [Britannica](https://www.britannica.com/topic/domovoy), [Wikipedia](https://en.wikipedia.org/wiki/Domovoy)
+- Telling the bees: [Wikipedia](https://en.wikipedia.org/wiki/Telling_the_bees), [JSTOR Daily](https://daily.jstor.org/telling-the-bees), [Atlas Obscura](https://www.atlasobscura.com/articles/telling-the-bees-death)
+- Stopped clocks: [History Hit](https://www.historyhit.com/funerary-superstitions-that-gripped-victorian-england/), [Mental Floss](https://www.mentalfloss.com/culture/folklore-mythology/why-cover-mirrors-after-death)
+- Cantre'r Gwaelod: [Wikipedia](https://en.wikipedia.org/wiki/Cantre%27r_Gwaelod), [Eryri National Park](https://snowdonia.gov.wales/discover/history-and-heritage/mythology-and-folklore/seithenyn), [Aberdyfi Time & Tide Bell](https://aberdyfi-council.wales/aberdovey-time-and-tide-bell/)
+- Well dressing: [Wikipedia](https://en.wikipedia.org/wiki/Well_dressing), [Derbyshire Dales](https://derbyshiredales.gov.uk/leisure/events/well-dressings), [Pitt Rivers Museum](https://england.prm.ox.ac.uk/englishness-Derbyshire-well-dressing.html)
+- Clootie wells: [Wikipedia](https://en.wikipedia.org/wiki/Clootie_well), [Atlas Obscura](https://www.atlasobscura.com/articles/clootie-wells-where-the-trees-are-weighed-down-in-rotting-rags)
+- Tōrō nagashi: [Japan MLIT](https://www.mlit.go.jp/tagengo-db/en/R1-00499.html), [Visit Matsue](https://www.visit-matsue.com/calendar/august/obon_lantern_floating_festival)
+- Jenny Greenteeth: [Wikipedia](https://en.Wikipedia.com/wiki/Jenny_Greenteeth), [Plant-lore](https://www.plant-lore.com/?p=986)
+- Yuki-onna: [Wikipedia](https://en.wikipedia.org/wiki/Yuki-onna), [BYU Yōkai archive](https://bakemono.lib.byu.edu/yokai/yuki-onna)
+- First-footing: [Wikipedia](https://en.wikipedia.org/wiki/First-foot), [National Coal Mining Museum](https://www.ncm.org.uk/news/what-is-first-footing/)
+- Whirlwind and jinn: [Wikipedia: Jinn](https://en.wikipedia.org/wiki/Jinn), [Fairy Mythology excerpt](https://wehd.com/373/879.html)
+- Lantern man: [Wikipedia](https://en.wikipedia.org/wiki/Lantern_man), [Countryfile](https://countryfile.com/people/historical-figures/terrifying-lantern-men)
+- Kintsugi: [Wikipedia](https://en.wikipedia.org/wiki/Kintsugi), [Britannica](https://www.britannica.com/print/article/2218890)
