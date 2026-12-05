@@ -343,6 +343,10 @@ n64_water_clip={
 "type": "float",
 "value": -1000000000.0
 }
+n64_pixel_night={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
 n64_pixel_rain={
 "type": "float",
 "value": 0.0

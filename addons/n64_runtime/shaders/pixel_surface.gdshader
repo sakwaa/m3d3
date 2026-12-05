@@ -1054,7 +1054,7 @@ void fragment() {
 		float f = hazed * haze.z;
 		if (f > 0.0) {
 			float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
-			vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
+			vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4) * night_dim;  // (the far air darkens with the night too)
 			c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
 			lamp_albedo *= 1.0 - f;
 		}

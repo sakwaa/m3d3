@@ -36,6 +36,7 @@ uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
 uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
+global uniform vec4 n64_pixel_night;  // (the night's dimming: sky x, direct y - PixelRoomView)
 uniform float top_sky = 1.35;
 uniform float brush_id = 7.0;
 // The zone look (as pixel_surface: LevelData pixel_haze / pixel_harmony) - tufts past the play
@@ -195,6 +196,8 @@ void fragment() {
 	float ndl = max(dot(ground_n, sd), 0.0);
 	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao + n64_pixel_flash * 0.55;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
+	sky *= n64_pixel_night.x;  // (the night, as the room's surfaces)
+	direct *= n64_pixel_night.y;
 	ALBEDO = vec3(0.0);
 	if (own > 0.5) {
 		// (a sprite's own colours - straw, flowers - in shadow: deeper and more saturated, not
@@ -217,7 +220,7 @@ void fragment() {
 		float past = dot(root, haze_dir) - haze.w;
 		float f = clamp((past - haze.x) / max(haze.y - haze.x, 0.01), 0.0, 1.0) * haze.z;
 		float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
-		vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
+		vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4) * n64_pixel_night.x;  // (as the ground's haze: darker at night)
 		c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
 	}
 	EMISSION = c;

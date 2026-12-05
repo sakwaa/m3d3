@@ -111,6 +111,9 @@ func _apply_light() -> void:
 ## clustered list picks the ones near each pixel - no MAX_LAMPS cap. Off (engine_lamps
 ## false): the shader's lamps[] loop, the first MAX_LAMPS.
 static var engine_lamps := true
+## As pixel_surface's: the night dims the sky's light this much, the direct light this share of it.
+const NIGHT_DIM := 0.6
+const NIGHT_DIRECT := 0.3
 const LAMP_LIGHTS := &"LampLights"
 
 
@@ -593,6 +596,10 @@ func _update_shafts() -> void:
 		m.set_shader_parameter(&"splash_height", sh)
 		m.set_shader_parameter(&"lamp_gain", lg)
 	_set_global(&"n64_pixel_rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, rain)  # (splashes on the ground)
+	# (the night's dimming for what isn't a room surface - props, grass, the haze: pixel_surface's
+	# night_dim, sky x / direct y; z the lamps on. Underground: none)
+	var nd := 1.0 - NIGHT_DIM * lg.w if _cut < 0.5 else 1.0
+	_set_global(&"n64_pixel_night", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(nd, lerpf(1.0, nd, NIGHT_DIRECT), lg.w, 0.0))
 	_update_wet(rain)
 
 

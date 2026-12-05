@@ -11,6 +11,7 @@ uniform vec3 zenith = vec3(0.45, 0.58, 0.72);
 uniform float base_y = 0.0;      // the horizon's height (world)
 uniform float span = 40.0;       // metres up to the deepest band
 uniform float bands = 5.0;
+global uniform vec4 n64_pixel_night;  // (the night's dimming - PixelRoomView)
 
 varying vec3 wp;
 
@@ -36,7 +37,7 @@ void fragment() {
 			c = mix(c, air * 1.15, 0.55);
 		}
 	}
-	ALBEDO = c;
+	ALBEDO = c * mix(1.0, n64_pixel_night.x, 0.8);  // (the sky darkens with the night, a little less than the ground)
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	N64_TAG(N64_TRI, 1.0, 54.0);  // (HAZE_CODE: no edges)
 #endif

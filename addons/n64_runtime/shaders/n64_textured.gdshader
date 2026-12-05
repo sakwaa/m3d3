@@ -171,6 +171,7 @@ global uniform sampler2D n64_pixel_room_light : filter_linear, repeat_disable;
 global uniform sampler2D n64_pixel_room_height : filter_nearest, repeat_disable;
 global uniform vec4 n64_pixel_room_rect;
 global uniform vec3 n64_pixel_sun;
+global uniform vec4 n64_pixel_night;  // (the night's dimming: sky x, direct y - PixelRoomView)
 global uniform float n64_pixel_flash;
 
 void fragment() {
@@ -274,7 +275,7 @@ void fragment() {
 		}
 		float ndl = max(dot(wn, normalize(n64_pixel_sun)), 0.0) * lit;
 		float tone = ndl > 0.5 ? 1.0 : (ndl > 0.18 ? 0.62 : 0.34);
-		vec3 light = vec3(0.78, 0.86, 1.0) * (0.36 * 1.15 * (wn.y > 0.7 ? 1.25 : 1.0) + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone;
+		vec3 light = vec3(0.78, 0.86, 1.0) * (0.36 * 1.15 * (wn.y > 0.7 ? 1.25 : 1.0) * n64_pixel_night.x + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * 1.15 * 0.64 * tone * n64_pixel_night.y;
 		EMISSION += albedo * light;
 		ALBEDO = vec3(0.0);
 	}
