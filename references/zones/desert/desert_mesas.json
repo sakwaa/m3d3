@@ -2166,7 +2166,8 @@
    "y": 0.5,
    "dump": true,
    "spores": 0.3,
-   "note": "the wild creeping over a dump on the deadly sand, cleaning it (references/style/nausicaa_study.md)"
+   "note": "the wild creeping over a dump on the deadly sand, cleaning it (references/style/nausicaa_study.md)",
+   "dust": true
   }
  ],
  "exits": [

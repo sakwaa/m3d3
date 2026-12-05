@@ -98,6 +98,10 @@ const SA := TileTerrain.Kind.SAND
 var plan: Dictionary
 var plans := {}  # every map's plan
 var me := ""
+## The wild's live bits, level space: puffball heads that burst when brushed (x, y, z, radius)
+## and dust-bank puffs (x, y, z, radius) - written into the zone as a WildFx node.
+var _wild_puffs := PackedVector4Array()
+var _wild_dust := PackedVector4Array()
 var data: LevelData
 var tt: TileTerrain
 var origin := Vector3.ZERO
@@ -173,6 +177,8 @@ func _build(m: String, given := {}) -> void:
 	me = m
 	data = LevelData.new()
 	rng.seed = hash(m)
+	_wild_puffs = PackedVector4Array()
+	_wild_dust = PackedVector4Array()
 	_house_n = 0
 	_out_area = 0.0
 	_out_y = 0.0
@@ -2700,6 +2706,16 @@ func _write_scene(m: String) -> void:
 		text = text.replace("[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"",
 			"[ext_resource type=\"Script\" path=\"res://game/sky/aurora_backdrop.gd\" id=\"9_aur\"]\n[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"")
 		nodes += "\n[node name=\"Aurora\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"9_aur\")\n"
+	if not _wild_puffs.is_empty() or not _wild_dust.is_empty():
+		# (the wild's live bits: puffballs bursting into spores when brushed, dust banks)
+		text = text.replace("[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"",
+			"[ext_resource type=\"Script\" path=\"res://game/world/wild_fx.gd\" id=\"9_wfx\"]\n[ext_resource type=\"Script\" path=\"res://game/world/passage.gd\"")
+		var turned := func(a: PackedVector4Array) -> String:
+			var parts := PackedStringArray()
+			for v in a:
+				parts.append("%.3f, %.3f, %.3f, %.3f" % [-v.x, v.y, -v.z, v.w])  # (the level turned)
+			return "PackedVector4Array(%s)" % ", ".join(parts)
+		nodes += "\n[node name=\"WildFx\" type=\"Node3D\" parent=\".\"]\nscript = ExtResource(\"9_wfx\")\npuffs = %s\ndust = %s\n" % [turned.call(_wild_puffs), turned.call(_wild_dust)]
 	text = text.rstrip("\n") + "\n" + nodes
 	var f := FileAccess.open("%s/%s.tscn" % [dir_of(m), m], FileAccess.WRITE)
 	f.store_string(text)
@@ -4076,6 +4092,26 @@ func _wild(f: Dictionary, y: float) -> void:
 				place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.9, 0.6), Transform3D(b, c + Vector3.UP * 0.25), W.shell, 8, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
 			if g.randf() < 0.7:
 				_wild_cushion(c + Vector3(g.randf_range(-0.4, 0.4), 0.0, g.randf_range(-0.4, 0.4)), g.randf_range(0.5, 1.0), W, g)
+	# dust banks where the wild meets open sand: soft billows along its edges (WildFx draws them)
+	if f.get("dust", false):
+		# (not the south edge - toward the camera: a bank there hid the wild behind it)
+		var edges := [[Vector2(x0, z0), Vector2(x1, z0)], [Vector2(x1, z0), Vector2(x1, z1)], [Vector2(x0, z0), Vector2(x0, z1)]]
+		for e in edges:
+			var a: Vector2 = e[0]
+			var b: Vector2 = e[1]
+			var t := g.randf_range(0.0, 1.0)
+			while t < a.distance_to(b):
+				var p := a + (b - a).normalized() * t
+				t += g.randf_range(2.2, 3.6)
+				if g.randf() < 0.35:
+					continue
+				for k in g.randi_range(1, 2):
+					var q := p + Vector2(g.randf_range(-0.8, 0.8), g.randf_range(-0.8, 0.8))
+					if _wild_blocked(q):
+						continue
+					var rad := g.randf_range(0.5, 1.1)
+					var c := pt(q.x, q.y, y)
+					_wild_dust.append(Vector4(c.x, c.y + rad * g.randf_range(0.15, 0.55), c.z, rad))
 	# the wreck: an old made thing's ribs, half sunk, growth through them
 	if f.get("wreck", false):
 		var wx := x0 + (x1 - x0) * 0.3
@@ -4215,6 +4251,7 @@ func _shroom(base: Vector3, h: float, cw: float, kind: int, W: Dictionary, g: Ra
 				var p := lerpf(-PI * 0.42, PI * 0.47, float(k) / rings)
 				prof.append(Vector2(r * cos(p), r * 0.9 * (sin(p) + sin(PI * 0.42))))
 			_mesh_brush(_lathe(prof, segs), Transform3D(spin, tip - Vector3.UP * r * 0.1), W.puff if solid else W.spore, mode)
+			_wild_puffs.append(Vector4(tip.x, tip.y + r * 0.7, tip.z, r))
 
 
 ## A surface of revolution: `prof` (radius, height) from the bottom ring up, `segs` round; caps
