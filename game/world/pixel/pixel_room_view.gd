@@ -64,6 +64,8 @@ var _water: Array = []  # [ShaderMaterial, water y]
 var _refl_vp: SubViewport
 var _refl_next := 0.0  # (_clock time of the next reflection render)
 var _refl_cam: Camera3D
+## Rain's puddles mirror the people round them (_update_wet) - off: a setting, a perf probe.
+static var wet_reflections := true
 var _wet_vp: SubViewport  # (rain's puddles: the mirrored actors - _update_wet)
 var _wet_cam: Camera3D
 var _wet_next := 0.0
@@ -255,7 +257,7 @@ static func _mirror(rc: Camera3D, cam: Camera3D, h: float, vs: Vector2) -> void:
 ## floor read it (pixel_surface wet_reflection); off it (another tier), none.
 func _update_wet(rain: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	var on := rain > 0.15 and cam != null and _cut < 0.5
+	var on := wet_reflections and rain > 0.15 and cam != null and _cut < 0.5
 	if not on:
 		if _wet_vp:
 			for mat in _materials:
