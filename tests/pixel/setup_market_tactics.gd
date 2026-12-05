@@ -2651,8 +2651,12 @@ func _write_scene(m: String) -> void:
 				l += "\npixel_yaw = %s\npixel_turns = %s\npixel_pitch = %s" % [float(cam.get("yaw", -1)), str(bool(cam.get("turns", true))).to_lower(),
 					float(cam.get("pitch", 0))]
 				l += "\npixel_look_up = %s" % float(cam.get("look_up", 0))
-			if plan.get("features", []).any(func(ft): return ft.get("kind", "") == "wild"):
-				l += "\nspores = 0.6"  # (the wild's breath: SporeAir)
+			var spores := 0.0
+			for ft in plan.get("features", []):
+				if ft.get("kind", "") == "wild":
+					spores = maxf(spores, float(ft.get("spores", 0.6)))
+			if spores > 0.0:
+				l += "\nspores = %s" % spores  # (the wild's breath: SporeAir)
 			for ft in plan.get("features", []):
 				if ft.get("kind", "") == "monument":
 					# (the McQuarrie study: arriving, the camera looks out at the monument first)
@@ -4008,13 +4012,17 @@ func _wild(f: Dictionary, y: float) -> void:
 	(W.cap_glow as PixelSurface).night_glow = Color(0.4, 0.55, 0.7, 0.55)
 	W.foot = look("wild/stalk")
 	(W.foot as PixelSurface).night_glow = Color(0.4, 0.55, 0.9, 0.5)
+	if me in DESERT:
+		# (the desert room's palette has no teal: the wild keeps its own colours against the sand)
+		for k in W:
+			(W[k] as PixelSurface).keep_colour = true
 	var x0 := float(r[0])
 	var z0 := float(r[1])
 	var x1 := float(r[2])
 	var z1 := float(r[3])
 	var taken := {}  # (cells used by the big pieces)
 	var free := func(x: float, z: float) -> bool:
-		if _occupied(Vector2(x, z)) or taken.has(Vector2i(floori(x), floori(z))):
+		if _wild_blocked(Vector2(x, z)) or taken.has(Vector2i(floori(x), floori(z))):
 			return false
 		for e in plan.get("exits", []):
 			var info := _exit_frame(e)
@@ -4033,10 +4041,27 @@ func _wild(f: Dictionary, y: float) -> void:
 	for k in int(area / 5.0):
 		var x := g.randf_range(x0 + 1.0, x1 - 1.0)
 		var z := g.randf_range(z0 + 1.0, z1 - 1.0)
-		if _occupied(Vector2(x, z)):
+		if _wild_blocked(Vector2(x, z)):
 			continue
 		var d := g.randf_range(2.2, 3.6)
 		place(BrushShapes.Shape.CYLINDER, Vector3(d, 0.03, d * g.randf_range(0.7, 1.0)), pt(x, z, y) + Vector3.UP * 0.015, W.floor, g.randf_range(0, TAU), 9, "wild", LevelBrush.BakeMode.VISUAL_ONLY)
+	# the dump it's eating: rusted made junk, half sunk, tilted, growth over it
+	if f.get("dump", false):
+		for k in int(area / 6.0):
+			var x := g.randf_range(x0 + 0.8, x1 - 0.8)
+			var z := g.randf_range(z0 + 0.8, z1 - 0.8)
+			if not free.call(x, z):
+				continue
+			var c := pt(x, z, y)
+			var tilt := Basis(Vector3.UP, g.randf_range(0, TAU)) * Basis(Vector3(1, 0, 0), g.randf_range(-0.5, 0.5))
+			if g.randf() < 0.5:
+				var sz := Vector3(g.randf_range(0.5, 1.4), g.randf_range(0.3, 0.8), g.randf_range(0.4, 1.0))
+				place_xf(BrushShapes.Shape.BLOCK, sz, Transform3D(tilt, c + Vector3.UP * sz.y * 0.25), W.shell, 1, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			else:
+				var b := tilt * Basis(Vector3(0, 0, 1), PI * 0.5 if g.randf() < 0.5 else 0.0)
+				place_xf(BrushShapes.Shape.CYLINDER, Vector3(0.6, 0.9, 0.6), Transform3D(b, c + Vector3.UP * 0.25), W.shell, 8, "wild", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+			if g.randf() < 0.7:
+				_wild_cushion(c + Vector3(g.randf_range(-0.4, 0.4), 0.0, g.randf_range(-0.4, 0.4)), g.randf_range(0.5, 1.0), W, g)
 	# the wreck: an old made thing's ribs, half sunk, growth through them
 	if f.get("wreck", false):
 		var wx := x0 + (x1 - x0) * 0.3
@@ -4197,6 +4222,24 @@ func _wild_wreck(c: Vector3, W: Dictionary, g: RandomNumberGenerator) -> void:
 		_wild_cushion(c + Vector3(g.randf_range(0.5, ln - 0.5), 0, g.randf_range(-1.2, 1.2)), g.randf_range(0.6, 1.2), W, g)
 	_wild_cap(c + Vector3(1.6, 0.0, 0.3), 3.2, 1.6, false, W, g)
 	_wild_puff(c + Vector3(3.4, 0.0, -0.4), 2.4, W, g)
+
+
+## What the wild can't grow on: anything built, water, open holes, shifting sand.
+func _wild_blocked(p: Vector2) -> bool:
+	for key in ["houses", "walls", "steps"]:
+		for h in plan.get(key, []):
+			if _in(h["rect"], p.x, p.y):
+				return true
+	for g in plan["ground"]:
+		var lk := String(g["look"])
+		if (lk in WATER_LOOKS or lk in ["hole", "shiftsand", "rock", "rockgrey"]) and _in(g["rect"], p.x, p.y) and not g.get("beyond", false):
+			return true
+	for f in plan.get("features", []):
+		if String(f.get("kind", "")) == "sand_flow" and _in(f["rect"], p.x, p.y):
+			return true
+		if f.has("at") and not f.has("rect") and p.distance_to(Vector2(float(f["at"][0]), float(f["at"][1]))) < 2.5:
+			return true  # (clear of spires, columns, set pieces standing in it)
+	return false
 
 
 ## Whether a plan point is inside one of the plan's wild patches (or within `margin` of one).
