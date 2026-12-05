@@ -537,12 +537,44 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"pixel_offset", e.get(&"pixel_offset"))
 		_up_mat.set_shader_parameter(&"held_code", e.get(&"held_code"))
 		_up_mat.set_shader_parameter(&"held_offset", e.get(&"held_offset"))
+		_up_mat.set_shader_parameter(&"held_rect", _held_rect(float(e.get(&"held_code"))))
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
 		_update_rain_pass(px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
 	_up_layer.visible = true
+
+
+## Where on the screen layer (UV) the held object - the player - can show: its box (with room
+## for what it holds or swings) projected through the camera, padded by a few art pixels. The
+## layer's held branch (several block_code loops a window pixel) runs only inside it: run
+## everywhere it was ~2 ms a frame at 3024 x 1834. Whole layer when unsure.
+func _held_rect(code: float) -> Vector4:
+	var all := Vector4(0.0, 0.0, 1.0, 1.0)
+	var zm := get_tree().root.get_node_or_null(^"ZoneManager")
+	var pl: Node3D = zm.get(&"player") if zm and code >= 0.0 else null
+	var cam := get_viewport().get_camera_3d()
+	if pl == null or cam == null or _up_rect == null or _up_rect.size.x <= 0.0:
+		return all
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var c := pl.global_position
+	for x in [-1.6, 1.6]:
+		for y in [-0.3, 3.0]:
+			for z in [-1.6, 1.6]:
+				var w := c + Vector3(x, y, z)
+				if cam.is_position_behind(w):
+					return all
+				var sp := cam.unproject_position(w)
+				lo = lo.min(sp)
+				hi = hi.max(sp)
+	var vs := get_viewport().get_visible_rect().size
+	var r := _up_rect.get_global_rect()
+	var pad := Vector2(4.0, 4.0) * float(pixel_resolve()) * (vs.y / maxf(r.size.y, 1.0))
+	lo = (lo - pad) * (r.size / vs)
+	hi = (hi + pad) * (r.size / vs)
+	return Vector4((lo.x) / r.size.x, (lo.y) / r.size.y, (hi.x) / r.size.x, (hi.y) / r.size.y)
 
 
 ## The player's smooth motion settings (SmoothSettings): a loud error at start if they drifted.

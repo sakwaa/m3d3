@@ -103,6 +103,10 @@ func _passes() -> void:
 		var dt := (rd.get_captured_timestamp_gpu_time(i + 1) - rd.get_captured_timestamp_gpu_time(i)) / 1000000.0
 		if dt > 0.0 and dt < 100.0:
 			by[nm] = by.get(nm, 0.0) + dt
+	if OS.get_environment("PASSES") == "seq":
+		var t0 := rd.get_captured_timestamp_gpu_time(0)
+		for i in n:
+			print("PERF seq %8.3f  %s" % [(rd.get_captured_timestamp_gpu_time(i) - t0) / 1000000.0, rd.get_captured_timestamp_name(i)])
 	var keys := by.keys()
 	keys.sort_custom(func(a, b): return by[a] > by[b])
 	print("PERF     passes (%d timestamps):" % n)

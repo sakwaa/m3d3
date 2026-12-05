@@ -19,6 +19,9 @@ uniform vec2 pixel_offset = vec2(0.0);
 // under it by the camera's remainder while it holds its whole-pixel place on screen.
 uniform float held_code = -1.0;
 uniform vec2 held_offset = vec2(0.0);
+// (where on the layer the held object can be - UV x0, y0, x1, y1, padded: outside it the held
+// branch, block_code's loops, is skipped - most of the window. RenderScale sets it.)
+uniform vec4 held_rect = vec4(0.0, 0.0, 1.0, 1.0);
 // Mode 2: sharp anti-aliased upscale of pixel-art blocks (`block` render pixels each - the
 // pixel-art stage's resolve factor): each window pixel the coverage-weighted blend of the
 // blocks under it, quadratic window (t3ssel8r's sharp filter) - whole-number scales sharp,
@@ -428,7 +431,7 @@ void fragment() {
 				}
 			}
 		}
-		if (held_code >= 0.0) {
+		if (held_code >= 0.0 && UV.x >= held_rect.x && UV.y >= held_rect.y && UV.x <= held_rect.z && UV.y <= held_rect.w) {
 			// (the held object read at its own offset; where the slid world shows its pixels -
 			// the place it held in the picture, not where the world has glided to - the world's
 			// nearest block of something else fills in, at most a block's sliver)

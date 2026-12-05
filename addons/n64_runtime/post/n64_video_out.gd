@@ -699,6 +699,7 @@ func _combine_with(buffers: RenderSceneBuffersRD, view: int, color: RID, size: V
 	var pr: Array = _proj_params(render_data)
 	var params := PackedFloat32Array([size.x, size.y, float(Engine.get_frames_drawn() % 65536), float(_comb_count),
 		pr[2], pr[3], 0, 0]).to_byte_array()
+	_rd.capture_timestamp("m3d3 _combine_with")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _comb_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -805,6 +806,7 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 			rel.basis.x.y, rel.basis.y.y, rel.basis.z.y, rel.origin.y,
 			rel.basis.x.z, rel.basis.y.z, rel.basis.z.z, rel.origin.z]).to_byte_array()
 		var g := groups if stage == 4 else bgroups
+		_rd.capture_timestamp("m3d3 _pixel")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 		var list := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(list, _pixel_pipe)
 		_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -850,6 +852,7 @@ func _tape(buffers: RenderSceneBuffersRD, view: int, color: RID, size: Vector2i,
 		1.0 if has_depth else 0.0] + tape.params(size.y) + [0.0, 0.0,
 		1.0 if render_data.get_render_scene_data().get_cam_projection().is_orthogonal() else 0.0,
 		1.0 if tape.tilt_shift else 0.0, tape.focus_at, 0.0]).to_byte_array()
+	_rd.capture_timestamp("m3d3 _tape")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _tape_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -875,6 +878,7 @@ func _grade(color: RID, hist_in: RID, hist_out: RID, params: PackedByteArray, gr
 	ubo.add_id(_looks_ubo)
 	us.append(ubo)
 	var set := UniformSetCacheRD.get_cache(_grade_shader, 0, us)
+	_rd.capture_timestamp("m3d3 _grade")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _grade_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -977,6 +981,7 @@ func _upscale(color: RID, info: RID, size: Vector2i, edge_aware: bool) -> void:
 	var set := UniformSetCacheRD.get_cache(_up_shader, 0, us)
 	var params := PackedFloat32Array([size.x, size.y, float(edge_upscale), float(upscale_mode) if edge_aware else 0.0,
 		1.0 if upscale_show else 0.0, 0, 0, 0]).to_byte_array()
+	_rd.capture_timestamp("m3d3 _upscale")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _up_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1001,6 +1006,7 @@ func _upscale_src(color: RID, info: RID, size: Vector2i) -> void:
 	var set := UniformSetCacheRD.get_cache(_ups_shader, 0, us)
 	# (info already in place when the coverage pass wrote it there: colour only)
 	var params := PackedFloat32Array([size.x, size.y, 0.0 if in_place else 1.0, 0]).to_byte_array()
+	_rd.capture_timestamp("m3d3 _upscale_src")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _ups_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1061,6 +1067,7 @@ func _seam(color_ms: RID, depth_ms: RID, front: RID, ao: RID, size: Vector2i, re
 		pc[2] = float(stage)
 		var params := (PackedFloat32Array(pc) + PackedFloat32Array(_proj_params(render_data))).to_byte_array()
 		var dims := size if stage == 0 else half
+		_rd.capture_timestamp("m3d3 _seam")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 		var list := _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(list, _seam_pipe)
 		_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1097,6 +1104,7 @@ func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params
 	u_a.binding = 5
 	u_a.add_id(ao)
 	var set := UniformSetCacheRD.get_cache(_cov_ss_shader if single else _cov_shader, 0, [u_c, u_d, u_to, u_n, u_i, u_a])
+	_rd.capture_timestamp("m3d3 _coverage")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _cov_ss_pipe if single else _cov_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1120,6 +1128,7 @@ func _edge(from: RID, to: RID, depth: RID, params: PackedByteArray, groups: Vect
 	u_d.add_id(_depth_sampler)
 	u_d.add_id(depth)
 	var set := UniformSetCacheRD.get_cache(_edge_shader, 0, [u_from, u_to, u_d])
+	_rd.capture_timestamp("m3d3 _edge")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _edge_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1138,6 +1147,7 @@ func _pass(shader: RID, pipe: RID, from: RID, to: RID, params: PackedByteArray, 
 	u_to.binding = 1
 	u_to.add_id(to)
 	var set := UniformSetCacheRD.get_cache(shader, 0, [u_from, u_to])
+	_rd.capture_timestamp("m3d3 _pass")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
@@ -1167,6 +1177,7 @@ func _hud(color: RID, hud_rd: RID, params: PackedByteArray, groups: Vector3i) ->
 	u_h.add_id(_hud_sampler)
 	u_h.add_id(hud_rd)
 	var set := UniformSetCacheRD.get_cache(_hud_shader, 0, [u_c, u_h])
+	_rd.capture_timestamp("m3d3 _hud")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _hud_pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
