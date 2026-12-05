@@ -36,6 +36,9 @@ uniform vec3 sun_tint : source_color = vec3(1.0, 0.94, 0.8);
 uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float sun_strength = 1.15;
 uniform float ambient = 0.36;
+global uniform sampler2D n64_mover_depth : filter_nearest, repeat_disable;
+global uniform mat4 n64_mover_view;
+global uniform vec4 n64_mover_info;
 global uniform vec4 n64_pixel_night;  // (the night's dimming: sky x, direct y - PixelRoomView)
 uniform float top_sky = 1.35;
 uniform float brush_id = 7.0;
@@ -196,6 +199,16 @@ void fragment() {
 	float ndl = max(dot(ground_n, sd), 0.0);
 	float sky = ambient * (ground_n.y > 0.7 ? top_sky : 1.0) * ao + n64_pixel_flash * 0.55;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
+	if (n64_mover_info.z > 0.5) {
+		// (a moving thing's shadow (MoverShadow), as the ground under the tuft takes it - read at
+		// the root, so a blade is in it or out of it whole)
+		vec3 mv = (n64_mover_view * vec4(root + vec3(0.0, 0.05, 0.0), 1.0)).xyz;
+		vec2 muv = mv.xy / n64_mover_info.x + 0.5;
+		muv.y = 1.0 - muv.y;
+		if (all(greaterThan(muv, vec2(0.0))) && all(lessThan(muv, vec2(1.0))) && texture(n64_mover_depth, muv).r < -mv.z - n64_mover_info.w) {
+			direct = vec3(0.0);
+		}
+	}
 	sky *= n64_pixel_night.x;  // (the night, as the room's surfaces)
 	direct *= n64_pixel_night.y;
 	ALBEDO = vec3(0.0);
