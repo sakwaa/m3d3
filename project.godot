@@ -85,6 +85,7 @@ lights_and_shadows/directional_shadow/size=1024
 anti_aliasing/quality/msaa_3d=2
 m3d3/vi_upscale=true
 m3d3/keep_coverage_alpha=true
+m3d3/surface_tags=true
 occlusion_culling/use_occlusion_culling=true
 lights_and_shadows/positional_shadow/atlas_size=1024
 

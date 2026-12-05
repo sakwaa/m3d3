@@ -35,6 +35,15 @@ layout(set = 0, binding = 1) uniform sampler2DMS depth_ms;
 #define MS_FETCH(t, q, s) texelFetch(t, q, s)
 #define MS_COUNT min(textureSamples(color_ms), 8)
 #endif
+#ifdef SURFACE_TAGS
+// The surface tags (engine patch 0008: code + 1 per sample, 0 none) - the code read from here,
+// exact, instead of the colour alpha's 16-bit float (n64_video_coverage[_ss]_tags.glsl).
+#ifdef SINGLE_SAMPLE
+layout(set = 0, binding = 6) uniform usampler2D tags_ms;
+#else
+layout(set = 0, binding = 6) uniform usampler2DMS tags_ms;
+#endif
+#endif
 layout(rgba16f, set = 0, binding = 2) uniform restrict writeonly image2D dst;
 // Objects' visible pixels this frame (front sample's code 64..127 -> [code - 64]).
 layout(set = 0, binding = 3, std430) restrict buffer Counts {
@@ -69,6 +78,18 @@ bool tagged(float a) {
 	return a > 0.5 && abs(a - round(a)) < 0.02;
 }
 
+// A sample's tag as the alpha holds it (level + 16 x code), its code from the tags target when
+// there is one: everything below reads codes from the alpha's form, unchanged.
+float tag_at(ivec2 q, int s, float a) {
+#ifdef SURFACE_TAGS
+	uint t = MS_FETCH(tags_ms, q, s).r;
+	if (t > 0u) {
+		return (tagged(a) ? mod(round(a), 16.0) : 8.0) + 16.0 * float(t - 1u);
+	}
+#endif
+	return a;
+}
+
 // The nearest sample's code (-1: untagged, e.g. sky / effects) and depth (reversed Z).
 vec2 front_at(ivec2 xy) {
 	xy = clamp(xy, ivec2(0), ivec2(p.size) - 1);
@@ -79,7 +100,7 @@ vec2 front_at(ivec2 xy) {
 		float d = MS_FETCH(depth_ms, xy, s).r;
 		if (d > best) {
 			best = d;
-			a = MS_FETCH(color_ms, xy, s).a;
+			a = tag_at(xy, s, MS_FETCH(color_ms, xy, s).a);
 		}
 	}
 	return vec2(tagged(a) ? floor(a / 16.0) : -1.0, best);
@@ -154,6 +175,7 @@ vec4 resolve(ivec2 xy) {
 	bool uniform_px = true;
 	for (int s = 0; s < n; s++) {
 		cs[s] = MS_FETCH(color_ms, xy, s);
+		cs[s].a = tag_at(xy, s, cs[s].a);
 		ds[s] = MS_FETCH(depth_ms, xy, s).r;  // (reversed Z: larger is nearer)
 		all_sum += cs[s].rgb;
 		uniform_px = uniform_px && cs[s].a == cs[0].a && ds[s] == ds[0];

@@ -94,6 +94,15 @@ float n64_coverage_alpha(float a) {
 	return clamp((a - 0.5) / max(fwidth(a), 1e-4) + 0.5, 0.0, 1.0);
 }
 
+// The tag: the coverage level and surface code in the colour's alpha (COVERAGE), and with the
+// surface-tags target (engine patch 0008, rendering/m3d3/surface_tags) the code again, exact,
+// in SURFACE_TAG (code + 1: 0 = no surface) - the coverage resolve reads it from there.
+#if defined(M3D3_SURFACE_TAGS)
+#define N64_TAG(tri, a, code) COVERAGE = n64_coverage_tag(tri, a, code); SURFACE_TAG = uint(code) + 1u
+#else
+#define N64_TAG(tri, a, code) COVERAGE = n64_coverage_tag(tri, a, code)
+#endif
+
 #if defined(M3D3_BARYCENTRIC)
 #define N64_TRI n64_coverage_tri(BARYCENTRIC)
 #else
@@ -104,14 +113,14 @@ float n64_coverage_alpha(float a) {
 #ifndef N64_OBJECT_CODE
 #define N64_OBJECT_CODE n64_object_code(MODEL_MATRIX)
 #endif
-#define N64_COVERAGE COVERAGE = n64_coverage_tag(N64_TRI, 1.0, n64_coverage_axis(VERTEX) * 8.0 + 7.0)
-#define N64_COVERAGE_BRUSH(id) COVERAGE = n64_coverage_tag(N64_TRI, 1.0, n64_coverage_axis(VERTEX) * 8.0 + (id))
-#define N64_COVERAGE_BRUSH_CUTOUT(id) COVERAGE = n64_coverage_tag(N64_TRI, n64_coverage_alpha(ALPHA), n64_coverage_axis(VERTEX) * 8.0 + (id))
-#define N64_COVERAGE_CUTOUT COVERAGE = n64_coverage_tag(N64_TRI, n64_coverage_alpha(ALPHA), n64_coverage_axis(VERTEX) * 8.0 + 7.0)
-#define N64_COVERAGE_OBJECT COVERAGE = n64_coverage_tag(N64_TRI, 1.0, N64_OBJECT_CODE)
-#define N64_COVERAGE_OBJECT_CUTOUT COVERAGE = n64_coverage_tag(N64_TRI, n64_coverage_alpha(ALPHA), N64_OBJECT_CODE)
+#define N64_COVERAGE N64_TAG(N64_TRI, 1.0, n64_coverage_axis(VERTEX) * 8.0 + 7.0)
+#define N64_COVERAGE_BRUSH(id) N64_TAG(N64_TRI, 1.0, n64_coverage_axis(VERTEX) * 8.0 + (id))
+#define N64_COVERAGE_BRUSH_CUTOUT(id) N64_TAG(N64_TRI, n64_coverage_alpha(ALPHA), n64_coverage_axis(VERTEX) * 8.0 + (id))
+#define N64_COVERAGE_CUTOUT N64_TAG(N64_TRI, n64_coverage_alpha(ALPHA), n64_coverage_axis(VERTEX) * 8.0 + 7.0)
+#define N64_COVERAGE_OBJECT N64_TAG(N64_TRI, 1.0, N64_OBJECT_CODE)
+#define N64_COVERAGE_OBJECT_CUTOUT N64_TAG(N64_TRI, n64_coverage_alpha(ALPHA), N64_OBJECT_CODE)
 // Texture edge for cut-outs that discard by alpha (no ALPHA output): a local `c` holds the texel.
-#define COVERAGE_TEXEDGE COVERAGE = n64_coverage_tag(N64_TRI, n64_coverage_alpha(c.a), N64_OBJECT_CODE)
+#define COVERAGE_TEXEDGE N64_TAG(N64_TRI, n64_coverage_alpha(c.a), N64_OBJECT_CODE)
 
 #else
 #define N64_COVERAGE

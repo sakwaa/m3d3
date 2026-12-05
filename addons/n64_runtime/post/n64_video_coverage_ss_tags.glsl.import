@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bu7aowk0ws46v"
+path="res://.godot/imported/n64_video_coverage_ss_tags.glsl-6324f0d8285647e322e52b754389b68e.res"
+
+[deps]
+
+source_file="res://addons/n64_runtime/post/n64_video_coverage_ss_tags.glsl"
+dest_files=["res://.godot/imported/n64_video_coverage_ss_tags.glsl-6324f0d8285647e322e52b754389b68e.res"]
+
+[params]
+

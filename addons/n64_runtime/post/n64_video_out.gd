@@ -15,6 +15,9 @@ const SOFT_SHADER := preload("res://addons/n64_runtime/post/n64_video_soft.glsl"
 const EDGE_SHADER := preload("res://addons/n64_runtime/post/n64_video_edge.glsl")
 const COVERAGE_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage.glsl")
 const COVERAGE_SS_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage_ss.glsl")
+# (with the surface-tags target - engine patch 0008: the codes read from it, exact)
+const COVERAGE_TAGS_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage_tags.glsl")
+const COVERAGE_SS_TAGS_SHADER := preload("res://addons/n64_runtime/post/n64_video_coverage_ss_tags.glsl")
 const TEMP2 := &"temp2"
 const SEAM_FRONT := &"seam_front"  # (full size: front code, depth)
 const SEAM_AO := &"seam_ao"  # (half size: contact shadow, depth)
@@ -286,6 +289,10 @@ var _pixel_pipe: RID
 var _px_ubo: RID
 var _cov_ss_shader: RID  # (the coverage resolve without MSAA: the pixel-art stage's tags from one sample)
 var _cov_ss_pipe: RID
+var _cov_tags_shader: RID
+var _cov_tags_pipe: RID
+var _cov_ss_tags_shader: RID
+var _cov_ss_tags_pipe: RID
 var _px_hist := 0  # (which history pair is read this frame)
 var _px_prev_cam := Transform3D()
 var _px_prev_ok := false
@@ -300,7 +307,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _pixel_shader, _px_ubo, _cov_ss_shader, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
+		for rid in _look_tex + [_dummy, _looks_ubo, _dither_shader, _soft_shader, _grade_shader, _edge_shader, _cov_shader, _depth_sampler, _frame_shader, _hud_shader, _hud_sampler, _up_shader, _ups_shader, _seam_shader, _down_shader, _comb_shader, _tape_shader, _tprep_shader, _pixel_shader, _px_ubo, _cov_ss_shader, _cov_tags_shader, _cov_ss_tags_shader, _lin_sampler, _comb_ubo, _counts, _counts_read, upscaled_rid, upscale_src_rid, upscale_info_rid] + _up_retired.map(func(r): return r[0]):  # (their pipelines go with them)
 			if rid.is_valid():
 				_rd.free_rid(rid)
 
@@ -319,6 +326,10 @@ func _setup() -> void:
 	_cov_pipe = _rd.compute_pipeline_create(_cov_shader)
 	_cov_ss_shader = _rd.shader_create_from_spirv(COVERAGE_SS_SHADER.get_spirv())
 	_cov_ss_pipe = _rd.compute_pipeline_create(_cov_ss_shader)
+	_cov_tags_shader = _rd.shader_create_from_spirv(COVERAGE_TAGS_SHADER.get_spirv())
+	_cov_tags_pipe = _rd.compute_pipeline_create(_cov_tags_shader)
+	_cov_ss_tags_shader = _rd.shader_create_from_spirv(COVERAGE_SS_TAGS_SHADER.get_spirv())
+	_cov_ss_tags_pipe = _rd.compute_pipeline_create(_cov_ss_tags_shader)
 	var ss := RDSamplerState.new()
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
 	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
@@ -582,9 +593,9 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 					# (read from a copy: the pass writes the colour it reads)
 					var tmp := buffers.get_texture_slice(CONTEXT, TEMP, view, 0, 1, 1)
 					_pass(_soft_shader, _soft_pipe, color, tmp, copy, groups)
-					_coverage(tmp, buffers.get_depth_layer(view, false), color, info_to, ao, cp, groups, true)
+					_coverage(tmp, buffers.get_depth_layer(view, false), color, info_to, ao, cp, groups, true, _tags(buffers, false))
 				else:
-					_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups)
+					_coverage(buffers.get_color_layer(view, true), buffers.get_depth_layer(view, true), color, info_to, ao, cp, groups, false, _tags(buffers, true))
 				if pixel:
 					_pixel(buffers, view, color, info_to, size, render_data, groups)
 			else:
@@ -1076,7 +1087,14 @@ func _seam(color_ms: RID, depth_ms: RID, front: RID, ao: RID, size: Vector2i, re
 		_rd.compute_list_end()
 
 
-func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params: PackedByteArray, groups: Vector3i, single := false) -> void:
+## The surface-tags target (engine patch 0008 with rendering/m3d3/surface_tags on): the
+## render buffers' MSAA one (`msaa`, when there is MSAA) or the plain one; none: RID().
+static func _tags(buffers: RenderSceneBuffersRD, msaa: bool) -> RID:
+	var nm := &"m3d3_tags_msaa" if msaa and buffers.has_texture(&"forward_clustered", &"m3d3_tags_msaa") else &"m3d3_tags"
+	return buffers.get_texture(&"forward_clustered", nm) if buffers.has_texture(&"forward_clustered", nm) else RID()
+
+
+func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params: PackedByteArray, groups: Vector3i, single := false, tags := RID()) -> void:
 	var u_c := RDUniform.new()
 	u_c.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	u_c.binding = 0
@@ -1103,10 +1121,22 @@ func _coverage(color_ms: RID, depth_ms: RID, to: RID, info: RID, ao: RID, params
 	u_a.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
 	u_a.binding = 5
 	u_a.add_id(ao)
-	var set := UniformSetCacheRD.get_cache(_cov_ss_shader if single else _cov_shader, 0, [u_c, u_d, u_to, u_n, u_i, u_a])
+	var us := [u_c, u_d, u_to, u_n, u_i, u_a]
+	var shader := _cov_ss_shader if single else _cov_shader
+	var pipe := _cov_ss_pipe if single else _cov_pipe
+	if tags.is_valid():
+		var u_t := RDUniform.new()
+		u_t.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		u_t.binding = 6
+		u_t.add_id(_depth_sampler)
+		u_t.add_id(tags)
+		us.append(u_t)
+		shader = _cov_ss_tags_shader if single else _cov_tags_shader
+		pipe = _cov_ss_tags_pipe if single else _cov_tags_pipe
+	var set := UniformSetCacheRD.get_cache(shader, 0, us)
 	_rd.capture_timestamp("m3d3 _coverage")  # (GPU profile: tests/perf/scene_cost.gd, --gpu-profile)
 	var list := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(list, _cov_ss_pipe if single else _cov_pipe)
+	_rd.compute_list_bind_compute_pipeline(list, pipe)
 	_rd.compute_list_bind_uniform_set(list, set, 0)
 	_rd.compute_list_set_push_constant(list, params, params.size())
 	_rd.compute_list_dispatch(list, groups.x, groups.y, groups.z)

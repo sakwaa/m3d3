@@ -1073,17 +1073,17 @@ void fragment() {
 	ALBEDO = engine_lamps && !night_lit && debug_view == 0 ? lamp_albedo : vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
+	N64_TAG(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
 #else
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	if (hazed > HAZE_EDGELESS) {
 		// (deep in the haze: HAZE_CODE - no outlines or creases of its own, as distance in a
 		// painting; what stands in front still outlines against it)
-		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);
+		N64_TAG(N64_TRI, 1.0, 54.0);
 	} else if (night_lit) {
-		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 55.0);  // (FX_CODE: a lit window keeps its glow)
+		N64_TAG(N64_TRI, 1.0, 55.0);  // (FX_CODE: a lit window keeps its glow)
 	} else if (edgeless) {
-		COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
+		N64_TAG(N64_TRI, 1.0, 56.0);  // (no edges: GRASS_CODE in the pixel stage)
 	} else {
 		N64_COVERAGE_BRUSH(brush_id);
 	}

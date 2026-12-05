@@ -38,6 +38,6 @@ void fragment() {
 	}
 	ALBEDO = c;
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 54.0);  // (HAZE_CODE: no edges)
+	N64_TAG(N64_TRI, 1.0, 54.0);  // (HAZE_CODE: no edges)
 #endif
 }

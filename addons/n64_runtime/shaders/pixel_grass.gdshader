@@ -222,6 +222,6 @@ void fragment() {
 	}
 	EMISSION = c;
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, 56.0);  // (GRASS_CODE in the pixel stage: no edges)
+	N64_TAG(N64_TRI, 1.0, 56.0);  // (GRASS_CODE in the pixel stage: no edges)
 #endif
 }

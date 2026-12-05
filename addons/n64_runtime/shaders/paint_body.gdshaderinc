@@ -662,7 +662,7 @@ void fragment() {
 	// Decals (CLR_ON_CVG / CVG_DST_WRAP): colour only - the surface under them keeps its
 	// coverage, so a decal's own edges and holes never get anti-aliased into a seam.
 	if (decal_depth > 0.0) {
-		COVERAGE = n64_coverage_tag(1.0, 1.0, n64_coverage_axis(VERTEX) * 8.0 + brush_code);
+		N64_TAG(1.0, 1.0, n64_coverage_axis(VERTEX) * 8.0 + brush_code);
 	} else {
 #endif
 #if defined(N64_CUTOUT)

@@ -767,7 +767,8 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 		mat.set_shader_parameter(&"cap_depth", spec.cap_depth)
 		mat.set_shader_parameter(&"grime", spec.grime)
 		if spec.night_glow.a > 0.0:
-			mat.set_shader_parameter(&"night_glow", spec.night_glow)
+			var ng := spec.night_glow  # (a Vector4 for the vec4 uniform: a Color was dropped when the room was cached)
+			mat.set_shader_parameter(&"night_glow", Vector4(ng.r, ng.g, ng.b, ng.a))
 		if spec.cap_wear > 0.0:
 			mat.set_shader_parameter(&"cap_wear", spec.cap_wear)
 		if spec.wall_blend > 0.0:
