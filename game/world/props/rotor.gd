@@ -61,6 +61,9 @@ func _find() -> void:
 		if bb.get_center().distance_to(c) <= radius:
 			_parts.append(m)
 			_rest.append(m.global_transform)
+			# (a moving room part: in the mover sun's shadow map - its sails' shadow turns with them)
+			m.layers |= PixelRoomView.MOVER_LAYER
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _room() -> Node:

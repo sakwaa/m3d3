@@ -113,6 +113,11 @@ uniform vec4 lamps[24];  // (MAX_LAMPS in pixel_room_view.gd)
 // layer): no cap on how many, the clustered list picks those near each pixel - light() below
 // adds them. Off: the lamps[] loop.
 uniform bool engine_lamps = false;
+// Moving things' shadows (MoverShadow): distance along the sun to the nearest mover per sun-view
+// texel, the world -> sun-view matrix, and x metres covered, y far, z on, w bias.
+global uniform sampler2D n64_mover_depth : filter_nearest, repeat_disable;
+global uniform mat4 n64_mover_view;
+global uniform vec4 n64_mover_info;
 varying vec3 lamp_albedo;  // (what the lamps light: the surface's colour, wet, hazed - light())
 varying vec3 lamp_gain_k;  // (the lamps' tint and boost here: lamp_k)
 uniform vec4 lamp_cols[24];
@@ -911,6 +916,19 @@ void fragment() {
 #endif
 	float sky = ambient * (wn.y > 0.7 ? top_sky : 1.0) * ao;
 	vec3 direct = sun_tint * sun_strength * (1.0 - ambient) * ndl * sh * mix(1.0, ao, 0.35);
+	if (n64_mover_info.z > 0.5 && !under_layer) {
+		// (a moving thing between here and the sun - an actor, an animal, a turning sail: its
+		// shadow, hard-edged as the baked ones, the sky's light kept)
+		vec3 mv = (n64_mover_view * vec4(wp + wn * 0.05, 1.0)).xyz;
+		vec2 muv = mv.xy / n64_mover_info.x + 0.5;
+		muv.y = 1.0 - muv.y;
+		if (all(greaterThan(muv, vec2(0.0))) && all(lessThan(muv, vec2(1.0)))) {
+			float md = texture(n64_mover_depth, muv).r;
+			if (md < -mv.z - n64_mover_info.w) {
+				direct = vec3(0.0);
+			}
+		}
+	}
 	float lamp_on = under_layer ? 1.0 : lamp_gain.a;
 	vec3 lamp_k = under_layer ? vec3(1.0) : lamp_gain.rgb * lamp_gain.a * LAMP_BOOST * LAMP_WARM;
 	// (at night above ground the streets go dark between the lamps - the scene is drawn at noon

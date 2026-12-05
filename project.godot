@@ -347,6 +347,18 @@ n64_pixel_night={
 "type": "vec4",
 "value": Vector4(1, 1, 0, 0)
 }
+n64_mover_depth={
+"type": "sampler2D",
+"value": ""
+}
+n64_mover_view={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+n64_mover_info={
+"type": "vec4",
+"value": Vector4(40, 120, 0, 0.2)
+}
 n64_pixel_rain={
 "type": "float",
 "value": 0.0

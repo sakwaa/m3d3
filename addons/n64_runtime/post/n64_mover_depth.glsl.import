@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://drlpfi4hiuein"
+path="res://.godot/imported/n64_mover_depth.glsl-8fd6026600396bd4ee50113f47c1a89e.res"
+
+[deps]
+
+source_file="res://addons/n64_runtime/post/n64_mover_depth.glsl"
+dest_files=["res://.godot/imported/n64_mover_depth.glsl-8fd6026600396bd4ee50113f47c1a89e.res"]
+
+[params]
+

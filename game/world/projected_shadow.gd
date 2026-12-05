@@ -37,6 +37,11 @@ var _half_height := 0.9
 
 
 func _ready() -> void:
+	# (pixel art: the room's mover sun casts every moving thing's shadow from one shadow map -
+	# PixelRoomView.mover_shadows; the caster's meshes keep casting into it, this steps aside)
+	if PixelArt.active() and PixelRoomView.mover_shadows:
+		queue_free()
+		return
 	# Keep tracking while the actor is disabled (cutscenes, doors) or the game is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if caster == null:

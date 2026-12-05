@@ -102,7 +102,8 @@ void vertex() {
 	n64_fog_tintv = n64_fog_tint_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_shine_v = n64_shine_vertex((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX);
 	N64_SNAP_MODEL;
-	if (n64_pixel_room_rect.z > 0.0 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 && !glow_part) {
+	// (not in the mover sun's shadow pass: the snap and the bend are the game camera's)
+	if (n64_pixel_room_rect.z > 0.0 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 && !glow_part && !IN_SHADOW_PASS) {
 		// In a pixel-art room (orthographic): every vertex on the game-pixel grid across the
 		// view - the figure moves and breathes in whole pixels, as a sprite does, instead of
 		// its edges crossing pixels by fractions (edge pixels flickering on and off). The camera

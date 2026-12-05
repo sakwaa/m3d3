@@ -102,6 +102,7 @@ func _apply_light() -> void:
 		_grid_dims = light.grid_dims
 	_paint_tex = ImageTexture.create_from_image(cfg.paint) if cfg.get("paint") is Image else null
 	_spawn_lamps()
+	_spawn_mover_shadow()
 	for m in _materials:
 		_set_light(m)
 
@@ -111,10 +112,28 @@ func _apply_light() -> void:
 ## clustered list picks the ones near each pixel - no MAX_LAMPS cap. Off (engine_lamps
 ## false): the shader's lamps[] loop, the first MAX_LAMPS.
 static var engine_lamps := true
+## Moving things' shadows (actors, animals, the rotor's sails...): MoverShadow, a sun-view depth
+## map of only them that the room's surfaces read (pixel_surface). Replaces the round blobs under
+## actors and ProjectedShadow. Off: the blobs.
+static var mover_shadows := true
+## A visual layer for moving room parts (the rotor's sails): in the mover sun's shadow map.
+const MOVER_LAYER := 1 << 14
 ## As pixel_surface's: the night dims the sky's light this much, the direct light this share of it.
 const NIGHT_DIM := 0.6
 const NIGHT_DIRECT := 0.3
 const LAMP_LIGHTS := &"LampLights"
+
+
+func _spawn_mover_shadow() -> void:
+	var old := get_node_or_null(^"MoverShadow")
+	if old:
+		old.free()
+	if not mover_shadows or Engine.is_editor_hint() or _sun.length() < 0.01:
+		return
+	var ms := preload("res://game/world/pixel/mover_shadow.gd").new()
+	ms.name = "MoverShadow"
+	ms.sun = _sun
+	add_child(ms, false, Node.INTERNAL_MODE_BACK)
 
 
 func _spawn_lamps() -> void:
@@ -652,7 +671,7 @@ func _update_casters() -> void:
 			_step_animation(a)
 	for i in 4:
 		var v := Vector4.ZERO
-		if i < list.size():
+		if i < list.size() and not mover_shadows:  # (MoverShadow casts their real shapes)
 			var p: Vector3 = (list[i] as Node3D).global_position
 			v = Vector4(p.x, p.y, p.z, 0.35)
 		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
