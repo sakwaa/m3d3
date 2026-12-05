@@ -9,6 +9,8 @@ extends Node
 ## Tactics room's (tests/pixel/setup_tactics.gd); the room settings are its too.
 ##   tools/godot_run.sh --headless --path . tests/pixel/setup_market_tactics.tscn   (MAP=plaza
 ##   one only; LEVEL_OUT=/abs/dir: only the levels, saved there)
+## Saves the levels WITHOUT a bake: run it through tools/pixel_maps.sh (same MAP= / SET=), which
+## also stores each changed level's build and warms the pixel-room cache - else zones load slowly.
 ## Built in the plan's coordinates (x east, z south, y the plan's heights, tile corners on whole
 ## metres); then the level turned 180 degrees so the plan's south faces the default camera.
 
