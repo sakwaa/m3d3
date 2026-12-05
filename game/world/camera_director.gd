@@ -735,6 +735,10 @@ func _vista_now(delta: float, tilt: float, b: Basis) -> Array:
 ## 3:2 ground lines, the next clean pixel-art slope above 2:1.
 var _px_pitch := -1.0
 var _px_pitch_want := 0.0
+## Standing still: after n64/pixel_art/idle_delay seconds (1) the view eases down to
+## n64/pixel_art/idle_pitch (15: flatter - the buildings' fronts and more of the place behind),
+## over idle_time (1.2 s); moving again, it eases back to the zone's pitch over turn_time.
+var _px_idle := 0.0
 
 
 ## The zone's pixel_look_up (metres over the player the pixel camera centres on).
@@ -752,12 +756,19 @@ func _px_pitch_now(delta: float) -> float:
 	var lock: TargetLock = player.lock if "lock" in player else null
 	var it = player.get(&"item_targeting")
 	var targeting := (lock != null and lock.active()) or (it != null and bool(it.get(&"active")))
-	_px_pitch_want = aim if targeting else base
+	# (in real time: item targeting slows the game down)
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	var v: Vector3 = player.velocity if "velocity" in player else Vector3.ZERO
+	var moving := Vector2(v.x, v.z).length() > 0.3
+	_px_idle = 0.0 if moving or targeting else _px_idle + real
+	var idle_pitch := deg_to_rad(float(ProjectSettings.get_setting("n64/pixel_art/idle_pitch", 15.0)))
+	var idle := _px_idle >= float(ProjectSettings.get_setting("n64/pixel_art/idle_delay", 1.0)) and idle_pitch < base
+	_px_pitch_want = aim if targeting else (idle_pitch if idle else base)
 	if _px_pitch < 0.0:
 		_px_pitch = _px_pitch_want
 	var turn := float(ProjectSettings.get_setting("n64/pixel_art/turn_time", 0.3))
-	# (in real time: item targeting slows the game down)
-	var real := delta / maxf(Engine.time_scale, 0.01)
+	if idle:
+		turn = float(ProjectSettings.get_setting("n64/pixel_art/idle_time", 1.2))
 	_px_pitch = lerpf(_px_pitch, _px_pitch_want, 1.0 - exp(-real * 4.0 / maxf(turn, 0.01)))
 	if absf(_px_pitch - _px_pitch_want) < 0.0005:
 		_px_pitch = _px_pitch_want
