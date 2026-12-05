@@ -124,6 +124,12 @@ const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
 const float NIGHT_DIM = 0.6;
 const float NIGHT_DIRECT = 0.3;  // (how much of the night dimming the direct light takes)
 const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
+// A lamp's light fading out loses its colour: warm where it's strong, neutral at the dim edge of
+// its pool (the fading amber had no colour in a room's palette but red - a red ring round pools).
+vec3 lamp_fade_tint(vec3 c, float fall) {
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	return mix(vec3(l), c, smoothstep(0.15, 0.75, fall));
+}
 // Wet ground in rain: a shade darker. (Lamp reflections were tried and removed, 2026-12-04.)
 const float WET_DARK = 0.22;
 // Puddles in rain: where the ground lies low - a soft noise field (PUDDLE_SCALE m) with a
@@ -928,7 +934,7 @@ void fragment() {
 			float fall = 1.0 - dist / lamps[i].w;
 			fall = fall * fall;  // (smooth: the pixel stage bands it with the rest - banded and dithered here too, the two steppings broke the light into patches)
 			float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
-			direct += lamp_cols[i].rgb * lamp_cols[i].a * fall * facing * lamp_k;
+			direct += lamp_fade_tint(lamp_cols[i].rgb * lamp_cols[i].a, fall) * fall * facing * lamp_k;
 		}
 	}
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
@@ -1102,6 +1108,7 @@ void light() {
 		float x = pow(max(1.0 - sqrt(max(ATTENUATION, 0.0)), 0.0), 0.25);
 		float fall = (1.0 - x) * (1.0 - x);
 		float facing = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * fall * facing * lamp_gain_k;  // (LIGHT_COLOR comes times pi)
+		vec3 lc = LIGHT_COLOR / PI;  // (LIGHT_COLOR comes times pi)
+		DIFFUSE_LIGHT += lamp_fade_tint(lc, fall) * fall * facing * lamp_gain_k;
 	}
 }
