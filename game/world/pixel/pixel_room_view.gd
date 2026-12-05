@@ -101,8 +101,50 @@ func _apply_light() -> void:
 		_grid_min = light.grid_min
 		_grid_dims = light.grid_dims
 	_paint_tex = ImageTexture.create_from_image(cfg.paint) if cfg.get("paint") is Image else null
+	_spawn_lamps()
 	for m in _materials:
 		_set_light(m)
+
+
+## The lamps as the engine's own lights (pixel_surface engine_lamps): an OmniLight3D each, no
+## shadow, lighting the room's surfaces only (actors keep their own lamp light). The engine's
+## clustered list picks the ones near each pixel - no MAX_LAMPS cap. Off (engine_lamps
+## false): the shader's lamps[] loop, the first MAX_LAMPS.
+static var engine_lamps := true
+const LAMP_LIGHTS := &"LampLights"
+
+
+func _spawn_lamps() -> void:
+	var old := get_node_or_null(NodePath(LAMP_LIGHTS))
+	if old:
+		old.free()
+	if not engine_lamps:
+		return
+	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
+	var cols: PackedColorArray = cfg.get("lamp_colors", PackedColorArray())
+	if lamps.is_empty():
+		return
+	var holder := Node3D.new()
+	holder.name = LAMP_LIGHTS
+	holder.top_level = true  # (lamps[] are the room's offset, not turned with it - as _set_light)
+	var at := global_position if is_inside_tree() else position
+	for i in lamps.size():
+		var l := lamps[i]
+		if l.w <= 0.0:
+			continue
+		var c := cols[i] if i < cols.size() else Color(1, 1, 1, 1)
+		var o := OmniLight3D.new()
+		o.position = Vector3(l.x, l.y, l.z) + at
+		o.omni_range = l.w
+		o.omni_attenuation = 0.0  # (decay 0: the shader turns the engine's curve back into ours)
+		o.light_color = Color(c.r, c.g, c.b).linear_to_srgb()  # (the engine reads it as sRGB: back to these values in the shader)
+		o.light_energy = c.a
+		o.light_specular = 0.0
+		o.shadow_enabled = false
+		o.light_bake_mode = Light3D.BAKE_DISABLED
+		o.light_cull_mask = ROOM_LAYER
+		holder.add_child(o)
+	add_child(holder, false, Node.INTERNAL_MODE_BACK)
 
 
 ## The shader with these defines (PX_*: the features a brush uses), compiled once.
@@ -134,6 +176,7 @@ func _set_light(mat: ShaderMaterial) -> void:
 		lp.append(Vector4(v.x + global_position.x, v.y + global_position.y, v.z + global_position.z, v.w))
 		lc.append(Vector4(c.r, c.g, c.b, c.a))
 	mat.set_shader_parameter(&"lamps", lp)
+	mat.set_shader_parameter(&"engine_lamps", engine_lamps and lamps.size() > 0)
 	mat.set_shader_parameter(&"lamp_cols", lc)
 	if _wall_tex:
 		mat.set_shader_parameter(&"wall_light", _wall_tex)

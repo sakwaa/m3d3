@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, cull_back;
+render_mode specular_disabled, cull_back, ambient_light_disabled;
 // Pixel-art surface (PixelRoom): a brush drawn without its N64 texture - a converted pixel
 // image (or a procedural pattern) under the room's own light. Everything is read at the
 // centre of this fragment's pixel-art pixel (the resolve x resolve render block the pixel
@@ -109,6 +109,12 @@ uniform bool under_layer = false;
 // the pixel stage's no-edges code (56). PixelRoom: brushes tagged "...ladder...".
 uniform bool edgeless = false;
 uniform vec4 lamps[24];  // (MAX_LAMPS in pixel_room_view.gd)
+// The lamps as the engine's own lights (PixelRoomView: an OmniLight3D each, on the room's
+// layer): no cap on how many, the clustered list picks those near each pixel - light() below
+// adds them. Off: the lamps[] loop.
+uniform bool engine_lamps = false;
+varying vec3 lamp_albedo;  // (what the lamps light: the surface's colour, wet, hazed - light())
+varying vec3 lamp_gain_k;  // (the lamps' tint and boost here: lamp_k)
 uniform vec4 lamp_cols[24];
 // Street lamps above ground at night (pr1-style warm pools): rgb the gain that undoes the pixel
 // stage's hour tint (so a pool comes out warm amber, not darkened and cooled with the rest), a
@@ -908,7 +914,8 @@ void fragment() {
 	// shadows keep their shapes: the night stays atmospheric, the pools sit inside it)
 	sky *= night_dim;
 	direct *= mix(1.0, night_dim, NIGHT_DIRECT);
-	if (lamp_on > 0.001) {
+	lamp_gain_k = lamp_k;
+	if (lamp_on > 0.001 && !engine_lamps) {
 		for (int i = 0; i < 24; i++) {
 			if (lamps[i].w <= 0.0) {
 				continue;
@@ -938,6 +945,9 @@ void fragment() {
 			c *= 1.0 - grime * (0.22 * drip + 0.25 * floor(foot * 3.0 + bayer(tx)) / 3.0);
 		}
 	}
+	// (what the engine's lamps light here - light(): the surface before light, as the lamps[]
+	// loop's term col * f * (1 + s * step) * direct, the wall shade on upright faces)
+	lamp_albedo = col * f * (1.0 + s * step_size) * (wall ? wall_shade : 1.0);
 	if (fade.y > fade.x) {
 		// (in a few dithered steps: the cliffs go down into the dark)
 		// (by height: mc is the texture grid - on a top its y is the depth, not the height)
@@ -955,6 +965,7 @@ void fragment() {
 		// rain on the ground: wet (darker) and splashing - in 0.6 m cells, now and
 		// then a drop lands at a random texel: a dot, then a small crown, a fifth of a second
 		c *= 1.0 - rain_here * WET_DARK;
+		lamp_albedo *= 1.0 - rain_here * WET_DARK;
 #ifdef PX_GROUND
 		float stone = dot(col, vec3(0.299, 0.587, 0.114)) / max(dot(base, vec3(0.299, 0.587, 0.114)), 0.05) * 0.5;
 		float pdep = under_layer ? -1.0 : puddle_at(wp.xz, texel, clamp(stone, 0.0, 1.0), clamp(1.0 - ao, 0.0, 1.0));
@@ -992,6 +1003,7 @@ void fragment() {
 				}
 			}
 			c = mix(c, pool, pm);
+			lamp_albedo = mix(lamp_albedo, lamp_albedo * 0.72 + vec3(0.3), pm);  // (the pool's sheen catches the lamps)
 		}
 #endif
 		vec2 gt = floor(wp.xz / texel);
@@ -1022,6 +1034,11 @@ void fragment() {
 		vec3 fam = mix(harmony_shadow, harmony_light, smoothstep(0.08, 0.6, lum));
 		c = mix(c, c * fam, harmony.x);
 		c = mix(vec3(lum), c, harmony.y);
+		// (the engine's lamps light this colour: the same family and saturation, else the dark
+		// joints under a lamp came out saturated red)
+		float la = dot(lamp_albedo, vec3(0.299, 0.587, 0.114));
+		lamp_albedo = mix(lamp_albedo, lamp_albedo * fam, harmony.x);
+		lamp_albedo = mix(vec3(la), lamp_albedo, harmony.y);
 	}
 	float hazed = 0.0;  // (how far into the haze: 0..1 - past a third, no outlines - HAZE_CODE)
 	if (haze.z > 0.0) {
@@ -1033,6 +1050,7 @@ void fragment() {
 			float lum2 = dot(c, vec3(0.299, 0.587, 0.114));
 			vec3 air = haze_color * (sky_tint * 0.6 + sun_tint * 0.4);
 			c = mix(mix(c, vec3(lum2), f * 0.5), air, f);
+			lamp_albedo *= 1.0 - f;
 		}
 	}
 	// (a lit window or sign: its glow once the lamps are on - above ground; down in the
@@ -1052,7 +1070,7 @@ void fragment() {
 	// normals the pixel stage's edges read)
 	// (foam where a face meets the water: the pixel stage draws it - n64_video_pixel - a
 	// one-pixel line on the water, following the edge)
-	ALBEDO = vec3(0.0);
+	ALBEDO = engine_lamps && !night_lit && debug_view == 0 ? lamp_albedo : vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	COVERAGE = n64_coverage_tag(N64_TRI, 1.0, hazed > HAZE_EDGELESS ? 54.0 : 59.0);  // (LEAF_CODE in the pixel stage: one crown; HAZE_CODE far off)
@@ -1073,4 +1091,17 @@ void fragment() {
 	N64_COVERAGE_BRUSH(brush_id);
 #endif
 #endif
+}
+
+
+// The engine's lights - the lamps (engine_lamps): each the lamps[] loop's term. Our falloff
+// (1 - d/r)^2 from the engine's attenuation: decay 0 gives (1 - (d/r)^4)^2, so d/r comes back
+// out of it. The sun and sky are the fragment's own (directional lights skipped).
+void light() {
+	if (engine_lamps && !LIGHT_IS_DIRECTIONAL) {
+		float x = pow(max(1.0 - sqrt(max(ATTENUATION, 0.0)), 0.0), 0.25);
+		float fall = (1.0 - x) * (1.0 - x);
+		float facing = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * fall * facing * lamp_gain_k;  // (LIGHT_COLOR comes times pi)
+	}
 }
