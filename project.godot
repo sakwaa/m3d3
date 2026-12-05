@@ -74,6 +74,7 @@ pixel_art/snap_actor=true
 pixel_art/lock_light=true
 pixel_art/baked_shadows=true
 pixel_art/use_palette=false
+pixel_art/wall_texel_lock=true
 
 [physics]
 

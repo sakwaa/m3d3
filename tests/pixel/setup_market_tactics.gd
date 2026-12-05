@@ -2112,7 +2112,7 @@ func _jetty(r: Array, y: float) -> void:
 
 ## A rowing boat on the water at `at` (long along z if `ns`).
 func _boat(at: Vector2, ns: bool) -> void:
-	var hull := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.75, 0.58, 0.42))
+	var hull := look("wood/planks_horizontal", 0.0, 0.0, 0.0, Color(0.75, 0.58, 0.42))
 	var inside := look("wood/wood_2", 0.0, 0.0, 0.0, Color(0.45, 0.34, 0.26))
 	var yaw := 0.0 if ns else PI * 0.5
 	var c := pt(at.x, at.y, -0.42)
@@ -2205,7 +2205,7 @@ func _gateway(c: Vector3, dir: String, stone: bool, color: Color) -> void:
 		var tie := (across * half + other * 0.12).abs()
 		box("gateway", c - tie + Vector3(0, post_h - 0.75, 0), c + tie + Vector3(0, post_h - 0.6, 0), paint, LevelBrush.BakeMode.VISUAL_ONLY)
 		var board := (across * 0.45 + other * 0.05).abs()
-		box("gateway", c - board + Vector3(0, post_h - 0.6, 0), c + board + Vector3(0, post_h - 0.18, 0), look("wood/wood_planks_8", 0, 0, 0, Color(0.6, 0.45, 0.32)), LevelBrush.BakeMode.VISUAL_ONLY)
+		box("gateway", c - board + Vector3(0, post_h - 0.6, 0), c + board + Vector3(0, post_h - 0.18, 0), look("wood/planks_horizontal", 0, 0, 0, Color(0.6, 0.45, 0.32)), LevelBrush.BakeMode.VISUAL_ONLY)
 
 
 ## Trees scattered thick over a plan rect (inside or past the map), clear of the roads out.
@@ -2990,7 +2990,7 @@ func _desert_feature(kind: String, f: Dictionary, c: Vector3, y: float) -> void:
 			place(BrushShapes.Shape.PYRAMID, Vector3(w * 0.45, 1.2, w * 0.4), c + Vector3(0, hgt, 0), rock, 0.0, 5, "spire", LevelBrush.BakeMode.VISUAL_ONLY)
 		"skiff":
 			# (a sand-skiff: a narrow hull on two runners, a mast and a furled sail)
-			var hull := look("wood/wood_planks_5", 0.0, 0.0, 0.0, Color(0.78, 0.6, 0.44))
+			var hull := look("wood/planks_horizontal", 0.0, 0.0, 0.0, Color(0.78, 0.6, 0.44))
 			var yaw := rng.randf_range(-0.5, 0.5)
 			place(BrushShapes.Shape.BLOCK, Vector3(0.9, 0.35, 2.6), c + Vector3(0, 0.2, 0), hull, yaw, 1, "skiff", LevelBrush.BakeMode.VISUAL_ONLY)
 			for sd in [-0.55, 0.55]:
