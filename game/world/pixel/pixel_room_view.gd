@@ -705,9 +705,12 @@ func _update_casters() -> void:
 			_step_animation(a)
 	for i in 4:
 		var v := Vector4.ZERO
-		if i < list.size() and not mover_shadows:  # (MoverShadow casts their real shapes)
+		if i < list.size():
 			var p: Vector3 = (list[i] as Node3D).global_position
-			v = Vector4(p.x, p.y, p.z, 0.35)
+			# (MoverShadow casts their real shapes from the sun: then only a contact shadow
+			# under the feet - w minus its radius - so they meet the ground in shade too)
+			var sz := float((list[i] as Node).get(&"size")) if (list[i] as Node).get(&"size") != null else 1.0
+			v = Vector4(p.x, p.y, p.z, -0.3 * sz if mover_shadows else 0.35)
 		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
 
 

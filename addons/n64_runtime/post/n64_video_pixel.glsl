@@ -103,6 +103,11 @@ layout(push_constant, std430) uniform Params {
 // the nearer surface's own pixels (1: the one-pixel line).
 #define OUTLINE_WIDTH px.v[44].x
 #define NO_OUTLINE_CODE px.v[44].y  // (an object drawn without its outline: -1 none)
+// Object priority (n64/pixel_art/object_priority): an object (actor, prop) in front of the
+// block's majority surface takes the block if it covers any of its render pixels - at low
+// pixels-per-metre a character's limbs and props' thin parts stay whole instead of losing
+// their blocks to the ground behind them.
+#define OBJECT_PRIORITY px.v[44].w
 
 // A step's height (metres) that marks its nosing as an edge: about a game pixel (0.074 m).
 #define STEP_EDGE 0.1
@@ -358,6 +363,21 @@ void resolve_block(ivec2 b) {
 					best = o;
 				}
 			}
+		}
+	}
+	if (OBJECT_PRIORITY > 0.5 && !is_object(codes[best])) {
+		float best_d = dist(raws[best]);
+		int pick = -1;
+		for (int k = 0; k < n; k++) {
+			if (k == best || !is_object(codes[k]) || codes[k] == LEAF_CODE || dist(raws[k]) > best_d - OUTLINE_DEPTH) {
+				continue;
+			}
+			if (pick < 0 || raws[k] > raws[pick]) {
+				pick = k;  // (the nearest object)
+			}
+		}
+		if (pick >= 0) {
+			best = pick;
 		}
 	}
 	// Thin-feature rescue (the rope shader's 1-pixel minimum, for every shape): a surface in

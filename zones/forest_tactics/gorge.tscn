@@ -16,7 +16,7 @@ background_mode = 2
 script = ExtResource("1_wa5sw")
 zone_id = &"forest_gorge"
 display_name = "The Gorge"
-pixel_view_height = 15.625
+pixel_view_height = 22.5
 horizon_ground = 3.57
 spores = 0.6
 

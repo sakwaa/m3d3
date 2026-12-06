@@ -16,7 +16,7 @@ const TILE := 1.2
 const STEP := 0.6
 const W := 16
 const D := 14
-const VIEW := 15.625
+const VIEW := 22.5
 
 const G := TileTerrain.Kind.GRASS
 const P := TileTerrain.Kind.PATH

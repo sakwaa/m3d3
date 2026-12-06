@@ -137,6 +137,10 @@ static func _tint() -> Color:
 ## The pixel-art camera's view height (metres): the current zone's pixel_view_height, else
 ## the project's n64/pixel_art/view_height.
 static func view_height(tree: SceneTree, zone: Node = null) -> float:
+	# (n64/pixel_art/view_height_force > 0: every zone at this height - trials of a new framing)
+	var force := float(ProjectSettings.get_setting("n64/pixel_art/view_height_force", 0.0))
+	if force > 0.0:
+		return force
 	if zone == null and tree:
 		zone = tree.current_scene
 	var zh = zone.get(&"pixel_view_height") if zone else null

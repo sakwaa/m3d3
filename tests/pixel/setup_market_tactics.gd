@@ -60,7 +60,7 @@ const PALETTE := "res://zones/tactics/tactics_palette.png"
 ## The desert's palette (built from its rooms by Pixel Tools' Build palette; none until then).
 const DESERT_PALETTE := "res://zones/desert_tactics/desert_palette.png"
 const BAY_PALETTE := "res://zones/bay_tactics/bay_palette.png"
-const VIEW := 15.625
+const VIEW := 22.5
 const STEP := 0.5
 const STOREY := 2.2
 const Y0 := 1.0  # (the plan's y 0 is tile height 2: room under it for the river, plan y -1)

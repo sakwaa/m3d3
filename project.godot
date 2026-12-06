@@ -41,7 +41,7 @@ project/assembly_name="m3d3"
 enabled=PackedStringArray("res://addons/n64_actor_tools/plugin.cfg", "res://addons/n64_audio_tools/plugin.cfg", "res://addons/n64_grade/plugin.cfg", "res://addons/n64_level_tools/plugin.cfg", "res://addons/n64_map_editor/plugin.cfg", "res://addons/n64_pixel_tools/plugin.cfg", "res://addons/n64_script_builder/plugin.cfg", "res://addons/n64_story_tools/plugin.cfg", "res://addons/zz_view_debug/plugin.cfg")
 
 [n64]
-characters/scale=0.75
+characters/scale=1.0
 
 build/lod_distance=25.0
 build/ground_lod_distance=30.0
@@ -55,7 +55,7 @@ render/integer_scale=true
 render/edge_upscale=true
 render/video_out="res://game/video_out_pixel.tres"
 pixel_art/camera=true
-pixel_art/view_height=15.0
+pixel_art/view_height=22.5
 pixel_art/pitch=15.0
 pixel_art/vistas=false
 pixel_art/yaw_steps=4
@@ -79,6 +79,7 @@ pixel_art/use_palette=false
 pixel_art/wall_texel_lock=true
 pixel_art/ground_texel_lock=true
 pixel_art/ground_texel_half=true
+pixel_art/object_priority=true
 
 [physics]
 

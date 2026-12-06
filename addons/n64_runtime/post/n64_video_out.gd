@@ -743,7 +743,8 @@ func _pixel(buffers: RenderSceneBuffersRD, view: int, color: RID, info: RID, siz
 	var ubo_data := pixel_art.ubo(lv, has_depth, (cam.basis.inverse() * Vector3.UP).normalized())
 	ubo_data.resize(44 * 4)
 	ubo_data.append_array(PackedFloat32Array([float(pixel_art.outline_width), float(pixel_art.no_outline_code),
-		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0, 0.0]))  # (v[44]: extras - outline width, no-outline code, screen lines)
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/screen_lines", false)) else 0.0,
+		1.0 if bool(ProjectSettings.get_setting("n64/pixel_art/object_priority", false)) else 0.0]))  # (v[44]: extras - outline width, no-outline code, screen lines, object priority)
 	_rd.buffer_update(_px_ubo, 0, 45 * 16, ubo_data.to_byte_array())
 	var ids := [color, info, null, buffers.get_texture_slice(PX_CONTEXT, PX_COL, view, 0, 1, 1),
 		buffers.get_texture_slice(PX_CONTEXT, PX_INFO, view, 0, 1, 1), buffers.get_texture_slice(PX_CONTEXT, PX_OUT, view, 0, 1, 1)]

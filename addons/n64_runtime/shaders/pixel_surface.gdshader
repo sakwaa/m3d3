@@ -943,11 +943,27 @@ void fragment() {
 			ao = 1.0 - ao_strength * occ / max(cnt, 1.0);
 		}
 	}
+	float contact = 1.0;
 	if (!wall && wn.y > 0.7) {
 		// actors' blobs: an ellipse under each, pushed a little along the sun, soft-edged
 		vec4 cs[4] = vec4[](n64_pixel_caster0, n64_pixel_caster1, n64_pixel_caster2, n64_pixel_caster3);
 		vec2 away = -sd.xz / max(sd.y, 0.3);
 		for (int i = 0; i < 4; i++) {
+			if (cs[i].w < 0.0) {
+				// (a contact shadow - w is minus its radius: a small dark ellipse right under
+				// the feet whatever the sun does - in shade, or with the sun's shadow cast away
+				// behind, the feet still meet the ground; fades as the actor leaves it)
+				float rad = -cs[i].w;
+				float hgt = cs[i].y - wp.y;
+				if (hgt < -0.15 || hgt > 0.8) {
+					continue;
+				}
+				vec2 oc = (floor(wp.xz / texel) + 0.5) * texel - cs[i].xz;
+				float rc = length(oc / vec2(rad * 1.2, rad));
+				float k = 1.0 - smoothstep(0.05, 0.6, hgt);
+				contact = min(contact, mix(1.0, mix(0.3, 1.0, smoothstep(0.75, 1.0, rc)), k));
+				continue;
+			}
 			if (cs[i].w <= 0.0 || abs(wp.y - cs[i].y) > 0.6) {
 				continue;
 			}
@@ -957,6 +973,10 @@ void fragment() {
 		}
 	}
 	sh = mix(1.0, sh, shadow_alpha);
+	// (the contact shadow as light, not colour - the pixel stage keeps lighting but flattens
+	// small colour changes away: the sky's light and the sun's both dimmed under the feet)
+	sh *= contact;
+	ao *= contact;
 
 	// soft factors: walls darker toward their base, lit along the top edge
 	float f = 1.0;
