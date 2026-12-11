@@ -86,18 +86,23 @@ func _on_screen(cam: Camera3D) -> bool:
 	return p.x >= 0.0 and p.y >= 0.0 and p.x <= vp.x and p.y <= vp.y
 
 
+## (Reused every call: no per-ray allocation.)
+var _ray_q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+
+
 func _sky_clear(cam: Camera3D) -> bool:
 	var space := cam.get_world_3d().direct_space_state if cam.get_world_3d() else null
 	if space == null:
 		return true
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from + _dir * RAY_METRES)
-	q.collide_with_areas = false
-	q.hit_from_inside = true  # (the camera inside a stall or a doorway's collision)
+	_ray_q.from = from
+	_ray_q.to = from + _dir * RAY_METRES
+	_ray_q.collide_with_areas = false
+	_ray_q.hit_from_inside = true  # (the camera inside a stall or a doorway's collision)
 	var player := get_tree().get_first_node_in_group(&"player") as CollisionObject3D
-	if player:
-		q.exclude = [player.get_rid()]
-	return space.intersect_ray(q).is_empty()
+	_ray_q.exclude = [player.get_rid()] if player else []
+	return not space.intersect_ray_into(_ray_q, _ray_hit)
 
 
 ## OoT's flare sprites redrawn (64 x 64, 16 grey levels as I4): a solid disc with a soft rim

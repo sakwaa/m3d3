@@ -245,6 +245,44 @@ void fragment() {
 		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
 		// (with the sprite key: less sky fill, more key - its tones spread as a sprite's ramp)
 		vec3 light = vec3(0.78, 0.86, 1.0) * (mix(0.36 * 1.15, 0.2, key_view) + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * mix(1.15 * 0.64, 1.0, key_view) * tone;
+		{
+			// the street lamps at night, outdoors (their colours' strength is how lit they are
+			// tonight - PixelRoomView): warm light on the parts facing them, in the sun's three
+			// tone steps, so a figure under a lamp lights up as the ground round it does
+			vec4 olp[4] = vec4[](n64_actor_lamp0, n64_actor_lamp1, n64_actor_lamp2, n64_actor_lamp3);
+			vec4 olc[4] = vec4[](n64_actor_lamp_col0, n64_actor_lamp_col1, n64_actor_lamp_col2, n64_actor_lamp_col3);
+			vec3 warm = vec3(0.0);
+			for (int i = 0; i < 4; i++) {
+				if (olp[i].w <= 0.0 || olc[i].a <= 0.0) {
+					continue;
+				}
+				vec3 to = olp[i].xyz - wpos;
+				float d = length(to);
+				// (lit as far inside the lamp's pool as the figure stands - the same circle the
+				// ground's lit in (n64_rain_pass: ~2 m round the post) - not by distance to the
+				// head: in front of the pool the figure stays dark, in it the figure's lit with it)
+				float hd = length(to.xz);
+				float poolk = 1.0 - smoothstep(0.6, 2.0, hd);
+				if (poolk <= 0.0 || to.y < -0.2) {
+					continue;
+				}
+				// (a base warmth all round - it's standing in light - more on what faces the lamp,
+				// in the sun's tone steps; a lone lit stripe down a rounded cloak read wrong)
+				// (the SAME terms as pixel_surface light() on upright faces - change both together:
+				// side-on direction counts most (a lit side, a dark side), faces looking straight at
+				// the lamp catch a hot highlight)
+				float f = dot(wn, normalize(vec3(to.x, to.y * 0.35, to.z)));
+				float lt = f > 0.5 ? 1.0 : (f > 0.15 ? 0.55 : 0.1);
+				float hot = f > 0.8 ? 0.7 : 0.0;
+				// (right under the head - a post, a figure beneath it - the light scatters onto
+				// every side: near full)
+				float under = 1.0 - smoothstep(0.5, 0.9, hd);
+				lt = max(lt, under);
+				hot = max(hot, 0.5 * under);
+				warm += olc[i].rgb * olc[i].a * poolk * (lt + hot) * 1.6;
+			}
+			light += warm * (1.0 - n64_actor_under);
+		}
 		if (n64_actor_under > 0.0) {
 			// underground: no sun, a dim cool fill (the underground's surfaces' sky), and the
 			// lamps - each falling off smoothly, the part's facing in the same three steps as

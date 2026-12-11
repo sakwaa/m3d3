@@ -55,12 +55,22 @@ float shaft_hash(vec2 p) {
 // lightened - the user's rain_ref).
 uniform bool rain_streaks = false;
 uniform sampler2D rain_tex : filter_nearest;
+uniform vec3 lamp_glow_color = vec3(1.0, 0.7, 0.36);
+uniform float lamp_pool_gain = 1.25;
 
 vec3 add_rain(vec3 c, vec2 q, vec2 bsz) {
 	if (!rain_streaks) {
 		return c;
 	}
-	vec2 ra = texelFetch(rain_tex, ivec2(floor(q)), 0).rg;
+	vec3 rg = texelFetch(rain_tex, ivec2(floor(q)), 0).rgb;
+	vec2 ra = rg.xy;
+	// (the lamps' glow: b 0..0.5 the air's glow - warm light screened over the picture, lt1-lt3;
+	// 0.5..1 a lamp's pool on the ground - the ground's own colour lit, shadows kept dark)
+	if (rg.z >= 0.5) {
+		c = min(c * (1.0 + lamp_glow_color * (rg.z - 0.5) * 2.0 * lamp_pool_gain), vec3(1.0));
+	} else {
+		c = 1.0 - (1.0 - c) * (1.0 - lamp_glow_color * rg.z * 2.0);
+	}
 	float a = ra.x;
 	if (a <= 0.0) {
 		return c;

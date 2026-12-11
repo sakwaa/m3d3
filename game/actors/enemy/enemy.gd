@@ -25,6 +25,8 @@ var home := Vector3.ZERO
 ## How long the target has been swinging close by, without a break (guards react to it).
 var threat_time := 0.0
 var targetable: Targetable
+var _sight_q := PhysicsRayQueryParameters3D.new()  # (can_see's ray, reused)
+var _sight_hit := PhysicsIntersectRayResult3D.new()
 
 
 func _ready() -> void:
@@ -71,9 +73,10 @@ func can_see(t: Actor) -> bool:
 	var alert := since_seen < profile.memory
 	if not alert and d > 0.01 and rad_to_deg(facing.angle_to(to / d)) > profile.sight_angle * 0.5:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.0, t.global_position + Vector3.UP * 1.0)
-	q.exclude = [get_rid(), t.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	_sight_q.from = global_position + Vector3.UP * 1.0
+	_sight_q.to = t.global_position + Vector3.UP * 1.0
+	_sight_q.exclude = [get_rid(), t.get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray_into(_sight_q, _sight_hit)
 
 
 func can_hear(t: Actor) -> bool:

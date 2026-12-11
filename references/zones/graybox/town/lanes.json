@@ -1,0 +1,432 @@
+{
+ "name": "gb_town_lanes",
+ "title": "Back Lanes (tactics)",
+ "size": [
+  40,
+  48
+ ],
+ "spawn": [
+  16.5,
+  0.5
+ ],
+ "notes": [
+  "Graybox import of references/zones/graybox/town.vox (tools/graybox/vox_import.py): re-importing overwrites this file - change the .vox."
+ ],
+ "ground": [
+  {
+   "rect": [
+    8.0,
+    12.0,
+    20.0,
+    24.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -10.0,
+    -24.0,
+    8.0,
+    24.0
+   ],
+   "y": 0.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    8.0,
+    -24.0,
+    20.0,
+    12.0
+   ],
+   "y": 0.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -20.0,
+    -24.0,
+    -10.0,
+    24.0
+   ],
+   "y": 1.5,
+   "look": "cobble"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    -10.0,
+    -2.0,
+    -7.0,
+    2.0
+   ],
+   "from_y": 0.0,
+   "to_y": 1.5,
+   "dir": "w"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -2.0,
+    -24.0,
+    2.0,
+    -20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    0.5,
+    -20.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    -2.0,
+    -10.0,
+    2.0,
+    -6.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    2.0,
+    -7.5,
+    "e"
+   ]
+  },
+  {
+   "rect": [
+    -2.0,
+    6.0,
+    2.0,
+    10.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    2.0,
+    8.5,
+    "e"
+   ]
+  },
+  {
+   "rect": [
+    -2.0,
+    20.0,
+    2.0,
+    24.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    0.5,
+    20.0,
+    "n"
+   ]
+  },
+  {
+   "rect": [
+    14.0,
+    -24.0,
+    20.0,
+    -20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    17.5,
+    -20.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    10.0,
+    -10.0,
+    14.0,
+    -6.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    10.0,
+    -7.5,
+    "w"
+   ]
+  },
+  {
+   "rect": [
+    10.0,
+    5.0,
+    14.0,
+    7.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "flat",
+   "look": "plaster",
+   "door": [
+    10.0,
+    6.5,
+    "w"
+   ]
+  },
+  {
+   "rect": [
+    -20.0,
+    -24.0,
+    -16.0,
+    -20.0
+   ],
+   "base_y": 1.5,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    -17.5,
+    -20.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    -20.0,
+    10.0,
+    -16.0,
+    16.0
+   ],
+   "base_y": 1.5,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    -16.0,
+    13.5,
+    "e"
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    8.0,
+    12.3,
+    20.0,
+    12.7
+   ],
+   "y0": 0.0,
+   "h": 1.2,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -9.7,
+    -24.0,
+    -9.3,
+    -2.0
+   ],
+   "y0": 0.0,
+   "h": 1.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -9.7,
+    2.0,
+    -9.3,
+    24.0
+   ],
+   "y0": 0.0,
+   "h": 1.5,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "bench",
+   "rect": [
+    -19.0,
+    7.0,
+    -18.0,
+    10.0
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "cart",
+   "rect": [
+    2.0,
+    20.0,
+    4.0,
+    22.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    19.5,
+    13.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    19.5,
+    15.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    -19.5,
+    -2.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "crate",
+   "at": [
+    17.5,
+    13.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    9.5,
+    3.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -14.5,
+    0.5
+   ],
+   "y": 1.5
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    11.5,
+    23.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    9.5,
+    -5.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    -1.5,
+    -19.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "sack",
+   "at": [
+    9.5,
+    23.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "well",
+   "at": [
+    14.5,
+    18.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "speaker",
+   "at": [
+    0.0,
+    -11.0
+   ],
+   "y": 0,
+   "phase": "collectors"
+  },
+  {
+   "kind": "collector_sign",
+   "at": [
+    5.0,
+    -8.0
+   ],
+   "y": 0,
+   "phase": "collectors"
+  }
+ ],
+ "features": [
+  {
+   "kind": "setpiece",
+   "rect": [
+    -9.0,
+    -18.0,
+    -2.0,
+    -12.0
+   ],
+   "y": 0.0,
+   "dir": "ew",
+   "design": "yard"
+  },
+  {
+   "kind": "setpiece",
+   "rect": [
+    2.0,
+    -18.0,
+    9.0,
+    -12.0
+   ],
+   "y": 0.0,
+   "dir": "ew",
+   "design": "yard"
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    20.0,
+    0.0
+   ],
+   "to": "Green"
+  },
+  {
+   "at": [
+    -20.0,
+    -4.0
+   ],
+   "to": "Riverside"
+  }
+ ],
+ "set": "town",
+ "spread": 2
+}

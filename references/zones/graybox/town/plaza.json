@@ -1,0 +1,552 @@
+{
+ "name": "gb_town_plaza",
+ "title": "Market Plaza (tactics)",
+ "size": [
+  48,
+  40
+ ],
+ "spawn": [
+  -19.5,
+  2.5
+ ],
+ "notes": [
+  "Graybox import of references/zones/graybox/town.vox (tools/graybox/vox_import.py): re-importing overwrites this file - change the .vox."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -24.0,
+    12.0,
+    24.0,
+    20.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -24.0,
+    6.0,
+    14.0,
+    12.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -24.0,
+    -20.0,
+    -6.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    6.0,
+    -20.0,
+    14.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -6.0,
+    -20.0,
+    6.0,
+    -6.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    14.0,
+    -20.0,
+    24.0,
+    -8.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    -6.0,
+    -6.0,
+    6.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "flagstone"
+  },
+  {
+   "rect": [
+    14.0,
+    -8.0,
+    24.0,
+    12.0
+   ],
+   "y": 1.0,
+   "look": "flagstone"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    12.0,
+    0.0,
+    14.0,
+    6.0
+   ],
+   "from_y": 0.0,
+   "to_y": 1.0,
+   "dir": "e"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -24.0,
+    -20.0,
+    -19.0,
+    -16.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    -21.5,
+    -16.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    -10.0,
+    -20.0,
+    -6.0,
+    -17.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    -7.5,
+    -17.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    6.0,
+    -20.0,
+    12.0,
+    -16.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    9.5,
+    -16.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    20.0,
+    -20.0,
+    24.0,
+    -16.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    22.5,
+    -16.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    -24.0,
+    16.0,
+    -20.0,
+    20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    -21.5,
+    16.0,
+    "n"
+   ]
+  },
+  {
+   "rect": [
+    -12.0,
+    17.0,
+    -8.0,
+    20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    -9.5,
+    17.0,
+    "n"
+   ]
+  },
+  {
+   "rect": [
+    4.0,
+    17.0,
+    10.0,
+    20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable_ew",
+   "look": "plaster",
+   "door": [
+    7.5,
+    17.0,
+    "n"
+   ]
+  },
+  {
+   "rect": [
+    19.0,
+    17.0,
+    24.0,
+    20.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable_ns",
+   "look": "plaster",
+   "door": [
+    21.5,
+    17.0,
+    "n"
+   ]
+  },
+  {
+   "rect": [
+    20.0,
+    -7.0,
+    24.0,
+    -3.0
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "flat",
+   "look": "plaster",
+   "door": [
+    20.0,
+    -4.5,
+    "w"
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    23.3,
+    5.0,
+    23.7,
+    12.0
+   ],
+   "y0": 1.0,
+   "h": 2.0,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    14.3,
+    6.0,
+    14.7,
+    12.0
+   ],
+   "y0": 0.0,
+   "h": 1.4,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    14.3,
+    -8.0,
+    14.7,
+    0.0
+   ],
+   "y0": 0.0,
+   "h": 1.4,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "stall",
+   "rect": [
+    -13.0,
+    -8.0,
+    -9.0,
+    -6.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "stall",
+   "rect": [
+    -13.0,
+    6.0,
+    -9.0,
+    8.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "stall",
+   "rect": [
+    5.0,
+    -15.0,
+    9.0,
+    -14.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "stall",
+   "rect": [
+    17.0,
+    6.0,
+    21.0,
+    8.0
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "cart",
+   "rect": [
+    -7.0,
+    14.0,
+    -5.0,
+    16.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "bench",
+   "rect": [
+    -6.0,
+    -3.0,
+    -4.0,
+    -1.0
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    -23.5,
+    -14.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    -23.5,
+    -15.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    -22.5,
+    -15.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "crate",
+   "at": [
+    23.5,
+    -1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    21.5,
+    15.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    7.5,
+    0.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    -6.5,
+    0.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    11.5,
+    -16.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    -5.5,
+    -15.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    -5.5,
+    -16.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "barrel",
+   "at": [
+    23.5,
+    -2.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "well",
+   "at": [
+    0.5,
+    0.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "sack",
+   "at": [
+    4.5,
+    16.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "sack",
+   "at": [
+    5.5,
+    16.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "speaker",
+   "at": [
+    7.4,
+    6.0
+   ],
+   "y": 0,
+   "phase": "collectors"
+  },
+  {
+   "kind": "kiosk",
+   "at": [
+    -7.0,
+    9.6
+   ],
+   "y": 0,
+   "phase": "collectors"
+  },
+  {
+   "kind": "collector_sign",
+   "at": [
+    -4.0,
+    -6.0
+   ],
+   "y": 0,
+   "phase": "collectors"
+  }
+ ],
+ "features": [
+  {
+   "kind": "setpiece",
+   "rect": [
+    -6.0,
+    2.0,
+    6.0,
+    11.0
+   ],
+   "y": 0.0,
+   "dir": "ew",
+   "design": "market"
+  },
+  {
+   "kind": "monument",
+   "design": "great_wheel",
+   "at": [
+    -6,
+    -37.0
+   ],
+   "y": 0,
+   "r": 7.0,
+   "tilt": 10,
+   "note": "the town's monument: the drive wheel of a dead machine the town grew up beside (McQuarrie study)"
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    -24.0,
+    2.0
+   ],
+   "to": "Green"
+  },
+  {
+   "at": [
+    0.0,
+    -20.0
+   ],
+   "to": "Mill Row"
+  },
+  {
+   "at": [
+    24.0,
+    2.0
+   ],
+   "to": "Hillside"
+  }
+ ],
+ "set": "town",
+ "spread": 2
+}

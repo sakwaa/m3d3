@@ -295,10 +295,9 @@ func _land(roof: bool) -> void:
 ## A rooftop spot in the area: the top surface well above the street.
 func _find_perch() -> bool:
 	for i in 24:
-		var hit := _ray_down(_random_xz(radius))
-		if hit.is_empty() or (hit.normal as Vector3).y < 0.35:
+		if not _ray_down(_random_xz(radius)) or _ray_hit.normal.y < 0.35:
 			continue
-		var p: Vector3 = hit.position
+		var p := _ray_hit.position
 		if p.y > global_position.y + ROOF_MIN and p.y < global_position.y + 14.0:
 			_perch = p
 			return true
@@ -311,19 +310,18 @@ func _find_forage() -> bool:
 	_feeder = _feeder_nearby()
 	if _feeder:
 		var a := _rng.randf() * TAU
-		var hit := _ray_down(Vector2(_feeder.global_position.x, _feeder.global_position.z) + Vector2(cos(a), sin(a)) * 1.6)
-		if not hit.is_empty():
-			_forage = hit.position
+		if _ray_down(Vector2(_feeder.global_position.x, _feeder.global_position.z) + Vector2(cos(a), sin(a)) * 1.6):
+			_forage = _ray_hit.position
 			return true
 	for i in 16:
-		var hit := _ray_down(_random_xz(radius * 0.8))
-		if hit.is_empty() or (hit.normal as Vector3).y < 0.8 or (hit.position as Vector3).y > global_position.y + 0.8:
+		if not _ray_down(_random_xz(radius * 0.8)) or _ray_hit.normal.y < 0.8 or _ray_hit.position.y > global_position.y + 0.8:
 			continue
-		var s := Surface.sound(Surface.of_ray(hit))
+		var s := Surface.sound(Surface.of_shape(_ray_hit.collider, _ray_hit.collider_shape))
 		if not s in [Surface.Sound.DIRT, Surface.Sound.GRASS, Surface.Sound.SAND]:
 			continue
-		if _clear_around(hit.position, clear_margin):
-			_forage = hit.position
+		var at := _ray_hit.position
+		if _clear_around(at, clear_margin):
+			_forage = at
 			return true
 	return false
 
@@ -334,9 +332,8 @@ func _slot_near(centre: Vector3, roof: bool, i: int) -> Vector3:
 	for k in 6:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(0.25, 0.9 if roof else 1.6)
-		var hit := _ray_down(Vector2(centre.x + cos(a) * r, centre.z + sin(a) * r))
-		if not hit.is_empty() and absf((hit.position as Vector3).y - centre.y) < (0.45 if roof else 0.3):
-			return hit.position
+		if _ray_down(Vector2(centre.x + cos(a) * r, centre.z + sin(a) * r)) and absf(_ray_hit.position.y - centre.y) < (0.45 if roof else 0.3):
+			return _ray_hit.position
 	return centre + Vector3(_rng.randf_range(-0.2, 0.2), 0.0, _rng.randf_range(-0.2, 0.2))
 
 
@@ -351,12 +348,18 @@ func _random_xz(r: float) -> Vector2:
 	return Vector2(global_position.x + cos(a) * d, global_position.z + sin(a) * d)
 
 
-func _ray_down(xz: Vector2) -> Dictionary:
+## The last _ray_down's hit (reused: read it before the next ray).
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+var _ray_q := PhysicsRayQueryParameters3D.new()
+
+
+## Straight down at `xz` onto level geometry; true with the hit in _ray_hit.
+func _ray_down(xz: Vector2) -> bool:
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(xz.x, global_position.y + 30.0, xz.y),
-		Vector3(xz.x, global_position.y - 10.0, xz.y), Surface.SOLID_LAYER)
-	var hit := space.intersect_ray(q)
-	return hit if not hit.is_empty() and hit.collider is StaticBody3D else {}
+	_ray_q.from = Vector3(xz.x, global_position.y + 30.0, xz.y)
+	_ray_q.to = Vector3(xz.x, global_position.y - 10.0, xz.y)
+	_ray_q.collision_mask = Surface.SOLID_LAYER
+	return space.intersect_ray_into(_ray_q, _ray_hit) and _ray_hit.collider is StaticBody3D
 
 
 # --- Who's around -----------------------------------------------------------------------------
@@ -542,10 +545,9 @@ func _step_ground(b: Bird, delta: float) -> void:
 		var home := _forage if foraging else _perch
 		if Vector2(to.x - home.x, to.z - home.z).length() > (2.0 if foraging else 1.0):
 			to = b.pos + (home - b.pos).normalized() * step
-		var hit := _ray_down(Vector2(to.x, to.z))
-		if not hit.is_empty() and absf((hit.position as Vector3).y - b.pos.y) < 0.3:
+		if _ray_down(Vector2(to.x, to.z)) and absf(_ray_hit.position.y - b.pos.y) < 0.3:
 			b.hop_from = b.pos
-			b.hop_to = hit.position
+			b.hop_to = _ray_hit.position
 			b.hop_t = 0.0
 			b.yaw = atan2(-(to.x - b.pos.x), -(to.z - b.pos.z))
 		else:

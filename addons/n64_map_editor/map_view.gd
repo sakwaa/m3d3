@@ -582,6 +582,8 @@ func _draw_neighbours() -> void:
 	for m in _maps:
 		if m.id == me.id:
 			continue
+		if m.set != me.set and (String(m.set).begins_with("graybox") or String(me.set).begins_with("graybox")):
+			continue  # (a graybox world has its own coordinates: only its own zones are neighbours)
 		var o: Vector2 = m.centre - me.centre
 		var other: RefCounted = MapDoc.open(m.id, m.path)
 		var gap := Vector2(absf(o.x) - (doc.size.x + other.size.x) * 0.5, absf(o.y) - (doc.size.y + other.size.y) * 0.5)
@@ -1182,6 +1184,9 @@ func _save() -> void:
 
 func _build() -> void:
 	if doc == null or _build_pid > 0:
+		return
+	if String(_maps[_map_pick.selected].set).begins_with("graybox"):
+		_status.text = "graybox zone: the builder doesn't take these yet (edit the .vox, re-import)"
 		return
 	_save()
 	var root := ProjectSettings.globalize_path("res://")

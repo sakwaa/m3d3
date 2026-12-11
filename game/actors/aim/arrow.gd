@@ -10,6 +10,8 @@ const GRAVITY := 9.8
 const STUCK_TIME := 8.0
 const MAX_TIME := 6.0
 const LENGTH := 0.75
+const TRAIL_COLOR := Color(0.9, 0.95, 1.0)
+const TRAIL_LIFE := 0.12
 
 var shooter: Actor
 var velocity := Vector3.ZERO
@@ -20,12 +22,21 @@ var _flown := 0.0
 var _life := 0.0
 var _stuck := false
 var _exclude: Array[RID] = []
+var _q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+var _trail: Trail3D
 
 
 func _init() -> void:
 	name = "Arrow"
 	top_level = true
 	_build_mesh()
+	# a thin streak off the fletching while it flies (lit, seen at any speed)
+	_trail = FxTrail.make(TRAIL_COLOR, 0.04, TRAIL_LIFE)
+	_trail.position = Vector3(0, 0, LENGTH * 0.5)
+	_trail.emitting = false
+	add_child(_trail)
+	_q.collide_with_areas = false
 
 
 ## Sets it flying from `from` along `dir` (unit) at `speed`.
@@ -40,6 +51,7 @@ func launch(from: Vector3, dir: Vector3, speed: float, by: Actor, item: AimItem)
 	if by is CollisionObject3D:
 		_exclude.append((by as CollisionObject3D).get_rid())
 	reset_physics_interpolation()
+	_trail.emitting = true  # (starts clean from here)
 
 
 func _physics_process(delta: float) -> void:
@@ -55,21 +67,20 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	var from := global_position
 	var to := from + velocity * delta
-	var q := PhysicsRayQueryParameters3D.create(from, to + velocity.normalized() * LENGTH * 0.5)
-	q.exclude = _exclude
-	q.collide_with_areas = false
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		_hit(hit)
+	_q.from = from
+	_q.to = to + velocity.normalized() * LENGTH * 0.5
+	_q.exclude = _exclude
+	if get_world_3d().direct_space_state.intersect_ray_into(_q, _ray_hit):
+		_hit(_ray_hit.position, _ray_hit.collider)
 		return
 	_flown += from.distance_to(to)
 	global_position = to
 	_face(velocity)
 
 
-func _hit(hit: Dictionary) -> void:
-	var at: Vector3 = hit.position
-	var actor := _actor_of(hit.collider)
+func _hit(at: Vector3, collider: Object) -> void:
+	_trail.emitting = false  # (the streak's tail ages out)
+	var actor := _actor_of(collider)
 	if actor and actor != shooter and not actor.is_dead():
 		var dir := velocity.normalized()
 		actor.take_hit(damage, shooter, knockback, {dir = dir, at = at, strength = 0.6})

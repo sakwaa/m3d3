@@ -25,7 +25,29 @@ float bayer4(vec2 p) {
 	return (m[i] + 0.5) / 16.0;
 }
 
+// Trail3D (Godot 4.8) mesh: CUSTOM0 = the trail's tangent (xyz) and half width (w); the
+// ribbon is widened here, square to the view - along the camera's forward when it's
+// orthographic (the pixel camera: Trail3D's own shader turns to the camera's position) -
+// and never under `trail_min_px` game pixels across, so it can't thin out of the picture.
+uniform bool trail = false;
+uniform float trail_min_px = 2.0;
+
 void vertex() {
+	if (trail && dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) {
+		mat4 inv = inverse(MODELVIEW_MATRIX);
+		bool ortho = PROJECTION_MATRIX[3][3] == 1.0;
+		vec3 view = ortho ? (inv * vec4(0.0, 0.0, 1.0, 0.0)).xyz : VERTEX - (inv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		vec3 side = normalize(cross(view, CUSTOM0.xyz));
+		// (which edge from UV.y - 0, 0.5 middle, 1 - not w's sign: w is the width Trail3D
+		// made from the node's up across the motion, and it's 0 when they're parallel)
+		float edge = UV.y * 2.0 - 1.0;
+		float half_w = abs(CUSTOM0.w);
+		if (ortho && n64_pixel_metres > 0.0) {
+			float model_scale = length(MODEL_MATRIX[0].xyz);
+			half_w = max(half_w, 0.5 * trail_min_px * n64_pixel_metres / max(model_scale, 1e-4));
+		}
+		VERTEX += edge * half_w * side;
+	}
 	if (on_top) {
 		// (pulled right up to the camera's near side along its ray: over what's in front)
 		vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -36,7 +58,9 @@ void vertex() {
 
 void fragment() {
 	vec4 c = COLOR * tint;
-	float px = n64_pixel_metres > 0.0 ? n64_pixel_metres : cell;
+	// (the game pixel only under the pixel camera: a perspective view - aiming, cutscenes, the
+	// non-pixel scenes - keeps the global from the last ortho frame, 6 cm cells up close)
+	float px = n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 ? n64_pixel_metres : cell;
 	if (c.a < bayer4(VERTEX.xy / px)) {
 		discard;
 	}

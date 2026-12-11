@@ -145,6 +145,8 @@ global uniform vec4 n64_mover_info;
 const float MOVER_BLUR = 0.3;  // (m: the moving things' shadow softening - see fragment())
 varying vec3 lamp_albedo;  // (what the lamps light: the surface's colour, wet, hazed - light())
 varying vec3 lamp_gain_k;  // (the lamps' tint and boost here: lamp_k)
+varying float lamp_wall;
+const float LAMP_RANGE = 5.5;  // (a street lamp's reach: _lamp_lights / TownProp)   // (1: an upright face - light() lights it as characters are lit)
 uniform vec4 lamp_cols[24];
 // Street lamps above ground at night (pr1-style warm pools): rgb the gain that undoes the pixel
 // stage's hour tint (so a pool comes out warm amber, not darkened and cooled with the rest), a
@@ -1075,6 +1077,9 @@ void fragment() {
 	sky *= night_dim;
 	direct *= mix(1.0, night_dim, NIGHT_DIRECT);
 	lamp_gain_k = lamp_k;
+	// (the lamps' light kept apart from the sun's: upright faces dim the sun - wall_shade - but a
+	// post or a wall under a lamp is lit by it as much as the ground, from above round its sides)
+	vec3 lampd = vec3(0.0);
 	if (lamp_on > 0.001 && !engine_lamps) {
 		for (int i = 0; i < 24; i++) {
 			if (lamps[i].w <= 0.0) {
@@ -1087,15 +1092,30 @@ void fragment() {
 			}
 			float fall = 1.0 - dist / lamps[i].w;
 			fall = fall * fall;  // (smooth: the pixel stage bands it with the rest - banded and dithered here too, the two steppings broke the light into patches)
-			float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
-			direct += lamp_fade_tint(lamp_cols[i].rgb * lamp_cols[i].a, fall) * fall * facing * lamp_k;
+			if (wall) {
+				// upright faces (a post, a wall, a stall's side) lit EXACTLY as characters are
+				// (n64_actor's street-lamp term): by how far inside the lamp's pool they stand,
+				// ~2 m round the post, a base warmth and more on the faces turned to it, in the
+				// same steps - so a post and the figure beside it take the same light
+				float hd = length(to.xz);
+				float poolk = 1.0 - smoothstep(0.6, 2.0, hd);
+				if (poolk > 0.0 && to.y > -0.2) {
+					float fd = dot(wn, to / max(dist, 1e-3));
+					float lt = fd > 0.45 ? 1.0 : (fd > 0.1 ? 0.62 : 0.32);
+					lampd += lamp_cols[i].rgb * lamp_cols[i].a * poolk * lt * 0.75 * lamp_k;
+				}
+			} else {
+				float facing = clamp(dot(wn, to / max(dist, 1e-3)) * 0.75 + 0.25, 0.0, 1.0);
+				lampd += lamp_fade_tint(lamp_cols[i].rgb * lamp_cols[i].a, fall) * fall * facing * lamp_k;
+			}
 		}
 	}
+	direct += wall ? vec3(0.0) : lampd;
 	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 	if (wall) {
 		// (the sun on upright faces dimmed - the sky's light kept, a little lifted: a face
 		// away from the sun stays readable, not black)
-		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade
+		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade + lampd
 			+ vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 		if (grime > 0.0) {
 			// dark streaks running down from the top, broken; a darker foot
@@ -1107,7 +1127,10 @@ void fragment() {
 	}
 	// (what the engine's lamps light here - light(): the surface before light, as the lamps[]
 	// loop's term col * f * (1 + s * step) * direct, the wall shade on upright faces)
-	lamp_albedo = col * f * (1.0 + s * step_size) * (wall ? wall_shade : 1.0);
+	// (no wall_shade: that dims the SUN on upright faces - the lamps light a post or a wall as
+	// they light a figure beside it)
+	lamp_albedo = col * f * (1.0 + s * step_size);
+	lamp_wall = wall ? 1.0 : 0.0;
 	if (fade.y > fade.x) {
 		// (in a few dithered steps: the cliffs go down into the dark)
 		// (by height: mc is the texture grid - on a top its y is the depth, not the height)
@@ -1137,7 +1160,7 @@ void fragment() {
 			// the light this texel gets, in its own colour (the same sky and direct light the
 			// ground took: shadow, occlusion, a lamp's warmth, night) - the sheen is that light
 			// mirrored, so a pool under a lamp shines warm, one in shadow stays dark
-			vec3 lit_by = sky * sky_tint * vec3(0.82, 0.88, 0.96) + direct;
+			vec3 lit_by = sky * sky_tint * vec3(0.82, 0.88, 0.96) + direct + (wall ? lampd : vec3(0.0));
 			float light = clamp(dot(lit_by, vec3(0.3, 0.5, 0.2)), 0.0, 1.2);
 			vec3 pool = c * 0.72 + lit_by * 0.3;
 			// (rings where the drops land: pale, but no brighter than the light allows)
@@ -1280,8 +1303,34 @@ void light() {
 	if (engine_lamps && !LIGHT_IS_DIRECTIONAL) {
 		float x = pow(max(1.0 - sqrt(max(ATTENUATION, 0.0)), 0.0), 0.25);
 		float fall = (1.0 - x) * (1.0 - x);
-		float facing = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
 		vec3 lc = LIGHT_COLOR / PI;  // (LIGHT_COLOR comes times pi)
-		DIFFUSE_LIGHT += lamp_fade_tint(lc, fall) * fall * facing * lamp_gain_k;
+		if (lamp_wall > 0.5) {
+			// upright faces (a post, a wall, a stall's side) lit EXACTLY as characters are
+			// (n64_actor's street-lamp term): by how far inside the lamp's pool they stand -
+			// ~2 m round it - a base warmth and more on faces turned to it, in the same steps,
+			// so a post and the figure beside it take the same light. (x: the distance over the
+			// light's range; the lamps' range is LAMP_RANGE)
+			vec3 lw = (INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz;
+			float dist = x * LAMP_RANGE;
+			float hd = dist * length(lw.xz);
+			float poolk = 1.0 - smoothstep(0.6, 2.0, hd);
+			if (poolk > 0.0 && lw.y * dist > -0.2) {
+				// (the SAME terms as n64_actor's street-lamp light - change both together: side-on
+				// direction counts most, faces looking straight at the lamp catch a hot highlight)
+				vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+				float fd = dot(nw, normalize(vec3(lw.x, lw.y * 0.35, lw.z)));
+				float lt = fd > 0.5 ? 1.0 : (fd > 0.15 ? 0.55 : 0.1);
+				float hot = fd > 0.8 ? 0.7 : 0.0;
+				// (right under the head - a post, a figure beneath it - the light scatters onto
+				// every side: near full)
+				float under = 1.0 - smoothstep(0.5, 0.9, hd);
+				lt = max(lt, under);
+				hot = max(hot, 0.5 * under);
+				DIFFUSE_LIGHT += lc * poolk * (lt + hot) * 1.6 * lamp_gain_k;
+			}
+		} else {
+			float facing = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
+			DIFFUSE_LIGHT += lamp_fade_tint(lc, fall) * fall * facing * lamp_gain_k;
+		}
 	}
 }

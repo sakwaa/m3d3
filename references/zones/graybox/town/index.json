@@ -1,0 +1,156 @@
+{
+ "source": "references/zones/graybox/town.vox",
+ "zones": [
+  {
+   "id": "gb_town_fog_e",
+   "title": "Fog Gorge: The East Crossing (to the old forest)",
+   "path": "res://references/zones/graybox/town/fog_e.json",
+   "centre": [
+    166.0,
+    0.0
+   ],
+   "size": [
+    40,
+    60
+   ]
+  },
+  {
+   "id": "gb_town_fog_n",
+   "title": "Fog Gorge: The North Crossing (upstream)",
+   "path": "res://references/zones/graybox/town/fog_n.json",
+   "centre": [
+    54.0,
+    -94.0
+   ],
+   "size": [
+    60,
+    40
+   ]
+  },
+  {
+   "id": "gb_town_fog_s",
+   "title": "Fog Gorge: The South Crossing (to the desert)",
+   "path": "res://references/zones/graybox/town/fog_s.json",
+   "centre": [
+    0.0,
+    94.0
+   ],
+   "size": [
+    60,
+    40
+   ]
+  },
+  {
+   "id": "gb_town_fog_w",
+   "title": "Fog Gorge: The West Crossing (to the bay)",
+   "path": "res://references/zones/graybox/town/fog_w.json",
+   "centre": [
+    -150.0,
+    -4.0
+   ],
+   "size": [
+    40,
+    60
+   ]
+  },
+  {
+   "id": "gb_town_green",
+   "title": "Town Green (tactics)",
+   "path": "res://references/zones/graybox/town/green.json",
+   "centre": [
+    0.0,
+    0.0
+   ],
+   "size": [
+    44,
+    44
+   ]
+  },
+  {
+   "id": "gb_town_hillside",
+   "title": "The Hillside (tactics)",
+   "path": "res://references/zones/graybox/town/hillside.json",
+   "centre": [
+    114.0,
+    -6.0
+   ],
+   "size": [
+    56,
+    52
+   ]
+  },
+  {
+   "id": "gb_town_kiln",
+   "title": "Kiln Street (tactics)",
+   "path": "res://references/zones/graybox/town/kiln.json",
+   "centre": [
+    0.0,
+    50.0
+   ],
+   "size": [
+    60,
+    40
+   ]
+  },
+  {
+   "id": "gb_town_lanes",
+   "title": "Back Lanes (tactics)",
+   "path": "res://references/zones/graybox/town/lanes.json",
+   "centre": [
+    -50.0,
+    0.0
+   ],
+   "size": [
+    40,
+    48
+   ]
+  },
+  {
+   "id": "gb_town_mill",
+   "title": "Mill Row (tactics)",
+   "path": "res://references/zones/graybox/town/mill.json",
+   "centre": [
+    28.0,
+    -50.0
+   ],
+   "size": [
+    72,
+    40
+   ]
+  },
+  {
+   "id": "gb_town_plaza",
+   "title": "Market Plaza (tactics)",
+   "path": "res://references/zones/graybox/town/plaza.json",
+   "centre": [
+    54.0,
+    -2.0
+   ],
+   "size": [
+    48,
+    40
+   ]
+  },
+  {
+   "id": "gb_town_riverside",
+   "title": "Riverside (tactics)",
+   "path": "res://references/zones/graybox/town/riverside.json",
+   "centre": [
+    -102.0,
+    -4.0
+   ],
+   "size": [
+    48,
+    52
+   ]
+  }
+ ],
+ "warnings": [
+  "gateway green<->mill: 5.0 m from mill's edge (exits sit on a map's edge: the exit is moved there)",
+  "gateway green<->kiln: 5.0 m from green's edge (exits sit on a map's edge: the exit is moved there)",
+  "gateway mill<->plaza: 5.0 m from mill's edge (exits sit on a map's edge: the exit is moved there)",
+  "gateway fog_n<->mill: 3.0 m from fog_n's edge (exits sit on a map's edge: the exit is moved there)",
+  "gateway fog_s<->kiln: 3.0 m from kiln's edge (exits sit on a map's edge: the exit is moved there)"
+ ],
+ "errors": []
+}

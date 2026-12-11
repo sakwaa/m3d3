@@ -45,6 +45,8 @@ func _ready() -> void:
 	var entries := [0]  # (lambdas capture locals by value: count in an array)
 	p.state_of(&"Action").machine.state_changed.connect(func(_f, to): if to == &"SlashH": entries[0] += 1)
 	for i in 4:
+		while p.attack_rest > 0.0:  # (after the finisher: the string's rest)
+			await get_tree().physics_frame
 		p.intent.press(&"attack")
 		await get_tree().physics_frame
 		counts.append(p.combo_count)
@@ -78,6 +80,35 @@ func _ready() -> void:
 	p.intent.press(&"attack")
 	await _frames(40)
 	check("press mid-swing dropped", _seen.split(" ").count("SlashH") == 1, _seen)
+	# Mashed (a press every 2 frames for 2.5 s): no flurry - early presses dropped, cuts no
+	# closer than ~0.35 s apart (TUNIC ~0.4), and a rest after each finisher.
+	await _settle()
+	var starts: Array[float] = []
+	var names: Array[String] = []
+	var clock := [0.0]  # (captured by value: an array)
+	var mc := p.state_of(&"Action").machine
+	var on_change := func(_f, to): if mc.states.get(to) is AttackState:
+		starts.append(clock[0])
+		names.append(String(to))
+	mc.state_changed.connect(on_change)
+	for i in 150:
+		if i % 2 == 0:
+			p.intent.press(&"attack")
+		await get_tree().physics_frame
+		clock[0] += get_physics_process_delta_time()
+	mc.state_changed.disconnect(on_change)
+	var gaps: Array[float] = []
+	for i in range(1, starts.size()):
+		gaps.append(snappedf(starts[i] - starts[i - 1], 0.01))
+	print("  mash: ", names, " gaps ", gaps)
+	var min_gap: float = gaps.min() if not gaps.is_empty() else 0.0
+	check("mash: cuts >= 0.35 s apart", min_gap >= 0.35, "min %.2f s, %d cuts in 2.5 s" % [min_gap, starts.size()])
+	var after_fin := 0.0
+	for i in range(1, names.size()):
+		if names[i - 1].ends_with("Fin"):
+			after_fin = gaps[i - 1]
+	check("mash: rest after the finisher", after_fin >= 0.55, "%.2f s" % after_fin)
+	await _frames(40)
 	# Another direction starts a new chain.
 	await _settle()
 	p.intent.press(&"attack")
@@ -162,7 +193,7 @@ func _try(_label: String, move: Vector3, locked: bool) -> String:
 func _until_cancel() -> void:
 	for i in 60:
 		var a := p.state_of(&"Action") as AttackState
-		if a and a.in_window(&"cancel"):
+		if a and a.chain_open():
 			return
 		await get_tree().physics_frame
 

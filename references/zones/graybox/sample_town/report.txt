@@ -1,0 +1,4 @@
+references/zones/graybox/sample_town.vox -> references/zones/graybox/sample_town
+  lanes          Graybox Lanes           28x24  m  ground 18, houses 5, walls 2, props 6, steps 0, exits 1
+  square         Graybox Square          28x24  m  ground 7, houses 2, walls 1, props 6, steps 1, exits 2
+  terrace        Graybox Terrace         56x12  m  ground 1, houses 1, walls 1, props 6, steps 0, exits 1

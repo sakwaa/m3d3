@@ -1,0 +1,735 @@
+{
+ "name": "gb_town_fog_w",
+ "title": "Fog Gorge: The West Crossing (to the bay)",
+ "size": [
+  40,
+  60
+ ],
+ "spawn": [
+  16.5,
+  0.5
+ ],
+ "notes": [
+  "Graybox import of references/zones/graybox/town.vox (tools/graybox/vox_import.py): re-importing overwrites this file - change the .vox."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -12,
+    -90,
+    10,
+    -30
+   ],
+   "y": -12.0,
+   "look": "hole",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -12,
+    30,
+    10,
+    90
+   ],
+   "y": -12.0,
+   "look": "hole",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -12.0,
+    -8.0,
+    7.0,
+    30.0
+   ],
+   "y": -12.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -9.0,
+    -14.0,
+    7.0,
+    -8.0
+   ],
+   "y": -12.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -9.0,
+    -30.0,
+    0.0,
+    -14.0
+   ],
+   "y": -12.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    4.0,
+    -30.0,
+    7.0,
+    -14.0
+   ],
+   "y": -12.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    0.0,
+    -30.0,
+    4.0,
+    -24.0
+   ],
+   "y": -12.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    0.0,
+    -24.0,
+    4.0,
+    -14.0
+   ],
+   "y": -11.5,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -12.0,
+    -30.0,
+    -9.0,
+    -8.0
+   ],
+   "y": -11.0,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    7.0,
+    -30.0,
+    10.0,
+    30.0
+   ],
+   "y": -10.5,
+   "look": "hole"
+  },
+  {
+   "rect": [
+    -20.0,
+    -2.0,
+    -12.0,
+    2.0
+   ],
+   "y": 0.5,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    10.0,
+    -2.0,
+    20.0,
+    2.0
+   ],
+   "y": 0.5,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -20.0,
+    2.0,
+    -14.0,
+    30.0
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    12.0,
+    2.0,
+    20.0,
+    30.0
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -20.0,
+    -30.0,
+    -14.0,
+    -2.0
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    12.0,
+    -30.0,
+    20.0,
+    -2.0
+   ],
+   "y": 0.5,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14.0,
+    2.0,
+    -12.0,
+    30.0
+   ],
+   "y": 0.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    10.0,
+    2.0,
+    12.0,
+    30.0
+   ],
+   "y": 0.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    -14.0,
+    -30.0,
+    -12.0,
+    -2.0
+   ],
+   "y": 0.5,
+   "look": "stone"
+  },
+  {
+   "rect": [
+    10.0,
+    -30.0,
+    12.0,
+    -2.0
+   ],
+   "y": 0.5,
+   "look": "stone"
+  }
+ ],
+ "steps": [],
+ "houses": [],
+ "walls": [],
+ "props": [
+  {
+   "kind": "lamp",
+   "at": [
+    -14.5,
+    -3.5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    13.5,
+    4.5
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "fallstone",
+   "at": [
+    15,
+    -9
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "fallstone",
+   "at": [
+    17,
+    14
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "fallstone",
+   "at": [
+    -16,
+    -20
+   ],
+   "y": 0.5
+  },
+  {
+   "kind": "fallstone",
+   "at": [
+    -15,
+    22
+   ],
+   "y": 0.5
+  }
+ ],
+ "features": [
+  {
+   "kind": "bridge",
+   "rect": [
+    -13.0,
+    -2.0,
+    11.0,
+    2.0
+   ],
+   "y": 0.5,
+   "dir": "ew",
+   "look": "wood"
+  },
+  {
+   "kind": "sign",
+   "at": [
+    13.5,
+    -13.5
+   ],
+   "y": 0.5,
+   "text": "The gorge. Don't go down without a mask - the fog takes your breath."
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    20.0,
+    0.0
+   ],
+   "to": "Riverside"
+  },
+  {
+   "at": [
+    -20,
+    0
+   ],
+   "to": "The Causeway"
+  }
+ ],
+ "layers": [
+  {
+   "name": "under the fog",
+   "kind": "underground",
+   "ground": [
+    {
+     "rect": [
+      -9.0,
+      20.0,
+      -5.0,
+      28.0
+     ],
+     "y": -12.0,
+     "look": "dirt"
+    },
+    {
+     "rect": [
+      0.0,
+      -12.0,
+      6.0,
+      4.0
+     ],
+     "y": -12.0,
+     "look": "dirt"
+    },
+    {
+     "rect": [
+      0.0,
+      8.0,
+      5.0,
+      18.0
+     ],
+     "y": -12.0,
+     "look": "pool"
+    },
+    {
+     "rect": [
+      -12.0,
+      28.0,
+      -4.0,
+      30.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -1.0,
+      18.0,
+      7.0,
+      30.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -12.0,
+      -8.0,
+      -9.0,
+      28.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -5.0,
+      -30.0,
+      -4.0,
+      28.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -9.0,
+      -30.0,
+      -5.0,
+      20.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -1.0,
+      -30.0,
+      0.0,
+      18.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      5.0,
+      4.0,
+      7.0,
+      18.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      0.0,
+      4.0,
+      5.0,
+      8.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      6.0,
+      -30.0,
+      7.0,
+      4.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      0.0,
+      -14.0,
+      6.0,
+      -12.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      4.0,
+      -30.0,
+      6.0,
+      -14.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      0.0,
+      -30.0,
+      4.0,
+      -24.0
+     ],
+     "y": -12.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      -4.0,
+      -30.0,
+      -1.0,
+      30.0
+     ],
+     "y": -12.0,
+     "look": "stone"
+    },
+    {
+     "rect": [
+      0.0,
+      -24.0,
+      4.0,
+      -14.0
+     ],
+     "y": -11.5,
+     "look": "grass"
+    },
+    {
+     "rect": [
+      -12.0,
+      -30.0,
+      -9.0,
+      -8.0
+     ],
+     "y": -11.0,
+     "look": "rock"
+    },
+    {
+     "rect": [
+      7.0,
+      -30.0,
+      10.0,
+      30.0
+     ],
+     "y": -10.5,
+     "look": "rock"
+    }
+   ],
+   "steps": []
+  }
+ ],
+ "fog": {
+  "rects": [
+   [
+    -12,
+    -90,
+    10,
+    90
+   ]
+  ],
+  "top": -3.0,
+  "base": -8.0,
+  "color": [
+   0.86,
+   0.87,
+   0.85
+  ]
+ },
+ "underground": {
+  "note": "under the fog: clear air, the old road along the gorge's bottom",
+  "edges": {
+   "north": -30,
+   "west": -12,
+   "south": 30,
+   "east": 10
+  },
+  "open": [
+   "s"
+  ],
+  "wall_top": -3.0,
+  "bottom": -14.0,
+  "cut_y": -4.01,
+  "water": [
+   0.5,
+   0.66,
+   0.7
+  ],
+  "lamps": [
+   {
+    "at": [
+     -9,
+     -10.5,
+     20
+    ],
+    "radius": 6,
+    "color": [
+     0.75,
+     0.95,
+     1.0
+    ],
+    "strength": 0.9
+   },
+   {
+    "at": [
+     -6,
+     -10.5,
+     -18
+    ],
+    "radius": 5,
+    "color": [
+     0.75,
+     0.95,
+     1.0
+    ],
+    "strength": 0.8
+   },
+   {
+    "at": [
+     8.5,
+     -10.5,
+     -4
+    ],
+    "radius": 6,
+    "color": [
+     0.95,
+     0.96,
+     0.92
+    ],
+    "strength": 0.7
+   },
+   {
+    "at": [
+     2,
+     -10.5,
+     13
+    ],
+    "radius": 7,
+    "color": [
+     0.9,
+     0.95,
+     1.0
+    ],
+    "strength": 0.6
+   }
+  ],
+  "features": [
+   {
+    "kind": "crystals",
+    "at": [
+     -9,
+     20
+    ],
+    "n": 3
+   },
+   {
+    "kind": "crystals",
+    "at": [
+     -6,
+     -18
+    ],
+    "n": 2
+   },
+   {
+    "kind": "stalagmites",
+    "at": [
+     2,
+     25
+    ],
+    "n": 3
+   },
+   {
+    "kind": "boulder",
+    "at": [
+     -8,
+     -6
+    ]
+   },
+   {
+    "kind": "boulder",
+    "at": [
+     3,
+     4
+    ]
+   },
+   {
+    "kind": "mushrooms",
+    "at": [
+     2,
+     -20
+    ],
+    "n": 4
+   },
+   {
+    "kind": "ferns",
+    "at": [
+     1,
+     -16
+    ],
+    "n": 3
+   },
+   {
+    "kind": "chest",
+    "at": [
+     -10,
+     -26
+    ]
+   },
+   {
+    "kind": "barrels",
+    "at": [
+     -9,
+     12
+    ],
+    "n": 2
+   },
+   {
+    "kind": "crates",
+    "at": [
+     -10,
+     14
+    ],
+    "n": 2
+   },
+   {
+    "kind": "shelter_door",
+    "at": [
+     4,
+     6
+    ],
+    "face": [
+     0,
+     1
+    ],
+    "note": "a shelter door from the digging years, in a rock outcrop, facing the camera (south)",
+    "outcrop": true
+   },
+   {
+    "kind": "girder",
+    "at": [
+     -6,
+     -10
+    ],
+    "yaw": 0.0,
+    "length": 12.0,
+    "note": "a fallen piece of the ring"
+   },
+   {
+    "kind": "fallstone",
+    "at": [
+     6,
+     16
+    ],
+    "size": 2.2
+   },
+   {
+    "kind": "fallstone",
+    "at": [
+     -7,
+     -24
+    ],
+    "size": 1.6
+   }
+  ],
+  "ladders": [
+   {
+    "at": [
+     9.75,
+     -3.5
+    ],
+    "y0": -10.5,
+    "y1": 0.5,
+    "dir": "w"
+   }
+  ]
+ },
+ "set": "fog"
+}

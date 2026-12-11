@@ -1,8 +1,8 @@
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-index 370d3b6..30e1109 100644
+index 028f18de..098b4a97 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-@@ -60,6 +60,21 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_specular()
+@@ -66,6 +66,21 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_specular()
  	}
  }
  
@@ -24,7 +24,7 @@ index 370d3b6..30e1109 100644
  void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_normal_roughness_texture() {
  	ERR_FAIL_NULL(render_buffers);
  
-@@ -196,6 +211,16 @@ RID RenderForwardClustered::RenderBufferDataForwardClustered::get_color_pass_fb(
+@@ -204,6 +219,16 @@ RID RenderForwardClustered::RenderBufferDataForwardClustered::get_color_pass_fb(
  
  	RID depth = use_msaa ? render_buffers->get_texture(RB_SCOPE_BUFFERS, RB_TEX_DEPTH_MSAA) : render_buffers->get_depth_texture();
  
@@ -41,7 +41,7 @@ index 370d3b6..30e1109 100644
  	if (render_buffers->has_texture(RB_SCOPE_VRS, RB_TEXTURE)) {
  		RID vrs_texture = render_buffers->get_texture(RB_SCOPE_VRS, RB_TEXTURE);
  		return FramebufferCacheRD::get_singleton()->get_cache_multiview(v_count, color, specular, velocity_buffer, depth, vrs_texture);
-@@ -2204,6 +2229,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2297,6 +2322,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  
  		{
  			Vector<Color> c;
@@ -51,9 +51,9 @@ index 370d3b6..30e1109 100644
 +				RD::get_singleton()->texture_clear(rb_data->ensure_m3d3_tags(tags_msaa), Color(0, 0, 0, 0), 0, 1, 0, rb->get_view_count());
 +			}
  			if (!load_color) {
- 				Color cc = clear_color.srgb_to_linear();
  				if (using_separate_specular || rb_data.is_valid()) {
-@@ -2215,6 +2245,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+ 					// Effects that rely on separate specular, like subsurface scattering, must clear the alpha to zero.
+@@ -2307,6 +2337,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  				if (rb_data.is_valid()) {
  					c.push_back(Color(0, 0, 0, 0)); // Separate specular.
  					c.push_back(Color(0, 0, 0, 0)); // Motion vector. Pushed to the clear color vector even if the framebuffer isn't bound.
@@ -63,7 +63,7 @@ index 370d3b6..30e1109 100644
  				}
  			}
  
-@@ -4545,6 +4578,13 @@ static RD::FramebufferFormatID _get_color_framebuffer_format_for_pipeline(RD::Da
+@@ -4682,6 +4715,13 @@ static RD::FramebufferFormatID _get_color_framebuffer_format_for_pipeline(RD::Da
  		attachments.push_back(unused_attachment);
  	}
  
@@ -78,7 +78,7 @@ index 370d3b6..30e1109 100644
  	attachment.format = RenderSceneBuffersRD::get_depth_format(false, multisampling, p_can_be_storage);
  	attachment.usage_flags = RenderSceneBuffersRD::get_depth_usage_bits(false, multisampling, p_can_be_storage);
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
-index be97ee2..519606a 100644
+index aff29be1..7870843d 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 @@ -50,6 +50,8 @@
@@ -90,7 +90,7 @@ index be97ee2..519606a 100644
  #define RB_TEX_NORMAL_ROUGHNESS SNAME("normal_roughness")
  #define RB_TEX_NORMAL_ROUGHNESS_MSAA SNAME("normal_roughness_msaa")
  #define RB_TEX_VOXEL_GI SNAME("voxel_gi")
-@@ -124,6 +126,7 @@ public:
+@@ -125,6 +127,7 @@ public:
  		RID render_sdfgi_uniform_set;
  
  		void ensure_specular();
@@ -99,7 +99,7 @@ index be97ee2..519606a 100644
  		RID get_specular() const { return render_buffers->get_texture(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_SPECULAR); }
  		RID get_specular(uint32_t p_layer) { return render_buffers->get_texture_slice(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_SPECULAR, p_layer, 0); }
 diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
-index 0ffc1ed..1a14af9 100644
+index 888e28a7..3dfa694a 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 @@ -356,6 +356,17 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
@@ -120,7 +120,7 @@ index 0ffc1ed..1a14af9 100644
  	RD::PipelineColorBlendState blend_state_depth_normal_roughness = RD::PipelineColorBlendState::create_disabled(1);
  	RD::PipelineColorBlendState blend_state_depth_normal_roughness_giprobe = RD::PipelineColorBlendState::create_disabled(2);
  
-@@ -697,7 +708,12 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+@@ -700,7 +711,12 @@ void SceneShaderForwardClustered::init(const String p_defines) {
  
  		Vector<uint64_t> dynamic_buffers;
  		dynamic_buffers.push_back(ShaderRD::DynamicBuffer::encode(RenderForwardClustered::RENDER_PASS_UNIFORM_SET, 2));
@@ -134,7 +134,7 @@ index 0ffc1ed..1a14af9 100644
  
  		if (RendererCompositorRD::get_singleton()->is_xr_enabled()) {
  			shader.enable_group(SHADER_GROUP_MULTIVIEW);
-@@ -755,6 +771,7 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+@@ -759,6 +775,7 @@ void SceneShaderForwardClustered::init(const String p_defines) {
  		actions.renames["FRONT_FACING"] = "gl_FrontFacing";
  		actions.renames["SAMPLE_MASK_IN"] = "m3d3_sample_mask_in"; // m3d3 patch (coverage AA)
  		actions.renames["COVERAGE"] = "coverage_out"; // m3d3 patch (coverage AA)
@@ -143,10 +143,10 @@ index 0ffc1ed..1a14af9 100644
  		actions.renames["NORMAL_MAP"] = "normal_map";
  		actions.renames["NORMAL_MAP_DEPTH"] = "normal_map_depth";
 diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
-index 6c6cdd3..a8289d7 100644
+index ea862dcd..90a4469d 100644
 --- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
 +++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
-@@ -1071,6 +1071,11 @@ layout(location = 0) out vec4 frag_color;
+@@ -1037,6 +1037,11 @@ layout(location = 0) out vec4 frag_color;
  layout(location = 2) out vec2 motion_vector;
  #endif
  
@@ -158,7 +158,7 @@ index 6c6cdd3..a8289d7 100644
  #include "../scene_forward_aa_inc.glsl"
  
  #if !defined(MODE_RENDER_DEPTH) && !defined(MODE_UNSHADED)
-@@ -1221,6 +1226,7 @@ void fragment_shader(in SceneData scene_data) {
+@@ -1186,6 +1191,7 @@ void fragment_shader(in SceneData scene_data) {
  	float premul_alpha = 1.0;
  #endif // PREMUL_ALPHA_USED
  	float coverage_out = 1.0; // m3d3 patch (coverage AA): COVERAGE
@@ -166,7 +166,7 @@ index 6c6cdd3..a8289d7 100644
  	//lay out everything, whatever is unused is optimized away anyway
  	vec3 vertex = vertex_interp;
  #ifdef USE_MULTIVIEW
-@@ -3117,6 +3123,9 @@ void fragment_shader(in SceneData scene_data) {
+@@ -3210,6 +3216,9 @@ void fragment_shader(in SceneData scene_data) {
  #endif //PREMUL_ALPHA_USED
  
  #endif //MODE_SEPARATE_SPECULAR
@@ -177,10 +177,10 @@ index 6c6cdd3..a8289d7 100644
  #endif //MODE_RENDER_DEPTH
  #ifdef MOTION_VECTORS
 diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
-index 517a37d..2911529 100644
+index 82085dc8..6eb40766 100644
 --- a/servers/rendering/rendering_server.cpp
 +++ b/servers/rendering/rendering_server.cpp
-@@ -3774,6 +3774,10 @@ void RenderingServer::init() {
+@@ -3796,6 +3796,10 @@ void RenderingServer::init() {
  	// m3d3 patch (coverage for see-through surfaces): blended 3D surfaces keep the colour
  	// buffer's alpha (the coverage tags). Off for viewports that need a transparent background.
  	GLOBAL_DEF_RST("rendering/m3d3/keep_coverage_alpha", false);
@@ -192,20 +192,20 @@ index 517a37d..2911529 100644
  
  	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "rendering/textures/default_filters/texture_mipmap_bias", PROPERTY_HINT_RANGE, "-2,2,0.001"), 0.0f);
 diff --git a/servers/rendering/shader_preprocessor.cpp b/servers/rendering/shader_preprocessor.cpp
-index 8cb97b2..21cdab6 100644
+index 9bb9e036..c562b021 100644
 --- a/servers/rendering/shader_preprocessor.cpp
 +++ b/servers/rendering/shader_preprocessor.cpp
-@@ -1366,6 +1366,8 @@ Error ShaderPreprocessor::preprocess(const String &p_code, const String &p_filen
+@@ -1361,6 +1361,8 @@ void ShaderPreprocessor::_prepare_state(ShaderPreprocessor::State &rp_state, con
  		// m3d3 patch (coverage AA): SAMPLE_MASK_IN / COVERAGE exist (Forward+ only), so
  		// shaders can use them behind #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS.
- 		insert_builtin_define("M3D3_COVERAGE", _MKSTR(1), pp_state);
+ 		insert_builtin_define("M3D3_COVERAGE", _MKSTR(1), rp_state);
 +		// m3d3 patch (surface tags): SURFACE_TAG exists (written only with rendering/m3d3/surface_tags).
-+		insert_builtin_define("M3D3_SURFACE_TAGS", _MKSTR(1), pp_state);
- 		insert_builtin_define("M3D3_BARYCENTRIC", _MKSTR(1), pp_state); // m3d3 patch (barycentric)
- 		insert_builtin_define("M3D3_NOPERSPECTIVE", _MKSTR(1), pp_state); // m3d3 patch (affine)
++		insert_builtin_define("M3D3_SURFACE_TAGS", _MKSTR(1), rp_state);
+ 		insert_builtin_define("M3D3_BARYCENTRIC", _MKSTR(1), rp_state); // m3d3 patch (barycentric)
+ 		insert_builtin_define("M3D3_NOPERSPECTIVE", _MKSTR(1), rp_state); // m3d3 patch (affine)
  	}
 diff --git a/servers/rendering/shader_types.cpp b/servers/rendering/shader_types.cpp
-index eb04db9..aec8c27 100644
+index e61bbb82..8ca660a4 100644
 --- a/servers/rendering/shader_types.cpp
 +++ b/servers/rendering/shader_types.cpp
 @@ -142,6 +142,7 @@ ShaderTypes::ShaderTypes() {

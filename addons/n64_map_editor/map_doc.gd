@@ -26,6 +26,19 @@ static func maps() -> Array:
 	var out := []
 	for m in c.get("maps", []):
 		out.append({id = m["id"], set = m["set"], path = m["path"], centre = Vector2(m["centre"][0], m["centre"][1])})
+	# (graybox worlds imported from MagicaVoxel: tools/graybox/vox_import.py writes
+	# references/zones/graybox/<world>/index.json - each world its own set and coordinates)
+	var gb := DirAccess.open("res://references/zones/graybox")
+	if gb:
+		for w in gb.get_directories():
+			var ip := "res://references/zones/graybox/%s/index.json" % w
+			if not FileAccess.file_exists(ip):
+				continue
+			var idx: Variant = JSON.parse_string(FileAccess.get_file_as_string(ip))
+			if not idx is Dictionary:
+				continue
+			for z in idx.get("zones", []):
+				out.append({id = z["id"], set = "graybox:" + w, path = z["path"], centre = Vector2(z["centre"][0], z["centre"][1])})
 	return out
 
 

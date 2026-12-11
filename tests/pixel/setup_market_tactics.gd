@@ -1472,7 +1472,10 @@ func _street_lamp() -> void:
 	# brass collar, a ball finial; a swan neck out to a glass capsule hung under a brass
 	# cap - the light (_lamp_lights) at the capsule
 	var brass := look("", 0.0, 0.0, 0.0, Color("c8a050"))
-	var post := look("", 0.0, 0.0, 0.0, Color("34343a"))
+	# (mid iron, not near-black: at night it's lit by its lamp exactly as a character beside it
+	# is - pixel_surface's upright-face lamp term = n64_actor's - and a near-black post showed
+	# none of it)
+	var post := look("", 0.0, 0.0, 0.0, Color("5e5b62"))
 	place(BrushShapes.Shape.CYLINDER, Vector3(0.34, 0.14, 0.34), c, post, 0.0, 8, "lamp")
 	box("lamp", c + Vector3(-0.045, 0, -0.045), c + Vector3(0.045, 2.6, 0.045), post)
 	place(BrushShapes.Shape.CYLINDER, Vector3(0.13, 0.08, 0.13), c + Vector3(0, 1.0, 0), brass, 0.0, 8, "lamp", LevelBrush.BakeMode.VISUAL_ONLY)
@@ -1653,6 +1656,7 @@ func _long_rain() -> void:
 		return true
 	# (the open ground: grass, dirt, sand, rock - not water, holes, roads or paving)
 	var open_cells: Array[Vector3] = []
+	var rough_cells: Array[Vector3] = []  # (open ground off the footpaths: dirt is a path)
 	for gr in plan["ground"]:
 		if gr.get("beyond", false):
 			continue
@@ -1664,7 +1668,12 @@ func _long_rain() -> void:
 			for z in range(int(floor(r[1])), int(ceil(r[3])), 2):
 				if absf(x + 1.0) < hx - 1.0 and absf(z + 1.0) < hz - 1.0:
 					open_cells.append(pt(x + 1.0, z + 1.0, float(gr["y"])))
+					if not (lk in ["dirt", "reeds", "mud"]):
+						rough_cells.append(open_cells[-1])
 	var area := float(open_cells.size()) * 4.0
+	var rough_keys := {}
+	for rc in rough_cells:
+		rough_keys[Vector2i(roundi(rc.x), roundi(rc.z))] = true
 	if not open_cells.is_empty():
 		# moon shards: small clusters, glowing faintly at night
 		var n_sh := clampi(int(area / 110.0), 4, 46)
@@ -1673,6 +1682,20 @@ func _long_rain() -> void:
 			c += Vector3(g.randf_range(-0.9, 0.9), 0.0, g.randf_range(-0.9, 0.9))
 			if clear.call(c, 0.3):
 				_moon_shards(c, g.randi_range(1, 3), g)
+		# moon boulders: a few great chunks of the moon itself, splinters round them
+		var n_mb := clampi(int(area / 900.0), 1, 4) if not rough_cells.is_empty() else 0
+		for i in n_mb:
+			for tries in 8:
+				var c: Vector3 = rough_cells[g.randi_range(0, rough_cells.size() - 1)]
+				# (the cells round it off the paths too: a 2-3 m chunk spills past its own cell)
+				var off_path := true
+				for d in [Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 2), Vector3(0, 0, -2)]:
+					if not rough_keys.has(Vector2i(roundi(c.x + d.x), roundi(c.z + d.z))):
+						off_path = false
+				if off_path and clear.call(c, 2.0):
+					_moon_boulder(c, g.randf_range(1.4, 2.8), g)
+					solid.append(Rect2(c.x - 2.5, c.z - 2.5, 5.0, 5.0))
+					break
 		# fall-stones: a few, big
 		var n_fs := clampi(int(area / 650.0), 1, 6)
 		for i in n_fs:
@@ -1736,6 +1759,37 @@ func _moon_shards(c: Vector3, n: int, g: RandomNumberGenerator) -> void:
 		var b := Basis(Vector3.UP, g.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, g.randf_range(-0.6, 0.6)) * Basis(Vector3.FORWARD, g.randf_range(-0.5, 0.5))
 		var p := c + Vector3(g.randf_range(-0.35, 0.35), h * 0.3, g.randf_range(-0.35, 0.35))
 		place_xf(BrushShapes.Shape.PYRAMID, Vector3(h * 0.32, h, h * 0.26), Transform3D(b, p), s, 3, "moon_shard")
+
+
+## A moon boulder: a great chunk of the moon itself, `sz` m, landed and half sunk - a broad
+## glassy core with long splinters jutting from it (as the small shards, scaled up: pale
+## blue-white, faint night glow), and a scatter of its own small shards thrown round it.
+func _moon_boulder(c: Vector3, sz: float, g: RandomNumberGenerator) -> void:
+	# (the core is stone - the boulders' grain, pale and cold, no glow: lit whole it read as a
+	# flat white blob at night; the splinters keep the small shards' pale glass and a fainter glow)
+	var core := look("rock/granite_3", 0.0, 0.0, 0.0, Color(0.92, 1.0, 1.3))
+	var dark := look("rock/granite_3", 0.0, 0.0, 0.0, Color(0.66, 0.72, 0.95))
+	var s := look("", 0.0, 0.0, 0.0, Color(0.84, 0.88, 0.95))
+	s.night_glow = Color(0.72, 0.86, 1.0, 0.18)  # (fainter than the small shards: big flat lit faces lost their form)
+	var yaw := g.randf_range(0.0, TAU)
+	var lean := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, g.randf_range(-0.3, 0.3))
+	# (the core: a squat faceted mound sunk in the ground, two broad fused peaks of pale stone on it)
+	place_xf(BrushShapes.Shape.PYRAMID, Vector3(sz * 1.15, sz * 0.55, sz * 0.95), Transform3D(lean * Basis(Vector3.FORWARD, g.randf_range(-0.15, 0.15)), c + Vector3.UP * sz * 0.12), dark, 6, "moon_boulder", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	place_xf(BrushShapes.Shape.PYRAMID, Vector3(sz * 0.8, sz * 1.0, sz * 0.65), Transform3D(lean, c + Vector3.UP * sz * 0.4), core, 5, "moon_boulder", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	var b2 := Basis(Vector3.UP, yaw + 1.7) * Basis(Vector3.RIGHT, g.randf_range(0.2, 0.45))
+	place_xf(BrushShapes.Shape.PYRAMID, Vector3(sz * 0.55, sz * 0.75, sz * 0.5), Transform3D(b2, c + Vector3(sin(yaw + 1.7), 0.0, cos(yaw + 1.7)) * sz * 0.3 + Vector3.UP * sz * 0.35), core, 4, "moon_boulder", LevelBrush.BakeMode.VISUAL_AND_COLLISION)
+	# (the splinters: long, thin, leaning out of it)
+	for k in g.randi_range(3, 5):
+		var a := yaw + TAU * float(k) / 5.0 + g.randf_range(-0.4, 0.4)
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var h := sz * g.randf_range(0.55, 1.1)
+		var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, g.randf_range(0.25, 0.7))
+		var p := c + out * sz * 0.3 + Vector3.UP * (sz * 0.25 + h * 0.3)
+		place_xf(BrushShapes.Shape.PYRAMID, Vector3(h * 0.3, h, h * 0.24), Transform3D(b, p), s, 3, "moon_boulder")
+	# (thrown splinters round it)
+	for k in g.randi_range(3, 6):
+		var a := g.randf_range(0.0, TAU)
+		_moon_shards(c + Vector3(sin(a), 0.0, cos(a)) * sz * g.randf_range(0.9, 1.6), g.randi_range(1, 2), g)
 
 
 ## A fall-stone set upright as a milestone: a tall narrow chunk, a pale band of metal round it.

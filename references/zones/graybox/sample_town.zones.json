@@ -1,0 +1,17 @@
+{
+ "zone1": {
+  "name": "square",
+  "title": "Graybox Square",
+  "set": "town"
+ },
+ "zone2": {
+  "name": "lanes",
+  "title": "Graybox Lanes",
+  "set": "town"
+ },
+ "zone3": {
+  "name": "terrace",
+  "title": "Graybox Terrace",
+  "set": "town"
+ }
+}

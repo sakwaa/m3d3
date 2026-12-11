@@ -3,7 +3,7 @@
 # engine/patches/*.patch (3-way, so small upstream changes merge), build the editor, the
 # .NET glue and assemblies, a runnable Godot_m3d3.app, and (TEMPLATES=1) the macOS export
 # templates. Part of every engine upgrade:
-#   GODOT_TAG=4.7.2-stable tools/engine/build.sh           # editor only
+#   GODOT_TAG=4.7.2-stable DOTNET_KEG=dotnet@8 tools/engine/build.sh   # the old one, editor only
 #   GODOT_TAG=4.8-stable TEMPLATES=1 tools/engine/build.sh # after an upgrade: editor + templates
 # A patch that no longer applies stops the build: fix the conflict in $SRC, then refresh
 # the patch and run again. Patches apply in order, each staged by `git apply --3way`, so
@@ -14,12 +14,14 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-GODOT_TAG="${GODOT_TAG:-4.7.2-stable}"
+GODOT_TAG="${GODOT_TAG:-4.8-stable}"
 SRC="${SRC:-$HOME/workspace/godot-m3d3/godot}"
 OUT="$(dirname "$SRC")"
 JOBS="${JOBS:-$(( $(sysctl -n hw.ncpu) - 1 ))}"
-export PATH="/opt/homebrew/bin:/opt/homebrew/opt/dotnet@8/bin:$PATH"
-export DOTNET_ROOT="/opt/homebrew/opt/dotnet@8/libexec"
+# (the .NET SDK the tag needs: 4.8 moved to .NET 10 - brew install dotnet@10; 4.7 used dotnet@8)
+DOTNET_KEG="${DOTNET_KEG:-dotnet@10}"
+export PATH="/opt/homebrew/opt/$DOTNET_KEG/bin:/opt/homebrew/bin:$PATH"  # (the keg first: brew links dotnet@8 into /opt/homebrew/bin)
+export DOTNET_ROOT="/opt/homebrew/opt/$DOTNET_KEG/libexec"
 # (Engine.get_version_info().build: the game checks it for the patches, N64VideoOut.)
 export BUILD_NAME="m3d3"
 COMMON=(platform=macos arch=arm64 module_mono_enabled=yes vulkan=no)
@@ -60,6 +62,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Godot"
 chmod +x "$APP/Contents/MacOS/Godot"
 cp -R bin/GodotSharp "$APP/Contents/Resources/GodotSharp"
+# (the .NET runtime for a Finder launch too: LSEnvironment DOTNET_ROOT - the system install
+# at /usr/local/share/dotnet may lack the version this tag needs)
+/usr/libexec/PlistBuddy -c "Delete :LSEnvironment" "$APP/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :LSEnvironment dict" -c "Add :LSEnvironment:DOTNET_ROOT string $DOTNET_ROOT" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP" 2>/dev/null || true
 echo "   $APP"
 

@@ -385,6 +385,7 @@ func _build_machines() -> void:
 	# first (MM). Only the vertical one is measured so far.
 	var fin_v := _attack("SlashVFin", 2, 3.0)
 	fin_v.trigger_boost = 1.5
+	fin_v.ends_string = true  # (CombatTuning.string_rest after it)
 	swings.append(fin_v)
 	# Strings (TUNIC): forehand, backhand, then the heavy chop - each press answers the last.
 	var chains: Dictionary[StringName, PackedStringArray] = {

@@ -46,7 +46,7 @@ extends Node3D
 
 const LAYERS := 6
 const FALL_TIME := 1.5
-const TRAIL := 7
+const TRAIL_LIFE := 0.22  # (s: ~8 m of streak at the stone's speed)
 const LAYER_STEP := 0.3
 const FADE := 0.35
 const SHADER := preload("res://addons/n64_runtime/shaders/pixel_fog_sea.gdshader")
@@ -72,7 +72,7 @@ var _fall_to := Vector3.ZERO
 var _fall_floor := 0.0
 var _splashed := false
 var _stone: MeshInstance3D
-var _trail: Array[MeshInstance3D] = []
+var _trail: Trail3D
 var _puffs: Array = []  # [mesh, age, velocity]
 var _shards: Array = []  # [mesh, age, material]
 var _player_at := Vector3.INF
@@ -312,8 +312,17 @@ func _update_fall(delta: float) -> void:
 			print("FALL from ", _fall_from, " to ", _fall_to, " floor ", _fall_floor, " player ", _player_at)
 		if _stone == null:
 			_stone = _glow_mesh(0.3, Color(1.0, 0.97, 0.88))
-			for i in TRAIL:
-				_trail.append(_glow_mesh(0.24 - i * 0.025, Color(0.78, 0.88, 1.0, 0.9 - i * 0.1)))
+			# (one continuous streak behind it, tapering, dithered out toward the tail)
+			_trail = FxTrail.make(Color(0.78, 0.88, 1.0), 0.48, TRAIL_LIFE, 2.0, 0.9)
+			var wc := Curve.new()
+			wc.add_point(Vector2(0.0, 1.0))
+			wc.add_point(Vector2(1.0, 0.35))
+			_trail.width_curve = wc
+			_trail.top_level = true  # (its own node: the stone hides in the milk, the streak ages out)
+			_trail.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (moved per frame)
+			_trail.emitting = false
+			add_child(_trail)
+			_trail.global_basis = Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD)  # (its up across the fall: Trail3D's width)
 	if _fall_t >= 0.0:
 		_fall_t += delta
 		var k := clampf(_fall_t / FALL_TIME, 0.0, 1.0)
@@ -323,18 +332,17 @@ func _update_fall(delta: float) -> void:
 		var shown := under or p.y > top
 		_stone.visible = shown
 		_stone.global_position = p
-		var dir := (_fall_to - _fall_from).normalized()
-		for i in _trail.size():
-			_trail[i].visible = shown and k > 0.02 * (i + 1) and (under or p.y - dir.y * (i + 1) * 0.9 > top)
-			_trail[i].global_position = p - dir * (i + 1) * 0.9
+		# (into the milk: the streak stops there, what's above it ages out)
+		_trail.global_position = p
+		if _trail.emitting != shown:
+			_trail.emitting = shown
 		if not _splashed and p.y <= top + 0.2:
 			_splashed = true
 			_puff(Vector3(p.x, top + 0.3, p.z), 10, Color(0.97, 0.97, 0.94), 3.0)
 		if k >= 1.0:
 			_fall_t = -1.0
 			_stone.visible = false
-			for t in _trail:
-				t.visible = false
+			_trail.emitting = false
 			var land := Vector3(_fall_to.x, _fall_floor, _fall_to.z)
 			_puff(land + Vector3.UP * 0.4, 8, Color(0.66, 0.66, 0.7), 2.0)
 			_new_shard(land)

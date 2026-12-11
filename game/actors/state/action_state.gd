@@ -56,6 +56,8 @@ func update(_delta: float) -> void:
 ## Picks (pick_attack), counts the chain, takes the finisher on the third, and starts it -
 ## again if it's the attack playing (a repeat swings back and cuts again).
 func _start_picked() -> void:
+	if actor.attack_rest > 0.0:
+		return  # (a string's rest: the press is dropped)
 	# (free, not locked on: the swing goes where the stick points - turned to it first, so a
 	# held direction is always "forward": TUNIC's attack-where-you-push)
 	if turn_to_stick and not actor.z_targeting() and not actor.has_tag(&"airborne"):

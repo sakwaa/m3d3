@@ -9,6 +9,10 @@ extends Node3D
 
 const SHADER := preload("res://addons/n64_runtime/shaders/n64_drip.gdshader")
 const GROUP := &"rain_drips"
+## The flushed RainDrips meshes (in game) carry their edges for the pixel-art rain pass
+## (meta drip_segments: per drip [edge start xyz + drop, edge end xyz + density]) - in pixel art
+## the streams are drawn there, as the rain is (RenderScale, n64_rain_pass.gdshader).
+const SETS := &"rain_drip_sets"
 
 ## Length of the edge (metres, centred on the node).
 @export_range(0.2, 40.0, 0.05, "suffix:m") var width := 4.0:
@@ -96,10 +100,23 @@ static func _flush(tree: SceneTree) -> void:
 	for zone: Node in by_zone:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var segs := PackedVector4Array()
 		for d: RainDrip in by_zone[zone]:
 			d.add_to(st, d.global_transform)
+			var a := d.global_transform * Vector3(-d.width * 0.5, 0, 0)
+			var b := d.global_transform * Vector3(d.width * 0.5, 0, 0)
+			# (ordered so cross(b - a, up) is the drip's outside, its +Z: the rain pass draws
+			# only the eaves facing the camera)
+			if (b - a).cross(Vector3.UP).dot(d.global_basis.z) < 0.0:
+				var tmp := a
+				a = b
+				b = tmp
+			segs.append(Vector4(a.x, a.y, a.z, d.drop))
+			segs.append(Vector4(b.x, b.y, b.z, d.density))
 		var mi := MeshInstance3D.new()
 		mi.name = "RainDrips"
+		mi.set_meta(&"drip_segments", segs)
+		mi.add_to_group(SETS)
 		mi.mesh = st.commit()
 		mi.material_override = material()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

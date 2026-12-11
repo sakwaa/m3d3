@@ -1,0 +1,121 @@
+{
+ "name": "gb_sample_town_terrace",
+ "title": "Graybox Terrace",
+ "size": [
+  56,
+  12
+ ],
+ "spawn": [
+  0.5,
+  -0.5
+ ],
+ "notes": [
+  "Graybox import of references/zones/graybox/sample_town.vox (tools/graybox/vox_import.py): re-importing overwrites this file - change the .vox."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -28.0,
+    -6.0,
+    28.0,
+    6.0
+   ],
+   "y": 1.0,
+   "look": "grass"
+  }
+ ],
+ "steps": [],
+ "houses": [
+  {
+   "rect": [
+    2.0,
+    -2.0,
+    7.0,
+    2.0
+   ],
+   "base_y": 1.0,
+   "storeys": 1,
+   "roof": "gable",
+   "look": "ruin",
+   "door": [
+    4.5,
+    2.0,
+    "s"
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    -3.7,
+    -4.0,
+    -3.3,
+    5.0
+   ],
+   "y0": 1.0,
+   "h": 1.0,
+   "look": "ruin"
+  }
+ ],
+ "props": [
+  {
+   "kind": "pine",
+   "at": [
+    -22.5,
+    -0.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "pine",
+   "at": [
+    -15.5,
+    -3.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "pine",
+   "at": [
+    -9.5,
+    1.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "pine",
+   "at": [
+    12.5,
+    -3.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "pine",
+   "at": [
+    19.5,
+    2.5
+   ],
+   "y": 1.0
+  },
+  {
+   "kind": "pine",
+   "at": [
+    24.5,
+    -1.5
+   ],
+   "y": 1.0
+  }
+ ],
+ "features": [],
+ "exits": [
+  {
+   "at": [
+    -14.0,
+    6.0
+   ],
+   "to": "Graybox Square"
+  }
+ ],
+ "set": "town"
+}

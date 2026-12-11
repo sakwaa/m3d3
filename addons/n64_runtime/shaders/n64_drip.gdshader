@@ -24,11 +24,14 @@ uniform vec4 water_color : source_color = vec4(0.95, 0.97, 1.0, 0.9);
 uniform float shelter = 0.25;
 
 varying vec3 world;
+// Pixel-art mode (the orthographic pixel camera): the streams are drawn by the rain pass instead,
+// as the rain is - crisp art-pixel lines (n64_rain_pass.gdshader); only the splashes here.
+global uniform float n64_pixel_metres;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Dry: collapsed, nothing drawn.
-	if (n64_rain.x <= 0.001) {
+	if (n64_rain.x <= 0.001 || (COLOR.g < 0.5 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0)) {
 		VERTEX = vec3(0.0);
 	}
 	POSITION = n64_bend_position(VERTEX, MODELVIEW_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX);  // (last: the horizon bend)

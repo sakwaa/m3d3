@@ -69,12 +69,15 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## beat_apex x: the held anticipation), the strike fast (beat_strike x: ~3 frames), the
 ## follow-through held (beat_follow clip seconds at beat_follow_speed x: ~4-5 frames), then
 ## a quick settle (beat_settle x). Off: every part at attack_speed.
+## (TUNIC, read off footage at 30 fps: the sword held up ~4-5 frames, ~1 frame of blur, ~4-5
+## frames frozen on the hit, ~5-6 recovering - ~12 frames hit to hit. 1.4 / 0.1: a whiffed
+## SlashH chains ~0.4 s after the last, a wind-up of ~4 frames you can see.)
 @export var swing_beats := true
-@export_range(0.5, 5.0, 0.05) var beat_windup := 2.6
+@export_range(0.5, 5.0, 0.05) var beat_windup := 1.4
 @export_range(0.0, 1.0, 0.05) var beat_apex_share := 0.3
 @export_range(0.3, 3.0, 0.05) var beat_apex := 1.0
 @export_range(0.5, 6.0, 0.05) var beat_strike := 3.0
-@export_range(0.0, 0.3, 0.01) var beat_follow := 0.06
+@export_range(0.0, 0.3, 0.01) var beat_follow := 0.1
 @export_range(0.2, 2.0, 0.05) var beat_follow_speed := 0.8
 @export_range(0.5, 6.0, 0.05) var beat_settle := 3.0
 ## Once a swing's blow is over (its "active" window), the stick ends it into movement after
@@ -85,6 +88,15 @@ const PATH := "res://game/actors/combat_tuning.tres"
 ## An attack pressed mid-swing, before the chain ("cancel") window opens, is held and chains
 ## the moment it opens (TUNIC). Off: such presses are dropped (MM's rule).
 @export var attack_buffer := true
+## The player's next cut starts no sooner than this (s) after the last one started, whatever
+## its clip's chain window says (hitstops not counted). TUNIC: ~0.4 s hit to hit.
+@export_range(0.0, 1.0, 0.01) var chain_after := 0.38
+## ...but only pressed this close (s) before the window opens: earlier presses are dropped, so
+## mashing doesn't buy a flurry at the fastest rate - each cut wants its own, timed press.
+@export_range(0.0, 0.5, 0.01) var attack_buffer_lead := 0.15
+## After a string's last cut (the finisher), no attack starts for this long (s) from its chain
+## window opening: presses in it are dropped. A string, a breath, the next string.
+@export_range(0.0, 1.0, 0.05) var string_rest := 0.3
 ## (clips without windows: this far through)
 @export_range(0.3, 1.0, 0.01) var attack_move_cancel := 0.55
 

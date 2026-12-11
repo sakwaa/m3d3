@@ -267,14 +267,19 @@ func _face(a: Animal, dir: Vector3, delta: float, rate := 10.0) -> void:
 	a.node.rotation.y = lerp_angle(a.node.rotation.y, want, clampf(rate * delta, 0.0, 1.0))
 
 
+## (Reused every call: no per-ray allocation.)
+var _ray_q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+
+
 func _ground(p: Vector3) -> float:
 	var space := get_world_3d().direct_space_state if is_inside_tree() else null
 	if space == null:
 		return p.y
 	var g := to_global(Vector3(p.x, p.y + 1.5, p.z))
-	var q := PhysicsRayQueryParameters3D.create(g, g + Vector3.DOWN * 4.0)
-	var hit := space.intersect_ray(q)
-	return to_local(hit.position).y if not hit.is_empty() else p.y
+	_ray_q.from = g
+	_ray_q.to = g + Vector3.DOWN * 4.0
+	return to_local(_ray_hit.position).y if space.intersect_ray_into(_ray_q, _ray_hit) else p.y
 
 
 # --- Behaviours ------------------------------------------------------------------------------

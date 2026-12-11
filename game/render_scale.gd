@@ -601,13 +601,19 @@ func _check_smooth() -> void:
 ## (In the screen layer itself the 16-sheet loop ran per window pixel: ~1.2 ms a frame.)
 var _rain_vp: SubViewport
 var _rain_mat: ShaderMaterial
+var _rain_prev_cam := Vector3.ZERO
+var _rain_prev_ok := false
+## (JITTER_NO_REPROJECT=1: the last frame's reads left unaligned - the jitter check's control run)
+var _no_reproject := OS.get_environment("JITTER_NO_REPROJECT") != ""
 
 
 func _update_rain_pass(px_on: bool) -> void:
 	var rc := get_viewport().get_camera_3d()
-	var on := px_on and screen_rain.x > 0.0 and rc != null and rc.projection == Camera3D.PROJECTION_ORTHOGONAL and _up_tex != null
+	# (and at night for the lamps' glow, rain or not)
+	var on := px_on and (screen_rain.x > 0.0 or (rain_lamp_on > 0.0 and not rain_lamps.is_empty())) and rc != null and rc.projection == Camera3D.PROJECTION_ORTHOGONAL and _up_tex != null
 	_up_mat.set_shader_parameter(&"rain_streaks", on)
 	if not on:
+		_rain_prev_ok = false
 		if _rain_vp:
 			_rain_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
@@ -629,14 +635,18 @@ func _update_rain_pass(px_on: bool) -> void:
 	if _rain_vp.size != art:
 		_rain_vp.size = art
 	_rain_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var pj := rc.get_camera_projection()
+	# (the projection the depth was RENDERED with - reversed Z, 0..1: the camera's own is GL-style
+	# and turned the depth into wrong distances - where rain stopped, what hid the glow)
+	var pj := Projection.create_depth_correction(false) * rc.get_camera_projection()
 	var b := rc.global_basis
 	_rain_mat.set_shader_parameter(&"info_tex", _up_info)
+	_rain_mat.set_shader_parameter(&"pic_tex", _up_tex)
+	_rain_mat.set_shader_parameter(&"held_code", float(e_held_code()))
 	_rain_mat.set_shader_parameter(&"block", blk)
 	_rain_mat.set_shader_parameter(&"under_amount", under_amount)
 	_rain_mat.set_shader_parameter(&"rain", screen_rain)
 	var rl := rain_lamps.duplicate()
-	rl.resize(8)
+	rl.resize(24)
 	_rain_mat.set_shader_parameter(&"rain_lamps", rl)
 	_rain_mat.set_shader_parameter(&"rain_lamp_on", rain_lamp_on)
 	_rain_mat.set_shader_parameter(&"rain_cam", Vector4(rc.global_position.x, rc.global_position.y, rc.global_position.z, rc.size / float(art.y)))
@@ -644,3 +654,52 @@ func _update_rain_pass(px_on: bool) -> void:
 	_rain_mat.set_shader_parameter(&"rain_up", b.y)
 	_rain_mat.set_shader_parameter(&"rain_fwd", -b.z)
 	_rain_mat.set_shader_parameter(&"rain_proj", Vector2(pj.z.z, pj.w.z))
+	# (the camera's step since last frame, for the last frame's picture and depth the pass reads)
+	var m := rc.size / float(art.y)
+	var step := rc.global_position - _rain_prev_cam
+	var ps := Vector3(roundf(step.dot(b.x) / m), roundf(step.dot(b.y) / m), step.dot(-b.z))
+	if not _rain_prev_ok or absf(ps.x) > 64.0 or absf(ps.y) > 64.0 or _no_reproject:
+		ps = Vector3.ZERO  # (a cut, a warp, the first frame: nothing to line up)
+	_rain_prev_cam = rc.global_position
+	_rain_prev_ok = true
+	_rain_mat.set_shader_parameter(&"prev_step", ps)
+	_send_drips(rc)
+
+
+## The roof drips (RainDrip edges) nearest the middle of the view, for the rain pass.
+var _drip_a := PackedVector4Array()
+var _drip_b := PackedVector4Array()
+
+
+## The held player's coverage code (N64VideoOut.held_code, -1 none).
+func e_held_code() -> float:
+	var vo = video_out()
+	return float(vo.get(&"held_code")) if vo and vo.get(&"held_code") != null else -1.0
+
+
+func _send_drips(rc: Camera3D) -> void:
+	var mid := rc.global_position
+	var fwd := -rc.global_basis.z
+	var reach := rc.size * 1.2
+	var found: Array = []
+	for mi: Node in get_tree().get_nodes_in_group(RainDrip.SETS):
+		if not (mi as Node3D).is_visible_in_tree():
+			continue
+		var segs: PackedVector4Array = mi.get_meta(&"drip_segments", PackedVector4Array())
+		for i in range(0, segs.size() - 1, 2):
+			var c := (Vector3(segs[i].x, segs[i].y, segs[i].z) + Vector3(segs[i + 1].x, segs[i + 1].y, segs[i + 1].z)) * 0.5
+			var off := c - mid
+			off -= fwd * off.dot(fwd)  # (across the view: how far from its middle on screen)
+			var dd := off.length()
+			if dd < reach:
+				found.append([dd, segs[i], segs[i + 1]])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	_drip_a.resize(32)
+	_drip_b.resize(32)
+	var n := mini(found.size(), 32)
+	for i in n:
+		_drip_a[i] = found[i][1]
+		_drip_b[i] = found[i][2]
+	_rain_mat.set_shader_parameter(&"drip_a", _drip_a)
+	_rain_mat.set_shader_parameter(&"drip_b", _drip_b)
+	_rain_mat.set_shader_parameter(&"drip_n", n)

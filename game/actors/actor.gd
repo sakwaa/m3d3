@@ -74,6 +74,9 @@ var face_target: Node3D
 ## Sword chains (ActionState): the attack pressed last and how many times in a row.
 var combo_attack := &""
 var combo_count := 0
+## No attack starts while this is above 0 (s, counted down in game time): a string's rest
+## (AttackState.ends_string).
+var attack_rest := 0.0
 ## Facing to hold when there's no face_target (Z-targeting Parallel); zero = none.
 var face_dir := Vector3.ZERO
 ## Extra horizontal velocity that fades out (knockback, lunges), IMPULSE_FADE m/s each second.
@@ -290,6 +293,7 @@ func _physics_process(delta: float) -> void:
 		Combat.update_attacks(self)
 	_move(delta)
 	intent.tick(delta)
+	attack_rest = maxf(attack_rest - delta, 0.0)
 	_dip_t += delta
 	counter_left = maxf(counter_left - delta, 0.0)
 	_update_label()
@@ -694,6 +698,10 @@ const STEP_FLAT := 0.85
 const STEP_EASE := 2.4
 
 
+var _step_q := PhysicsRayQueryParameters3D.new()  # (_step_up's ray, reused)
+var _step_hit := PhysicsIntersectRayResult3D.new()
+
+
 ## After a ground move that a wall cut short: up to STEP_MAX over the start, forward the move
 ## (at least a few cm, to clear a corner), down onto the ground there; if that's flat and higher
 ## than where we stood - and nothing blocks the way up or across - stand there.
@@ -715,11 +723,13 @@ func _step_up(before: Transform3D, was_floor: bool, want: Vector3) -> void:
 	# touches the edge - a slanted normal, not the top)
 	var reach := _capsule_radius() + 0.06 * k
 	var from := before.origin + dir * reach + Vector3.UP * (STEP_MAX * k + 0.05)
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (STEP_MAX * k + 0.1), collision_mask, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or (hit.normal as Vector3).y < STEP_FLAT:
+	_step_q.from = from
+	_step_q.to = from + Vector3.DOWN * (STEP_MAX * k + 0.1)
+	_step_q.collision_mask = collision_mask
+	_step_q.exclude = [get_rid()]
+	if not get_world_3d().direct_space_state.intersect_ray_into(_step_q, _step_hit) or _step_hit.normal.y < STEP_FLAT:
 		return
-	var dy: float = (hit.position as Vector3).y - feet
+	var dy: float = _step_hit.position.y - feet
 	if dy < STEP_MIN or dy > STEP_MAX * k:
 		return
 	# room to rise that far, and then to move on

@@ -191,13 +191,19 @@ func _strength() -> float:
 	return zone.shadow_strength if zone is Zone else 0.7
 
 
+## (Reused every call: no per-ray allocation.)
+var _ray_q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+
+
 func _height_above_ground(from: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (fade_height + _half_height + 1.0))
-	if caster is CollisionObject3D:
-		q.exclude = [(caster as CollisionObject3D).get_rid()]
-	var hit := space.intersect_ray(q)
-	return maxf((from - hit.position).length() - _half_height, 0.0) if hit else fade_height
+	_ray_q.from = from
+	_ray_q.to = from + Vector3.DOWN * (fade_height + _half_height + 1.0)
+	_ray_q.exclude = [(caster as CollisionObject3D).get_rid()] if caster is CollisionObject3D else []
+	if not space.intersect_ray_into(_ray_q, _ray_hit):
+		return fade_height
+	return maxf((from - _ray_hit.position).length() - _half_height, 0.0)
 
 
 ## Whether `mi` is part of the caster's body: not under a top_level node (world-space

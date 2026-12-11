@@ -31,6 +31,9 @@ const STEP_LUNGE := 0.9
 ## Presses before the "cancel" window (during the swing itself) are dropped, not saved
 ## (MM: the next attack can only start in the recovery).
 @export var drop_early_presses := true
+## The last cut of a string (finishers): no attack starts for CombatTuning.string_rest once its
+## chain window opens (Actor.attack_rest).
+@export var ends_string := false
 ## The player's swings: their speed from CombatTuning.attack_speed, and once the blow is done
 ## (attack_move_cancel of the swing) the stick ends the recovery into movement.
 @export var player_tuned := false
@@ -58,6 +61,8 @@ var _lunged := false
 var _queued := false  # an early press held for the cancel window (CombatTuning.attack_buffer)
 var _lunge_now := false
 var _was_active := false
+var _rested := false
+var _swing_time := 0.0  # (s in this swing, game time: hitstops not counted)
 
 
 func enter(previous: ActorState) -> void:
@@ -70,6 +75,8 @@ func enter(previous: ActorState) -> void:
 	last_blade = []
 	_lunged = false
 	_queued = false
+	_rested = false
+	_swing_time = 0.0
 	if player_tuned:
 		time_scale = _beat_speed(0.0)
 		reach = CombatTuning.shared().sword_reach * actor.size
@@ -91,6 +98,18 @@ func _beat_speed(p: float) -> float:
 	if p < w.y + t.beat_follow / maxf(length, 0.01):
 		return t.beat_follow_speed
 	return t.beat_settle
+
+
+## Whether the next cut may start now: the chain ("cancel") window, and for the player's
+## swings CombatTuning.chain_after since this one started.
+func chain_open() -> bool:
+	return in_window(&"cancel") and (not player_tuned or _swing_time >= CombatTuning.shared().chain_after)
+
+
+## Seconds (real, at the playback rate now) until the chain window opens; <= 0 once it has.
+func _to_cancel() -> float:
+	var w: Vector2 = windows[&"cancel"]
+	return (w.x - progress()) * length / maxf(time_scale, 0.01)
 
 
 ## Where the swing is (MotionPose): -1 the wind-up's peak, through 0 to +1 at the end of the
@@ -116,13 +135,23 @@ func update(delta: float) -> void:
 	if land_state != &"" and time > 0.1 and _ground_close():
 		go(land_state, true)
 		return
-	if drop_early_presses and windows.has(&"cancel") and not in_window(&"cancel"):
-		if actor.intent.take(&"attack") and player_tuned and CombatTuning.shared().attack_buffer:
-			_queued = true  # (held for the window - TUNIC; MM drops it)
-	if _queued and in_window(&"cancel"):
+	_swing_time += delta
+	var t := CombatTuning.shared()
+	# (the player's next cut waits for the chain window AND chain_after: whichever is later)
+	var open := chain_open()
+	if drop_early_presses and windows.has(&"cancel") and not open:
+		if actor.intent.take(&"attack") and player_tuned and t.attack_buffer \
+				and maxf(_to_cancel(), t.chain_after - _swing_time) <= t.attack_buffer_lead:
+			_queued = true  # (held for the window - TUNIC; MM drops it; mashed early: dropped)
+	if ends_string and player_tuned and not _rested and open:
+		_rested = true
+		actor.attack_rest = t.string_rest
+	if _queued and open:
 		_queued = false
 		actor.intent.press(&"attack")
 	super.update(delta)
+	if machine.current != self:
+		return  # (a press just chained the next cut: nothing below is this swing's any more)
 	var active := in_window(&"active")
 	if _was_active and not active and not pending.is_empty():
 		Combat.settle(self)
@@ -192,11 +221,19 @@ func reaches(target: Actor) -> bool:
 	return d < 0.01 or actor.facing.dot(to / d) >= cos(deg_to_rad(arc * 0.5))
 
 
+## (Reused every call: no per-ray allocation.)
+var _ray_q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+
+
 func _ground_close() -> bool:
 	if actor.is_on_floor():
 		return true
 	if actor.velocity.y >= 0.0:
 		return false
 	var from := actor.global_position + Vector3.UP * 0.1
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (0.1 - actor.velocity.y * land_lead), actor.collision_mask, [actor.get_rid()])
-	return not actor.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	_ray_q.from = from
+	_ray_q.to = from + Vector3.DOWN * (0.1 - actor.velocity.y * land_lead)
+	_ray_q.collision_mask = actor.collision_mask
+	_ray_q.exclude = [actor.get_rid()]
+	return actor.get_world_3d().direct_space_state.intersect_ray_into(_ray_q, _ray_hit)

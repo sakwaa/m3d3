@@ -397,16 +397,23 @@ func _supported(at: Vector3) -> bool:
 	return _floor_below(at, 0.05) > -INF
 
 
+## (Reused every call: no per-ray allocation.)
+var _ray_q := PhysicsRayQueryParameters3D.new()
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+
+
 ## The highest floor under the bottom's points within `reach` below `at` (its height), or -INF.
 func _floor_below(at: Vector3, reach: float) -> float:
 	var space := get_world_3d().direct_space_state
 	var ex := _exclude()
 	var best := -INF
+	_ray_q.collision_mask = _body.collision_mask
+	_ray_q.exclude = ex
 	for p in _feet(at):
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.1, p + Vector3.DOWN * reach, _body.collision_mask, ex)
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty() and hit.normal.y > 0.7:
-			best = maxf(best, hit.position.y)
+		_ray_q.from = p + Vector3.UP * 0.1
+		_ray_q.to = p + Vector3.DOWN * reach
+		if space.intersect_ray_into(_ray_q, _ray_hit) and _ray_hit.normal.y > 0.7:
+			best = maxf(best, _ray_hit.position.y)
 	return best
 
 

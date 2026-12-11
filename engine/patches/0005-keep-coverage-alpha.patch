@@ -1,5 +1,5 @@
 diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
-index 0b1ff74..0ffc1ed 100644
+index 2696be9e..888e28a7 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
 @@ -345,6 +345,14 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
@@ -18,10 +18,10 @@ index 0b1ff74..0ffc1ed 100644
  	blend_state_color_blend.attachments = { blend_attachment, RD::PipelineColorBlendState::Attachment(), RD::PipelineColorBlendState::Attachment() };
  	RD::PipelineColorBlendState blend_state_color_opaque = RD::PipelineColorBlendState::create_disabled(3);
 diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
-index e21ed26..a61020c 100644
+index 9f828fab..f4088cf9 100644
 --- a/servers/rendering/rendering_server.cpp
 +++ b/servers/rendering/rendering_server.cpp
-@@ -3770,6 +3770,9 @@ void RenderingServer::init() {
+@@ -3792,6 +3792,9 @@ void RenderingServer::init() {
  	// m3d3 patch (VI scaler): the 3D picture stretched to the screen as the N64's VI did it -
  	// interpolated along each line, lines repeated (no vertical filter). Bilinear scaling only.
  	GLOBAL_DEF("rendering/m3d3/vi_upscale", false);

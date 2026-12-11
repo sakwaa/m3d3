@@ -212,9 +212,8 @@ func aim_xf() -> Transform3D:
 	var hand := 1.0 if rig and rig.left_handed else -1.0
 	var pivot := head + b * Vector3(AIM_RIGHT * hand, AIM_UP, 0.0)
 	var eye := pivot + b * Vector3(0.0, 0.0, AIM_BACK)
-	var hit := _cam_ray(pivot, eye)
-	if not hit.is_empty():
-		eye = (hit.position as Vector3) - b.z * 0.2
+	if _cam_ray(pivot, eye):
+		eye = _cam_hit.position - b.z * 0.2
 	return Transform3D(b, eye)
 
 
@@ -458,9 +457,8 @@ func _z_update(delta: float) -> bool:
 		_z_t = minf(_z_t + delta / Z_ENTRY, 1.0)
 	var dir := Vector3(sin(_z_yaw) * cos(_z_pitch), sin(_z_pitch), cos(_z_yaw) * cos(_z_pitch))
 	var eye := at + dir * _z_dist
-	var hit := _cam_ray(at, eye)
-	if not hit.is_empty():
-		eye = (hit.position as Vector3) - dir * 0.2  # (pulled in off a wall behind)
+	if _cam_ray(at, eye):
+		eye = _cam_hit.position - dir * 0.2  # (pulled in off a wall behind)
 	var xf := Transform3D(Basis.looking_at(at - eye, Vector3.UP), eye)
 	if mode != Z.PARALLEL and _z_t < 1.0:
 		xf = _z_from.interpolate_with(xf, smoothstep(0.0, 1.0, _z_t))
@@ -477,14 +475,21 @@ func _behind_line(t: Targetable) -> float:
 	return atan2(-to.x, -to.z)
 
 
-func _cam_ray(a: Vector3, b: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(a, b)
+## The last _cam_ray's hit (reused: read it before the next ray).
+var _cam_hit := PhysicsIntersectRayResult3D.new()
+var _cam_q := PhysicsRayQueryParameters3D.new()
+
+
+## From `a` to `b`, actors ignored; true with the hit in _cam_hit.
+func _cam_ray(a: Vector3, b: Vector3) -> bool:
+	_cam_q.from = a
+	_cam_q.to = b
 	var exclude: Array[RID] = []
 	for n in get_tree().get_nodes_in_group(&"actors"):
 		if n is CollisionObject3D:
 			exclude.append((n as CollisionObject3D).get_rid())
-	q.exclude = exclude
-	return player.get_world_3d().direct_space_state.intersect_ray(q)
+	_cam_q.exclude = exclude
+	return player.get_world_3d().direct_space_state.intersect_ray_into(_cam_q, _cam_hit)
 
 
 ## The slope ahead (see SLOPE_*), eased, added to the rig's pitch for this frame.
@@ -519,10 +524,9 @@ func _slope_probe() -> float:
 	var near_d := SLOPE_HEIGHT * _player_size() * SLOPE_NEAR
 	var far_d := SLOPE_HEIGHT * _player_size() * SLOPE_FAR
 	var far_at := from + fwd * far_d
-	var wall := _cam_ray(from, far_at)
-	if not wall.is_empty():
+	if _cam_ray(from, far_at):
 		# (stopped by a wall: just off it, and the near probe no further)
-		far_at = wall.position + wall.normal * 0.12
+		far_at = _cam_hit.position + _cam_hit.normal * 0.12
 		far_d = Vector2(far_at.x - from.x, far_at.z - from.z).length()
 	var near_at := from + fwd * minf(near_d, far_d)
 	near_d = minf(near_d, far_d)
@@ -538,7 +542,7 @@ func _slope_probe() -> float:
 ## The floor under `at` (from its height down 6 m), else `fallback`.
 func _floor_y(at: Vector3, fallback: float) -> float:
 	var hit := _cam_ray(at, at + Vector3.DOWN * (SLOPE_HEIGHT * _player_size() * SLOPE_PROBE_Y + 6.0))
-	return hit.position.y if not hit.is_empty() and hit.normal.y > 0.3 else fallback
+	return _cam_hit.position.y if hit and _cam_hit.normal.y > 0.3 else fallback
 
 
 func _pixel_camera(delta: float) -> void:

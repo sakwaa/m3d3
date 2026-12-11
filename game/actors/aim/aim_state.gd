@@ -29,6 +29,8 @@ var aim_actor: Actor
 ## Seconds since the last shot (the follow-through, then the next arrow).
 var since_shot := INF
 var shots := 0
+var _ray_q := PhysicsRayQueryParameters3D.new()  # (the aim ray, reused)
+var _ray_hit := PhysicsIntersectRayResult3D.new()
 
 
 func _init() -> void:
@@ -84,11 +86,12 @@ func _aim() -> void:
 	var chest := actor.global_position + Vector3.UP * 1.2
 	var from := eye + aim_dir * maxf((chest - eye).dot(aim_dir), 0.0)
 	var to := eye + aim_dir * item.reach
-	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.exclude = [actor.get_rid()]
-	var hit := actor.get_world_3d().direct_space_state.intersect_ray(q)
-	aim_point = hit.position if not hit.is_empty() else to
-	aim_actor = Arrow._actor_of(hit.collider) if not hit.is_empty() else null
+	_ray_q.from = from
+	_ray_q.to = to
+	_ray_q.exclude = [actor.get_rid()]
+	var hit := actor.get_world_3d().direct_space_state.intersect_ray_into(_ray_q, _ray_hit)
+	aim_point = _ray_hit.position if hit else to
+	aim_actor = Arrow._actor_of(_ray_hit.collider) if hit else null
 
 
 ## Where the arrow leaves from: the nock (AimRig's, between the hands), else the chest.

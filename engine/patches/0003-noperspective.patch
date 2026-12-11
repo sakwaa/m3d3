@@ -1,5 +1,5 @@
 diff --git a/servers/rendering/shader_compiler.cpp b/servers/rendering/shader_compiler.cpp
-index 56e6040..6ab34b8 100644
+index 8b6a0544..5bf898bd 100644
 --- a/servers/rendering/shader_compiler.cpp
 +++ b/servers/rendering/shader_compiler.cpp
 @@ -132,6 +132,8 @@ static String _interpstr(SL::DataInterpolation p_interp) {
@@ -12,7 +12,7 @@ index 56e6040..6ab34b8 100644
  	return "";
  }
 diff --git a/servers/rendering/shader_language.cpp b/servers/rendering/shader_language.cpp
-index d8c876b..fb775ec 100644
+index d7dd127f..4251fda5 100644
 --- a/servers/rendering/shader_language.cpp
 +++ b/servers/rendering/shader_language.cpp
 @@ -133,6 +133,7 @@ const char *ShaderLanguage::token_names[TK_MAX] = {
@@ -23,7 +23,7 @@ index d8c876b..fb775ec 100644
  	"CONST",
  	"STRUCT",
  	"PRECISION_LOW",
-@@ -329,6 +330,7 @@ const ShaderLanguage::KeyWord ShaderLanguage::keyword_list[] = {
+@@ -331,6 +332,7 @@ const ShaderLanguage::KeyWord ShaderLanguage::keyword_list[] = {
  
  	{ TK_INTERPOLATION_FLAT, "flat", CF_INTERPOLATION_QUALIFIER, {}, {} },
  	{ TK_INTERPOLATION_SMOOTH, "smooth", CF_INTERPOLATION_QUALIFIER, {}, {} },
@@ -31,7 +31,7 @@ index d8c876b..fb775ec 100644
  
  	// precision modifiers
  
-@@ -1054,12 +1056,15 @@ ShaderLanguage::DataType ShaderLanguage::get_token_datatype(TokenType p_type) {
+@@ -1061,12 +1063,15 @@ ShaderLanguage::DataType ShaderLanguage::get_token_datatype(TokenType p_type) {
  bool ShaderLanguage::is_token_interpolation(TokenType p_type) {
  	return (
  			p_type == TK_INTERPOLATION_FLAT ||
@@ -48,7 +48,7 @@ index d8c876b..fb775ec 100644
  	} else {
  		return INTERPOLATION_SMOOTH;
  	}
-@@ -1109,6 +1114,8 @@ String ShaderLanguage::get_interpolation_name(DataInterpolation p_interpolation)
+@@ -1116,6 +1121,8 @@ String ShaderLanguage::get_interpolation_name(DataInterpolation p_interpolation)
  			return "flat";
  		case INTERPOLATION_SMOOTH:
  			return "smooth";
@@ -58,10 +58,10 @@ index d8c876b..fb775ec 100644
  			break;
  	}
 diff --git a/servers/rendering/shader_language.h b/servers/rendering/shader_language.h
-index 36ffde7..829bf4f 100644
+index dce96a6c..ced8b1cf 100644
 --- a/servers/rendering/shader_language.h
 +++ b/servers/rendering/shader_language.h
-@@ -93,6 +93,7 @@ public:
+@@ -98,6 +98,7 @@ public:
  		TK_TYPE_SAMPLEREXT,
  		TK_INTERPOLATION_FLAT,
  		TK_INTERPOLATION_SMOOTH,
@@ -69,7 +69,7 @@ index 36ffde7..829bf4f 100644
  		TK_CONST,
  		TK_STRUCT,
  		TK_PRECISION_LOW,
-@@ -257,6 +258,7 @@ public:
+@@ -264,6 +265,7 @@ public:
  		INTERPOLATION_FLAT,
  		INTERPOLATION_SMOOTH,
  		INTERPOLATION_DEFAULT,
@@ -78,14 +78,14 @@ index 36ffde7..829bf4f 100644
  
  	enum Operator {
 diff --git a/servers/rendering/shader_preprocessor.cpp b/servers/rendering/shader_preprocessor.cpp
-index 4960186..8cb97b2 100644
+index 5819c11e..9bb9e036 100644
 --- a/servers/rendering/shader_preprocessor.cpp
 +++ b/servers/rendering/shader_preprocessor.cpp
-@@ -1367,6 +1367,7 @@ Error ShaderPreprocessor::preprocess(const String &p_code, const String &p_filen
+@@ -1362,6 +1362,7 @@ void ShaderPreprocessor::_prepare_state(ShaderPreprocessor::State &rp_state, con
  		// shaders can use them behind #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS.
- 		insert_builtin_define("M3D3_COVERAGE", _MKSTR(1), pp_state);
- 		insert_builtin_define("M3D3_BARYCENTRIC", _MKSTR(1), pp_state); // m3d3 patch (barycentric)
-+		insert_builtin_define("M3D3_NOPERSPECTIVE", _MKSTR(1), pp_state); // m3d3 patch (affine)
+ 		insert_builtin_define("M3D3_COVERAGE", _MKSTR(1), rp_state);
+ 		insert_builtin_define("M3D3_BARYCENTRIC", _MKSTR(1), rp_state); // m3d3 patch (barycentric)
++		insert_builtin_define("M3D3_NOPERSPECTIVE", _MKSTR(1), rp_state); // m3d3 patch (affine)
  	}
+ }
  
- 	Error err = preprocess(&pp_state, p_code, r_result);

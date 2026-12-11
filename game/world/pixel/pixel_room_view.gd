@@ -430,12 +430,14 @@ var _cut_hidden: Array[Node3D] = []
 
 func _update_cut(delta: float) -> void:
 	var ug: Vector2 = cfg.get("underground", Vector2.ZERO)
-	if ug == Vector2.ZERO:
-		RenderingServer.global_shader_parameter_set(&"n64_actor_under", 0.0)
-		return
-	var oy := global_position.y
 	var p := get_tree().root.get_node_or_null(^"ZoneManager")
 	var player = p.get(&"player") if p else null
+	if ug == Vector2.ZERO:
+		# (no underground: the lamps nearest the player still light characters at night)
+		_cut = 0.0
+		_update_actor_light(player)
+		return
+	var oy := global_position.y
 	var boxes: Array = cfg.get("underground_boxes", [])
 	if player is Node3D:
 		var pp: Vector3 = (player as Node3D).global_position - global_position
@@ -531,7 +533,8 @@ static func _anchored_material(g: GeometryInstance3D) -> bool:
 
 
 ## Characters underground lit as the underground is: n64_actor_under (the dissolve's amount:
-## no sun, the cave's fill) and the 4 lamps nearest the player (LevelData.pixel_lamps).
+## no sun, the cave's fill) and the 4 lamps nearest the player (LevelData.pixel_lamps) - which
+## light them outdoors at night too (their colour's strength x lamps_on).
 func _update_actor_light(player) -> void:
 	RenderingServer.global_shader_parameter_set(&"n64_actor_under", _cut)
 	var lamps: PackedVector4Array = cfg.get("lamps", PackedVector4Array())
@@ -550,7 +553,9 @@ func _update_actor_light(player) -> void:
 			var p: Vector3 = order[k][0]
 			v = Vector4(p.x, p.y, p.z, lamps[i].w)
 			var cc := cols[i] if i < cols.size() else Color(1, 1, 1, 1)
-			c = Vector4(cc.r, cc.g, cc.b, cc.a)
+			# (strength: full underground, outdoors as far as the lamps are lit tonight - the
+			# actor shader lights characters with them outdoors too, by this strength)
+			c = Vector4(cc.r, cc.g, cc.b, cc.a * maxf(lamps_on(), _cut))
 		RenderingServer.global_shader_parameter_set(StringName("n64_actor_lamp%d" % k), v)
 		RenderingServer.global_shader_parameter_set(StringName("n64_actor_lamp_col%d" % k), c)
 
@@ -630,11 +635,17 @@ func _update_shafts() -> void:
 	for l in lamps:
 		var wl := Vector4(l.x + global_position.x, l.y + global_position.y, l.z + global_position.z, l.w * 0.6)
 		near.append(wl)
+	# (every lamp on screen, with a margin for its glow - the nearest 8 popped lamps in and out
+	# as the camera moved; nearest first if there are more than the pass takes)
 	if rcam:
 		var cp := rcam.global_position
+		var rb := rcam.global_basis
+		var hh := rcam.size * 0.5 + 4.0
+		var hw := rcam.size * 0.5 * float(get_viewport().get_visible_rect().size.aspect()) + 4.0
+		near = near.filter(func(l): var o := Vector3(l.x, l.y, l.z) - cp; return absf(o.dot(rb.x)) < hw and absf(o.dot(rb.y)) < hh)
 		near.sort_custom(func(a, b): return Vector2(a.x - cp.x, a.z - cp.z).length_squared() < Vector2(b.x - cp.x, b.z - cp.z).length_squared())
 	var rl := PackedVector4Array()
-	for i in mini(8, near.size()):
+	for i in mini(24, near.size()):
 		rl.append(near[i])
 	rs.set(&"rain_lamps", rl)
 	rs.set(&"rain_lamp_on", lamps_on() * (1.0 - _cut))
@@ -1118,7 +1129,7 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 ## front to back, whatever the build made of them: under it, a shin's two sides round to one
 ## grid line (n64_actor) and it vanishes as the figure walks. Each thigh and shin bone widened
 ## where the narrowest cross-section of its skinned mesh (past the tips), at the bone's built
-## scale, comes out under that.
+## scale, comes out under that - by its skin scale, so nothing below it widens too.
 const MIN_LIMB_PIXELS := 1.12
 const MIN_LIMB_BONES := ["thigh_L", "thigh_R", "shin_L", "shin_R"]
 
@@ -1133,14 +1144,14 @@ func _min_leg_width(skel: Skeleton3D, model_scale: float) -> void:
 		var bi := skel.find_bone(bn)
 		if bi < 0 or not rest.has(bn):
 			continue
-		skel.force_update_all_bone_transforms()  # (a shin inherits its widened thigh)
+		skel.force_update_all_bone_transforms()
 		var w: Vector2 = rest[bn]  # (rest width across x, front to back z, bone space)
 		var gs := skel.get_bone_global_pose(bi).basis.get_scale() * model_scale
-		var ps := skel.get_bone_pose_scale(bi)
 		var fx := need / maxf(w.x * gs.x, 1e-4)
 		var fz := need / maxf(w.y * gs.z, 1e-4)
-		if fx > 1.0 or fz > 1.0:
-			skel.set_bone_pose_scale(bi, Vector3(ps.x * maxf(fx, 1.0), ps.y, ps.z * maxf(fz, 1.0)))
+		# (skin scale, Godot 4.8: widens only this bone's skin - the shin, foot and the
+		# pose's own scale are left alone, nothing compounds down the leg)
+		skel.set_bone_skin_scale(bi, Vector3(maxf(fx, 1.0), 1.0, maxf(fz, 1.0)))
 		if OS.get_environment("PX_LIMB_DEBUG") != "":
 			print("LIMB %s %s built %.3f x %.3f m, need %.3f, widened x%.2f / z%.2f" % [skel.owner.name if skel.owner else skel.name, bn, w.x * gs.x, w.y * gs.z, need, maxf(fx, 1.0), maxf(fz, 1.0)])
 

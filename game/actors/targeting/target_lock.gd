@@ -148,9 +148,8 @@ func _start_parallel() -> void:
 	# Against a wall, facing within 45° of it: square up to it first.
 	if _owner_actor:
 		var from := _owner_actor.global_position + Vector3.UP * 0.8
-		var hit := _ray(from, from + parallel_facing * 0.7)
-		if not hit.is_empty() and absf(hit.normal.y) < 0.5:
-			var into := -Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+		if _ray(from, from + parallel_facing * 0.7) and absf(_ray_hit.normal.y) < 0.5:
+			var into := -Vector3(_ray_hit.normal.x, 0.0, _ray_hit.normal.z).normalized()
 			if parallel_facing.dot(into) > cos(deg_to_rad(45.0)):
 				parallel_facing = into
 
@@ -246,17 +245,24 @@ static func on_screen(cam: Camera3D, p: Vector3) -> bool:
 
 ## Nothing of the level between the eye and the target's focus (actors don't block).
 func _sees(eye: Vector3, t: Targetable) -> bool:
-	return _ray(eye, t.global_position).is_empty()
+	return not _ray(eye, t.global_position)
 
 
-func _ray(a: Vector3, b: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(a, b)
+## The last _ray's hit (reused: read it before the next ray).
+var _ray_hit := PhysicsIntersectRayResult3D.new()
+var _ray_q := PhysicsRayQueryParameters3D.new()
+
+
+## From `a` to `b`, actors ignored; true with the hit in _ray_hit.
+func _ray(a: Vector3, b: Vector3) -> bool:
+	_ray_q.from = a
+	_ray_q.to = b
 	var exclude: Array[RID] = []
 	for n in get_tree().get_nodes_in_group(&"actors"):
 		if n is CollisionObject3D:
 			exclude.append((n as CollisionObject3D).get_rid())
-	q.exclude = exclude
-	return get_world_3d().direct_space_state.intersect_ray(q)
+	_ray_q.exclude = exclude
+	return get_world_3d().direct_space_state.intersect_ray_into(_ray_q, _ray_hit)
 
 
 ## Whether `who` is what the player has locked on (enemies take turns by it).

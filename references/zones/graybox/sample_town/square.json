@@ -1,0 +1,231 @@
+{
+ "name": "gb_sample_town_square",
+ "title": "Graybox Square",
+ "size": [
+  28,
+  24
+ ],
+ "spawn": [
+  0.5,
+  8.5
+ ],
+ "notes": [
+  "Graybox import of references/zones/graybox/sample_town.vox (tools/graybox/vox_import.py): re-importing overwrites this file - change the .vox."
+ ],
+ "ground": [
+  {
+   "rect": [
+    -8.0,
+    -6.0,
+    8.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "cobble"
+  },
+  {
+   "rect": [
+    8.0,
+    -2.0,
+    14.0,
+    2.0
+   ],
+   "y": 0.0,
+   "look": "dirt"
+  },
+  {
+   "rect": [
+    -14.0,
+    6.0,
+    14.0,
+    12.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -14.0,
+    -12.0,
+    -8.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    8.0,
+    2.0,
+    14.0,
+    6.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    8.0,
+    -12.0,
+    14.0,
+    -2.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  },
+  {
+   "rect": [
+    -8.0,
+    -12.0,
+    8.0,
+    -6.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  }
+ ],
+ "steps": [
+  {
+   "rect": [
+    -2.0,
+    -12.0,
+    2.0,
+    -10.0
+   ],
+   "from_y": 0.0,
+   "to_y": 1.0,
+   "dir": "n"
+  }
+ ],
+ "houses": [
+  {
+   "rect": [
+    -13.0,
+    7.0,
+    -9.0,
+    11.0
+   ],
+   "base_y": 0.0,
+   "storeys": 1,
+   "roof": "gable",
+   "look": "plaster",
+   "door": [
+    -11.0,
+    11.0,
+    "s"
+   ]
+  },
+  {
+   "rect": [
+    -13.0,
+    -8.0,
+    -8.0,
+    -3.0
+   ],
+   "base_y": 0.0,
+   "storeys": 2,
+   "roof": "gable",
+   "look": "stone",
+   "door": [
+    -8.0,
+    -5.5,
+    "e"
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "rect": [
+    -12.0,
+    -8.7,
+    -3.0,
+    -8.3
+   ],
+   "y0": 0.0,
+   "h": 1.0,
+   "look": "stone"
+  }
+ ],
+ "props": [
+  {
+   "kind": "tree",
+   "at": [
+    -7.5,
+    -8.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    6.5,
+    -8.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    -5.5,
+    9.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "tree",
+   "at": [
+    12.5,
+    9.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "lamp",
+   "at": [
+    10.5,
+    -2.5
+   ],
+   "y": 0.0
+  },
+  {
+   "kind": "stall",
+   "rect": [
+    -5.0,
+    3.0,
+    -2.0,
+    4.0
+   ],
+   "y": 0.0
+  }
+ ],
+ "features": [
+  {
+   "kind": "fountain",
+   "rect": [
+    -1.0,
+    -1.0,
+    1.0,
+    1.0
+   ],
+   "y": 0.0,
+   "dir": "ew"
+  }
+ ],
+ "exits": [
+  {
+   "at": [
+    14.0,
+    0.0
+   ],
+   "to": "Graybox Lanes"
+  },
+  {
+   "at": [
+    0.0,
+    -12.0
+   ],
+   "to": "Graybox Terrace"
+  }
+ ],
+ "set": "town"
+}

@@ -468,6 +468,8 @@ var _air_hs := 0.0       # speed at the take-off, 0 standing .. 1 running
 var _air_vl := 7.0       # the jump's launch speed (the scale for "fast")
 var _air_vy := 0.0       # held at 24 fps (the hand-drawn steps)
 var _air_tg := 9.0       # seconds to the ground at this speed
+var _air_q := PhysicsRayQueryParameters3D.new()  # (the ground ray, reused)
+var _air_hit := PhysicsIntersectRayResult3D.new()
 var _air_acc := 1.0
 var _air_last_vy := 0.0
 var _last_run_ph := -1.0
@@ -546,10 +548,12 @@ func _air_pose(skel: Skeleton3D, delta: float) -> float:
 		_air_tg = 9.0
 		if _air_vy < -0.1 and actor.is_inside_tree():
 			var from := actor.global_position + Vector3.UP * 0.05
-			var qp := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 6.0, actor.collision_mask, [actor.get_rid()])
-			var hit := actor.get_world_3d().direct_space_state.intersect_ray(qp)
-			if hit:
-				_air_tg = (from.y - 0.05 - hit.position.y) / -_air_vy
+			_air_q.from = from
+			_air_q.to = from + Vector3.DOWN * 6.0
+			_air_q.collision_mask = actor.collision_mask
+			_air_q.exclude = [actor.get_rid()]
+			if actor.get_world_3d().direct_space_state.intersect_ray_into(_air_q, _air_hit):
+				_air_tg = (from.y - 0.05 - _air_hit.position.y) / -_air_vy
 		_find_hold()
 	var up := _air_vy / _air_vl
 	var s := smoothstep(0.7, 1.0, up) if _air_jumped else 0.0

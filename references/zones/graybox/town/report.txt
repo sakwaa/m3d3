@@ -1,0 +1,17 @@
+references/zones/graybox/town.vox -> references/zones/graybox/town
+  fog_e          Fog Gorge: The East Crossing (to the old forest)  40x60  m  ground 18, houses 0, walls 0, props 6, steps 0, exits 2
+  fog_n          Fog Gorge: The North Crossing (upstream)  60x40  m  ground 18, houses 0, walls 0, props 6, steps 0, exits 2
+  fog_s          Fog Gorge: The South Crossing (to the desert)  60x40  m  ground 18, houses 0, walls 0, props 6, steps 1, exits 2
+  fog_w          Fog Gorge: The West Crossing (to the bay)  40x60  m  ground 18, houses 0, walls 0, props 6, steps 0, exits 2
+  green          Town Green (tactics)    44x44  m  ground 17, houses 5, walls 4, props 12, steps 1, exits 4
+  hillside       The Hillside (tactics)  56x52  m  ground 26, houses 7, walls 8, props 20, steps 2, exits 2
+  kiln           Kiln Street (tactics)   60x40  m  ground 18, houses 7, walls 2, props 23, steps 0, exits 2
+  lanes          Back Lanes (tactics)    40x48  m  ground 4, houses 9, walls 3, props 15, steps 1, exits 2
+  mill           Mill Row (tactics)      72x40  m  ground 14, houses 8, walls 3, props 24, steps 0, exits 3
+  plaza          Market Plaza (tactics)  48x40  m  ground 8, houses 9, walls 3, props 23, steps 1, exits 3
+  riverside      Riverside (tactics)     48x52  m  ground 10, houses 6, walls 2, props 21, steps 2, exits 2
+  warn  gateway green<->mill: 5.0 m from mill's edge (exits sit on a map's edge: the exit is moved there)
+  warn  gateway green<->kiln: 5.0 m from green's edge (exits sit on a map's edge: the exit is moved there)
+  warn  gateway mill<->plaza: 5.0 m from mill's edge (exits sit on a map's edge: the exit is moved there)
+  warn  gateway fog_n<->mill: 3.0 m from fog_n's edge (exits sit on a map's edge: the exit is moved there)
+  warn  gateway fog_s<->kiln: 3.0 m from kiln's edge (exits sit on a map's edge: the exit is moved there)

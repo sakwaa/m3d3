@@ -270,6 +270,8 @@ const SCAN_SPACING := 1.2
 const SCAN_MAX := 24
 var _scan_t := 0.0
 var _scan_holder: Node3D
+var _scan_q := PhysicsRayQueryParameters3D.new()
+var _scan_hit := PhysicsIntersectRayResult3D.new()
 
 
 ## Rays out from the chest in a fan round the player, to the item's reach: where one meets a
@@ -281,19 +283,22 @@ func _scan_hooks() -> void:
 	var r := reach()
 	var space := player.get_world_3d().direct_space_state
 	var found: Array = []
+	_scan_q.from = o
+	_scan_q.collision_mask = player.collision_mask
+	_scan_q.exclude = [player.get_rid()]
 	for pd in SCAN_PITCH:
 		for yi in SCAN_YAW:
 			var yaw := TAU * yi / SCAN_YAW
 			var pitch := deg_to_rad(pd)
 			var d := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-			var q := PhysicsRayQueryParameters3D.create(o, o + d * r, player.collision_mask, [player.get_rid()])
-			var hit := space.intersect_ray(q)
-			if hit.is_empty() or not Surface.has(Surface.of_ray(hit), Surface.HOOKSHOT):
+			_scan_q.to = o + d * r
+			if not space.intersect_ray_into(_scan_q, _scan_hit) \
+					or not Surface.has(Surface.of_shape(_scan_hit.collider, _scan_hit.collider_shape), Surface.HOOKSHOT):
 				continue
-			var p: Vector3 = hit.position
+			var p := _scan_hit.position
 			if found.any(func(f): return (f[0] as Vector3).distance_to(p) < SCAN_SPACING):
 				continue
-			found.append([p, hit.normal])
+			found.append([p, _scan_hit.normal])
 			if found.size() >= SCAN_MAX:
 				break
 	if found.is_empty():

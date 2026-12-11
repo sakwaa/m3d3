@@ -1,0 +1,46 @@
+{
+ "source": "references/zones/graybox/sample_town.vox",
+ "zones": [
+  {
+   "id": "gb_sample_town_lanes",
+   "title": "Graybox Lanes",
+   "path": "res://references/zones/graybox/sample_town/lanes.json",
+   "centre": [
+    42.0,
+    -12.0
+   ],
+   "size": [
+    28,
+    24
+   ]
+  },
+  {
+   "id": "gb_sample_town_square",
+   "title": "Graybox Square",
+   "path": "res://references/zones/graybox/sample_town/square.json",
+   "centre": [
+    14.0,
+    -12.0
+   ],
+   "size": [
+    28,
+    24
+   ]
+  },
+  {
+   "id": "gb_sample_town_terrace",
+   "title": "Graybox Terrace",
+   "path": "res://references/zones/graybox/sample_town/terrace.json",
+   "centre": [
+    28.0,
+    -30.0
+   ],
+   "size": [
+    56,
+    12
+   ]
+  }
+ ],
+ "warnings": [],
+ "errors": []
+}
