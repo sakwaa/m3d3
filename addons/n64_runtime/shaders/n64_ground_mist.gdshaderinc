@@ -134,7 +134,11 @@ void mist_fragment(vec2 frag, vec2 screen_uv, vec3 view_pos, mat4 inv_proj, mat4
 		return;
 	}
 	float gcam = mist_vertex_height(cam.xz);
-	bool inside = cam.y < gcam + mist_height;
+	// (orthographic - the pixel camera: its "position" is the player it stands at, not an eye -
+	// never inside the slab, and mist nearer the view than the player is still in front of it:
+	// the eye-behind test below cut everything between the player and the screen's bottom)
+	bool ortho = inv_proj[2][3] == 0.0;
+	bool inside = !ortho && cam.y < gcam + mist_height;
 	// Outside (above) the slab: the lid starts the ray. Inside: the camera does, and the floor
 	// shell catches the rays that never reach the lid.
 	if (!inside && is_lid < 0.5) {
@@ -154,7 +158,7 @@ void mist_fragment(vec2 frag, vec2 screen_uv, vec3 view_pos, mat4 inv_proj, mat4
 	}
 	vec3 ray = end - start;
 	float len = length(ray);
-	if (len <= 0.01 || (!inside && dot(ray, start - cam) < 0.0)) {
+	if (len <= 0.01 || (!inside && !ortho && dot(ray, start - cam) < 0.0)) {
 		return;
 	}
 	len = min(len, 18.0);  // (a ray skimming the slab: past this it's all mist anyway)
