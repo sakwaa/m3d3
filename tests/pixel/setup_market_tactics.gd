@@ -2964,6 +2964,12 @@ func _town_walls() -> void:
 			else:
 				lo = pt(fx if o.x > 0 else fx - t, a, -0.5)
 				hi = pt(fx + t if o.x > 0 else fx, b, TOWN_WALL_H)
+			# (on the camera's side - where _clear_south takes anything over 1.5 m - the wall is
+			# built low: cleared, its body went and the coping and merlons floated 3 m up over
+			# nothing - a see-through wall)
+			var zl := minf(lo.z, hi.z)
+			if not gate and zl > _size().y * 0.5 - 0.25 and zl < _size().y * 0.5 + SOUTH_CLEAR:
+				hi.y = lo.y + 1.6
 			if gate:
 				# (the gateway: open below, the wall carried over it)
 				box("town_gate", Vector3(lo.x, floor_y + 2.6, lo.z), Vector3(hi.x, maxf(hi.y, floor_y + 3.1), hi.z), coping)

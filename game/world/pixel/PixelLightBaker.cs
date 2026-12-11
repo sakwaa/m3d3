@@ -336,6 +336,122 @@ public partial class PixelLightBaker : RefCounted
 		return layers;
 	}
 
+	// Ambient occlusion on the room's upright faces (walls, sides, steep roofs), baked on the
+	// same 3D grid as BakeWallGrid: per cell four values, the occlusion a face turned +X, -X,
+	// +Z, -Z sees - the shader blends them by its normal. Worked out as pixel_surface did live
+	// (per pixel, every frame: 56 height-map reads - ~0.5 ms): from 0.2 m off the face, the
+	// horizon over 8 directions (none more than ~100 degrees behind the face), 7 steps out to
+	// aoRadius. One RGBAF image per layer. Call after Bake.
+	public Godot.Collections.Array<Image> BakeWallAo(Vector3[] tris, Vector3 min, float cell, Vector3I dims,
+		float aoRadius, float aoStrength)
+	{
+		int nx = dims.X, ny = dims.Y, nz = dims.Z;
+		var want = WallCells(tris, min, cell, dims);
+		int Idx(int x, int y, int z) => (y * nz + z) * nx + x;
+		var val = new float[nx * ny * nz * 4];
+		Array.Fill(val, 1f);
+		var inside = new bool[nx * ny * nz];
+		var normals = new Vector2[] { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+		for (int y = 0; y < ny; y++)
+		for (int z = 0; z < nz; z++)
+		for (int x = 0; x < nx; x++)
+		{
+			int k = Idx(x, y, z);
+			if (!want[k]) continue;
+			var c = min + new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell;
+			if (SolidAt(c)) { inside[k] = true; continue; }
+			for (int f = 0; f < 4; f++)
+			{
+				var nn = normals[f];
+				var p = c + new Vector3(nn.X, 0f, nn.Y) * 0.2f;
+				float occ = 0f, cnt = 0f;
+				for (int i = 0; i < 8; i++)
+				{
+					float a = i * 0.785398f, dx = MathF.Cos(a), dz = MathF.Sin(a);
+					if (dx * nn.X + dz * nn.Y < -0.2f) continue;  // (behind the face: its own body)
+					float hz = 0f;
+					for (int s2 = 1; s2 <= 7; s2++)
+					{
+						float r = aoRadius * s2 * s2 / 49f + 0.06f;
+						float hy = HeightAt(p.X + dx * r, p.Z + dz * r, p.Y);
+						if (hy <= -9f) continue;
+						hz = Math.Max(hz, (hy - p.Y) / r);
+					}
+					occ += hz / MathF.Sqrt(1f + hz * hz);
+					cnt += 1f;
+				}
+				val[k * 4 + f] = 1f - aoStrength * occ / Math.Max(cnt, 1f);
+			}
+		}
+		// inside cells: the best open neighbour per facing (trilinear reads at a face mix them in)
+		for (int y = 0; y < ny; y++)
+		for (int z = 0; z < nz; z++)
+		for (int x = 0; x < nx; x++)
+		{
+			int k = Idx(x, y, z);
+			if (!inside[k]) continue;
+			for (int f = 0; f < 4; f++)
+			{
+				float best = -1f;
+				for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+				{
+					int xx = x + dx, yy = y + dy, zz = z + dz;
+					if (xx < 0 || yy < 0 || zz < 0 || xx >= nx || yy >= ny || zz >= nz) continue;
+					int kk = Idx(xx, yy, zz);
+					if (want[kk] && !inside[kk]) best = Math.Max(best, val[kk * 4 + f]);
+				}
+				val[k * 4 + f] = best >= 0f ? best : 1f;
+			}
+		}
+		var layers = new Godot.Collections.Array<Image>();
+		for (int y = 0; y < ny; y++)
+		{
+			var f = new float[nx * nz * 4];
+			Array.Copy(val, y * nz * nx * 4, f, 0, nx * nz * 4);
+			layers.Add(Image.CreateFromData(nx, nz, false, Image.Format.Rgbaf, ToBytes(f)));
+		}
+		return layers;
+	}
+
+	// The height map's surface at (x, z) as seen from height y: the floor under an overhang
+	// when y is between them, else the top (pixel_surface's room_height read). -10 off the map.
+	float HeightAt(float x, float z, float y)
+	{
+		int cx = (int)Math.Floor((x - _rect.X) / _cell), cz = (int)Math.Floor((z - _rect.Y) / _cell);
+		if (cx < 0 || cz < 0 || cx >= _w || cz >= _h) return -10f;
+		int k = cz * _w + cx;
+		if (_R[k] <= None) return -10f;
+		return (y >= _G[k] && y < _B[k]) ? _G[k] : _R[k];
+	}
+
+	// Grid cells touched by upright faces, grown by one (BakeWallGrid, BakeWallAo).
+	static bool[] WallCells(Vector3[] tris, Vector3 min, float cell, Vector3I dims)
+	{
+		int nx = dims.X, ny = dims.Y, nz = dims.Z;
+		var want = new bool[nx * ny * nz];
+		int Idx(int x, int y, int z) => (y * nz + z) * nx + x;
+		for (int t = 0; t + 2 < tris.Length; t += 3)
+		{
+			Vector3 a = tris[t], b = tris[t + 1], c = tris[t + 2];
+			var n = (b - a).Cross(c - a);
+			if (n.LengthSquared() < 1e-12f || Math.Abs(n.Normalized().Y) > 0.7f) continue;
+			float len = Math.Max((b - a).Length(), Math.Max((c - b).Length(), (a - c).Length()));
+			int steps = Math.Max((int)Math.Ceiling(len / (cell * 0.5f)), 1);
+			for (int i = 0; i <= steps; i++)
+			for (int j = 0; j <= steps - i; j++)
+			{
+				var p = a + (b - a) * (i / (float)steps) + (c - a) * (j / (float)steps);
+				int cx = (int)Math.Floor((p.X - min.X) / cell), cy = (int)Math.Floor((p.Y - min.Y) / cell), cz = (int)Math.Floor((p.Z - min.Z) / cell);
+				for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
+				{
+					int x = cx + dx, y = cy + dy, z = cz + dz;
+					if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) want[Idx(x, y, z)] = true;
+				}
+			}
+		}
+		return want;
+	}
+
 	static byte[] ToBytes(float[] f)
 	{
 		var b = new byte[f.Length * 4];

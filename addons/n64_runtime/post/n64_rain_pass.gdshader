@@ -66,7 +66,8 @@ uniform float drip_share = 0.22;
 uniform float drip_alpha = 0.6;
 const int RAIN_SHEETS = 16;
 const float RAIN_SHEET = 1.5;     // (metres between sheets)
-const float RAIN_FRONT = 7.0;     // (the nearest sheet, metres in front of the player)
+const float RAIN_FRONT = 7.0;     // (nearer than this in front of the player: the brightest, nearest streaks)
+const float RAIN_BACK = 17.0;     // (the farthest sheet, metres behind the player)
 const float RAIN_CYCLE = 150.0;   // (art pixels between drops in a lane)
 const float RAIN_SPEED = 300.0;   // (art pixels a second)
 
@@ -194,6 +195,19 @@ float window_bloom(vec2 q, vec2 bsz) {
 	}
 	if (warm_src(ivec2(q)) > 0.15) {
 		return 0.0;  // (the pane itself: already the light - no bands over it)
+	}
+	// (most pixels have no lit window near: a sparse look first - 16 taps on two rings - and the
+	// full 48 only where it finds warm light)
+	float near = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float an = float(k) * 0.7854;
+		for (int r = 1; r <= 2; r++) {
+			vec2 a = clamp(q + floor(vec2(cos(an), sin(an)) * window_reach * float(r) * 0.5 + 0.5), vec2(0.0), bsz - 1.0);
+			near += warm_src(ivec2(a));
+		}
+	}
+	if (near <= 0.0) {
+		return 0.0;
 	}
 	// (12 directions x 4 rings: round, not a star; nearer rings count more)
 	float g = 0.0;
@@ -353,7 +367,12 @@ vec2 rain_amount(vec2 q, vec2 bsz) {
 	vec3 p0 = rain_cam.xyz + rain_right * xy.x + rain_up * xy.y;
 	float scene = scene_at(q);  // (distance along the view)
 	float cf = dot(p0, rain_fwd);
-	float k0 = ceil((cf - RAIN_FRONT) / RAIN_SHEET);
+	// (the sheets fill the RAIN_SHEETS * RAIN_SHEET metres in front of what this pixel sees - at
+	// most out to RAIN_BACK behind the player: a band fixed round the player left the near ground
+	// at the bottom of the screen (~20 m nearer the camera at this pitch) with no rain before it.
+	// Whole sheets, so each stays fixed in the world.)
+	float end_d = min(scene, RAIN_BACK);
+	float k0 = ceil((cf + end_d - float(RAIN_SHEETS) * RAIN_SHEET) / RAIN_SHEET);
 	// (the column in the world: the same for every sheet - right is square to the view)
 	float col = floor(dot(p0, rain_right) / m + 0.5);
 	// (the roof drips: nearer than the scene; a rain streak in front of one still wins)

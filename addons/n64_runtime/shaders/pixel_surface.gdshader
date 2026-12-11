@@ -155,6 +155,10 @@ uniform vec4 lamp_gain = vec4(1.0, 1.0, 1.0, 0.0);
 const float LAMP_BOOST = 2.2;  // (a street lamp's pool against the night)
 const float NIGHT_DIM = 0.6;
 const float NIGHT_DIRECT = 0.3;  // (how much of the night dimming the direct light takes)
+// Moonlight at night: a faint cool light on what faces the sky (roofs, tops) - the houses went
+// near black between the lamps. Strength at full night, and its tint.
+const float MOON = 0.22;
+const vec3 MOON_TINT = vec3(0.62, 0.72, 1.0);
 const vec3 LAMP_WARM = vec3(1.0, 0.8, 0.5);
 // A lamp's light fading out loses its colour: warm where it's strong, neutral at the dim edge of
 // its pool (the fading amber had no colour in a room's palette but red - a red ring round pools).
@@ -239,6 +243,10 @@ global uniform vec4 n64_pixel_caster3;
 // The sun on upright faces, baked (PixelLightBaker.BakeWallGrid): a 3D grid, x / z across,
 // y the layers; wall_grid_min.xyz its corner, .w the cell (metres); wall_grid_dims cells.
 uniform sampler3D wall_light : filter_linear, repeat_disable;
+// The upright faces' ambient occlusion, baked on the same grid (PixelLightBaker.BakeWallAo):
+// rgba = what a face turned +X, -X, +Z, -Z sees. Off (an older bake): worked out live.
+uniform sampler3D wall_ao : filter_linear, repeat_disable;
+uniform bool wall_ao_on = false;
 uniform vec4 wall_grid_min = vec4(0.0);
 uniform vec3 wall_grid_dims = vec3(1.0);
 // Variants (PixelRoom builds the code with the defines a brush needs): PX_PATTERN procedural
@@ -971,7 +979,18 @@ void fragment() {
 			vec3 p = wp + wn * (wall ? 0.2 : 0.08);
 			float occ = 0.0;
 			float cnt = 0.0;
-			for (int i = 0; i < 8; i++) {
+#ifdef PX_WALLGRID
+			if (wall_ao_on) {
+				// baked: the four facings blended by this face's normal (a top - no facing - their mean)
+				vec3 ga = (wp + wn * wall_grid_min.w * 0.5 - wall_grid_min.xyz) / wall_grid_min.w;
+				vec4 a4 = texture(wall_ao, vec3(ga.x, ga.z, ga.y) / vec3(wall_grid_dims.x, wall_grid_dims.z, wall_grid_dims.y));
+				vec4 wt = vec4(max(wn.x, 0.0), max(-wn.x, 0.0), max(wn.z, 0.0), max(-wn.z, 0.0));
+				float ws = wt.x + wt.y + wt.z + wt.w;
+				ao = ws > 0.05 ? dot(a4, wt) / ws : dot(a4, vec4(0.25));
+				cnt = -1.0;  // (done: the live loop below skipped)
+			}
+#endif
+			for (int i = 0; i < (cnt < 0.0 ? 0 : 8); i++) {
 				float a = float(i) * 0.785398;
 				vec2 dir = vec2(cos(a), sin(a));
 				if (wall && dot(dir, normalize(wn.xz)) < -0.2) {
@@ -991,7 +1010,9 @@ void fragment() {
 				occ += hz / sqrt(1.0 + hz * hz);
 				cnt += 1.0;
 			}
-			ao = 1.0 - ao_strength * occ / max(cnt, 1.0);
+			if (cnt >= 0.0) {
+				ao = 1.0 - ao_strength * occ / max(cnt, 1.0);
+			}
 		}
 	}
 	float contact = 1.0;
@@ -1111,11 +1132,13 @@ void fragment() {
 		}
 	}
 	direct += wall ? vec3(0.0) : lampd;
-	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
+	// (roofs full, flat ground less - the lamps' pools keep their contrast)
+	vec3 moon = under_layer ? vec3(0.0) : MOON_TINT * MOON * lamp_gain.a * smoothstep(0.25, 0.9, wn.y) * (wn.y > 0.95 ? 0.65 : 1.0);
+	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + moon + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 	if (wall) {
 		// (the sun on upright faces dimmed - the sky's light kept, a little lifted: a face
 		// away from the sun stays readable, not black)
-		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade + lampd
+		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade + lampd + moon
 			+ vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
 		if (grime > 0.0) {
 			// dark streaks running down from the top, broken; a darker foot

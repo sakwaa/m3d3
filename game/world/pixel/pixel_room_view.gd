@@ -58,6 +58,7 @@ static func wall_cell_for(r: Vector4) -> float:
 static var _variants := {}
 var _bake_sun := Vector3.ZERO
 var _paint_tex: ImageTexture
+var _wall_ao_tex: ImageTexture3D  # (BakeWallAo: the upright faces' occlusion, four facings)
 var _clock := 0.0  # (game time for the screen layer's shafts and rain)
 var _water: Array = []  # [ShaderMaterial, water y]
 @export_storage var _water_rects: Array[Rect2] = []  # water brushes' footprints (bounds)
@@ -84,6 +85,7 @@ func _bake(tris: PackedVector3Array, r: Vector4, sun: Vector3) -> Dictionary:
 	var gmin := Vector3(r.x, lo - wc, r.y)
 	var dims := Vector3i(int(ceil(r.z / wc)), int(ceil((hi - lo) / wc)) + 3, int(ceil(r.w / wc)))
 	out["wall"] = baker.BakeWallGrid(tris, gmin, wc, dims, sun, float(cfg.blur), float(cfg.expand))
+	out["wall_ao"] = baker.BakeWallAo(tris, gmin, wc, dims, 1.6, float(cfg.ao))
 	out["grid_min"] = Vector4(gmin.x, gmin.y, gmin.z, wc)
 	out["grid_dims"] = Vector3(dims.x, dims.y, dims.z)
 	return out
@@ -100,6 +102,13 @@ func _apply_light() -> void:
 		_wall_tex.create(Image.FORMAT_RF, layers[0].get_width(), layers[0].get_height(), layers.size(), false, layers)
 		_grid_min = light.grid_min
 		_grid_dims = light.grid_dims
+	# (the upright faces' occlusion, baked - BakeWallAo; a bake from before it: worked out live)
+	var ao_layers: Array[Image] = []
+	ao_layers.assign(light.get("wall_ao", []))
+	_wall_ao_tex = null
+	if not ao_layers.is_empty():
+		_wall_ao_tex = ImageTexture3D.new()
+		_wall_ao_tex.create(Image.FORMAT_RGBAF, ao_layers[0].get_width(), ao_layers[0].get_height(), ao_layers.size(), false, ao_layers)
 	_paint_tex = ImageTexture.create_from_image(cfg.paint) if cfg.get("paint") is Image else null
 	_spawn_lamps()
 	_spawn_mover_shadow()
@@ -226,6 +235,8 @@ func _set_light(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter(&"lamp_cols", lc)
 	if _wall_tex:
 		mat.set_shader_parameter(&"wall_light", _wall_tex)
+		mat.set_shader_parameter(&"wall_ao", _wall_ao_tex)
+		mat.set_shader_parameter(&"wall_ao_on", _wall_ao_tex != null)
 		mat.set_shader_parameter(&"wall_grid_min", _grid_min)
 		mat.set_shader_parameter(&"wall_grid_dims", _grid_dims)
 	mat.set_shader_parameter(&"room_height", _height_tex)

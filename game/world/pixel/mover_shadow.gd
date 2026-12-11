@@ -41,6 +41,10 @@ func _ready() -> void:
 	_vp.scaling_3d_scale = 1.0
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp.transparent_bg = true
+	# (only its depth is read: drawn unshaded - lit, 4 M pixels under the town's lamps cost
+	# ~1.4 ms a frame for nothing)
+	_vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+	_vp.positional_shadow_atlas_size = 0
 	_cam = Camera3D.new()
 	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_cam.size = COVER

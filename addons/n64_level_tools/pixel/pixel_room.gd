@@ -26,7 +26,7 @@ const ROUGH_REAL := 0.05
 const PLAIN := Color(0.62, 0.6, 0.56)
 var root: LevelRoot
 ## Bump when the bake's output changes (a stored bake with another version is redone).
-const BAKE_VERSION := 4
+const BAKE_VERSION := 5  # (5: the upright faces' occlusion baked - wall_ao)
 var _grass_count := 0
 var _patch_noise: FastNoiseLite
 var _water_tris := PackedVector2Array()  # water tops, from above (no grass inside)

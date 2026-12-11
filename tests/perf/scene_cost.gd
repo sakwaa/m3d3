@@ -16,6 +16,7 @@ const PHASES := [
 	["rain night, no wet mirror", &"rainy", 21.0, false, true],
 	["rain night, no drips", &"rainy", 21.0, true, false],
 	["rain noon", &"rainy", 12.0, true, true],
+	["rain night, no lamp lights", &"rainy", 21.0, true, true],
 ]
 
 var _acc := {}
@@ -46,6 +47,9 @@ func _ready() -> void:
 		PixelRoomView.wet_reflections = ph[3]
 		for d in get_tree().root.find_children("RainDrips", "MeshInstance3D", true, false):
 			(d as Node3D).visible = ph[4]
+		# (the lamps' engine lights - pixel_surface light() - off: what they cost)
+		for o in get_tree().root.find_children("*", "OmniLight3D", true, false):
+			(o as Light3D).visible = not String(ph[0]).contains("no lamp lights")
 		await get_tree().create_timer(WARM).timeout
 		# Frames rendered back to back without presenting (RenderingServer.force_draw, as
 		# tests/zones/aa_bench): the display's 120 Hz pacing can't cap them. Batches of 10,
