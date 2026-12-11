@@ -540,6 +540,10 @@ func _show_upscale() -> void:
 		_up_mat.set_shader_parameter(&"held_rect", _held_rect(float(e.get(&"held_code"))))
 		_up_mat.set_shader_parameter(&"under_amount", under_amount)
 		_up_mat.set_shader_parameter(&"shafts", screen_shafts)
+		var vc := get_viewport().get_camera_3d()
+		if vc and vc.projection == Camera3D.PROJECTION_ORTHOGONAL and _up_tex:
+			var vm := vc.size / maxf(floor(float(_up_tex.get_size().y) / float(pixel_resolve())), 1.0)
+			_up_mat.set_shader_parameter(&"view_px", Vector2(roundf(vc.global_position.dot(vc.global_basis.x) / vm), roundf(vc.global_position.dot(vc.global_basis.y) / vm)))
 		_update_rain_pass(px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)

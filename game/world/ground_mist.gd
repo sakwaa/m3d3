@@ -187,7 +187,9 @@ func _collect(node: Node, out: PackedVector3Array) -> void:
 	if node == self:
 		return
 	var mi := node as MeshInstance3D
-	if mi and mi.mesh and mi.is_visible_in_tree():
+	# (a mesh hidden only itself, its parent shown: a level's baked mesh in a pixel room - the
+	# room draws the level, the ground is still there. Pixel rooms had no mist at all)
+	if mi and mi.mesh and (mi.is_visible_in_tree() or (mi.get_parent() is Node3D and (mi.get_parent() as Node3D).is_visible_in_tree())):
 		var xf := mi.global_transform
 		for s in mi.mesh.get_surface_count():
 			if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_name(s) == "ground":

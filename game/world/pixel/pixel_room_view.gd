@@ -36,6 +36,7 @@ var _light_tex: ImageTexture
 ## What the light bakes against: _all and the undersides it doesn't draw (overhangs).
 @export_storage var _light_tris := PackedVector3Array()
 var _materials: Array[ShaderMaterial] = []
+var _cloud_drift := Vector2.ZERO  # (cloud shadows' drift, in cloud-field units)
 @export_storage var _sun := Vector3.ZERO  # the sun the light was baked for
 var _baking := -1  # WorkerThreadPool task (sun following)
 var _bake_result: Dictionary
@@ -662,6 +663,13 @@ func _update_shafts() -> void:
 	rs.set(&"rain_lamp_on", lamps_on() * (1.0 - _cut))
 	for w in _water:
 		(w[0] as ShaderMaterial).set_shader_parameter(&"rain", rain)
+	# (cloud shadows drifting over the room on a cloudy day: the weather's cover, past half -
+	# clear and fair skies have none; the field drifts with the wind)
+	var cover := float(gs.get(&"weather_now").get("cloud_cover", 0.0)) if gs else 0.0
+	var cs := clampf((cover - 0.45) / 0.45, 0.0, 1.0) * (1.0 - _cut)
+	_cloud_drift += Vector2(1.0, 0.35) * (0.012 + wind * 0.02) * get_process_delta_time()
+	for m in _materials:
+		m.set_shader_parameter(&"cloud_shadow", Vector4(0.42 + cs * 0.25 if cs > 0.0 else 0.0, 0.55 * cs, _cloud_drift.x, _cloud_drift.y))
 	var zm := get_tree().root.get_node_or_null(^"ZoneManager")
 	var pl: Node3D = zm.get(&"player") if zm else null
 	if pl:

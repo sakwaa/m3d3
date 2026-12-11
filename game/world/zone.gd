@@ -266,6 +266,14 @@ func _update_mist(delta: float) -> void:
 		_mist.layer_count = ground_mist_layers
 		_mist.patch = ground_mist_reach
 		_mist.dither = ground_mist_dither
+		if bool(ProjectSettings.get_setting(CameraDirector.PIXEL_SETTING, false)):
+			# (the pixel camera looks down a long way through a knee-deep slab: at the 3D
+			# look's thickness it filled the ground as one grey sheet - thinner, and in slow
+			# drifting banks with clear ground between)
+			_mist.thickness = 0.7
+			_mist.bunch_size = 18.0
+			_mist.bunch_floor = 0.25
+			_mist.bunch_peak = 1.4
 		add_child(_mist, false, INTERNAL_MODE_BACK)
 	_mist.height = ground_mist_height if ground_mist_height > 0.0 else float(w.get("ground_mist_height", 0.7))
 	_mist.amount = _mist_amount
@@ -312,6 +320,13 @@ func _update_dust(delta: float) -> void:
 		_dust.bunch_range = Vector2(0.55, 0.8)
 		_dust.bunch_floor = 0.3
 		_dust.bunch_peak = 2.6
+		if bool(ProjectSettings.get_setting(CameraDirector.PIXEL_SETTING, false)):
+			# (the pixel camera is above it, not in it: drawn as banks seen from above - from
+			# inside, every pixel marched the whole slab and the town went one sandy wash)
+			_dust.open = false
+			_dust.near_clear = 0.0
+			_dust.thickness = 0.22
+			_dust.bunch_floor = 0.12
 		add_child(_dust, false, INTERNAL_MODE_BACK)
 	var cols := WindDust.colours(GameState.time_of_day, false)
 	var c: Color = (cols[0] as Color).lerp(cols[1], 0.4)
@@ -379,6 +394,12 @@ func _update_clouds(delta: float) -> void:
 		_clouds.bunch_range = Vector2(0.4, 0.75)
 		_clouds.bunch_floor = 0.2
 		_clouds.bunch_peak = 2.6
+		if bool(ProjectSettings.get_setting(CameraDirector.PIXEL_SETTING, false)):
+			# (the pixel camera: banks seen from above - from inside, one grey wash)
+			_clouds.open = false
+			_clouds.near_clear = 0.0
+			_clouds.thickness = 0.035
+			_clouds.bunch_floor = 0.08
 		add_child(_clouds, false, INTERNAL_MODE_BACK)
 	_clouds.height = float(w.get("cloud_banks_height", 14.0))
 	var c: Color = n64_fog_colour_now()

@@ -247,6 +247,9 @@ uniform sampler3D wall_light : filter_linear, repeat_disable;
 // rgba = what a face turned +X, -X, +Z, -Z sees. Off (an older bake): worked out live.
 uniform sampler3D wall_ao : filter_linear, repeat_disable;
 uniform bool wall_ao_on = false;
+// Cloud shadows (PixelRoomView, from the weather): x cover 0..1, y how much sun a cloud takes,
+// zw the cloud field's drift (world units / 46 m).
+uniform vec4 cloud_shadow = vec4(0.0);
 uniform vec4 wall_grid_min = vec4(0.0);
 uniform vec3 wall_grid_dims = vec3(1.0);
 // Variants (PixelRoom builds the code with the defines a brush needs): PX_PATTERN procedural
@@ -1097,6 +1100,15 @@ void fragment() {
 	// shadows keep their shapes: the night stays atmospheric, the pools sit inside it)
 	sky *= night_dim;
 	direct *= mix(1.0, night_dim, NIGHT_DIRECT);
+	// Cloud shadows (cloudy weather - the pixel camera seldom sees the sky): big soft patches of
+	// shade drifting over the ground with the wind, where the sun is cut off.
+	if (cloud_shadow.x > 0.0 && !under_layer) {
+		vec2 cp = wp.xz / 46.0 + cloud_shadow.zw;
+		float cn = vnoise(cp) * 0.65 + vnoise(cp * 2.3 + 7.1) * 0.35;
+		float cov = clamp(cloud_shadow.x, 0.0, 1.0);
+		float shade = smoothstep(1.0 - cov - 0.08, 1.0 - cov + 0.08, cn);
+		direct *= 1.0 - shade * cloud_shadow.y;
+	}
 	lamp_gain_k = lamp_k;
 	// (the lamps' light kept apart from the sun's: upright faces dim the sun - wall_shade - but a
 	// post or a wall under a lamp is lit by it as much as the ground, from above round its sides)
@@ -1134,12 +1146,12 @@ void fragment() {
 	direct += wall ? vec3(0.0) : lampd;
 	// (roofs full, flat ground less - the lamps' pools keep their contrast)
 	vec3 moon = under_layer ? vec3(0.0) : MOON_TINT * MOON * lamp_gain.a * smoothstep(0.25, 0.9, wn.y) * (wn.y > 0.95 ? 0.65 : 1.0);
-	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + moon + vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
+	vec3 c = col * f * (1.0 + s * step_size) * (sky * sky_tint + direct + moon);
 	if (wall) {
 		// (the sun on upright faces dimmed - the sky's light kept, a little lifted: a face
 		// away from the sun stays readable, not black)
 		c = col * f * (1.0 + s * step_size) * (sky * sky_tint * mix(1.0, 1.3, 1.0 - wall_shade) + direct * wall_shade + lampd + moon
-			+ vec3(0.85, 0.9, 1.0) * n64_pixel_flash * 0.55);
+);
 		if (grime > 0.0) {
 			// dark streaks running down from the top, broken; a darker foot
 			float streak = vnoise(vec2(floor(lp.x / texel + lp.z / texel) * texel / 0.45, mc.y / 2.4));
@@ -1147,6 +1159,13 @@ void fragment() {
 			float foot = 1.0 - clamp((mc.y - base_h) / 0.9, 0.0, 1.0);
 			c *= 1.0 - grime * (0.22 * drip + 0.25 * floor(foot * 3.0 + bayer(tx)) / 3.0);
 		}
+	}
+	// Lightning (n64_pixel_flash): cool light from the sky, strongest on what faces up, added on a
+	// soft curve that nears but never passes full - added straight it clipped light walls and the
+	// ground to the palette's top and the scene went one pale wash
+	if (n64_pixel_flash > 0.0) {
+		vec3 fl = col * f * vec3(0.8, 0.88, 1.0) * n64_pixel_flash * mix(0.35, 0.9, clamp(wn.y, 0.0, 1.0));
+		c += fl * (vec3(1.0) - min(c, vec3(1.0)));
 	}
 	// (what the engine's lamps light here - light(): the surface before light, as the lamps[]
 	// loop's term col * f * (1 + s * step) * direct, the wall shade on upright faces)

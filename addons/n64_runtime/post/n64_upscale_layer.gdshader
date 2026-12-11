@@ -44,6 +44,8 @@ uniform float line_outline_objects = 0.0;
 // (radians, the sun's direction on screen), z time (s), w dust (0..1). Soft diagonal bands of
 // warm light and drifting dust over the picture, worked out per game pixel in a few steps.
 uniform vec4 shafts = vec4(0.0);
+// The pixel camera's place in art pixels (across / up the view): the shafts' world anchor.
+uniform vec2 view_px = vec2(0.0);
 
 float shaft_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -87,8 +89,11 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	}
 	vec2 dir = vec2(cos(shafts.y), sin(shafts.y));
 	vec2 perp = vec2(-dir.y, dir.x);
-	float across = dot(q, perp) / bsz.y;   // (screen heights across the bands)
-	float along = dot(q, dir) / bsz.y;
+	// (the bands fixed in the world: this block's place plus the camera's, in art pixels - they
+	// slide past as the view moves instead of riding along with it)
+	vec2 qw = q + vec2(view_px.x, -view_px.y);
+	float across = dot(qw, perp) / bsz.y;   // (screen heights across the bands)
+	float along = dot(qw, dir) / bsz.y;
 	float t = shafts.z;
 	// a few bands of different widths drifting slowly sideways
 	float b = 0.0;
@@ -104,7 +109,7 @@ vec3 add_shafts(vec3 c, vec2 q, vec2 bsz) {
 	// light added (screen-like): it shows on lit grass as well as on the dark backdrop
 	c = c + (vec3(1.0) - c) * warm * b * shafts.x * 0.38;
 	// dust: sparse single pixels drifting down, only in the brighter bands
-	vec2 g = floor(q + dir * t * 3.0);
+	vec2 g = floor(qw + dir * t * 3.0);
 	if (shafts.w > 0.0 && b >= 0.5 && shaft_hash(g) < 0.0009 * shafts.w) {
 		c = mix(c, vec3(1.0, 0.98, 0.88), 0.6);
 	}

@@ -244,7 +244,7 @@ void fragment() {
 		}
 		float contact = mix(0.72, 1.0, smoothstep(0.0, 0.28, wpos.y - floor_y));
 		// (with the sprite key: less sky fill, more key - its tones spread as a sprite's ramp)
-		vec3 light = vec3(0.78, 0.86, 1.0) * (mix(0.36 * 1.15, 0.2, key_view) + n64_pixel_flash * 0.55) + vec3(1.0, 0.94, 0.8) * mix(1.15 * 0.64, 1.0, key_view) * tone;
+		vec3 light = vec3(0.78, 0.86, 1.0) * (mix(0.36 * 1.15, 0.2, key_view) + n64_pixel_flash * 0.3) + vec3(1.0, 0.94, 0.8) * mix(1.15 * 0.64, 1.0, key_view) * tone;
 		{
 			// the street lamps at night, outdoors (their colours' strength is how lit they are
 			// tonight - PixelRoomView): warm light on the parts facing them, in the sun's three
