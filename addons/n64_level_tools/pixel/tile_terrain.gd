@@ -164,18 +164,18 @@ static func default_look(k: int) -> PixelSurface:
 			s.image = "rock/cobblestone_square"
 			s.moss = 0.15
 		Kind.DIRT:
-			s.image = "ground/dirt_ground"
+			s.image = "ground/dirt_ground_px"
 		Kind.SAND:
-			s.image = "ground/sand_2"
+			s.image = "ground/sand_2_px"
 		Kind.STONE:
 			s.image = "rock/stone_blocks_granite"
 			s.moss = 0.3
 		Kind.CLAY:
-			s.image = "ground/brown_earth_1"
+			s.image = "ground/brown_earth_1_px"
 		Kind.ROCK:
 			s.image = "rock/sandstone_2"
 		Kind.DUNE, Kind.FLOW:
-			s.image = "ground/sand_ripples"
+			s.image = "ground/sand_ripples_px"
 		BED:
 			s.image = "ground/mud"
 	_defaults[k] = s

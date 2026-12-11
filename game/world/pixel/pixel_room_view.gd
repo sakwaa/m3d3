@@ -362,6 +362,12 @@ func _update_wet(rain: float) -> void:
 		_wet_vp.msaa_3d = Viewport.MSAA_DISABLED
 		_wet_cam = Camera3D.new()
 		_wet_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		# (its own environment: a clear background - the zone's sky filled the whole mirror, so
+		# every puddle on the player's floor took the sky and haze, and the puddles brightened
+		# or dimmed as the player stepped up onto a bridge and down again)
+		var env := Environment.new()
+		env.background_mode = Environment.BG_CLEAR_COLOR
+		_wet_cam.environment = env
 		_wet_vp.add_child(_wet_cam)
 		add_child(_wet_vp)
 	if _clock < _wet_next:
@@ -707,10 +713,10 @@ func _update_casters() -> void:
 		var v := Vector4.ZERO
 		if i < list.size():
 			var p: Vector3 = (list[i] as Node3D).global_position
-			# (MoverShadow casts their real shapes from the sun: then only a contact shadow
-			# under the feet - w minus its radius - so they meet the ground in shade too)
-			var sz := float((list[i] as Node).get(&"size")) if (list[i] as Node).get(&"size") != null else 1.0
-			v = Vector4(p.x, p.y, p.z, -0.3 * sz if mover_shadows else 0.35)
+			# (MoverShadow casts their real shapes from the sun: then no blob at all - the
+			# user 2026-12-10: the projected shadow alone, not a contact ellipse under it too)
+			if not mover_shadows:
+				v = Vector4(p.x, p.y, p.z, 0.35)
 		_set_global(StringName("n64_pixel_caster%d" % i), RenderingServer.GLOBAL_VAR_TYPE_VEC4, v)
 
 
@@ -937,17 +943,26 @@ func _add_face(actor: Node) -> void:
 		mat.set_shader_parameter(&"albedo_color", eye_col)
 		mat.set_shader_parameter(&"glow_part", true)
 		mat.set_shader_parameter(&"untextured", true)
+		# The eyes: one mesh for the pair, set at the face's middle between them (bone space:
+		# the rest pose's offset from the head bone) - n64_actor places each on screen from
+		# that one middle, a pixel each side, so the two always share a row (each eye working
+		# its own middle out, the pair juggled up and down a row as the head bobbed in a run)
+		var half := head.basis.inverse() * Vector3(0.045, 0.0, 0.0)
 		var box := BoxMesh.new()
-		box.size = Vector3(0.03, 0.035, 0.004)  # (a dot under a pixel - over the 2 x 2 resolve samples' spacing, so always seen: the pixel stage makes it exactly one pixel)
+		box.size = Vector3(0.03, 0.035, 0.004)  # (a dot: in pixel rooms drawn as exactly one game pixel on the grid)
+		var st := SurfaceTool.new()
 		for sx in [-1.0, 1.0]:
-			var eye := MeshInstance3D.new()
-			eye.mesh = box
-			eye.material_override = mat
-			eye.set_instance_shader_parameter(&"object_id", oid)
-			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# (bone space: the rest pose's offset from the head bone)
-			eye.position = head.basis.inverse() * (Vector3(sx * 0.045, eye_y, front - 0.008) - head.origin)
-			att.add_child(eye)
+			st.append_from(box, 0, Transform3D(head.basis.inverse(), half * sx))
+		var eyes := MeshInstance3D.new()
+		eyes.name = "Eyes"
+		eyes.visible = skel.get_node_or_null(^"WandererEyes") == null  # (its own already: char_styles' _wanderer_eyes)
+		eyes.mesh = st.commit()
+		eyes.material_override = mat
+		eyes.set_instance_shader_parameter(&"object_id", oid)
+		eyes.set_instance_shader_parameter(&"eye_half", half)
+		eyes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eyes.position = head.basis.inverse() * (Vector3(0.0, eye_y, front - 0.008) - head.origin)
+		att.add_child(eyes)
 		var hair_col: Color = actor.get_meta(&"pixel_hair", HAIR_COLOR)
 		if hair_col.a > 0.0:
 			var hmat := ShaderMaterial.new()
@@ -1096,3 +1111,107 @@ func _apply_proportions(actor: Node, skel: Skeleton3D) -> void:
 		var bi := skel.find_bone(bn)
 		if bi >= 0:
 			skel.set_bone_pose_scale(bi, Vector3(1.0, feet, feet))
+	_min_leg_width(skel, model.scale.x if model else 1.0)
+
+
+## Legs no thinner than a game pixel (view height / target lines, plus a margin) across and
+## front to back, whatever the build made of them: under it, a shin's two sides round to one
+## grid line (n64_actor) and it vanishes as the figure walks. Each thigh and shin bone widened
+## where the narrowest cross-section of its skinned mesh (past the tips), at the bone's built
+## scale, comes out under that.
+const MIN_LIMB_PIXELS := 1.12
+const MIN_LIMB_BONES := ["thigh_L", "thigh_R", "shin_L", "shin_R"]
+
+
+func _min_leg_width(skel: Skeleton3D, model_scale: float) -> void:
+	var px := PixelArt.pixel_size(get_tree()) if is_inside_tree() else 0.0
+	if px <= 0.0:
+		return
+	var need := px * MIN_LIMB_PIXELS
+	var rest := _limb_rest_widths(skel)
+	for bn in MIN_LIMB_BONES:
+		var bi := skel.find_bone(bn)
+		if bi < 0 or not rest.has(bn):
+			continue
+		skel.force_update_all_bone_transforms()  # (a shin inherits its widened thigh)
+		var w: Vector2 = rest[bn]  # (rest width across x, front to back z, bone space)
+		var gs := skel.get_bone_global_pose(bi).basis.get_scale() * model_scale
+		var ps := skel.get_bone_pose_scale(bi)
+		var fx := need / maxf(w.x * gs.x, 1e-4)
+		var fz := need / maxf(w.y * gs.z, 1e-4)
+		if fx > 1.0 or fz > 1.0:
+			skel.set_bone_pose_scale(bi, Vector3(ps.x * maxf(fx, 1.0), ps.y, ps.z * maxf(fz, 1.0)))
+		if OS.get_environment("PX_LIMB_DEBUG") != "":
+			print("LIMB %s %s built %.3f x %.3f m, need %.3f, widened x%.2f / z%.2f" % [skel.owner.name if skel.owner else skel.name, bn, w.x * gs.x, w.y * gs.z, need, maxf(fx, 1.0), maxf(fz, 1.0)])
+
+
+## Each limb bone's narrowest cross-section (x across, z front to back, bone space) over the
+## skinned mesh's vertices it mostly carries, the end fifths left out (the blunt tips).
+func _limb_rest_widths(skel: Skeleton3D) -> Dictionary:
+	var pts := {}
+	for mi in skel.find_children("*", "MeshInstance3D", false, false):
+		var m := mi as MeshInstance3D
+		if m.skin == null or m.mesh == null:
+			continue
+		var binds := {}
+		for b in m.skin.get_bind_count():
+			var bone := m.skin.get_bind_bone(b)
+			var nm := skel.get_bone_name(bone) if bone >= 0 else String(m.skin.get_bind_name(b))
+			if nm in MIN_LIMB_BONES:
+				binds[b] = [nm, m.skin.get_bind_pose(b)]
+		if binds.is_empty():
+			continue
+		for si in m.mesh.get_surface_count():
+			var arr := m.mesh.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bs = arr[Mesh.ARRAY_BONES]
+			var ws = arr[Mesh.ARRAY_WEIGHTS]
+			if bs == null or ws == null or vs.is_empty():
+				continue
+			var per := (bs as Array).size() / vs.size() if bs is Array else (bs as PackedInt32Array).size() / vs.size()
+			for i in vs.size():
+				var best := -1
+				var bw := 0.0
+				for j in per:
+					if float(ws[i * per + j]) > bw:
+						bw = float(ws[i * per + j])
+						best = int(bs[i * per + j])
+				if not binds.has(best):
+					continue
+				var nm: String = binds[best][0]
+				if not pts.has(nm):
+					pts[nm] = []
+				(pts[nm] as Array).append((binds[best][1] as Transform3D) * vs[i])
+	var out := {}
+	for nm in pts:
+		var a: Array = pts[nm]
+		var y0 := INF
+		var y1 := -INF
+		for q: Vector3 in a:
+			y0 = minf(y0, q.y)
+			y1 = maxf(y1, q.y)
+		var span := y1 - y0
+		if span <= 0.0:
+			continue
+		var slices := {}
+		for q: Vector3 in a:
+			var t := (q.y - y0) / span
+			if t < 0.2 or t > 0.8:
+				continue
+			var k := int(t * 10.0)
+			if not slices.has(k):
+				slices[k] = [INF, -INF, INF, -INF]
+			var sl: Array = slices[k]
+			sl[0] = minf(float(sl[0]), q.x)
+			sl[1] = maxf(float(sl[1]), q.x)
+			sl[2] = minf(float(sl[2]), q.z)
+			sl[3] = maxf(float(sl[3]), q.z)
+		var wx := INF
+		var wz := INF
+		for k in slices:
+			var sl: Array = slices[k]
+			wx = minf(wx, float(sl[1]) - float(sl[0]))
+			wz = minf(wz, float(sl[3]) - float(sl[2]))
+		if wx < INF:
+			out[nm] = Vector2(wx, wz)
+	return out

@@ -38,7 +38,7 @@ var _stick_rate := Vector2.ZERO
 var _mouse_pending := Vector2.ZERO
 const STICK_DEADZONE := 0.2
 const MODEL := preload("res://characters/player_model.tscn")
-const SWORD := preload("res://characters/props/practice_sword.tscn")  # generated stand-in (0.64 m)
+const SWORD := preload("res://characters/props/salvage_hook.tscn")  # Aspect's salvage hook (tests/pixel/build_salvage_hook.gd)
 ## The shield (a stand-in: a round wooden buckler, its face along its +Y): on the left forearm
 ## while fighting (SHIELD_ARM, prop_L space), slung on the back when the sword's put away.
 const SHIELD := preload("res://characters/props/practice_shield.tscn")

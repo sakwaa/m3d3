@@ -32,6 +32,12 @@ global uniform float n64_pixel_flash;
 #include "res://addons/n64_runtime/shaders/n64_pixel_snap.gdshaderinc"
 // The rain (0..1, PixelRoomView): splashes on upward faces, the ground a little darker wet.
 global uniform float n64_pixel_rain;
+// A fog sea (FogSea): x its top, y where it clears, z how far over the top it wisps up the walls,
+// w how far under the clearing the walls go pale into its ceiling (0: none); inside the rect
+// (world x0, z0, x1, z1) only.
+global uniform vec4 n64_fog_sea;
+global uniform vec4 n64_fog_sea_rect;
+global uniform vec4 n64_fog_sea_color : source_color;
 // The texel lock's camera (CameraDirector, held at the zone's base pitch through the idle and
 // targeting tilts, or the patterns would slide): its right and up (xyz); w of lock_r - which
 // faces lock (1 walls - n64/pixel_art/wall_texel_lock, 2 the rest - ground_texel_lock, 3 both;
@@ -93,6 +99,11 @@ uniform vec4 night_glow = vec4(0.0);
 uniform float self_light = 0.0;
 uniform vec3 cap_top_tint = vec3(1.06, 1.04, 0.96);
 uniform vec3 cap_tint = vec3(1.0);  // (the room's grass colour, on the lip too)
+// The tile terrains' grass from above (PixelRoom._bake_grass_edge): R grass 0..1, filtered over
+// the tiles; G the tile's top. Over the room's x0, z0, width, depth; zero: none.
+uniform sampler2D grass_edge : filter_nearest, repeat_disable;
+uniform vec4 grass_edge_rect = vec4(0.0);
+const float GRASS_REACH = 0.7;  // (m: how far the grass's ragged edge reaches over the dirt)
 // Room light (PixelRoom). room_rect: x, z, width, depth (metres) of both maps.
 uniform sampler2D room_height : filter_nearest, repeat_disable;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
@@ -131,6 +142,7 @@ uniform bool engine_lamps = false;
 global uniform sampler2D n64_mover_depth : filter_nearest, repeat_disable;
 global uniform mat4 n64_mover_view;
 global uniform vec4 n64_mover_info;
+const float MOVER_BLUR = 0.3;  // (m: the moving things' shadow softening - see fragment())
 varying vec3 lamp_albedo;  // (what the lamps light: the surface's colour, wet, hazed - light())
 varying vec3 lamp_gain_k;  // (the lamps' tint and boost here: lamp_k)
 uniform vec4 lamp_cols[24];
@@ -676,6 +688,43 @@ void fragment() {
 		}
 		s = 0.0;
 	}
+#if defined(PX_GROUND) || defined(PX_SOIL)
+	if (cap <= 0.0 && !wall && wn.y > 0.7 && grass_edge_rect.z > 0.0) {
+		// The grass beside this dirt or path creeping over its edge: where the filtered grass
+		// beats a ragged threshold (the paint layers' wander, on row pairs - flat ground averages
+		// each pair of rows along the depth), the grass cap's own look - only from grass at this
+		// ground's height (none up or down a step)
+		vec2 guv = (wp.xz - grass_edge_rect.xy) / grass_edge_rect.zw;
+		if (all(greaterThanEqual(guv, vec2(0.0))) && all(lessThanEqual(guv, vec2(1.0)))) {
+			ivec2 gs = textureSize(grass_edge, 0);
+			vec2 cell_m = grass_edge_rect.zw / vec2(gs);
+			ivec2 gc = clamp(ivec2(guv * vec2(gs)), ivec2(0), gs - 1);
+			// (how near grass at this ground's height is: from each grass cell round here, the
+			// distance out of it - 1 at its edge, nothing GRASS_REACH metres on; none from grass
+			// up or down a step)
+			float cov = 0.0;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					ivec2 q = clamp(gc + ivec2(i, j), ivec2(0), gs - 1);
+					vec2 g = texelFetch(grass_edge, q, 0).rg;
+					if (g.x > 0.5 && abs(g.y - wp.y) < 0.15) {
+						vec2 lo = grass_edge_rect.xy + vec2(q) * cell_m;
+						vec2 dd = max(max(lo - wp.xz, wp.xz - (lo + cell_m)), vec2(0.0));
+						cov = max(cov, 1.0 - length(dd) / GRASS_REACH);
+					}
+				}
+			}
+			bool level = cov > 0.0;
+			vec2 tq = floor(wp.xz / texel);
+			tq.y = floor(tq.y * 0.5);
+			float thr = 0.3 + 0.4 * vnoise(tq * vec2(0.21, 0.42)) + 0.12 * (hash(tq) - 0.5);
+			if (level && cov > thr) {
+				col = (use_cap_tex ? image_at(cap_tex, tx) : cap_color) * cap_top_tint;
+				s = 0.0;
+			}
+		}
+	}
+#endif
 #ifdef PX_PAINT
 	if (!wall && wn.y > 0.5) {
 		vec2 puv = room_uv(wp.xz);
@@ -1000,10 +1049,20 @@ void fragment() {
 		vec2 muv = mv.xy / n64_mover_info.x + 0.5;
 		muv.y = 1.0 - muv.y;
 		if (all(greaterThan(muv, vec2(0.0))) && all(lessThan(muv, vec2(1.0)))) {
-			float md = texture(n64_mover_depth, muv).r;
-			if (md < -mv.z - n64_mover_info.w) {
-				direct = vec3(0.0);
+			// (softened as the level's own shadows are: the same 16-ray spiral and expand as the
+			// walls' worked-out sun, so a figure's shadow sits in the scene's soft light, not cut
+			// hard into it - over at most MOVER_BLUR: the level's 0.6 m disc is wider than a
+			// figure, and its shadow averaged away)
+			float lit_m = 0.0;
+			for (int i = 0; i < 16; i++) {
+				float r = min(blur_radius, MOVER_BLUR) * sqrt((float(i) + 0.5) / 16.0);
+				float a = float(i) * 2.3999632;
+				vec2 o = vec2(cos(a), -sin(a)) * r / n64_mover_info.x;
+				float md = texture(n64_mover_depth, muv + o).r;
+				lit_m += md < -mv.z - n64_mover_info.w ? 0.0 : 1.0;
 			}
+			float msh = clamp(1.0 - (1.0 - lit_m / 16.0) * shadow_expand, 0.0, 1.0);
+			direct *= msh;
 		}
 	}
 	float lamp_on = under_layer ? 1.0 : lamp_gain.a;
@@ -1176,6 +1235,16 @@ void fragment() {
 	// normals the pixel stage's edges read)
 	// (foam where a face meets the water: the pixel stage draws it - n64_video_pixel - a
 	// one-pixel line on the water, following the edge)
+	if (n64_fog_sea.z > 0.0 && wp.x > n64_fog_sea_rect.x && wp.x < n64_fog_sea_rect.z && wp.z > n64_fog_sea_rect.y && wp.z < n64_fog_sea_rect.w) {
+		// in a fog sea's reach: the faces go into the milk in dithered steps - wisping up from
+		// its top, solid through it, paling up into its ceiling from under it
+		float yy = floor(wp.y / texel) * texel;
+		float fz = yy > n64_fog_sea.x ? 1.0 - clamp((yy - n64_fog_sea.x) / n64_fog_sea.z, 0.0, 1.0)
+			: (yy > n64_fog_sea.y ? 1.0 : 1.0 - clamp((n64_fog_sea.y - yy) / max(n64_fog_sea.w, 0.01), 0.0, 1.0));
+		fz = floor(fz * fz * 4.0 + bayer(tx)) / 4.0;
+		c = mix(c, n64_fog_sea_color.rgb * (0.85 + 0.15 * max(wn.y, 0.0)), fz * 0.92);
+		lamp_albedo *= 1.0 - fz;
+	}
 	ALBEDO = engine_lamps && !night_lit && debug_view == 0 ? lamp_albedo : vec3(0.0);
 	EMISSION = c;
 #if defined(PX_LEAVES) && defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS

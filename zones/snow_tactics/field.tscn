@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
 [ext_resource type="Resource" path="res://zones/snow_tactics/field_level.res" id="4_jijjx"]
 [ext_resource type="Script" path="res://game/sky/aurora_backdrop.gd" id="9_aur"]
+[ext_resource type="Script" path="res://game/world/fog_sea.gd" id="9_fog"]
 [ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
 [ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
 [ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
@@ -17,7 +18,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"snow_field"
 display_name = "The Snowfield"
 pixel_view_height = 22.5
-horizon_ground = 3.6
+horizon_ground = 3.61
 horizon_bend = -1.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
@@ -62,3 +63,10 @@ trigger_start = 0.45
 
 [node name="Aurora" type="Node3D" parent="."]
 script = ExtResource("9_aur")
+
+[node name="FogSea" type="Node3D" parent="."]
+script = ExtResource("9_fog")
+rects = PackedVector4Array(-50.000, -60.000, -28.000, 11.000)
+top = -2.0
+base = -7.0
+color = Color(0.86, 0.87, 0.85, 1)

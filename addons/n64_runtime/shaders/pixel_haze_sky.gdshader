@@ -12,6 +12,13 @@ uniform float base_y = 0.0;      // the horizon's height (world)
 uniform float span = 40.0;       // metres up to the deepest band
 uniform float bands = 5.0;
 global uniform vec4 n64_pixel_night;  // (the night's dimming - PixelRoomView)
+global uniform float n64_time;
+// The broken moon on the sky (n64_broken_moon.gdshaderinc).
+#include "res://addons/n64_runtime/shaders/n64_broken_moon.gdshaderinc"
+uniform vec2 moon_at = vec2(0.74, 0.12);  // (screen UV of its middle)
+uniform float moon_r = 8.0;               // (radius, game pixels)
+uniform float lines = 360.0;              // (game pixels down the screen: n64/render/target_lines)
+uniform float fall_every = 140.0;         // (seconds between falling stones, on average)
 
 varying vec3 wp;
 
@@ -37,7 +44,12 @@ void fragment() {
 			c = mix(c, air * 1.15, 0.55);
 		}
 	}
-	ALBEDO = c * mix(1.0, n64_pixel_night.x, 0.8);  // (the sky darkens with the night, a little less than the ground)
+	c *= mix(1.0, n64_pixel_night.x, 0.8);  // (the sky darkens with the night, a little less than the ground)
+	float blk = VIEWPORT_SIZE.y / max(lines, 1.0);
+	float night = clamp((1.0 - n64_pixel_night.x) / 0.4, 0.0, 1.0);
+	vec4 mo = broken_moon(floor(FRAGCOORD.xy / blk), floor(moon_at * VIEWPORT_SIZE / blk), moon_r, false, n64_time, night, fall_every);
+	c = mix(c, mo.rgb * mix(1.0, 1.45, night), mo.a);  // (lifted at night: the stage's night tint dims it with the rest)
+	ALBEDO = c;
 #if defined(M3D3_COVERAGE) && CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	N64_TAG(N64_TRI, 1.0, 54.0);  // (HAZE_CODE: no edges)
 #endif

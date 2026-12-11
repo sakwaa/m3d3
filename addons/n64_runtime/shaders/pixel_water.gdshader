@@ -28,6 +28,13 @@ uniform float fps = 24.0;
 uniform float wobble = 1.0;      // pixels
 uniform float glints = 1.0;
 uniform sampler2D room_height : filter_nearest, repeat_disable;
+// The broken moon's reflection (n64_broken_moon.gdshaderinc): a far body under the orthographic
+// camera reflects at one place on the screen, whatever water passes under it.
+#include "res://addons/n64_runtime/shaders/n64_broken_moon.gdshaderinc"
+uniform vec2 moon_at = vec2(0.66, 0.6);
+uniform float moon_r = 8.0;
+uniform float lines = 360.0;
+uniform float fall_every = 140.0;
 uniform sampler2D room_light : filter_nearest, repeat_disable;
 uniform vec4 room_rect = vec4(0.0);
 uniform vec3 sun = vec3(-0.5, 0.95, 0.42);
@@ -36,6 +43,7 @@ uniform vec3 sky_tint : source_color = vec3(0.78, 0.86, 1.0);
 uniform float ambient = 0.36;
 uniform float brush_id = 5.0;
 global uniform float n64_time;
+global uniform vec4 n64_pixel_night;  // (the night: the moon brighter in the water)
 global uniform float n64_pixel_flash;
 uniform float rain = 0.0;      // the weather's rain amount (PixelRoom sets it)
 global uniform float n64_pixel_metres;
@@ -106,6 +114,15 @@ void fragment() {
 		if (r.a > 0.5 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
 			col = mix(col, r.rgb * reflect_tint, reflect_strength);
 		}
+	}
+	// the broken moon in the water, rows shifted by the same ripple as the reflection
+	{
+		float blk = VIEWPORT_SIZE.y / max(lines, 1.0);
+		vec2 g = floor(FRAGCOORD.xy / blk);
+		g.x += round(sin(g.y * 0.9 + t * 3.1) * 0.6);
+		float night = clamp((1.0 - n64_pixel_night.x) / 0.4, 0.0, 1.0);
+		vec4 mo = broken_moon(g, floor(moon_at * VIEWPORT_SIZE / blk), moon_r, true, n64_time, night, fall_every);
+		col = mix(col, mo.rgb * reflect_tint * 1.15, mo.a * reflect_strength * 0.85);
 	}
 	// glints: short white dashes drifting slowly, by texel (the camera's snap keeps them still)
 	if (glints > 0.0) {

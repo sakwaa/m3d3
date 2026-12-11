@@ -55,6 +55,10 @@ instance uniform float prim_fog = -1.0;
 // per-frame noise), per instance (Actor.fade). No sorting, keeps depth and coverage.
 // Stable object ID for the video output (1..62; 0 = hashed from position).
 instance uniform int object_id = 0;
+// (pixel-art eyes: one mesh for the pair, its origin the face's middle between them; this is
+// the right eye's offset from it, in the mesh's own space - PixelRoomView._add_face. Zero: not
+// placed on screen)
+instance uniform vec3 eye_half = vec3(0.0);
 instance uniform float fade : hint_range(0.0, 1.0) = 1.0;
 // Pixel-art rooms: the light's steps (3: light, mid, shade and a rim; 2: lit and shade, no
 // rim - flat colour blocks).
@@ -96,18 +100,30 @@ global uniform float n64_pixel_flash;
 // The pixel-art camera's game pixel (metres; CameraDirector, 0 when it's off).
 global uniform float n64_pixel_metres;
 
+// (the mover shadow's sun view - MoverShadow: the figure this much fatter (m), so thin legs
+// still cast a shadow wide enough to keep a pixel on the ground)
+const float SHADOW_GROW = 0.025;
+global uniform mat4 n64_mover_view;
+
 void vertex() {
 	VERTEX = n64_reflect_flatten(VERTEX, MODEL_MATRIX, CAMERA_POSITION_WORLD);
 	n64_fogv = n64_fog_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_fog_tintv = n64_fog_tint_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	n64_shine_v = n64_shine_vertex((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, VIEW_MATRIX);
 	N64_SNAP_MODEL;
+	// (the mover shadow's sun camera: its view is n64_mover_view)
+	bool sun_view = n64_pixel_room_rect.z > 0.0 && all(lessThan(abs(VIEW_MATRIX[3].xyz - n64_mover_view[3].xyz), vec3(1e-3)));
+	if (sun_view && !glow_part) {
+		VERTEX += NORMAL * SHADOW_GROW;
+	}
 	// (not in the mover sun's shadow pass: the snap and the bend are the game camera's)
-	if (n64_pixel_room_rect.z > 0.0 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 && !glow_part && !IN_SHADOW_PASS) {
+	if (n64_pixel_room_rect.z > 0.0 && n64_pixel_metres > 0.0 && PROJECTION_MATRIX[3][3] == 1.0 && !IN_SHADOW_PASS && !sun_view) {
 		// In a pixel-art room (orthographic): every vertex on the game-pixel grid across the
 		// view - the figure moves and breathes in whole pixels, as a sprite does, instead of
 		// its edges crossing pixels by fractions (edge pixels flickering on and off). The camera
-		// sits on the same grid. (Not the eye dots: smaller than a pixel, they'd collapse.)
+		// sits on the same grid. (Not the eye dots: smaller than a pixel, they'd collapse - they
+		// take the figure's whole-pixel step only, a little toward the camera so the hood's
+		// rounded rim can't cover them.)
 		// Rigid: each vertex rounded from the actor's anchor (its interpolated origin, this
 		// frame), the anchor rounded once - the figure keeps its shape and steps whole as one,
 		// not edge by edge as its place crosses pixels by fractions (a wobbling silhouette).
@@ -117,7 +133,38 @@ void vertex() {
 		vec3 bshift = n64_bend(vec4(av3, 1.0), VIEW_MATRIX, PROJECTION_MATRIX).xyz - av3;
 		vp.xyz += bshift;
 		vec2 av = av3.xy + bshift.xy;
-		vp.xy = round((vp.xy - av) / n64_pixel_metres) * n64_pixel_metres + round(av / n64_pixel_metres) * n64_pixel_metres;
+		vec2 step_whole = round(av / n64_pixel_metres) * n64_pixel_metres;
+		// (rounded vertex by vertex, a part under a pixel wide has both sides on one grid line
+		// and vanishes - characters are built no thinner than a game pixel, view height /
+		// target lines: char_styles' wanderer legs)
+		if (glow_part) {
+			vp.xy += step_whole - av;
+			vp.z += 0.06;
+			if (eye_half != vec3(0.0)) {
+				// The eyes placed on screen, sprite-style: each exactly one game pixel on the grid,
+				// one pixel each side of the face's middle (a pixel's gap between them) - never
+				// merged into one as the head turns and bobs. Turned side-on (the pair under
+				// most of a pixel apart across the view) only the nearer eye, at the middle.
+				vec2 sh = bshift.xy + step_whole - av;
+				// (which eye this vertex is: its side of the middle along the pair's axis)
+				vec3 side_off = eye_half * sign(dot(VERTEX, eye_half) + 1e-6);
+				vec3 e = (MODELVIEW_MATRIX * vec4(side_off, 1.0)).xyz + vec3(sh, 0.0);
+				vec3 m = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vec3(sh, 0.0);
+				float pm = n64_pixel_metres;
+				vec2 mc = round(m.xy / pm) * pm;
+				float across = abs(e.x - m.x) * 2.0;
+				vec2 at = vec2(mc.x + sign(e.x - m.x) * pm, mc.y);
+				if (across < pm * 0.75) {
+					at = mc;
+					if (e.z < m.z) {
+						at = vec2(1e6);  // (the far eye, side-on: hidden)
+					}
+				}
+				vp.xy = at + sign(vp.xy - e.xy + 1e-6) * pm * 0.5;
+			}
+		} else {
+			vp.xy = round((vp.xy - av) / n64_pixel_metres) * n64_pixel_metres + step_whole;
+		}
 		POSITION = PROJECTION_MATRIX * vp;
 	}
 }
@@ -234,6 +281,12 @@ void fragment() {
 	FOG = n64_fog_out(n64_fogv, n64_fog_tintv, VERTEX, INV_VIEW_MATRIX);
 	if (prim_fog >= 0.0) {
 		FOG = vec4(n64_fog_color.rgb, clamp(prim_fog, 0.0, 1.0));
+	}
+	if (n64_pixel_room_rect.z > 0.0) {
+		// (pixel rooms: no distance fog, as the room's own surfaces (pixel_surface) - the ortho
+		// camera stands back by the view height, so at 22.5 m everyone sat deep in the fog: the
+		// wanderer's red cloak came out lavender)
+		FOG.a = 0.0;
 	}
 	EMISSION += dissolve_color.rgb * dis_glow * 2.0;
 	N64_FOG_GAMMA;

@@ -7,7 +7,7 @@ extends SceneTree
 ##   tools/godot_run.sh --path . --resolution 640x360 -s res://tests/zones/warm_rooms.gd   (ZONES=a.tscn,b.tscn; default every pixel zone)
 ## tools/pixel_maps.sh runs it after building and baking.
 
-const DIRS := ["market_tactics", "desert_tactics", "bay_tactics", "snow_tactics", "forest_tactics", "tiers"]
+const DIRS := ["market_tactics", "desert_tactics", "bay_tactics", "snow_tactics", "forest_tactics", "fog_tactics", "tiers"]
 
 
 func _initialize() -> void:

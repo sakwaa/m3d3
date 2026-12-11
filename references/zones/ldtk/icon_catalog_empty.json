@@ -1,0 +1,42 @@
+{
+ "name": "icon_catalog",
+ "title": "Icon catalog",
+ "size": [
+  66,
+  68
+ ],
+ "spawn": [
+  0,
+  0
+ ],
+ "notes": [],
+ "ground": [
+  {
+   "rect": [
+    -66,
+    -68,
+    66,
+    68
+   ],
+   "y": 0.0,
+   "look": "grass",
+   "beyond": true
+  },
+  {
+   "rect": [
+    -33.0,
+    -34.0,
+    33.0,
+    34.0
+   ],
+   "y": 0.0,
+   "look": "grass"
+  }
+ ],
+ "steps": [],
+ "houses": [],
+ "walls": [],
+ "props": [],
+ "features": [],
+ "exits": []
+}

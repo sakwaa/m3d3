@@ -20,7 +20,7 @@ PX = 40  # LDtk pixels per metre (a 1 m tile; 2.5 cm steps for objects)
 # map id -> (set, plan file relative to references/zones, world centre (plan x east, z south)).
 # The layout mirrors setup_market_tactics.gd LAYOUT; a map added in LDtk with a new id gets a
 # plan file in its set's folder (see plan_path).
-SETS = ["town", "desert", "bay", "snow", "forest"]
+SETS = ["town", "desert", "bay", "snow", "forest", "fog"]
 MAPS = {
     "green": ("town", "market_tactics_green.json", (0, 0)),
     "plaza": ("town", "market_tactics_plaza.json", (54, -2)),
@@ -29,20 +29,24 @@ MAPS = {
     "hillside": ("town", "market_tactics_hillside.json", (114, -6)),
     "mill": ("town", "market_tactics_mill.json", (28, -50)),
     "kiln": ("town", "market_tactics_kiln.json", (0, 50)),
-    "edge": ("desert", "desert/desert_edge.json", (0, 89)),
-    "oasis": ("desert", "desert/desert_oasis.json", (0, 124)),
-    "mesas": ("desert", "desert/desert_mesas.json", (38, 124)),
-    "causeway": ("bay", "bay/bay_causeway.json", (-146, -10)),
-    "yard": ("bay", "bay/bay_yard.json", (-182, 3)),
-    "shrine": ("bay", "bay/bay_shrine.json", (-185, 42)),
-    "steps": ("snow", "snow/snow_steps.json", (-146, -47)),
-    "field": ("snow", "snow/snow_field.json", (-146, -83)),
-    "headworks": ("snow", "snow/snow_headworks.json", (-108, -83)),
-    "gorge": ("forest", "forest/forest_gorge.json", (163, -2)),
-    "hamlet": ("forest", "forest/forest_hamlet.json", (163, -38)),
-    "gate": ("forest", "forest/forest_gate.json", (201, -38)),
+    "edge": ("desert", "desert/desert_edge.json", (0, 133)),
+    "oasis": ("desert", "desert/desert_oasis.json", (0, 168)),
+    "mesas": ("desert", "desert/desert_mesas.json", (38, 168)),
+    "causeway": ("bay", "bay/bay_causeway.json", (-190, -10)),
+    "yard": ("bay", "bay/bay_yard.json", (-226, 3)),
+    "shrine": ("bay", "bay/bay_shrine.json", (-229, 42)),
+    "steps": ("snow", "snow/snow_steps.json", (-190, -47)),
+    "field": ("snow", "snow/snow_field.json", (-190, -83)),
+    "headworks": ("snow", "snow/snow_headworks.json", (-152, -83)),
+    "gorge": ("forest", "forest/forest_gorge.json", (207, -2)),
+    "hamlet": ("forest", "forest/forest_hamlet.json", (207, -38)),
+    "gate": ("forest", "forest/forest_gate.json", (245, -38)),
+    "fog_s": ("fog", "fog/fog_s.json", (0, 94)),
+    "fog_w": ("fog", "fog/fog_w.json", (-150, -4)),
+    "fog_e": ("fog", "fog/fog_e.json", (166, 0)),
+    "fog_n": ("fog", "fog/fog_n.json", (54, -94)),
 }
-SET_PREFIX = {"town": "market_tactics_", "desert": "desert/desert_", "bay": "bay/bay_", "snow": "snow/snow_", "forest": "forest/forest_"}
+SET_PREFIX = {"town": "market_tactics_", "desert": "desert/desert_", "bay": "bay/bay_", "snow": "snow/snow_", "forest": "forest/forest_", "fog": "fog/"}
 
 
 def plan_path(m, set_=None):

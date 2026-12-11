@@ -369,6 +369,18 @@ n64_pixel_rain={
 "type": "float",
 "value": 0.0
 }
+n64_fog_sea={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_fog_sea_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+n64_fog_sea_color={
+"type": "color",
+"value": Color(0.9, 0.9, 0.88, 1)
+}
 n64_pixel_lock_r={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 0)

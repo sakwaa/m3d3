@@ -33,6 +33,8 @@ var _water_tris := PackedVector2Array()  # water tops, from above (no grass insi
 var _water_top := -INF
 var _texel := 1.0 / 24.0  # (a texel per game pixel at the zone's view height)
 var _fade := Vector2.ZERO  # (the highest water surface: ground above it isn't in the water)
+var _grass_edge: ImageTexture = null  # (the tile terrains' grass, top-down - _bake_grass_edge)
+var _grass_edge_rect := Vector4.ZERO
 var _reflect_zone := Rect2()  # water footprints grown by how far a reflection can come from
 static func attach(level: LevelRoot) -> PixelRoom:
 	var room := PixelRoom.new()
@@ -209,6 +211,7 @@ func build() -> void:
 		cfg.paint = light.paint
 		cfg.paint_layers = _paint_layers()
 	_apply_light()
+	_bake_grass_edge()
 	var cap_img := PixelSurface.load_image(data.pixel_cap_image)
 	var moss_img := PixelSurface.load_image(data.pixel_moss_image)
 	for sh in shapes:
@@ -711,6 +714,8 @@ func _features(spec: PixelSurface, tris: PackedVector3Array) -> PackedStringArra
 		out.append("PX_PATTERN")
 	if spec and spec.cap:
 		out.append("PX_CAP")
+	elif _grass_edge and spec and spec.image.begins_with("ground/"):
+		out.append("PX_SOIL")  # (bare ground: the grass beside it creeps over its edge - grass_edge)
 	if spec and spec.tree:
 		out.append("PX_LEAVES")
 	var box := AABB(tris[0], Vector3.ZERO) if not tris.is_empty() else AABB()
@@ -731,6 +736,104 @@ func _features(spec: PixelSurface, tris: PackedVector3Array) -> PackedStringArra
 	if _wall_tex:
 		out.append("PX_WALLGRID")
 	return out
+
+
+## The tile terrains' grass from above, for the ragged grass edge over the dirt and paths beside
+## it (pixel_surface's grass_edge): a texel per tile over the room - R 1 where the tile's look is
+## grass-capped, G its top (world y; -1000 off the terrain) - filtered, so the grass fades out
+## over about a tile across each border and the shader cuts it raggedly there. None without
+## tile terrain (LevelData.pixel_grass_edge off: none).
+func _bake_grass_edge() -> void:
+	_grass_edge = null
+	_grass_edge_rect = Vector4.ZERO
+	if not root.data.get(&"pixel_grass_edge"):
+		if OS.get_environment("PX_EDGE_DEBUG") != "":
+			print("GRASS_EDGE off: ", root.data.get(&"pixel_grass_edge"))
+		return
+	var terrains := []
+	var caps := []
+	var cell := INF
+	for b in root.data.brushes:
+		if b and b.pixel and b.pixel.terrain:
+			terrains.append(b)
+			cell = minf(cell, (b.pixel.terrain as TileTerrain).tile)
+		elif b and b.pixel and b.pixel.cap and b.prop == null:
+			caps.append(b)  # (grass-capped brushes: plan ground laid over the terrain)
+	if terrains.is_empty() and caps.is_empty():
+		return
+	if cell == INF:
+		cell = 1.0
+	# (on the first terrain's own tile grid when there is one - the cells its tiles, edges
+	# where theirs are - else over the room)
+	var r := rect
+	if not terrains.is_empty():
+		var t0: TileTerrain = (terrains[0] as LevelBrush).pixel.terrain
+		var o: Vector3 = (terrains[0] as LevelBrush).transform.origin
+		cell = t0.tile
+		var nx := int(floor((o.x - rect.x) / cell)) + 1
+		var nz := int(floor((o.z - rect.y) / cell)) + 1
+		r = Vector4(o.x - nx * cell, o.z - nz * cell, 0.0, 0.0)
+		r.z = ceil((rect.x + rect.z - r.x) / cell) * cell
+		r.w = ceil((rect.y + rect.w - r.y) / cell) * cell
+	var w := clampi(int(round(r.z / cell)), 1, 2048)
+	var h := clampi(int(round(r.w / cell)), 1, 2048)
+	var img := Image.create(w, h, false, Image.FORMAT_RGF)
+	img.fill(Color(0.0, -1000.0, 0.0))
+	for b in terrains:
+		var tt: TileTerrain = b.pixel.terrain
+		var inv: Transform3D = (b as LevelBrush).transform.affine_inverse()
+		for y in h:
+			for x in w:
+				var p := Vector3(r.x + (x + 0.5) * r.z / w, 0.0, r.y + (y + 0.5) * r.w / h)
+				var c := tt.tile_at(inv * p)
+				if not tt.inside(c) or tt.is_hole(c):
+					continue
+				var lk := tt.look(tt.kind_at(c))
+				var top: float = (b.transform * Vector3(0.0, tt.top_y(c), 0.0)).y
+				img.set_pixel(x, y, Color(1.0 if lk and lk.cap else 0.0, top, 0.0))
+	# (the grass-capped brushes' tops over it: each upward triangle, cell centres inside it)
+	for b in caps:
+		var tris: PackedVector3Array = (b as LevelBrush).get_triangle_positions()
+		var xf: Transform3D = (b as LevelBrush).transform
+		for t in range(0, tris.size() - 2, 3):
+			var a: Vector3 = xf * tris[t]
+			var bb: Vector3 = xf * tris[t + 1]
+			var cc: Vector3 = xf * tris[t + 2]
+			if (bb - a).cross(cc - a).normalized().y > -0.7 and (bb - a).cross(cc - a).normalized().y < 0.7:
+				continue  # (sides)
+			var lo := Vector2(minf(a.x, minf(bb.x, cc.x)), minf(a.z, minf(bb.z, cc.z)))
+			var hi := Vector2(maxf(a.x, maxf(bb.x, cc.x)), maxf(a.z, maxf(bb.z, cc.z)))
+			var top := maxf(a.y, maxf(bb.y, cc.y))
+			if top < (a.y + bb.y + cc.y) / 3.0 - 0.05:
+				continue
+			var x0 := clampi(int(floor((lo.x - r.x) / r.z * w)), 0, w - 1)
+			var x1 := clampi(int(ceil((hi.x - r.x) / r.z * w)), 0, w - 1)
+			var y0 := clampi(int(floor((lo.y - r.y) / r.w * h)), 0, h - 1)
+			var y1 := clampi(int(ceil((hi.y - r.y) / r.w * h)), 0, h - 1)
+			for y in range(y0, y1 + 1):
+				for x in range(x0, x1 + 1):
+					var p := Vector2(r.x + (x + 0.5) * r.z / w, r.y + (y + 0.5) * r.w / h)
+					if Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(bb.x, bb.z), Vector2(cc.x, cc.z)):
+						var old := img.get_pixel(x, y)
+						if top >= old.g - 0.05:
+							img.set_pixel(x, y, Color(1.0, top, 0.0))
+	_grass_edge = ImageTexture.create_from_image(img)
+	_grass_edge_rect = r
+	if OS.get_environment("PX_EDGE_DEBUG") != "":
+		var g := 0
+		var t := 0
+		for y in h:
+			for x in w:
+				var c := img.get_pixel(x, y)
+				t += 1 if c.g > -999.0 else 0
+				g += 1 if c.r > 0.5 else 0
+		print("GRASS_EDGE terrains %d caps %d cells %dx%d terrain %d grass %d rect %s" % [terrains.size(), caps.size(), w, h, t, g, r])
+		var dbg := Image.create(w, h, false, Image.FORMAT_RGB8)
+		for y in h:
+			for x in w:
+				var c := img.get_pixel(x, y)
+				dbg.set_pixel(x, y, Color(c.r, clampf((c.g + 3.0) / 6.0, 0.0, 1.0) if c.g > -999.0 else 0.0, 0.0))
+		dbg.save_png(OS.get_environment("PX_EDGE_DEBUG"))
 
 
 func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, moss_img: Texture2D) -> ShaderMaterial:
@@ -769,6 +872,9 @@ func _material(spec: PixelSurface, lo: float, hi: float, cap_img: Texture2D, mos
 	if cap_img:
 		mat.set_shader_parameter(&"cap_tex", cap_img)
 		mat.set_shader_parameter(&"use_cap_tex", true)
+	if _grass_edge:
+		mat.set_shader_parameter(&"grass_edge", _grass_edge)
+		mat.set_shader_parameter(&"grass_edge_rect", _grass_edge_rect)
 	mat.set_shader_parameter(&"base_y", lo)
 	mat.set_shader_parameter(&"top_y", hi)
 	mat.set_shader_parameter(&"texel", _texel)
@@ -1028,6 +1134,9 @@ func _add_haze_sky() -> void:
 	mi.mesh = am
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (the room's layer: the rain puddles' mirror leaves it out - on layer 1 it filled the whole
+	# mirror, and the puddles on the player's floor took the haze while the rest didn't)
+	mi.layers = 1 << 15
 	mi.top_level = true
 	add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY

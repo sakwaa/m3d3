@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://game/world/day_night_sun.gd" id="2_knovd"]
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
 [ext_resource type="Resource" path="res://zones/market_tactics/kiln_level.res" id="4_jijjx"]
+[ext_resource type="Script" path="res://game/world/fog_sea.gd" id="9_fog"]
 [ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
 [ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
 [ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
@@ -46,14 +47,21 @@ depth = 8.000000
 fade_enabled = false
 trigger_start = 0.45
 
-[node name="ToEdge" type="Node3D" parent="."]
+[node name="ToFog S" type="Node3D" parent="."]
 transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, 0.000000, 0.000000, 1.000000, -0.000000, 1.000000, -20.000000)
 script = ExtResource("9_pass")
-target_zone = "res://zones/desert_tactics/edge.tscn"
+target_zone = "res://zones/fog_tactics/fog_s.tscn"
 target_spawn = &"from_kiln"
-spawn_id = &"from_edge"
+spawn_id = &"from_fog_s"
 width = 3.0
 height = 3.0
 depth = 4.000000
 fade_enabled = false
 trigger_start = 0.45
+
+[node name="FogSea" type="Node3D" parent="."]
+script = ExtResource("9_fog")
+rects = PackedVector4Array(-74.000, -56.000, 74.000, -34.000)
+top = -2.0
+base = -7.0
+color = Color(0.86, 0.87, 0.85, 1)

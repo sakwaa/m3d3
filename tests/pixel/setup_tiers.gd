@@ -254,7 +254,7 @@ func _terrain() -> void:
 	var lookout := look("rock/stone_blocks_granite", 0.4)
 	lookout.grime = 0.6
 	looks[ST] = lookout
-	looks[SA] = look("ground/sand_beach", 0.0, 0.0, 0.0, Color(1.0, 0.96, 0.9))
+	looks[SA] = look("ground/sand_beach_px", 0.0, 0.0, 0.0, Color(1.0, 0.96, 0.9))
 	var water := PixelSurface.new()
 	water.color = Color(0.2, 0.38, 0.78)
 	looks[WA] = water

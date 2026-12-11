@@ -390,7 +390,11 @@ void resolve_block(ivec2 b) {
 		for (int k = 0; k < n; k++) {
 			// (not leaves: a crown's edge slivers aren't a rope to keep whole - they came out as
 			// lone pixels beside it, outlined dark)
-			if (k == best || codes[k] < 0.0 || codes[k] == LEAF_CODE || dist(raws[k]) > best_d - OUTLINE_DEPTH) {
+			// (how much nearer it must be: an object's or a glow's thin part needs only to be in
+			// front - a foot on the ground, an eye on the face stand less than OUTLINE_DEPTH off
+			// what's behind them, and dropped out of their blocks as the player moved)
+			float need = is_object(codes[k]) || codes[k] == GLOW_CODE ? 0.0 : OUTLINE_DEPTH;
+			if (k == best || codes[k] < 0.0 || codes[k] == LEAF_CODE || dist(raws[k]) > best_d - need) {
 				continue;
 			}
 			if (pick >= 0 && raws[k] <= raws[pick]) {
@@ -459,7 +463,7 @@ void mark_edges(ivec2 xy) {
 		vec3 P = vpos(xy);
 		vec3 N = bnormal(xy);
 		float lit = dot(N, L);
-		float tol = OUTLINE_DEPTH * (1.0 + d * 0.02);
+		float tol = OUTLINE_DEPTH * (1.0 + max(d, 0.0) * 0.02);
 		for (int k = 0; k < 4; k++) {
 			ivec2 q = xy + N4[k];
 			vec4 n = binfo_at(q);
@@ -467,6 +471,9 @@ void mark_edges(ivec2 xy) {
 				continue;  // (grass in front or behind, a glowing eye: no edge against it)
 			}
 			float gap = dist(n.z) - d;
+			if (n.y == HAZE_CODE && abs(gap) <= tol) {
+				continue;  // (touching a haze surface - a fog sea's lid meeting a wall: no crease or step line against it)
+			}
 			if (code == LEAF_CODE && n.y == LEAF_CODE && abs(gap) < LEAF_DEPTH) {
 				continue;  // (blob in front of blob, in one crown)
 			}
@@ -511,7 +518,16 @@ void mark_edges(ivec2 xy) {
 			if (Nq.z < GRAZING || N.z < GRAZING) {
 				continue;
 			}
-			bool convex = dot(Pq - P, N) + dot(P - Pq, Nq) < 0.0;
+			// (convex: each point under the other's face; concave: each over it. Mixed - an
+			// upright post's foot on the ground: the post stands over the ground's plane, but
+			// its pixel is nearer the camera than the ground beside it - is no crease: summed,
+			// the nearness won and lit the ground at the sign's feet as a convex corner)
+			float over_n = dot(Pq - P, N);
+			float over_q = dot(P - Pq, Nq);
+			if (over_n * over_q <= 0.0) {
+				continue;
+			}
+			bool convex = over_n < 0.0;
 			float lq = dot(Nq, L);
 			bool tie_ours = k == 0 || k == 2;
 			if (convex && HIGHLIGHT > 0.0 && (lit > lq + 1e-3 || (abs(lit - lq) <= 1e-3 && tie_ours))) {
@@ -656,7 +672,7 @@ void shade_block(ivec2 xy) {
 		for (int k = 0; k < 4; k++) {
 			vec4 n1 = binfo_at(xy + N4[k]);
 			vec4 n2 = binfo_at(xy + N4[k] * 2);
-			if (n1.y == code && abs(dist(n1.z) - d) < OUTLINE_DEPTH && dist(n2.z) - dist(n1.z) > OUTLINE_DEPTH * (1.0 + d * 0.02)) {
+			if (n1.y == code && abs(dist(n1.z) - d) < OUTLINE_DEPTH && dist(n2.z) - dist(n1.z) > OUTLINE_DEPTH * (1.0 + max(d, 0.0) * 0.02)) {
 				bevel += dot(vec2(N4[k]), l2);  // (+ : this edge faces the light - l2 points at it on screen)
 			}
 		}
@@ -828,7 +844,7 @@ void shade_block(ivec2 xy) {
 			float nb = 0.0;
 			for (int k = 0; k < 4; k++) {
 				vec4 n = binfo_at(xy + N4[k]);
-				if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + d * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
+				if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + max(d, 0.0) * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
 					outward += vec2(N4[k]);
 					behind += imageLoad(bcol, clamp(xy + N4[k], ivec2(0), bsize() - 1)).rgb;
 					nb += 1.0;
@@ -845,7 +861,7 @@ void shade_block(ivec2 xy) {
 						continue;
 					}
 					vec4 n = binfo_at(xy + ivec2(i, j));
-					if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + d * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
+					if (dist(n.z) - d > OUTLINE_DEPTH * (1.0 + max(d, 0.0) * 0.02) || (n.y != code && (is_object(code) || is_object(n.y)))) {
 						wide += vec2(i, j) / dot(vec2(i, j), vec2(i, j));
 					}
 				}

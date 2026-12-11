@@ -234,6 +234,42 @@ vec4 surface_col(sampler2D pic, float code, ivec2 q, vec2 bp, vec2 bsz) {
 	return r;
 }
 
+// Phosphor mask (n64/render/phosphor): after any mode, each window pixel shows one phosphor of a
+// CRT's RGB triad - stripes `triad / 3` window px wide, R G B across - lit by its own channel of
+// the picture. A phosphor's glow grows with its brightness (bright ones fat and tall, dark ones
+// thin slivers - the look of a real tube up close); a lit stripe carries its whole triad's light
+// (x3) and what it can't hold (over 1) spills into its neighbours as white. Slot mask: the
+// stripes broken into slots `slot` px tall, alternate triads staggered half a slot (0: aperture
+// grille, unbroken). Physical window pixels: the mask stays put as the picture moves.
+uniform vec4 phosphor = vec4(0.0, 6.0, 9.0, 2.3);  // strength (0 off), triad width (window px), slot height (window px, 0 grille), brightness
+uniform vec2 phosphor_glow = vec2(0.6, 0.12);       // beam growth with brightness (0 fixed .. 1), halation (light in the dark gaps)
+
+vec3 phosphor_mask(vec3 c, vec2 fc) {
+	vec3 lin = dec(c) * phosphor.w;
+	float sw = max(phosphor.y / 3.0, 1.0);
+	float sx = fc.x / sw;
+	float k = mod(floor(sx), 3.0);
+	vec3 m = vec3(float(k == 0.0), float(k == 1.0), float(k == 2.0));
+	float v = dot(lin, m);
+	float s = sqrt(clamp(v, 0.0, 1.0));
+	float g = clamp(phosphor_glow.x, 0.0, 1.0);
+	float u = abs(fract(sx) - 0.5) * sw;
+	float hw = sw * mix(0.4, mix(0.15, 0.55, s), g);
+	float shape = clamp(hw - u + 0.5, 0.0, 1.0);
+	if (phosphor.z > 0.0) {
+		float h = phosphor.z;
+		float triad = floor(fc.x / (sw * 3.0));
+		float y = fc.y + mod(triad, 2.0) * h * 0.5;
+		float vy = abs(fract(y / h) - 0.5) * h;
+		float hh = h * mix(0.38, mix(0.2, 0.52, s), g);
+		shape *= clamp(hh - vy + 0.5, 0.0, 1.0);
+	}
+	float e = v * shape * 3.0;
+	vec3 lit = m * min(e, 1.0) + (vec3(1.0) - m) * max(e - 1.0, 0.0) * 0.35;
+	lit += lin * phosphor_glow.y;
+	return enc(mix(lin, lit, clamp(phosphor.x, 0.0, 1.0)));
+}
+
 void fragment() {
 	if (mode == 4) {
 		// Pixel art with coverage anti-aliasing: the blocks' colours, but silhouettes where the
@@ -549,5 +585,8 @@ void fragment() {
 			}
 		}
 		COLOR = vec4(col, 1.0);
+	}
+	if (phosphor.x > 0.0) {
+		COLOR.rgb = phosphor_mask(COLOR.rgb, FRAGCOORD.xy);
 	}
 }

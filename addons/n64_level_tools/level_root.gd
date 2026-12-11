@@ -352,6 +352,11 @@ func _pixel_room_key() -> String:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd") or f.ends_with(".cs") or f.ends_with(".gdshader") or f.ends_with(".gdshaderinc"):
 				parts.append(FileAccess.get_modified_time(dir.path_join(f)))
+	# (the grass caps' image - its id and its file: a new default or a redrawn tile - and the
+	# level data's own defaults: changing either left every room on the old grass)
+	var cap := PixelSurface.image_path(data.pixel_cap_image)
+	parts.append([cap, FileAccess.get_modified_time(cap) if cap != "" else 0])
+	parts.append(FileAccess.get_modified_time("res://addons/n64_level_tools/level_data.gd"))
 	var looks := {}
 	for b in data.brushes:
 		if b and b.pixel and b.pixel.resource_path != "" and not b.pixel.resource_path.contains("::"):

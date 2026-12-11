@@ -10,7 +10,7 @@ extends Node3D
 
 const CASTERS := 1 | (1 << 1) | (1 << 14)
 ## Texels across; metres the map covers round the view; how far up the sun the camera stands.
-const SIZE := 1024
+const SIZE := 2048  # (2 cm texels over COVER: thin legs keep their shadow - was 1024)
 const COVER := 40.0
 const BACK := 60.0
 ## Metres a surface may sit behind a mover's depth and still count as lit (no self-shadow acne).

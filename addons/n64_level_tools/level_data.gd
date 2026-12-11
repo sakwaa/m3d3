@@ -311,7 +311,10 @@ const IDENTITY_BASIS := Vector4(1, 0, 0, 1)
 ## Grass-capped tops lit this much above the ground's grass (they read as raised).
 @export_range(1.0, 1.4, 0.01) var pixel_cap_lift := 1.12
 ## Grass caps' and moss's images (library ids, PixelSurface.image).
-@export var pixel_cap_image := "grass/157_green_grass"
+## The tile terrain's grass creeping raggedly over the dirt and paths beside it, instead of
+## stopping at the tile's straight edge (pixel rooms).
+@export var pixel_grass_edge := true
+@export var pixel_cap_image := "grass/grass_px_c"  # (pixel-drawn: tools/pixel_textures/grass.py - the photo shrunk to 64 px, 157_green_grass, read as blurred green)
 ## The grass caps' (and their tufts') colour, multiplied (a deeper, cooler moss: below 1).
 @export var pixel_cap_tint := Color.WHITE
 ## Atmospheric depth (the McQuarrie study): surfaces past the play space fade lighter, cooler and

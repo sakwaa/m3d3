@@ -39,6 +39,8 @@ static func plan_path(m: String, set: String) -> String:
 			return "res://references/zones/snow/snow_%s.json" % m
 		"forest":
 			return "res://references/zones/forest/forest_%s.json" % m
+		"fog":
+			return "res://references/zones/fog/%s.json" % m
 	return "res://references/zones/market_tactics_%s.json" % m
 
 

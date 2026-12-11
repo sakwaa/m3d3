@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
 [ext_resource type="Resource" path="res://zones/forest_tactics/hamlet_level.res" id="4_jijjx"]
 [ext_resource type="Script" path="res://game/world/wild_fx.gd" id="9_wfx"]
+[ext_resource type="Script" path="res://game/world/fog_sea.gd" id="9_fog"]
 [ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
 [ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
 [ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
@@ -17,7 +18,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"forest_hamlet"
 display_name = "Mossbridge"
 pixel_view_height = 22.5
-horizon_ground = 3.7
+horizon_ground = 3.95
 vista_time = 4.5
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
@@ -64,3 +65,10 @@ trigger_start = 0.45
 script = ExtResource("9_wfx")
 puffs = PackedVector4Array(-12.446, 3.417, -7.047, 0.110, -9.600, 3.513, -7.624, 0.110, -10.291, 3.456, -7.791, 0.110, -11.573, 5.437, -7.485, 0.246, -12.839, 7.614, -8.993, 1.053, -6.725, 3.398, -12.517, 0.110, -10.250, 4.086, -15.078, 0.203, -14.366, 4.338, -5.492, 0.200, -14.574, 4.221, -13.826, 0.315, -15.476, 4.298, -7.496, 0.248)
 dust = PackedVector4Array()
+
+[node name="FogSea" type="Node3D" parent="."]
+script = ExtResource("9_fog")
+rects = PackedVector4Array(29.000, -60.000, 51.000, 52.000)
+top = -2.0
+base = -7.0
+color = Color(0.86, 0.87, 0.85, 1)

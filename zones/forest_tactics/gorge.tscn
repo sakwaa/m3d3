@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://addons/n64_level_tools/level_root.gd" id="3_p5ggp"]
 [ext_resource type="Resource" path="res://zones/forest_tactics/gorge_level.res" id="4_jijjx"]
 [ext_resource type="Script" path="res://game/world/wild_fx.gd" id="9_wfx"]
+[ext_resource type="Script" path="res://game/world/fog_sea.gd" id="9_fog"]
 [ext_resource type="Script" path="res://game/world/passage.gd" id="9_pass"]
 [ext_resource type="Script" path="res://game/world/spawn_point.gd" id="5_qk6jr"]
 [ext_resource type="Script" path="res://game/sky/dynamic_sky.gd" id="8_sky01"]
@@ -17,7 +18,7 @@ script = ExtResource("1_wa5sw")
 zone_id = &"forest_gorge"
 display_name = "The Gorge"
 pixel_view_height = 22.5
-horizon_ground = 3.57
+horizon_ground = 3.89
 spores = 0.6
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1127756494]
@@ -36,12 +37,12 @@ data = ExtResource("4_jijjx")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.000000, 2.000000, -2.000000)
 script = ExtResource("5_qk6jr")
 
-[node name="ToHillside" type="Node3D" parent="."]
+[node name="ToFog E" type="Node3D" parent="."]
 transform = Transform3D(0.000000, 0.000000, -1.000000, -0.000000, 1.000000, 0.000000, 1.000000, 0.000000, 0.000000, 17.000000, 2.000000, -2.000000)
 script = ExtResource("9_pass")
-target_zone = "res://zones/market_tactics/hillside.tscn"
+target_zone = "res://zones/fog_tactics/fog_e.tscn"
 target_spawn = &"from_gorge"
-spawn_id = &"from_hillside"
+spawn_id = &"from_fog_e"
 width = 3.0
 height = 3.0
 depth = 4.000000
@@ -64,3 +65,10 @@ trigger_start = 0.45
 script = ExtResource("9_wfx")
 puffs = PackedVector4Array(-12.446, 3.417, -7.047, 0.110, -9.600, 3.513, -7.624, 0.110, -10.291, 3.456, -7.791, 0.110, -11.573, 5.437, -7.485, 0.246, -12.839, 7.614, -8.993, 1.053, -6.725, 3.398, -12.517, 0.110, -10.250, 4.086, -15.078, 0.203, -14.366, 4.338, -5.492, 0.200, -14.574, 4.221, -13.826, 0.315, -15.476, 4.298, -7.496, 0.248, -5.724, -1.448, -5.557, 0.239, -5.375, -1.651, -5.524, 0.256, -4.908, -1.362, -5.700, 0.293, -14.755, -2.712, -14.620, 0.239, -14.226, -2.708, -15.352, 0.266)
 dust = PackedVector4Array()
+
+[node name="FogSea" type="Node3D" parent="."]
+script = ExtResource("9_fog")
+rects = PackedVector4Array(29.000, -60.000, 51.000, 60.000)
+top = -2.0
+base = -7.0
+color = Color(0.86, 0.87, 0.85, 1)

@@ -543,6 +543,17 @@ func _show_upscale() -> void:
 		_update_rain_pass(px_on)
 	else:
 		_up_mat.set_shader_parameter(&"mode", -1)
+	# (n64/render/phosphor: the CRT phosphor mask over the finished picture - RGB triads at
+	# window pixels, glow growing with brightness; the layer's phosphor_mask)
+	var ph := bool(ProjectSettings.get_setting("n64/render/phosphor", false))
+	_up_mat.set_shader_parameter(&"phosphor", Vector4(
+		float(ProjectSettings.get_setting("n64/render/phosphor_strength", 1.0)) if ph else 0.0,
+		float(ProjectSettings.get_setting("n64/render/phosphor_triad", 6.0)),
+		float(ProjectSettings.get_setting("n64/render/phosphor_slot", 9.0)),
+		float(ProjectSettings.get_setting("n64/render/phosphor_brightness", 2.3))))
+	_up_mat.set_shader_parameter(&"phosphor_glow", Vector2(
+		float(ProjectSettings.get_setting("n64/render/phosphor_growth", 0.6)),
+		float(ProjectSettings.get_setting("n64/render/phosphor_halo", 0.12))))
 	_up_layer.visible = true
 
 

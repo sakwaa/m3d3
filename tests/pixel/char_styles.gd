@@ -200,17 +200,29 @@ static func _wanderer_eyes(skel: Skeleton3D, glow := WANDERER_GLOW, right := Col
 	if right.a > 0.0:
 		lens_mat = mat.duplicate()
 		lens_mat.set_shader_parameter(&"albedo_color", right)
+	# One mesh for the pair, set at the middle between them (n64_actor places each eye on screen
+	# from that one middle - a game pixel each side, on the same row; two separate dots each
+	# worked their own middle out and juggled up and down a row as the head bobbed in a run).
+	# A surface per eye, so the lens eye keeps its own colour.
+	# (the eye blocks' front, rest model space -> head bone space by the bind pose; just proud
+	# of the face's eye blocks - their front -0.135 - and inside the hood's front edge, -0.14
+	# at eye height: proud of that, they showed past the hood's outline from behind)
+	var mid := bind_pose * Vector3(0.0, 1.51, -0.134)
+	var half := bind_pose.basis * Vector3(0.045, 0.0, 0.0)
+	var am := ArrayMesh.new()
 	for sx in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		eye.mesh = box
-		eye.material_override = lens_mat if lens_mat and sx > 0.0 else mat
-		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# (the eye block's front, rest model space -> head bone space by the bind pose)
-		# (just proud of the face's eye blocks - their front -0.135 - and inside the hood's front
-		# edge, -0.14 at eye height: proud of that, they showed past the hood's outline from
-		# behind, floating in front of the head)
-		eye.transform = bind_pose * Transform3D(Basis.IDENTITY, Vector3(sx * 0.045, 1.51, -0.134))
-		att.add_child(eye)
+		var st := SurfaceTool.new()
+		st.append_from(box, 0, Transform3D(bind_pose.basis, half * sx))
+		st.commit(am)
+	var eyes := MeshInstance3D.new()
+	eyes.name = "Eyes"
+	eyes.mesh = am
+	eyes.set_surface_override_material(0, mat)
+	eyes.set_surface_override_material(1, lens_mat if lens_mat else mat)
+	eyes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eyes.set_instance_shader_parameter(&"eye_half", half)
+	eyes.transform = Transform3D(Basis.IDENTITY, mid)
+	att.add_child(eyes)
 
 
 ## The mesh's rest triangles, colours and each vertex's main bind.
@@ -897,15 +909,20 @@ static func _wanderer(skin: Skin, skel: Skeleton3D, bare := false, hood_down := 
 		var tlen := th.distance_to(sh)
 		var sl := sh.distance_to(ft)
 		var q0 := PI * 0.25
-		# (from the knee down ~25% slimmer than the thigh's taper: a lighter, longer-reading leg)
-		b.loft(th, sh - th, [[-0.05, 0.075, 0.07], [0.02, 0.11, 0.1], [tlen * 0.55, 0.092, 0.085], [tlen + 0.02, 0.062, 0.058]], C.suit, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
-		b.loft(sh, ft - sh, [[-0.02, 0.058, 0.054], [sl * 0.5, 0.048, 0.045], [sl, 0.04, 0.037], [sl + 0.04, 0.038, 0.035], [sl + 0.065, 0.026, 0.024], [sl + 0.075, 0.01, 0.01]], C.suit, bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
+		# (from the knee down slimmer than the thigh's taper: a lighter, longer-reading leg -
+		# but never under a game pixel across or front to back, about 7 cm once built (view
+		# height / target lines = 6.25 cm at 22.5 m / 360): thinner, the shins and ankles fell
+		# between the pixels and vanished as the player walked, and side-on the legs read as
+		# sticks. As deep as wide, the foot end blunt.)
+		b.loft(th, sh - th, [[-0.05, 0.075, 0.075], [0.02, 0.11, 0.105], [tlen * 0.55, 0.092, 0.092], [tlen + 0.02, 0.064, 0.064]], C.suit, bi_of.call("thigh_" + sd), 4, q0, q0 + TAU, true, true)
+		b.loft(sh, ft - sh, [[-0.02, 0.06, 0.06], [sl * 0.5, 0.052, 0.052], [sl, 0.048, 0.048], [sl + 0.04, 0.047, 0.047], [sl + 0.065, 0.04, 0.04], [sl + 0.08, 0.02, 0.02]], C.suit, bi_of.call("shin_" + sd), 4, q0, q0 + TAU, true, true)
 
 	# -- the head: face, hair at the brow, eyes -----------------------------------------------
 	var hb: int = bi_of.call("head")
 	b.loft(Vector3(0, 1.4, 0.0), Vector3.UP, [[0.0, 0.07, 0.07], [0.05, 0.11, 0.115], [0.14, 0.125, 0.13], [0.22, 0.12, 0.125], [0.28, 0.08, 0.09], [0.3, 0.03, 0.03]], C.skin, hb, 10, 0.0, TAU, true, true)
-	for sx in [-1.0, 1.0]:
-		b.box(Transform3D.IDENTITY, Vector3(sx * 0.045, 1.51, -0.125), Vector3(0.016, 0.022, 0.01), C.eye, hb)
+	# (no painted eyes: PixelRoomView's glow dots are the eyes, placed on screen a pixel apart -
+	# the small teal boxes here, under a pixel and rounded to the grid on their own, popped in
+	# a row above or below them as the head bobbed in a run)
 	if bare:
 		return b.mesh()
 	if hood_down:

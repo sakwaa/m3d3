@@ -309,6 +309,9 @@ void fragment() {
 	if (prim_fog >= 0.0) {
 		FOG = vec4(n64_fog_color.rgb, clamp(prim_fog, 0.0, 1.0));
 	}
+	if (n64_pixel_room_rect.z > 0.0) {
+		FOG.a = 0.0;  // (pixel rooms: no distance fog, as the room's surfaces and actors)
+	}
 	EMISSION += dissolve_color.rgb * dis_glow * 2.0;
 	if (cutout) {
 		ALPHA = c.a;
