@@ -271,6 +271,9 @@ func _update_mist(delta: float) -> void:
 			# look's thickness it filled the ground as one grey sheet - thinner, and in slow
 			# drifting banks with clear ground between)
 			_mist.thickness = 0.7
+			# (the view reaches ~25 m below the player at this pitch: a 60 m patch faded out
+			# just short of the near wall)
+			_mist.patch = maxf(ground_mist_reach, 96.0)
 			_mist.bunch_size = 18.0
 			_mist.bunch_floor = 0.25
 			_mist.bunch_peak = 1.4
