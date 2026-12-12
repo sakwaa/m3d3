@@ -338,7 +338,20 @@ var _shots := [2.0, 6.0, 10.4, 11.4, 11.7, 11.85, 12.2, 14.0]
 var _shot := 0
 
 
+var _every := int(OS.get_environment("CAPTURE_EVERY"))
+var _frame := 0
+
+
 func _capture_beats() -> void:
+	if _every > 0:
+		# (every n-th frame to frame_####.png, the whole shot: a clip of it)
+		if _frame % _every == 0:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_capture.path_join("frame_%04d.png" % (_frame / _every)))
+		_frame += 1
+		if _t >= LENGTH:
+			get_tree().quit()
+		return
 	if _shot < _shots.size() and _t >= float(_shots[_shot]):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_capture.path_join("beat_%d.png" % _shot))
