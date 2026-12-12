@@ -9,7 +9,8 @@ extends Node3D
 const BODY := preload("res://game/story/intro/intro_body.gdshader")
 const FX_GLOW := preload("res://addons/n64_runtime/shaders/n64_fx_glow.gdshader")
 const GLOW := preload("res://game/story/intro/intro_glow.gdshader")
-const SUN := Vector3(-0.78, 0.28, -0.56)  # (behind and to the left: the moon a crescent)
+const MOON := preload("res://game/story/intro/intro_moon.gdshader")
+const SUN := Vector3(0.9, 0.22, -0.3)  # (from the right, a little behind: the moon's left in shadow)
 const LENGTH := 18.0
 ## Beats (seconds): the ark enters / is past the moon / jumps; the fade out.
 const ENTER := 1.2
@@ -72,29 +73,61 @@ func _stars() -> void:
 		add_child(s)
 
 
-## The broken moon: what's left of its body on the left, the rest of it hung out in a crescent
-## round where it was - big pieces along the arc, smaller ones and dust past them - all turning
-## slowly about the old middle.
+## The broken moon, big in the sky: cratered, half lit, a jagged bite blown out of its lower
+## right and the raw rock showing in it; a long stream of its pieces running diagonally across
+## the sky, drifting along it (references: a big lit moon behind the ship; a bitten moon in a
+## band of debris).
+var _moon_node: Node3D
+var _stream: Array = []  # [node, along, across, depth, speed, spin axis, spin speed]
+const STREAM_DIR := Vector3(1.0, -0.42, 0.0)
+const MOON_AT := Vector3(3.0, 1.0, -90.0)
+const MOON_R := 8.5
+
+
 func _moon() -> void:
-	var centre := Vector3(1.0, 2.0, -90.0)
-	var core := _rock(5.2, Color(0.86, 0.84, 0.78), 101, 0.1)
-	core.position = centre
-	add_child(core)
-	_rocks.append([core, centre, 0.0, 0.0, 0.0, Vector3(0.2, 1, 0.1).normalized(), 0.01])
-	# the break: the moon's right side blown out into a crescent of pieces - a few big ones near
-	# the body, smaller and sparser further out, scattered (not a chain), all turning slowly
-	for i in 46:
-		var a := _rng.randf_range(-1.15, 1.2)
-		var spread := absf(a) / 1.2  # (thinner towards the horns)
-		var r := _rng.randf_range(5.6, 9.8) + spread * _rng.randf_range(0.0, 1.5)
-		var big := _rng.randf() < 0.22 * (1.0 - spread)
-		var size := _rng.randf_range(0.9, 1.9) if big else _rng.randf_range(0.18, 0.75)
-		_add_piece(centre, r, a, size, Color(0.8, 0.78, 0.72) * _rng.randf_range(0.85, 1.05), 200 + i, _rng.randf_range(0.006, 0.016))
-	# dust and small debris further out
-	for i in 80:
-		var a := _rng.randf_range(-1.5, 1.6)
-		var r := _rng.randf_range(6.0, 14.0)
-		_add_piece(centre, r, a, _rng.randf_range(0.06, 0.25), Color(0.62, 0.62, 0.64) * _rng.randf_range(0.7, 1.1), 400 + i, _rng.randf_range(0.008, 0.03))
+	_moon_node = Node3D.new()
+	_moon_node.position = MOON_AT
+	add_child(_moon_node)
+	var sm := SphereMesh.new()
+	sm.radius = MOON_R
+	sm.height = MOON_R * 2.0
+	sm.radial_segments = 48
+	sm.rings = 24
+	var body := MeshInstance3D.new()
+	body.mesh = sm
+	var m := ShaderMaterial.new()
+	m.shader = MOON
+	m.set_shader_parameter(&"sun", SUN)
+	body.material_override = m
+	_moon_node.add_child(body)
+	# the raw rock in the bite: a dark, rough mass sat in the hole, turning with the moon
+	var bite := Vector3(0.6, -0.45, 0.65).normalized()
+	for k in 3:
+		var rub := _rock(MOON_R * (0.5 - k * 0.1), Color(0.3, 0.25, 0.24) * (1.0 - k * 0.1), 900 + k, 0.55)
+		rub.position = bite * MOON_R * (0.42 + k * 0.06) + Vector3(k * 0.4, -k * 0.3, 0.0)
+		_moon_node.add_child(rub)
+	# the stream: pieces strung along a diagonal band, thickest near the moon
+	var d := STREAM_DIR.normalized()
+	for i in 150:
+		var along := _rng.randf_range(-34.0, 34.0)
+		var near := 1.0 - clampf(absf(along) / 34.0, 0.0, 1.0)
+		var across := _rng.randfn(0.0, 1.6 + near * 1.6)
+		var depth := _rng.randf_range(-10.0, 12.0)
+		var big := _rng.randf() < 0.12 * (0.4 + near)
+		var size := _rng.randf_range(0.7, 1.6) if big else _rng.randf_range(0.08, 0.5)
+		var rk := _rock(size, Color(0.72, 0.7, 0.66) * _rng.randf_range(0.7, 1.05), 300 + i)
+		add_child(rk)
+		var axis := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized()
+		_stream.append([rk, along, across, depth, _rng.randf_range(0.15, 0.45), axis, _rng.randf_range(0.1, 0.6)])
+	_place_stream()
+
+
+func _place_stream() -> void:
+	var d := STREAM_DIR.normalized()
+	var perp := Vector3(-d.y, d.x, 0.0)
+	for e in _stream:
+		var along := fposmod(float(e[1]) + 34.0, 68.0) - 34.0
+		(e[0] as Node3D).position = MOON_AT + d * along + perp * float(e[2]) + Vector3(0, 0, float(e[3]))
 
 
 func _add_piece(centre: Vector3, r: float, a: float, size: float, col: Color, seed: int, speed: float) -> void:
@@ -153,38 +186,52 @@ func _rock(radius: float, col: Color, seed: int, rough := 0.36) -> MeshInstance3
 func _make_ship() -> void:
 	_ship = Node3D.new()
 	add_child(_ship)
-	var hull := Color(0.62, 0.64, 0.68)
-	var dark := Color(0.38, 0.4, 0.44)
-	var rust := Color(0.58, 0.42, 0.32)
-	_part(BoxMesh.new(), Vector3(4.2, 0.5, 0.6), Vector3.ZERO, hull)                     # the spine
-	_part(BoxMesh.new(), Vector3(0.9, 0.7, 0.8), Vector3(-2.3, 0.05, 0), hull)           # the bow
-	_part(BoxMesh.new(), Vector3(0.5, 0.35, 0.5), Vector3(-2.7, 0.2, 0), dark)           # the bridge
-	_part(BoxMesh.new(), Vector3(1.4, 0.32, 0.9), Vector3(0.6, -0.38, 0), rust)          # a cargo pod
-	_part(BoxMesh.new(), Vector3(0.9, 0.3, 0.8), Vector3(-0.9, 0.36, 0), dark)           # another
+	var hull := Color(0.74, 0.76, 0.8)
+	var dark := Color(0.4, 0.42, 0.47)
+	var rust := Color(0.62, 0.38, 0.28)
+	# the hull: a long hexagonal body narrowing to the bow (left), a raised spine along its back
+	var body := CylinderMesh.new()
+	body.top_radius = 0.18
+	body.bottom_radius = 0.55
+	body.height = 4.6
+	body.radial_segments = 6
+	_part(body, Vector3.ONE, Vector3(-0.2, 0, 0), hull, Vector3(0, 0, PI * 0.5))
+	_part(BoxMesh.new(), Vector3(2.4, 0.18, 0.22), Vector3(0.2, 0.52, 0), dark)          # the spine
+	_part(BoxMesh.new(), Vector3(0.5, 0.26, 0.32), Vector3(-1.2, 0.5, 0), dark)          # the bridge
+	_part(BoxMesh.new(), Vector3(1.2, 0.3, 0.7), Vector3(0.7, -0.5, 0), rust)            # a cargo pod
+	# swept fins, top and bottom
+	_part(BoxMesh.new(), Vector3(1.1, 0.06, 0.5), Vector3(1.4, 0.75, 0), hull, Vector3(0, 0, -0.55))
+	_part(BoxMesh.new(), Vector3(1.1, 0.06, 0.5), Vector3(1.4, -0.75, 0), hull, Vector3(0, 0, 0.55))
+	# the crew ring round the waist
 	var ring := CylinderMesh.new()
-	ring.top_radius = 1.0
-	ring.bottom_radius = 1.0
-	ring.height = 0.3
-	ring.radial_segments = 10
-	_part(ring, Vector3.ONE, Vector3(-0.4, 0, 0), dark, Vector3(0, 0, PI * 0.5))         # the crew ring
+	ring.top_radius = 0.95
+	ring.bottom_radius = 0.95
+	ring.height = 0.22
+	ring.radial_segments = 12
+	_part(ring, Vector3.ONE, Vector3(-0.3, 0, 0), dark, Vector3(0, 0, PI * 0.5))
+	# engine bells at the stern (right), glowing
 	for k in 3:
 		var eng := CylinderMesh.new()
-		eng.top_radius = 0.2
-		eng.bottom_radius = 0.26
-		eng.height = 0.6
-		eng.radial_segments = 6
-		_part(eng, Vector3.ONE, Vector3(2.35, -0.22 + k * 0.22, -0.1 + k * 0.1), dark, Vector3(0, 0, PI * 0.5))
+		eng.top_radius = 0.16
+		eng.bottom_radius = 0.3
+		eng.height = 0.55
+		eng.radial_segments = 8
+		_part(eng, Vector3.ONE, Vector3(2.25, -0.25 + k * 0.25, -0.12 + k * 0.12), dark, Vector3(0, 0, -PI * 0.5))
 		var g := _glow(0.55, Color(1.0, 0.74, 0.4, 1.0))
-		g.position = Vector3(2.7, -0.22 + k * 0.22, 0.4)
+		g.position = Vector3(2.6, -0.25 + k * 0.25, 0.4)
 		_ship.add_child(g)
 		_glows.append(g)
-	# windows along the spine
+	# a running light at the bow
+	var nav := _glow(0.25, Color(1.0, 0.35, 0.3, 1.0))
+	nav.position = Vector3(-2.4, 0.1, 0.3)
+	_ship.add_child(nav)
+	# windows along the hull
 	for k in 6:
-		var wdw := _quad(Vector2(0.09, 0.07), Color(1.0, 0.85, 0.55, 1.0))
-		wdw.position = Vector3(-1.7 + k * 0.5, 0.08, 0.31)
+		var wdw := _quad(Vector2(0.08, 0.06), Color(1.0, 0.85, 0.55, 1.0))
+		wdw.position = Vector3(-1.5 + k * 0.45, 0.12, 0.5)
 		_ship.add_child(wdw)
-	_ship.scale = Vector3.ONE * 1.5
-	_ship.position = Vector3(19.0, -3.2, -40.0)
+	_ship.scale = Vector3.ONE * 2.6
+	_ship.position = Vector3(22.0, -5.5, -40.0)
 	_ship.rotation = Vector3(0.12, 0.0, 0.04)
 	_trail = FxTrail.make(Color(0.75, 0.88, 1.0), 0.5, 0.9, 2.0, 1.0)
 	_trail.emitting = false
@@ -192,10 +239,10 @@ func _make_ship() -> void:
 	_trail.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_trail)
 	_trail.global_basis = Basis(Vector3.FORWARD, Vector3.RIGHT, Vector3.UP)  # (wide across its run, left-right: up square to it)
-	_flash = _glow(6.0, Color(0.9, 0.95, 1.0, 0.0))
+	_flash = _glow(10.0, Color(0.9, 0.95, 1.0, 0.0))
 	_flash.visible = false
 	add_child(_flash)
-	_ring = _glow(2.2, Color(0.75, 0.88, 1.0, 0.0), 0.7)
+	_ring = _glow(4.0, Color(0.75, 0.88, 1.0, 0.0), 0.7)
 	_ring.visible = false
 	add_child(_ring)
 
@@ -262,11 +309,11 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	_t += delta
-	for e in _rocks:
-		e[3] = float(e[3]) + float(e[4]) * delta
-		if float(e[2]) > 0.0:
-			_place_rock(e)
+	_moon_node.rotate_y(delta * 0.012)
+	for e in _stream:
+		e[1] = float(e[1]) + float(e[4]) * delta
 		(e[0] as Node3D).rotate(e[5], float(e[6]) * delta)
+	_place_stream()
 	_fly(delta)
 	# the fade in and out
 	var a := 1.0 - clampf(_t / 1.2, 0.0, 1.0)
@@ -304,16 +351,16 @@ func _fly(delta: float) -> void:
 	if _t < JUMP:
 		# a slow crawl right to left across the moon, easing to a near stop past it
 		var k := clampf((_t - ENTER) / (PASSED - ENTER), 0.0, 1.0)
-		var x := lerpf(19.0, -5.5, 1.0 - pow(1.0 - k, 1.6))
-		_ship.position.x = x
-		_ship.position.y = -3.2 + sin(_t * 0.4) * 0.08
+		var e := 1.0 - pow(1.0 - k, 1.6)
+		_ship.position.x = lerpf(22.0, -8.0, e)
+		_ship.position.y = lerpf(-5.5, -2.0, e) + sin(_t * 0.4) * 0.08
 		var charge := clampf((_t - PASSED) / (JUMP - PASSED), 0.0, 1.0)
 		for g in _glows:
 			g.scale = Vector3.ONE * (1.0 + charge * 1.8)
 		# (gathering: a ring of light opening round the engines)
 		if charge > 0.0:
 			_ring.visible = true
-			_ring.global_position = _ship.global_position + Vector3(2.6, 0.0, 0.6)
+			_ring.global_position = _ship.global_position + Vector3(7.0, 0.0, 1.5)
 			_ring.scale = Vector3.ONE * (0.4 + charge * 1.6)
 			_set_alpha(_ring, charge * 0.8)
 		return
@@ -322,10 +369,12 @@ func _fly(delta: float) -> void:
 	var j := _t - JUMP
 	if j < 0.25:
 		var p := j / 0.25
-		_ship.scale = Vector3(1.0 + p * 9.0, 1.0 - p * 0.85, 1.0) * 1.5
+		_ship.scale = Vector3(1.0 + p * 9.0, 1.0 - p * 0.85, 1.0) * 2.6
 		_ship.position.x -= delta * (20.0 + p * 400.0)
 		if not _trail.emitting:
 			_trail.emitting = true
+			for g in _glows:
+				g.visible = false
 			_flash.visible = true
 			_flash.global_position = _ship.global_position + Vector3(0.0, 0.0, 1.0)
 	elif _ship.visible:
@@ -333,7 +382,7 @@ func _fly(delta: float) -> void:
 		_trail.emitting = false
 		_ring.visible = false
 	if _ship.visible:
-		_trail.global_position = _ship.global_position + Vector3(2.4, 0.0, 0.8)
+		_trail.global_position = _ship.global_position + Vector3(6.0, 0.0, 2.0)
 	var f := clampf(1.0 - j / 0.9, 0.0, 1.0)
 	_flash.scale = Vector3(1.0 + j * 4.0, maxf(0.15, 1.0 - j * 1.2), 1.0)
 	_set_alpha(_flash, f)
