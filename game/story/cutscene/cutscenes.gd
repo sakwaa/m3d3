@@ -53,8 +53,25 @@ var _title_t := 0.0
 var _title_len := 0.0
 
 
+## The opening shot (game/story/intro: the broken moon, the ark's jump), played first when the
+## game starts into its main scene - for now, every start (NO_INTRO=1: off). Previews and tests
+## start other scenes and never see it.
+const INTRO := "res://game/story/intro/moon_departure.tscn"
+static var _intro_shown := false
+
+
+func _maybe_intro() -> void:
+	var cs := get_tree().current_scene
+	var main := String(ProjectSettings.get_setting("application/run/main_scene", ""))
+	if _intro_shown or cs == null or main == "" or cs.scene_file_path != main or OS.get_environment("NO_INTRO") != "":
+		return
+	_intro_shown = true
+	get_tree().change_scene_to_file(INTRO)
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_maybe_intro.call_deferred()
 	if not InputMap.has_action(SKIP_ACTION):
 		InputMap.add_action(SKIP_ACTION)
 		var k := InputEventKey.new()
