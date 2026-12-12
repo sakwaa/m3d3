@@ -405,6 +405,11 @@ func _update_clouds(delta: float) -> void:
 			_clouds.bunch_floor = 0.08
 		add_child(_clouds, false, INTERNAL_MODE_BACK)
 	_clouds.height = float(w.get("cloud_banks_height", 14.0))
+	if bool(ProjectSettings.get_setting(CameraDirector.PIXEL_SETTING, false)):
+		# (low under the pixel camera: each ray enters the slab at its top, ~1.7 x its height
+		# further towards the view - for a 14 m slab past the ground's map in the screen's lower
+		# half: clouds only at the back, none round the player)
+		_clouds.height = minf(_clouds.height, 3.5)
 	var c: Color = n64_fog_colour_now()
 	c.a = 1.0
 	_clouds.color = c
